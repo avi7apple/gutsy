@@ -1,3 +1,4 @@
+import NotificationTimeEditor from "@/components/NotificationTimeEditor";
 import OnboardingButton from "@/components/onboarding/OnboardingButton";
 import { BorderRadius, Colors, Fonts, OnboardingButtonBar, Shadows, Spacing } from "@/constants/theme";
 import { rf, rs } from "@/lib/hooks/use-responsive";
@@ -6,7 +7,7 @@ import { notificationService } from "@/lib/notification-service";
 import { resetReviewPromptFlag } from "@/lib/review-prompt";
 import { fetchProfileSettings, updateNotificationSettings } from "@/lib/profile-settings";
 import { NotificationPermissionStatus } from "@/types/notifications";
-import { NotificationSettings } from "@/types/profile";
+import { DEFAULT_DAILY_SCAN_TIMES, NotificationSettings } from "@/types/profile";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -285,7 +286,7 @@ export default function NotificationsScreen() {
         {/* Notification Settings */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Notification Types</Text>
-          
+
           <NotificationItem
             title="Daily Scan Reminders"
             description="Get reminded to scan your meals at key times throughout the day."
@@ -293,6 +294,14 @@ export default function NotificationsScreen() {
             onToggle={() => toggleSetting("dailyScanReminders")}
             icon="time-outline"
           />
+
+          {settings.dailyScanReminders && (
+            <NotificationTimeEditor
+              times={settings.dailyScanTimes || DEFAULT_DAILY_SCAN_TIMES}
+              onTimesChange={(times) => setSettings({ ...settings, dailyScanTimes: times })}
+              enabled={settings.dailyScanReminders}
+            />
+          )}
           
           <NotificationItem
             title="Achievement Alerts"

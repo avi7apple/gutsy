@@ -24,24 +24,27 @@ export class NotificationService {
     return NotificationService.instance;
   }
 
-  async scheduleDailyScanReminders(enabled: boolean): Promise<void> {
+  async scheduleDailyScanReminders(
+    enabled: boolean,
+    times?: Array<{ hour: number; minute: number }>
+  ): Promise<void> {
     try {
       // Cancel existing daily reminders
       await this.cancelNotificationsByTag('daily-reminder');
 
       if (!enabled) return;
 
-      // Schedule daily reminders at 8 AM, 1 PM, and 7 PM
-      const times = [
+      // Use provided times or fall back to defaults
+      const scheduleTimes = times || [
         { hour: 8, minute: 0 },  // Breakfast
         { hour: 13, minute: 0 }, // Lunch
         { hour: 19, minute: 0 }, // Dinner
       ];
 
-      for (const time of times) {
+      for (const time of scheduleTimes) {
         const trigger = new Date();
         trigger.setHours(time.hour, time.minute, 0, 0);
-        
+
         // If time has passed today, schedule for tomorrow
         if (trigger <= new Date()) {
           trigger.setDate(trigger.getDate() + 1);
@@ -159,7 +162,7 @@ export class NotificationService {
   async updateNotificationSettings(settings: NotificationSettings): Promise<void> {
     try {
       await Promise.all([
-        this.scheduleDailyScanReminders(settings.dailyScanReminders),
+        this.scheduleDailyScanReminders(settings.dailyScanReminders, settings.dailyScanTimes),
         this.scheduleWeeklyProgressReports(settings.weeklyProgressReports),
         this.scheduleGutHealthTips(settings.gutHealthTips),
       ]);

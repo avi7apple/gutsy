@@ -21,11 +21,23 @@ function isObject(value: unknown): value is Record<string, unknown> {
 
 function parseNotificationSettings(value: unknown): NotificationSettings {
   if (!isObject(value)) return DEFAULT_NOTIFICATION_SETTINGS;
+
+  let dailyScanTimes = DEFAULT_NOTIFICATION_SETTINGS.dailyScanTimes;
+  if (Array.isArray(value.dailyScanTimes)) {
+    dailyScanTimes = value.dailyScanTimes.filter(
+      (t: any) => typeof t === 'object' && typeof t.hour === 'number' && typeof t.minute === 'number'
+    );
+    if (dailyScanTimes.length === 0) {
+      dailyScanTimes = DEFAULT_NOTIFICATION_SETTINGS.dailyScanTimes;
+    }
+  }
+
   return {
     dailyScanReminders: value.dailyScanReminders !== false,
     achievementAlerts: value.achievementAlerts !== false,
     weeklyProgressReports: value.weeklyProgressReports !== false,
     gutHealthTips: value.gutHealthTips === true,
+    dailyScanTimes,
   };
 }
 
