@@ -31,7 +31,7 @@ export function ImpactRow({ chips, onSelect }: ImpactRowProps) {
             accessibilityRole="button"
             accessibilityLabel={`${chip.label}, score ${chip.score} out of 10`}
           >
-            <Ionicons name={chip.icon} size={14} color={ScanResultColors.textMuted} />
+            <Ionicons name={chip.icon} size={16} color={ScanResultColors.textMuted} />
             <Text style={[styles.score, { color }]}>{chip.score}</Text>
             <Text style={styles.label} numberOfLines={1}>
               {chip.label}
@@ -61,12 +61,12 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   score: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: "700",
     marginTop: 2,
   },
   label: {
-    fontSize: 10,
+    fontSize: 11,
     color: ScanResultColors.textSecondary,
     marginTop: 1,
     textAlign: "center",

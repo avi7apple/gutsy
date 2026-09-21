@@ -1,4 +1,5 @@
 import {
+  addRevenueCatCustomerInfoListener,
   getActiveRevenueCatEntitlement,
   getRevenueCatCustomerInfo,
   isRevenueCatSupported,
@@ -32,6 +33,25 @@ export type SubscriptionAccessResult = {
 };
 
 export type PurchaseContext = PendingPurchaseContext;
+
+export type SubscriptionSyncOptions = {
+  /**
+   * When false (default), a missing RevenueCat entitlement must never demote a
+   * paid Supabase profile — RC sync failures and sandbox mismatches are common.
+   * Only set true for explicit revalidation (e.g. foreground expiry checks).
+   */
+  allowDemotion?: boolean;
+};
+
+const DEFAULT_SYNC_OPTIONS: Required<SubscriptionSyncOptions> = {
+  allowDemotion: false,
+};
+
+function resolveSyncOptions(
+  options?: SubscriptionSyncOptions,
+): Required<SubscriptionSyncOptions> {
+  return { ...DEFAULT_SYNC_OPTIONS, ...options };
+}
 
 export async function getSubscriptionProfile(
   userId: string,
@@ -93,23 +113,41 @@ export async function ensureUserProfileRow(userId: string): Promise<void> {
 
 export async function evaluateSubscriptionAccess(
   userId: string,
+  options?: SubscriptionSyncOptions,
 ): Promise<SubscriptionAccessResult> {
+  const syncOptions = resolveSyncOptions(options);
   const profile = await getSubscriptionProfile(userId);
   const paidViaSupabase = hasPaidAccess(profile);
 
   let paidViaRevenueCat = false;
   let resolvedProfile = profile;
 
-  if (!paidViaSupabase && isRevenueCatSupported()) {
+  if (isRevenueCatSupported()) {
     let customerInfo = await logInRevenueCatUser(userId);
     if (!customerInfo) {
       customerInfo = await getRevenueCatCustomerInfo();
     }
 
-    paidViaRevenueCat = await syncProfileWithRevenueCat(userId, customerInfo);
+    const pending = await getPendingPurchase();
+    const purchaseContext = pending
+      ? enrichPurchaseContext(pending.purchase, pending.customerInfo)
+      : undefined;
 
-    if (paidViaRevenueCat) {
+    const synced = await syncProfileWithRevenueCat(
+      userId,
+      customerInfo,
+      purchaseContext,
+      syncOptions,
+    );
+
+    if (synced) {
       resolvedProfile = await getSubscriptionProfile(userId);
+      // Credit RevenueCat only when it (not a pre-existing Supabase row) is
+      // what grants access on this pass.
+      paidViaRevenueCat =
+        !paidViaSupabase &&
+        getActiveRevenueCatEntitlement(customerInfo) !== null &&
+        hasPaidAccess(resolvedProfile);
     }
   }
 
@@ -123,18 +161,75 @@ export async function evaluateSubscriptionAccess(
   };
 }
 
-export async function refreshRevenueCatAccess(userId: string): Promise<boolean> {
+/** Foreground / scheduled revalidation — may demote when the billing period ended. */
+export async function revalidateSubscriptionAccess(
+  userId: string,
+): Promise<SubscriptionAccessResult> {
+  return evaluateSubscriptionAccess(userId, { allowDemotion: true });
+}
+
+export async function refreshRevenueCatAccess(
+  userId: string,
+  purchase?: PurchaseContext,
+  options?: SubscriptionSyncOptions,
+): Promise<boolean> {
   if (!isRevenueCatSupported()) return false;
-  const info =
-    (await logInRevenueCatUser(userId)) ?? (await getRevenueCatCustomerInfo());
-  return syncProfileWithRevenueCat(userId, info);
+
+  const syncOptions = resolveSyncOptions(options);
+  const loginInfo = await logInRevenueCatUser(userId);
+  if (
+    loginInfo &&
+    (await syncProfileWithRevenueCat(userId, loginInfo, purchase, syncOptions))
+  ) {
+    return true;
+  }
+
+  const cachedInfo = await getRevenueCatCustomerInfo();
+  return syncProfileWithRevenueCat(userId, cachedInfo, purchase, syncOptions);
+}
+
+/**
+ * Merge any anonymous RevenueCat purchases into the Supabase user, then sync
+ * entitlements to user_profiles. Tries every available source in order.
+ */
+export async function linkRevenueCatSubscriptionForUser(
+  userId: string,
+  options?: SubscriptionSyncOptions,
+): Promise<boolean> {
+  if (!isRevenueCatSupported()) return false;
+
+  const syncOptions = resolveSyncOptions(options);
+  const pending = await getPendingPurchase();
+  const purchaseContext = pending
+    ? enrichPurchaseContext(pending.purchase, pending.customerInfo)
+    : undefined;
+
+  if (await applyPendingPurchaseForUser(userId)) {
+    return true;
+  }
+
+  if (await refreshRevenueCatAccess(userId, purchaseContext, syncOptions)) {
+    if (purchaseContext) {
+      await clearPendingPurchase();
+    }
+    return true;
+  }
+
+  const restoredInfo = await restoreRevenueCatPurchases();
+  const synced = await syncProfileWithRevenueCat(
+    userId,
+    restoredInfo,
+    purchaseContext,
+    syncOptions,
+  );
+  if (synced && purchaseContext) {
+    await clearPendingPurchase();
+  }
+  return synced;
 }
 
 export async function restoreRevenueCatAccess(userId: string): Promise<boolean> {
-  if (!isRevenueCatSupported()) return false;
-  await logInRevenueCatUser(userId);
-  const info = await restoreRevenueCatPurchases();
-  return syncProfileWithRevenueCat(userId, info);
+  return linkRevenueCatSubscriptionForUser(userId, { allowDemotion: false });
 }
 
 /**
@@ -151,14 +246,30 @@ export async function applyPendingPurchaseForUser(
     await logInRevenueCatUser(userId);
   }
 
+  // After logIn, merge receipts then prefer the freshest CustomerInfo that
+  // still exposes an active entitlement.
+  let customerInfo = isRevenueCatSupported()
+    ? (await restoreRevenueCatPurchases()) ?? (await getRevenueCatCustomerInfo())
+    : null;
+  if (!getActiveRevenueCatEntitlement(customerInfo)) {
+    customerInfo = pending.customerInfo;
+  }
+
+  const purchaseContext = enrichPurchaseContext(
+    pending.purchase,
+    pending.customerInfo,
+  );
+
   let unlocked = await applyRevenueCatCustomerInfo(
     userId,
-    pending.customerInfo,
-    pending.purchase,
+    customerInfo,
+    purchaseContext,
   );
 
   if (!unlocked && isRevenueCatSupported()) {
-    unlocked = await refreshRevenueCatAccess(userId);
+    unlocked = await refreshRevenueCatAccess(userId, purchaseContext, {
+      allowDemotion: false,
+    });
   }
 
   if (unlocked) {
@@ -172,8 +283,9 @@ export async function applyRevenueCatCustomerInfo(
   userId: string,
   info: CustomerInfo | null,
   purchase?: PurchaseContext,
+  options?: SubscriptionSyncOptions,
 ): Promise<boolean> {
-  return syncProfileWithRevenueCat(userId, info, purchase);
+  return syncProfileWithRevenueCat(userId, info, purchase, options);
 }
 
 type EntitlementSnapshot = {
@@ -186,25 +298,172 @@ type EntitlementSnapshot = {
   revenuecat_app_user_id: string | null;
 };
 
+const ALLOWED_STORES = new Set([
+  "APP_STORE",
+  "MAC_APP_STORE",
+  "PLAY_STORE",
+  "STRIPE",
+  "PROMOTIONAL",
+  "AMAZON",
+  "RC_BILLING",
+  "EXTERNAL",
+  "UNKNOWN_STORE",
+  "TEST_STORE",
+  "PADDLE",
+  "GALAXY",
+]);
+
+function normalizeStoreForDb(store: string | null | undefined): string | null {
+  if (!store) return null;
+  if (ALLOWED_STORES.has(store)) return store;
+  console.warn(`[RC-SYNC] Unknown store "${store}", writing UNKNOWN_STORE`);
+  return "UNKNOWN_STORE";
+}
+
+function isTrialPeriodType(value: unknown): boolean {
+  const period = String(value ?? "").toUpperCase();
+  return period === "TRIAL" || period === "INTRO";
+}
+
+function isWithinTrialWindow(endsAt: string | null | undefined): boolean {
+  if (!endsAt) return false;
+  const endsAtMs = new Date(endsAt).getTime();
+  return Number.isFinite(endsAtMs) && Date.now() < endsAtMs;
+}
+
+const ANNUAL_INTRO_TRIAL_MS = 3 * 24 * 60 * 60 * 1000;
+
+function isWithinAnnualIntroWindow(
+  originalPurchaseDate: string | null | undefined,
+): boolean {
+  if (!originalPurchaseDate) return false;
+  const startMs = new Date(originalPurchaseDate).getTime();
+  if (!Number.isFinite(startMs)) return false;
+  return Date.now() < startMs + ANNUAL_INTRO_TRIAL_MS;
+}
+
+function isActiveTrialingProfile(profile: SubscriptionProfile | null): boolean {
+  if (!profile) return false;
+  const status = (profile.subscription_status ?? "").toLowerCase();
+  if (status !== "trialing" && profile.is_trial_active !== true) return false;
+  return isTrialNotExpired(profile.trial_ends_at);
+}
+
+function enrichPurchaseContext(
+  purchase: PendingPurchaseContext | undefined,
+  customerInfo: CustomerInfo | null,
+): PendingPurchaseContext | undefined {
+  const entitlement = getActiveRevenueCatEntitlement(customerInfo);
+  if (!purchase && !entitlement) return undefined;
+
+  return {
+    ...purchase,
+    productId: purchase?.productId ?? entitlement?.productIdentifier ?? null,
+    periodType: purchase?.periodType ?? entitlement?.periodType ?? null,
+    expirationDate: purchase?.expirationDate ?? entitlement?.expirationDate ?? null,
+    originalPurchaseDate:
+      purchase?.originalPurchaseDate ?? entitlement?.originalPurchaseDate ?? null,
+  };
+}
+
+function resolveEntitlementTrialStatus(
+  info: CustomerInfo | null,
+  entitlement: NonNullable<ReturnType<typeof getActiveRevenueCatEntitlement>>,
+  purchase?: PurchaseContext,
+): boolean {
+  if (isTrialPeriodType(entitlement.periodType)) return true;
+
+  const productId = entitlement.productIdentifier;
+  if (productId) {
+    const subscription = info?.subscriptionsByProductIdentifier?.[productId];
+    if (subscription && isTrialPeriodType(subscription.periodType)) {
+      return true;
+    }
+  }
+
+  if (purchase?.periodType && isTrialPeriodType(purchase.periodType)) {
+    return isWithinTrialWindow(
+      purchase.expirationDate ?? entitlement.expirationDate,
+    );
+  }
+
+  if (
+    purchase?.introIsFreeTrial &&
+    isWithinTrialWindow(purchase.expirationDate ?? entitlement.expirationDate)
+  ) {
+    return true;
+  }
+
+  if (
+    purchase?.hasIntroOffer &&
+    purchase?.introIsFreeTrial &&
+    purchase?.packageType?.toUpperCase() === "ANNUAL" &&
+    isWithinTrialWindow(purchase.expirationDate ?? entitlement.expirationDate)
+  ) {
+    return true;
+  }
+
+  if (
+    purchase?.hasIntroOffer &&
+    purchase?.packageType?.toUpperCase() === "ANNUAL" &&
+    isWithinAnnualIntroWindow(
+      purchase.originalPurchaseDate ?? entitlement.originalPurchaseDate,
+    ) &&
+    isWithinTrialWindow(purchase.expirationDate ?? entitlement.expirationDate)
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+function buildTrialSnapshot(
+  snapshot: EntitlementSnapshot,
+  purchase?: PurchaseContext,
+): EntitlementSnapshot {
+  if (!purchase?.expirationDate || !isWithinTrialWindow(purchase.expirationDate)) {
+    return snapshot;
+  }
+
+  const purchaseEndMs = new Date(purchase.expirationDate).getTime();
+  const currentEndMs = snapshot.current_period_ends_at
+    ? new Date(snapshot.current_period_ends_at).getTime()
+    : Number.POSITIVE_INFINITY;
+
+  if (!Number.isFinite(purchaseEndMs) || purchaseEndMs >= currentEndMs) {
+    return snapshot;
+  }
+
+  return {
+    ...snapshot,
+    current_period_ends_at: purchase.expirationDate,
+    original_purchase_date:
+      purchase.originalPurchaseDate ?? snapshot.original_purchase_date,
+  };
+}
+
 function snapshotEntitlement(
+  userId: string,
   info: CustomerInfo | null,
   entitlement: NonNullable<ReturnType<typeof getActiveRevenueCatEntitlement>>,
 ): EntitlementSnapshot {
+  const rawStore = (entitlement as { store?: string }).store
+    ? String((entitlement as { store?: string }).store)
+    : null;
+
   return {
-    store: (entitlement as { store?: string }).store
-      ? String((entitlement as { store?: string }).store)
-      : null,
+    store: normalizeStoreForDb(rawStore),
     product_id: (entitlement as { productIdentifier?: string }).productIdentifier ?? null,
     will_renew:
       typeof (entitlement as { willRenew?: boolean }).willRenew === "boolean"
-        ? (entitlement as { willRenew?: boolean }).willRenew
+        ? ((entitlement as { willRenew?: boolean }).willRenew as boolean)
         : null,
     current_period_ends_at: entitlement.expirationDate ?? null,
     original_purchase_date: entitlement.originalPurchaseDate ?? null,
     cancelled_at:
       (entitlement as { unsubscribeDetectedAt?: string | null }).unsubscribeDetectedAt ??
       null,
-    revenuecat_app_user_id: info?.originalAppUserId ?? null,
+    revenuecat_app_user_id: userId || info?.originalAppUserId || null,
   };
 }
 
@@ -289,6 +548,7 @@ async function promoteProfileToTrial(
   if (snapshot.current_period_ends_at) {
     await notificationService.scheduleTrialEndReminders(
       snapshot.current_period_ends_at,
+      trialStartedAt,
     );
   }
 }
@@ -318,45 +578,111 @@ function hadPriorSubscription(profile: SubscriptionProfile | null): boolean {
   return false;
 }
 
+function subscriptionPeriodHasEnded(profile: SubscriptionProfile | null): boolean {
+  if (!profile) return true;
+
+  const periodEnd = profile.current_period_ends_at ?? profile.trial_ends_at;
+  if (!periodEnd) {
+    // No stored end date — cannot prove expiration from Supabase alone.
+    return false;
+  }
+
+  const periodMs = new Date(periodEnd).getTime();
+  return Number.isFinite(periodMs) && periodMs <= Date.now();
+}
+
 async function syncProfileWithRevenueCat(
   userId: string,
   info: CustomerInfo | null,
   purchase?: PurchaseContext,
+  options?: SubscriptionSyncOptions,
 ): Promise<boolean> {
+  const { allowDemotion } = resolveSyncOptions(options);
   const activeEntitlement = getActiveRevenueCatEntitlement(info);
 
   if (!activeEntitlement) {
     const existing = await getSubscriptionProfile(userId);
-    const periodEnd =
-      existing?.current_period_ends_at ?? existing?.trial_ends_at;
-    const periodMs = periodEnd ? new Date(periodEnd).getTime() : NaN;
-    const stillWithinPeriod =
-      Number.isFinite(periodMs) && periodMs > Date.now();
 
-    if (stillWithinPeriod) {
-      return hasPaidAccess(existing);
+    if (hasPaidAccess(existing)) {
+      console.warn(
+        "[RC-SYNC] RevenueCat entitlement missing; keeping Supabase paid access.",
+        {
+          userId,
+          subscriptionStatus: existing?.subscription_status ?? null,
+          allowDemotion,
+          hadCustomerInfo: Boolean(info),
+        },
+      );
+      return true;
     }
 
-    // Never synced — don't demote a row that was never subscribed.
     if (!hadPriorSubscription(existing)) {
       return false;
     }
 
+    const canDemote =
+      allowDemotion &&
+      info !== null &&
+      subscriptionPeriodHasEnded(existing);
+
+    if (!canDemote) {
+      if (allowDemotion && !info) {
+        console.warn(
+          "[RC-SYNC] Skipping demotion — RevenueCat customer info unavailable.",
+        );
+      }
+      return false;
+    }
+
+    console.log("[RC-SYNC] Demoting profile — entitlement ended and period lapsed.", {
+      userId,
+      periodEnd: existing?.current_period_ends_at ?? existing?.trial_ends_at ?? null,
+    });
     await demoteProfileToFree(userId);
     return false;
   }
 
-  const snapshot = snapshotEntitlement(info, activeEntitlement);
-  const period = String(activeEntitlement.periodType ?? "").toUpperCase();
-  const isTrial = period === "TRIAL" || period === "INTRO";
+  const snapshot = snapshotEntitlement(userId, info, activeEntitlement);
+  const isTrial = resolveEntitlementTrialStatus(info, activeEntitlement, purchase);
+  const trialSnapshot = isTrial ? buildTrialSnapshot(snapshot, purchase) : snapshot;
+
+  console.log("[RC-SYNC] subscription state", {
+    entitlementPeriodType: activeEntitlement.periodType ?? null,
+    subscriptionPeriodType:
+      activeEntitlement.productIdentifier &&
+      info?.subscriptionsByProductIdentifier?.[activeEntitlement.productIdentifier]
+        ?.periodType,
+    purchasePeriodType: purchase?.periodType ?? null,
+    introIsFreeTrial: purchase?.introIsFreeTrial ?? null,
+    isTrial,
+    expirationDate: trialSnapshot.current_period_ends_at,
+    productId: trialSnapshot.product_id,
+  });
 
   if (isTrial) {
-    await promoteProfileToTrial(userId, snapshot, purchase);
+    await promoteProfileToTrial(userId, trialSnapshot, purchase);
+    if (purchase) {
+      await clearPendingPurchase();
+    }
   } else {
+    const existing = await getSubscriptionProfile(userId);
+    if (isActiveTrialingProfile(existing)) {
+      console.log(
+        "[RC-SYNC] Preserving active trial profile — RevenueCat periodType not trial yet.",
+        {
+          userId,
+          trialEndsAt: existing?.trial_ends_at ?? null,
+          entitlementPeriodType: activeEntitlement.periodType ?? null,
+        },
+      );
+      return true;
+    }
     await promoteProfileToActive(userId, snapshot, purchase);
+    if (purchase) {
+      await clearPendingPurchase();
+    }
   }
 
-  await clearPendingPurchase();
   return true;
 }
 
@@ -390,6 +716,7 @@ export async function markPaywallSeen(userId: string): Promise<void> {
 export type PaywallFunnelStep =
   | "try_free"
   | "reminder_promise"
+  | "notification_preferences"
   | "trial_timeline"
   | "purchase_completed";
 
@@ -442,6 +769,51 @@ function isTrialNotExpired(trialEndsAt: string | null): boolean {
   const endsAtMs = new Date(trialEndsAt).getTime();
   if (!Number.isFinite(endsAtMs)) return false;
   return Date.now() < endsAtMs;
+}
+
+let entitlementSyncCleanup: (() => void) | null = null;
+
+/**
+ * Register a RevenueCat CustomerInfo listener that keeps Supabase in sync in
+ * real time — renewals, expirations, deferred/Ask-to-Buy purchases, and
+ * billing-issue recovery. Non-destructive: a missing entitlement never demotes
+ * a paid Supabase profile here. Safe to call multiple times (idempotent).
+ */
+export function initRevenueCatEntitlementSync(): () => void {
+  if (!isRevenueCatSupported()) return () => {};
+  if (entitlementSyncCleanup) return entitlementSyncCleanup;
+
+  const unsubscribe = addRevenueCatCustomerInfoListener((info) => {
+    void (async () => {
+      try {
+        // Use the locally cached session (no network round-trip) to identify
+        // who this update belongs to.
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        const userId = session?.user?.id;
+        if (!userId) return;
+
+        const pending = await getPendingPurchase();
+        const purchaseContext = pending
+          ? enrichPurchaseContext(pending.purchase, info)
+          : undefined;
+
+        await syncProfileWithRevenueCat(userId, info, purchaseContext, {
+          allowDemotion: false,
+        });
+      } catch (error) {
+        console.warn("[RC-SYNC] CustomerInfo listener sync failed:", error);
+      }
+    })();
+  });
+
+  entitlementSyncCleanup = () => {
+    unsubscribe();
+    entitlementSyncCleanup = null;
+  };
+
+  return entitlementSyncCleanup;
 }
 
 export type RestorePurchasesResult = "restored" | "missing" | "no-user";

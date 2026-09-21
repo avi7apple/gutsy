@@ -1,4 +1,4 @@
-import { computeScores } from "./lib/scoring-engine";
+import { computeScoresWithBreakdown } from "./lib/scoring-engine";
 
 const tests = [
   {
@@ -104,7 +104,7 @@ const tests = [
   },
   {
     label: "Oats 80g",
-    expected: "75-82",
+    expected: "75-85",
     product: {
       name: "Quaker Old Fashioned Oats",
       brand: "Quaker",
@@ -118,16 +118,281 @@ const tests = [
       source: "usda" as const,
     },
   },
+  {
+    label: "Coca-Cola 12oz",
+    expected: "18-28",
+    product: {
+      name: "Coca-Cola Classic",
+      brand: "Coca-Cola",
+      barcode: "0008",
+      categories: "beverages, soda, soft drink",
+      ingredients:
+        "Carbonated Water, High Fructose Corn Syrup, Caramel Color, Phosphoric Acid, Natural Flavors, Caffeine",
+      nutrition: {
+        calories: 42, protein_g: 0, carbs_g: 10.6, fat_g: 0,
+        fiber_g: 0, sugar_g: 10.6, sodium_mg: 10, saturated_fat_g: 0,
+      },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "EVOO 1 tbsp",
+    expected: "88-95",
+    product: {
+      name: "Extra Virgin Olive Oil",
+      brand: "California Olive Ranch",
+      barcode: "0009",
+      categories: "oils, olive oil",
+      ingredients: "Extra Virgin Olive Oil",
+      nutrition: {
+        calories: 884, protein_g: 0, carbs_g: 0, fat_g: 100,
+        fiber_g: 0, sugar_g: 0, sodium_mg: 2, saturated_fat_g: 14,
+      },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Wonder Bread",
+    expected: "35-45",
+    product: {
+      name: "Wonder Bread Classic White",
+      brand: "Wonder",
+      barcode: "0010",
+      categories: "bread, bakery",
+      ingredients:
+        "Enriched Wheat Flour, Water, Sugar, Yeast, Soybean Oil, Salt, Calcium Propionate, Monoglycerides, DATEM, Sodium Stearoyl Lactylate",
+      nutrition: {
+        calories: 265, protein_g: 8, carbs_g: 49, fat_g: 3.5,
+        fiber_g: 2, sugar_g: 5, sodium_mg: 430, saturated_fat_g: 0.5,
+      },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Honey Nut Cheerios",
+    expected: "45-58",
+    product: {
+      name: "Honey Nut Cheerios",
+      brand: "General Mills",
+      barcode: "0011",
+      categories: "breakfast cereals",
+      ingredients:
+        "Whole Grain Oats, Sugar, Oat Bran, Corn Starch, Honey, Brown Sugar Syrup, Salt, Tripotassium Phosphate, Vitamin E, Niacinamide, Vitamin B6, Riboflavin, Thiamin Mononitrate, Folic Acid, Vitamin B12, Vitamin A, Vitamin D3",
+      nutrition: {
+        calories: 379, protein_g: 8, carbs_g: 80, fat_g: 5,
+        fiber_g: 7, sugar_g: 32, sodium_mg: 490, saturated_fat_g: 0.7,
+      },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Plain Greek yogurt",
+    expected: "78-92",
+    product: {
+      name: "Fage Total 0% Plain Greek Yogurt",
+      brand: "Fage",
+      barcode: "0012",
+      categories: "dairy, yogurt",
+      ingredients: "Grade A Pasteurized Skimmed Milk, Live Active Yogurt Cultures",
+      nutrition: {
+        calories: 59, protein_g: 10, carbs_g: 3.6, fat_g: 0.4,
+        fiber_g: 0, sugar_g: 3.2, sodium_mg: 36, saturated_fat_g: 0.1,
+      },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Kind bar",
+    expected: "40-55",
+    product: {
+      name: "KIND Dark Chocolate Nuts & Sea Salt Bar",
+      brand: "KIND",
+      barcode: "0013",
+      categories: "snack bar, granola bar",
+      ingredients:
+        "Almonds, Peanuts, Chicory Root Fiber, Honey, Palm Kernel Oil, Sugar, Dark Chocolate, Sea Salt, Soy Lecithin, Vanilla Extract",
+      nutrition: {
+        calories: 500, protein_g: 15, carbs_g: 45, fat_g: 35,
+        fiber_g: 15, sugar_g: 15, sodium_mg: 280, saturated_fat_g: 10,
+      },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Apple",
+    expected: "85-95",
+    product: {
+      name: "Apple",
+      brand: "",
+      barcode: "0014",
+      categories: "fruits",
+      ingredients: "Apple",
+      nutrition: {
+        calories: 52, protein_g: 0.3, carbs_g: 14, fat_g: 0.2,
+        fiber_g: 2.4, sugar_g: 10, sodium_mg: 1, saturated_fat_g: 0,
+      },
+      source: "usda" as const,
+    },
+  },
+  {
+    label: "Name-only crackers",
+    expected: "35-65",
+    product: {
+      name: "Ritz Original Crackers",
+      brand: "Ritz",
+      barcode: "0015",
+      nutrition: {},
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Name-only granola",
+    expected: "40-75",
+    product: {
+      name: "Purely Elizabeth Ancient Grain Granola",
+      brand: "Purely Elizabeth",
+      barcode: "0016",
+      nutrition: {},
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Nutrition-only soup",
+    expected: "45-70",
+    product: {
+      name: "Chicken Noodle Soup",
+      brand: "Homestyle",
+      barcode: "0017",
+      categories: "soups",
+      ingredients: "",
+      nutrition: {
+        calories: 60, protein_g: 3, carbs_g: 8, fat_g: 1.5,
+        fiber_g: 1, sugar_g: 1, sodium_mg: 650, saturated_fat_g: 0.5,
+      },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Big Mac (chain menu)",
+    expected: "15-32",
+    product: {
+      name: "Big Mac",
+      brand: "McDonald's",
+      barcode: "",
+      categories: "chain_menu",
+      ingredients:
+        "100% Pure USDA Inspected Beef, Enriched Flour (Wheat Flour, Malted Barley Flour, Niacin, Iron, Thiamine, Riboflavin, Folic Acid), Water, Sugar, Soybean Oil, Yeast, Salt, Wheat Gluten, Sesame Seeds, Vegetable Proteins (Pea, Potato, Rice), May Contain Dextrose, Vinegar, Dough Conditioners (DATEM, Ascorbic Acid, Mono and Diglycerides, Enzymes), Vitamin D3, Soy Lecithin, Big Mac Sauce (Soybean Oil, Sweet Relish [Diced Pickles, Sugar, High Fructose Corn Syrup, Distilled Vinegar, Salt, Xanthan Gum, Calcium Chloride, Spice Extractives], Distilled Vinegar, Water, Egg Yolks, Onion Powder, Spices, Salt, Propylene Glycol Alginate, Garlic Powder, Vegetable Protein [Hydrolyzed Corn, Soy and Wheat], Caramel Color, Turmeric, Paprika, Soy Lecithin), Pasteurized Process American Cheese (Milk, Cream, Water, Sodium Citrate, Salt, Cheese Cultures, Citric Acid, Enzymes, Soy Lecithin, Color Added), Shredded Lettuce, Pickle Slices (Cucumbers, Water, Distilled Vinegar, Salt, Calcium Chloride, Alum, Potassium Sorbate, Natural Flavors, Polysorbate 80, Turmeric Extract), Onions",
+      nutrition: {
+        calories: 590, protein_g: 25, carbs_g: 46, fat_g: 34,
+        fiber_g: 3, sugar_g: 9, sodium_mg: 1050, saturated_fat_g: 11,
+      },
+      nutrition_basis: "per_serving" as const,
+      serving_g: 219,
+      source: "chain_menu" as const,
+    },
+  },
+  {
+    label: "Chipotle chicken bowl",
+    expected: "48-68",
+    product: {
+      name: "Chicken Bowl",
+      brand: "Chipotle",
+      barcode: "",
+      categories: "chain_menu",
+      ingredients:
+        "Chicken (Chicken, Chipotle Chile, Rice Bran Oil, Garlic, Salt, Black Pepper, Cumin, Oregano), Cilantro-Lime White Rice (Long Grain Rice, Rice Bran Oil, Cilantro, Lime Juice, Salt), Black Beans (Black Beans, Water, Onion, Rice Bran Oil, Garlic, Chipotle Chile, Salt, Spices), Fresh Tomato Salsa (Tomato, Red Onion, Jalapeño, Cilantro, Lime Juice, Salt), Cheese (Monterey Jack Cheese [Milk, Cheese Cultures, Salt, Enzymes]), Romaine Lettuce",
+      nutrition: {
+        calories: 665, protein_g: 45, carbs_g: 68, fat_g: 22,
+        fiber_g: 12, sugar_g: 4, sodium_mg: 1345, saturated_fat_g: 8,
+      },
+      nutrition_basis: "per_serving" as const,
+      serving_g: 500,
+      source: "chain_menu" as const,
+    },
+  },
+  {
+    label: "E-number heavy snack",
+    expected: "18-35",
+    product: {
+      name: "Frosted Snack Cakes",
+      brand: "Generic",
+      barcode: "0018",
+      categories: "snack cakes, pastries",
+      ingredients:
+        "Sugar, Enriched Bleached Flour, Water, High Fructose Corn Syrup, Palm Oil, Mono and Diglycerides (E471), Acetylated Monoglycerides (E472a), Cellulose Gum (E466), Citric Acid (E330), Polysorbate 60, Sodium Stearoyl Lactylate, Artificial Flavor, Yellow 5, Red 40, Sodium Benzoate, Potassium Sorbate",
+      nutrition: {
+        calories: 380, protein_g: 3, carbs_g: 55, fat_g: 16,
+        fiber_g: 0.5, sugar_g: 36, sodium_mg: 360, saturated_fat_g: 7,
+      },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "MCT keto shake",
+    expected: "45-65",
+    product: {
+      name: "Keto Vanilla Shake",
+      brand: "Generic",
+      barcode: "0019",
+      categories: "meal replacement, shakes",
+      ingredients:
+        "Water, Milk Protein Concentrate, Medium Chain Triglycerides (MCT Oil), Natural Flavor, Cellulose Gel, Sunflower Lecithin, Sea Salt, Monk Fruit Extract, Stevia Leaf Extract",
+      nutrition: {
+        calories: 70, protein_g: 10, carbs_g: 2, fat_g: 3,
+        fiber_g: 0.5, sugar_g: 0.5, sodium_mg: 115, saturated_fat_g: 2.5,
+      },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Diet cola",
+    expected: "38-52",
+    product: {
+      name: "Diet Cola",
+      brand: "Generic",
+      barcode: "0020",
+      categories: "beverages, soda",
+      ingredients:
+        "Carbonated Water, Caramel Color, Aspartame, Phosphoric Acid, Potassium Benzoate, Natural Flavors, Citric Acid, Caffeine",
+      nutrition: {
+        calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0,
+        fiber_g: 0, sugar_g: 0, sodium_mg: 16, saturated_fat_g: 0,
+      },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Functional prebiotic soda",
+    expected: "55-70",
+    product: {
+      name: "Olipop Classic Root Beer",
+      brand: "Olipop",
+      barcode: "0021",
+      categories: "beverages, soda",
+      ingredients:
+        "Carbonated Water, OLISMART (Cassava Root Fiber, Chicory Root Inulin, Jerusalem Artichoke Inulin, Nopal Cactus, Marshmallow Root, Calendula Flower, Kudzu Root), Cassava Root Syrup, Apple Juice Concentrate, Stevia Leaf Extract, Natural Root Beer Flavor, Vanilla Extract, Sea Salt, Cinnamon",
+      nutrition: {
+        calories: 10, protein_g: 0, carbs_g: 4.5, fat_g: 0,
+        fiber_g: 2.5, sugar_g: 0.7, sodium_mg: 8, saturated_fat_g: 0,
+      },
+      source: "openfoodfacts" as const,
+    },
+  },
 ];
 
 let allPass = true;
 for (const t of tests) {
-  const scores = computeScores(t.product, null);
+  const result = computeScoresWithBreakdown(t.product, null);
   const [lo, hi] = t.expected.split("-").map(Number);
-  const pass = scores.gut_score >= lo && scores.gut_score <= hi;
+  const pass = result.gut_score >= lo && result.gut_score <= hi;
   if (!pass) allPass = false;
+  const b = result.breakdown;
   console.log(
-    `${pass ? "PASS" : "FAIL"} | ${t.label.padEnd(25)} gut=${String(scores.gut_score).padStart(3)} (expected ${t.expected}) | bloat=${scores.bloat_score} dig=${scores.digestion_score} skin=${scores.skin_score} energy=${scores.energy_score} conf=${scores.confidence}`
+    `${pass ? "PASS" : "FAIL"} | ${t.label.padEnd(25)} gut=${String(result.gut_score).padStart(3)} (expected ${t.expected}) | ing=${b.ingredientQuality} proc=${b.processingLevel} nut=${b.nutritionalProfile} pos=${b.positiveSignals} gut=${b.gutHint}`
+  );
+  console.log(
+    `       chips: bloat=${result.bloat_score} dig=${result.digestion_score} skin=${result.skin_score} energy=${result.energy_score} conf=${result.confidence}`
   );
 }
 console.log(allPass ? "\nAll tests passed!" : "\nSome tests FAILED — tuning needed.");
+process.exit(allPass ? 0 : 1);

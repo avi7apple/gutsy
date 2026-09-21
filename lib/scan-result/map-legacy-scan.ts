@@ -1,137 +1,83 @@
 import { buildAtAGlance, gutsyScoreToHealthGrade } from "@/lib/product-at-a-glance";
 import type { AlternativeProduct } from "@/lib/product-alternatives";
-import { isKnownAdditiveName } from "@/lib/scan-result/additive-detection";
+import { buildHealthFlags } from "@/lib/health-flags";
+import {
+  prepareIngredientsForDisplay,
+} from "@/lib/product-ingredients";
 import { mapAlternativeProducts } from "@/lib/scan-result/map-alternatives";
-import { getIngredientLevelStyles } from "@/lib/scan-result/risk-colors";
+import {
+  resolveMenuItemImageContentFit,
+  resolveMenuItemImageSource,
+  resolveMenuItemImageUri,
+} from "@/lib/menu-item-assets";
+import type { OnboardingProfile } from "@/lib/onboarding-storage";
 import type { ProductInfo } from "@/lib/product-lookup";
+import type { RecallStatus } from "@/lib/product-recalls";
 import type { ScanResult } from "@/types/scan";
-import type {
-  HealthFlag,
-  IngredientLevel,
-  ProductIngredient,
-  ProductInsight,
-} from "@/types/product-scan";
+import type { ProductInsight } from "@/types/product-scan";
 
-function impactToLevel(impact: string): IngredientLevel {
-  if (impact === "negative") return "hi";
-  if (impact === "moderate") return "med";
-  if (impact === "positive") return "ben";
-  return "neutral";
-}
-
-function mapIngredientsFromAnalysis(result: ScanResult): ProductIngredient[] {
-  const items = result.analysis.ingredientAnalysis?.items ?? [];
-  if (items.length > 0) {
-    return items.map((item) => {
-      const level = impactToLevel(item.impact);
-      const styles = getIngredientLevelStyles(level);
-      const isAdditive =
-        item.tier === "micro" || isKnownAdditiveName(item.displayName);
-      const role =
-        item.tier === "main"
-          ? "Primary ingredient"
-          : isAdditive
-            ? "Additive"
-            : "Supporting";
-      return {
-        name: item.displayName,
-        role,
-        level,
-        badge: styles.badgeLabel,
-        whatItIs: item.whyMatters,
-        gutImpact: item.whyMatters,
-        positives: item.impact === "positive" ? ["Generally supportive for gut diversity when consumed in moderation."] : [],
-        concerns: item.impact === "negative" ? ["May contribute to gut irritation in sensitive individuals."] : [],
-        riskContext: item.whyMatters,
-        regulatoryStatus: [{ body: "FDA", flag: "🇺🇸", status: "Generally recognized" }],
-      };
-    });
-  }
-
-  const raw = result.ingredients;
-  if (!Array.isArray(raw)) return [];
-
-  return raw.slice(0, 12).map((name) => ({
-    name,
-    role: "Ingredient",
-    level: "neutral" as IngredientLevel,
-    badge: "Neutral",
-    whatItIs: `Component of ${result.product_name ?? result.food_name}.`,
-    gutImpact: "Impact varies based on portion and individual sensitivity.",
-    positives: [],
-    concerns: [],
-    riskContext: "Limited analysis data for this ingredient.",
-    regulatoryStatus: [{ body: "FDA", flag: "🇺🇸", status: "Varies" }],
-  }));
-}
-
-function deriveHealthFlags(result: ScanResult, atAGlance: ProductInsight["atAGlance"]): HealthFlag[] {
-  const ing = (result.ingredients ?? []).join(" ").toLowerCase();
-  const allText = `${ing} ${result.analysis.summary ?? ""}`.toLowerCase();
-
-  const flags: HealthFlag[] = [
-    {
-      name: "Gut lining risk",
-      severity: "High",
-      dotColor: "red",
-      detail:
-        "Emulsifiers and highly processed additives in this product may increase intestinal permeability in sensitive individuals.",
-      isRelevant:
-        atAGlance.additivesCount >= 2 ||
-        /emulsif|carrageenan|polysorbate|gum/.test(allText),
+function deriveHealthFlags(
+  result: ScanResult,
+  atAGlance: ProductInsight["atAGlance"],
+  recallStatus: RecallStatus = "unknown",
+  recallSummary?: string,
+  profile?: OnboardingProfile | null,
+): ProductInsight["healthFlags"] {
+  return buildHealthFlags({
+    atAGlance,
+    ingredientsText: (result.ingredients ?? []).join(", "),
+    summaryText: result.analysis.summary,
+    nutrition: result.nutrition,
+    scores: {
+      gut_score: result.gut_score,
+      bloat_score: result.bloat_score,
+      skin_score: result.skin_score,
+      energy_score: result.energy_score,
+      digestion_score: result.digestion_score,
     },
-    {
-      name: "Microplastic risk",
-      severity: "Medium",
-      dotColor: "amber",
-      detail:
-        "Plastic packaging may leach microplastics into fatty or acidic foods, especially with heat exposure.",
-      isRelevant: atAGlance.packaging.toLowerCase().includes("plastic"),
-    },
-    {
-      name: "Pesticide risk",
-      severity: "Medium",
-      dotColor: "amber",
-      detail:
-        "Conventional farming of key ingredients may leave pesticide residues that affect gut and hormone balance.",
-      isRelevant: /corn|soy|wheat|potato|apple|berry|leafy/.test(allText),
-    },
-    {
-      name: "Heavy metal risk",
-      severity: "Low–Med",
-      dotColor: "amber",
-      detail:
-        "Certain sourcing patterns for rice, chocolate, and root vegetables can concentrate heavy metals.",
-      isRelevant: /rice|cocoa|chocolate|root|seafood|fish/.test(allText),
-    },
-    {
-      name: "Endocrine disruptor risk",
-      severity: "Medium",
-      dotColor: "amber",
-      detail:
-        "Some packaging and additive compounds may interfere with hormone signaling when consumed regularly.",
-      isRelevant:
-        atAGlance.additivesCount >= 1 ||
-        /bpa|phthalate|artificial color|preservative/.test(allText),
-    },
-  ];
-
-  return flags;
+    ingredientRedCount: result.analysis.ingredientAnalysis?.redCount,
+    ingredientYellowCount: result.analysis.ingredientAnalysis?.yellowCount,
+    recallStatus,
+    recallSummary,
+    profile,
+  });
 }
 
 export function getProductInsightFromScan(
   result: ScanResult,
   savedAlternatives?: AlternativeProduct[] | null,
+  profile?: OnboardingProfile | null,
 ): ProductInsight {
   const gutsyScore = typeof result.gut_score === "number" ? Math.round(result.gut_score) : 50;
   const productName = result.product_name ?? result.food_name ?? "Scanned Product";
   const brandName = result.manufacturer ?? "Unknown brand";
 
+  const chainMenuImage =
+    result.scan_type === "chain_menu" && result.chain_id && result.menu_item_id
+      ? {
+          productImageUrl:
+            result.image_url ??
+            (resolveMenuItemImageUri(result.chain_id, result.menu_item_id) || undefined),
+          productImageSource: resolveMenuItemImageSource(
+            result.chain_id,
+            result.menu_item_id,
+          ),
+          productImageContentFit: resolveMenuItemImageContentFit(
+            result.chain_id,
+            result.menu_item_id,
+          ),
+        }
+      : {
+          productImageUrl: result.image_url,
+          productImageSource: undefined,
+          productImageContentFit: undefined as "cover" | "contain" | undefined,
+        };
+
   const syntheticProduct: ProductInfo = {
     name: productName,
     brand: brandName,
     barcode: result.barcode ?? "",
-    imageUrl: result.image_url,
+    imageUrl: chainMenuImage.productImageUrl,
     ingredients: result.ingredients?.join(", "),
     nutrition: result.nutrition ?? {},
     source: "openfoodfacts",
@@ -141,34 +87,57 @@ export function getProductInsightFromScan(
 
   if (result.analysis.productInsight) {
     const pi = result.analysis.productInsight;
+    const { ingredients, totalAnalyzed } = prepareIngredientsForDisplay(pi.ingredients, result);
+    const mergedAtAGlance = { ...pi.atAGlance, ...atAGlance };
     const merged: ProductInsight = {
       ...pi,
-      atAGlance: {
-        ...pi.atAGlance,
-        ...atAGlance,
-      },
+      gutsyScore,
+      healthGrade: gutsyScoreToHealthGrade(gutsyScore),
+      ingredients,
+      ingredientsAnalyzedCount: totalAnalyzed,
+      atAGlance: mergedAtAGlance,
+      productImageUrl: chainMenuImage.productImageUrl ?? pi.productImageUrl,
+      productImageSource: chainMenuImage.productImageSource ?? pi.productImageSource,
+      productImageContentFit:
+        chainMenuImage.productImageContentFit ?? pi.productImageContentFit,
+      healthFlags: deriveHealthFlags(
+        result,
+        mergedAtAGlance,
+        pi.recallStatus,
+        pi.recallDetails?.healthRiskSummary ?? pi.recallDetails?.reason,
+        profile,
+      ),
     };
-    if (savedAlternatives?.length && (!merged.alternatives || merged.alternatives.length === 0)) {
-      return { ...merged, alternatives: mapAlternativeProducts(savedAlternatives) };
+    if (savedAlternatives?.length) {
+      return {
+        ...merged,
+        alternatives: mapAlternativeProducts(savedAlternatives, result.gut_score, result),
+      };
     }
     return merged;
   }
 
-  const ingredients = mapIngredientsFromAnalysis(result);
-  const healthFlags = deriveHealthFlags(result, atAGlance);
+  const { ingredients, totalAnalyzed } = prepareIngredientsForDisplay(undefined, result);
+  const healthFlags = deriveHealthFlags(result, atAGlance, "unknown", undefined, profile);
 
   return {
     productName,
     brandName,
     parentCompany: undefined,
-    productImageUrl: result.image_url,
+    productImageUrl: chainMenuImage.productImageUrl,
+    productImageSource: chainMenuImage.productImageSource ?? undefined,
+    productImageContentFit: chainMenuImage.productImageContentFit,
     gutsyScore,
     healthGrade: gutsyScoreToHealthGrade(gutsyScore),
     gutReaction: result.analysis.summary || "This product has mixed effects on your overall health profile.",
-    hasActiveRecall: false,
+    healthSummary: result.analysis.summary || "This product has mixed effects on your overall health profile.",
+    recallStatus: "unknown",
     atAGlance,
     ingredients,
+    ingredientsAnalyzedCount: totalAnalyzed,
     healthFlags,
-    alternatives: savedAlternatives ? mapAlternativeProducts(savedAlternatives) : [],
+    alternatives: savedAlternatives
+      ? mapAlternativeProducts(savedAlternatives, result.gut_score, result)
+      : [],
   };
 }

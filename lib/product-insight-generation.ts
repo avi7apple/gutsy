@@ -1,9 +1,15 @@
 /**
  * Builds ProductInsight for packaged product scans (Groq + deterministic at-a-glance).
+ * Uses two parallel LLM calls — summary (small/fast) and ingredients (rich) — so scans
+ * stay reliable without one oversized token budget or long single-request timeout.
  */
 
 import { buildAtAGlance, gutsyScoreToHealthGrade } from "@/lib/product-at-a-glance";
+import { buildHealthFlags } from "@/lib/health-flags";
+import { stripIngredientMarkup } from "@/lib/ingredient-normalize";
+import { enrichIngredientCopy } from "@/lib/ingredient-staple-copy";
 import type { ProductInfo } from "@/lib/product-lookup";
+import { checkProductRecall, type RecallCheckResult } from "@/lib/product-recalls";
 import type { ComputedScores } from "@/lib/scoring-engine";
 import type { OnboardingProfile } from "@/lib/onboarding-storage";
 import type {
@@ -16,27 +22,70 @@ import type {
 const GROQ_API_KEY = process.env.EXPO_PUBLIC_GROQ_API_KEY ?? "";
 const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_TEXT_MODEL = "llama-3.1-8b-instant";
-const REQUEST_TIMEOUT_MS = 14_000;
 
-const PRODUCT_INSIGHT_SCHEMA = `Respond with exactly one JSON object, no markdown. Keys:
-gutReaction (string, one opinionated sentence about overall health impact),
+/** Fast overview: grade, summary, flags. */
+const SUMMARY_MAX_TOKENS = 1_400;
+const SUMMARY_TIMEOUT_MS = 12_000;
+
+/** Ingredient detail copy for the ingredient info screen. */
+const INGREDIENTS_MAX_TOKENS = 6_000;
+const INGREDIENTS_TIMEOUT_MS = 18_000;
+
+const PRODUCT_SUMMARY_SCHEMA = `Respond with exactly one JSON object, no markdown. Keys:
+gutReaction (string, one opinionated sentence about overall health impact — cancer, metabolic, cardiovascular, inflammatory, or regulatory risks; mention digestion only when central),
 healthGrade (string: "Excellent"|"Good"|"Okay"|"Poor"|"Avoid"),
 parentCompany (string, parent corp if different from brand, else same as brand),
-hasActiveRecall (boolean),
-recallUrl (string, empty if none),
-ingredients (array up to 12 objects: name, role, level as "hi"|"med"|"lo"|"ben"|"neutral", badge, whatItIs, gutImpact, positives string array, concerns string array, riskContext, regulatoryStatus array of {body, flag emoji, status}),
-healthFlags (array of 5 objects: name, severity as "High"|"Medium"|"Low"|"Low–Med", dotColor as "red"|"amber"|"green", detail string, isRelevant boolean).
-Flag names must include: "Gut lining risk", "Microplastic risk", "Pesticide risk", "Heavy metal risk", "Endocrine disruptor risk".
+healthFlags (array of up to 5 objects: name, severity as "High"|"Medium"|"Low"|"Low–Med"|"Benefit", dotColor as "red"|"amber"|"green", detail string, isRelevant boolean).
+healthFlags detail: 2 sentences each — systemic risk first, gut secondarily when relevant.
+Prefer flags such as: Ultra-processed, Blood sugar spike risk, Inflammatory seed oils, Gut barrier risk, High sodium, Probiotic-rich, High fiber, Mostly real food — only mark isRelevant true when clearly supported by the product data.
 Be specific to THIS product. Valid JSON only.`;
 
-interface LlmProductInsight {
+const PRODUCT_INGREDIENTS_SCHEMA = `Respond with exactly one JSON object, no markdown. Single key:
+ingredients (array up to 10 objects — prioritize the most health-relevant ingredients on THIS label for deep copy; each object has: name, role, level as "hi"|"med"|"lo"|"ben"|"neutral", badge, whatItIs, positives, concerns, riskContext, regulatoryStatus array of {body, flag emoji, status}).
+
+FIELD RULES — zero overlap between fields:
+
+whatItIs (string): REQUIRED 2–3 full sentences (min 40 words). Educational overview ONLY:
+  Sentence 1: What the ingredient is and its natural/industrial source (e.g. cane sugar, soybeans, wheat endosperm).
+  Sentence 2: How it is extracted, refined, fermented, or manufactured for food use.
+  Sentence 3: Its functional role in products like this (texture, flavor, preservation, structure).
+  NEVER write generic filler like "is used in processed foods". NEVER include health risks or benefits here.
+
+concerns (string array): REQUIRED 2–4 bullets for level "hi", "med", or "lo".
+  Each bullet = one distinct health downside (metabolic, cardiovascular, inflammatory, carcinogenic, endocrine, allergen).
+  Include at least one gut/digestion/microbiome point when applicable (bloating, IBS, emulsifiers, lactose, FODMAPs).
+
+positives (string array): REQUIRED 2–3 bullets for EVERY ingredient including "hi" level.
+  Each bullet = honest upside: quick energy, flavor balance, GRAS/regulatory acceptance, functional food role, small-portion safety, or natural occurrence.
+  For high-concern ingredients use truthful mitigating points (e.g. "Provides carbohydrate energy in small amounts") — never invent medical benefits.
+
+riskContext (string): ONE sentence — regulatory status or typical exposure only.
+
+regulatoryStatus: 1–2 brief entries.
+
+EXAMPLE for Sugar:
+whatItIs: "Sucrose is a disaccharide refined from sugar cane or sugar beets through crushing, juicing, clarification, and crystallization. The crystals dissolve readily in seasoning blends. In instant noodles it sweetens the broth and balances salt and umami."
+concerns: ["Spikes blood glucose and insulin when eaten in large portions", "Frequent intake linked to weight gain and metabolic strain", "Can worsen energy crashes and gut discomfort when combined with other refined carbs"]
+positives: ["Provides fast carbohydrate energy in modest amounts", "Improves flavor balance in savory seasoning blends", "GRAS-approved for food use worldwide"]
+
+role and badge: concise labels.
+Valid JSON only.`;
+
+interface LlmProductIngredient extends Omit<ProductIngredient, "gutImpact"> {
+  gutImpact?: string;
+  healthImpact?: string;
+}
+
+interface LlmProductSummary {
   gutReaction?: string;
+  healthSummary?: string;
   healthGrade?: ProductInsight["healthGrade"];
   parentCompany?: string;
-  hasActiveRecall?: boolean;
-  recallUrl?: string;
-  ingredients?: ProductIngredient[];
   healthFlags?: HealthFlag[];
+}
+
+interface LlmProductIngredients {
+  ingredients?: LlmProductIngredient[];
 }
 
 function extractJsonFromText(text: string): string {
@@ -55,10 +104,14 @@ function safeParse<T>(text: string): T | null {
   }
 }
 
-async function callGroq(messages: { role: string; content: string }[]): Promise<string> {
+async function callGroq(
+  messages: { role: string; content: string }[],
+  maxTokens: number,
+  timeoutMs: number,
+): Promise<string> {
   if (!GROQ_API_KEY) throw new Error("Groq API key not configured");
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetch(GROQ_CHAT_URL, {
       method: "POST",
@@ -66,7 +119,12 @@ async function callGroq(messages: { role: string; content: string }[]): Promise<
         "Content-Type": "application/json",
         Authorization: `Bearer ${GROQ_API_KEY}`,
       },
-      body: JSON.stringify({ model: GROQ_TEXT_MODEL, messages, max_tokens: 3000, temperature: 0.15 }),
+      body: JSON.stringify({
+        model: GROQ_TEXT_MODEL,
+        messages,
+        max_tokens: maxTokens,
+        temperature: 0.15,
+      }),
       signal: controller.signal,
     });
     const data = (await res.json()) as Record<string, unknown>;
@@ -81,67 +139,135 @@ async function callGroq(messages: { role: string; content: string }[]): Promise<
   }
 }
 
+function buildUserContext(
+  product: ProductInfo,
+  gutsyScore: number,
+  atAGlance: ProductInsight["atAGlance"],
+): string {
+  return `Product: ${product.name}
+Brand: ${product.brand || "Unknown brand"}
+Gutsy score: ${gutsyScore}/100 (overall product health — weighted from ingredient quality, processing level, nutrition, positive signals, and a small gut-personal hint)
+Ingredients: ${product.ingredients ?? "unknown"}
+Categories: ${product.categories ?? ""}
+At-a-glance: ${JSON.stringify(atAGlance)}`;
+}
+
 function normalizeLevel(raw: string): IngredientLevel {
   if (raw === "hi" || raw === "med" || raw === "lo" || raw === "ben" || raw === "neutral") return raw;
   return "neutral";
 }
 
-function normalizeIngredients(raw: ProductIngredient[] | undefined): ProductIngredient[] {
+function normalizeIngredients(raw: LlmProductIngredient[] | undefined): ProductIngredient[] {
   if (!Array.isArray(raw)) return [];
-  return raw.slice(0, 12).map((item) => ({
-    name: item.name ?? "Unknown",
-    role: item.role ?? "Ingredient",
-    level: normalizeLevel(item.level as string),
-    badge: item.badge ?? "Neutral",
-    whatItIs: item.whatItIs ?? "",
-    gutImpact: item.gutImpact ?? item.whatItIs ?? "",
-    positives: Array.isArray(item.positives) ? item.positives : [],
-    concerns: Array.isArray(item.concerns) ? item.concerns : [],
-    riskContext: item.riskContext ?? "",
-    regulatoryStatus: Array.isArray(item.regulatoryStatus) ? item.regulatoryStatus : [],
-  }));
+  const mapped = raw.slice(0, 10).map((item) => {
+    const name = stripIngredientMarkup(item.name ?? "Unknown");
+    const level = normalizeLevel(item.level as string);
+    const enriched = enrichIngredientCopy(name, level, {
+      whatItIs: item.whatItIs?.trim(),
+      positives: Array.isArray(item.positives)
+        ? item.positives.map((p) => String(p).trim()).filter(Boolean)
+        : undefined,
+      concerns: Array.isArray(item.concerns)
+        ? item.concerns.map((c) => String(c).trim()).filter(Boolean)
+        : undefined,
+    });
+    return {
+      name,
+      role: item.role ?? "Ingredient",
+      level,
+      badge: item.badge ?? "Neutral",
+      whatItIs: stripIngredientMarkup(enriched.whatItIs),
+      gutImpact: stripIngredientMarkup((item.healthImpact ?? item.gutImpact ?? "").trim()),
+      healthImpact: stripIngredientMarkup((item.healthImpact ?? item.gutImpact ?? "").trim()),
+      positives: enriched.positives,
+      concerns: enriched.concerns,
+      riskContext: item.riskContext?.trim() ?? "",
+      regulatoryStatus: Array.isArray(item.regulatoryStatus)
+        ? item.regulatoryStatus.slice(0, 3)
+        : [],
+    };
+  });
+
+  return mapped;
 }
 
-function defaultHealthFlags(atAGlance: ProductInsight["atAGlance"], ingredientsText: string): HealthFlag[] {
-  const text = ingredientsText.toLowerCase();
-  return [
-    {
-      name: "Gut lining risk",
-      severity: "High",
-      dotColor: "red",
-      detail:
-        "Emulsifiers and highly processed additives may increase intestinal permeability in sensitive individuals.",
-      isRelevant: atAGlance.additivesCount >= 2 || /emulsif|carrageenan|polysorbate/.test(text),
+function defaultHealthFlags(
+  atAGlance: ProductInsight["atAGlance"],
+  ingredientsText: string,
+  scores: ComputedScores,
+  nutrition: ProductInfo["nutrition"],
+  profile: OnboardingProfile | null | undefined,
+  recall: RecallCheckResult,
+): HealthFlag[] {
+  return buildHealthFlags({
+    atAGlance,
+    ingredientsText,
+    nutrition: nutrition ?? {},
+    scores: {
+      gut_score: scores.gut_score,
+      bloat_score: scores.bloat_score,
+      skin_score: scores.skin_score,
+      energy_score: scores.energy_score,
+      digestion_score: scores.digestion_score,
     },
-    {
-      name: "Microplastic risk",
-      severity: "Medium",
-      dotColor: "amber",
-      detail: "Plastic packaging may leach microplastics, especially with heat or fat content.",
-      isRelevant: atAGlance.packaging.toLowerCase().includes("plastic"),
-    },
-    {
-      name: "Pesticide risk",
-      severity: "Medium",
-      dotColor: "amber",
-      detail: "Conventional farming of key ingredients may leave pesticide residues.",
-      isRelevant: /corn|soy|wheat|potato|berry|apple/.test(text),
-    },
-    {
-      name: "Heavy metal risk",
-      severity: "Low–Med",
-      dotColor: "amber",
-      detail: "Rice, cocoa, and root vegetables can concentrate heavy metals depending on sourcing.",
-      isRelevant: /rice|cocoa|chocolate|seafood/.test(text),
-    },
-    {
-      name: "Endocrine disruptor risk",
-      severity: "Medium",
-      dotColor: "amber",
-      detail: "Some additives and packaging compounds may interfere with hormone signaling.",
-      isRelevant: atAGlance.additivesCount >= 1,
-    },
-  ];
+    profile,
+    recallStatus: recall.status,
+    recallSummary: recall.details?.healthRiskSummary ?? recall.details?.reason,
+  });
+}
+
+async function fetchProductSummaryLlm(
+  product: ProductInfo,
+  gutsyScore: number,
+  atAGlance: ProductInsight["atAGlance"],
+  profileCtx: string,
+): Promise<LlmProductSummary | null> {
+  try {
+    const raw = await callGroq(
+      [
+        {
+          role: "system",
+          content: `You are a holistic food health analyst for the Gutsy app. ${profileCtx} ${PRODUCT_SUMMARY_SCHEMA}`,
+        },
+        {
+          role: "user",
+          content: buildUserContext(product, gutsyScore, atAGlance),
+        },
+      ],
+      SUMMARY_MAX_TOKENS,
+      SUMMARY_TIMEOUT_MS,
+    );
+    return safeParse<LlmProductSummary>(raw);
+  } catch {
+    return null;
+  }
+}
+
+async function fetchProductIngredientsLlm(
+  product: ProductInfo,
+  gutsyScore: number,
+  atAGlance: ProductInsight["atAGlance"],
+  profileCtx: string,
+): Promise<LlmProductIngredients | null> {
+  try {
+    const raw = await callGroq(
+      [
+        {
+          role: "system",
+          content: `You are a holistic food health analyst for the Gutsy app. ${profileCtx} ${PRODUCT_INGREDIENTS_SCHEMA}`,
+        },
+        {
+          role: "user",
+          content: buildUserContext(product, gutsyScore, atAGlance),
+        },
+      ],
+      INGREDIENTS_MAX_TOKENS,
+      INGREDIENTS_TIMEOUT_MS,
+    );
+    return safeParse<LlmProductIngredients>(raw);
+  } catch {
+    return null;
+  }
 }
 
 export async function buildProductInsight(
@@ -149,46 +275,58 @@ export async function buildProductInsight(
   scores: ComputedScores,
   profile: OnboardingProfile | null | undefined,
   parsedIngredients?: string[],
+  options?: { recallPromise?: Promise<RecallCheckResult> },
 ): Promise<ProductInsight> {
   const productName = product.name;
   const brandName = product.brand || "Unknown brand";
   const gutsyScore = scores.gut_score;
   const atAGlance = buildAtAGlance(product, parsedIngredients);
 
-  let llm: LlmProductInsight | null = null;
-  try {
-    const profileCtx = profile
-      ? `User goal: ${profile.goal ?? "none"}. Trigger: ${profile.trigger ?? "none"}.`
-      : "";
-    const raw = await callGroq([
-      {
-        role: "system",
-        content: `You are a holistic food health analyst for the Gutsy app. ${profileCtx} ${PRODUCT_INSIGHT_SCHEMA}`,
-      },
-      {
-        role: "user",
-        content: `Product: ${productName}\nBrand: ${brandName}\nGutsy score: ${gutsyScore}/100\nIngredients: ${product.ingredients ?? "unknown"}\nCategories: ${product.categories ?? ""}\nAt-a-glance: ${JSON.stringify(atAGlance)}`,
-      },
-    ]);
-    llm = safeParse<LlmProductInsight>(raw);
-  } catch {
-    llm = null;
-  }
+  const recallPromise =
+    options?.recallPromise ??
+    checkProductRecall({
+      barcode: product.barcode,
+      productName,
+      brandName,
+    }).catch(() => ({ status: "unknown" as const }));
 
-  const healthGrade =
-    llm?.healthGrade && ["Excellent", "Good", "Okay", "Poor", "Avoid"].includes(llm.healthGrade)
-      ? llm.healthGrade
-      : gutsyScoreToHealthGrade(gutsyScore);
+  const profileCtx = profile
+    ? `User goal: ${profile.goal ?? "none"}. Trigger: ${profile.trigger ?? "none"}. When writing ingredient healthImpact and concerns, emphasize angles relevant to this user's goal when applicable.`
+    : "";
 
-  const parentCo = llm?.parentCompany?.trim();
+  const hasIngredientText = Boolean(product.ingredients?.trim());
+  const [summaryLlm, ingredientsLlm] = await Promise.all([
+    fetchProductSummaryLlm(product, gutsyScore, atAGlance, profileCtx),
+    hasIngredientText
+      ? fetchProductIngredientsLlm(product, gutsyScore, atAGlance, profileCtx)
+      : Promise.resolve(null),
+  ]);
+
+  const healthGrade = gutsyScoreToHealthGrade(gutsyScore);
+
+  const parentCo = summaryLlm?.parentCompany?.trim();
   const showParent =
     parentCo && parentCo.toLowerCase() !== brandName.toLowerCase() ? parentCo : undefined;
 
-  const ingredients = normalizeIngredients(llm?.ingredients);
-  const healthFlags =
-    Array.isArray(llm?.healthFlags) && llm.healthFlags.length > 0
-      ? llm.healthFlags
-      : defaultHealthFlags(atAGlance, product.ingredients ?? "");
+  const ingredients = normalizeIngredients(ingredientsLlm?.ingredients);
+
+  const recall = await recallPromise;
+
+  const deterministicFlags = defaultHealthFlags(
+    atAGlance,
+    product.ingredients ?? "",
+    scores,
+    product.nutrition,
+    profile,
+    recall,
+  );
+
+  const healthFlags = deterministicFlags;
+
+  const healthSummary =
+    summaryLlm?.healthSummary?.trim() ||
+    summaryLlm?.gutReaction?.trim() ||
+    `A Gutsy score of ${gutsyScore} suggests this product has ${gutsyScore >= 70 ? "solid" : gutsyScore >= 40 ? "mixed" : "concerning"} effects on your overall health profile.`;
 
   return {
     productName,
@@ -197,11 +335,11 @@ export async function buildProductInsight(
     productImageUrl: product.imageUrl,
     gutsyScore,
     healthGrade,
-    gutReaction:
-      llm?.gutReaction?.trim() ||
-      `A Gutsy score of ${gutsyScore} suggests this product has ${gutsyScore >= 70 ? "solid" : gutsyScore >= 40 ? "mixed" : "concerning"} effects on your overall health profile.`,
-    hasActiveRecall: llm?.hasActiveRecall === true,
-    recallUrl: llm?.recallUrl || undefined,
+    gutReaction: healthSummary,
+    healthSummary,
+    recallStatus: recall.status,
+    recallDetails: 'details' in recall ? recall.details : undefined,
+    recallHistory: 'history' in recall ? recall.history : undefined,
     atAGlance,
     ingredients,
     healthFlags,

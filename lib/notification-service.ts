@@ -82,7 +82,7 @@ export class NotificationService {
         },
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.CALENDAR,
-          weekday: 0, // Sunday
+          weekday: 1, // Sunday (iOS/expo-notifications: 1=Sunday … 7=Saturday)
           hour: 18,
           minute: 0,
           repeats: true,
@@ -109,11 +109,11 @@ export class NotificationService {
         "Fermented foods like yogurt and kimchi are great for gut health.",
       ];
 
-      // Schedule health tips every 3 days at 10 AM
+      // Schedule health tips on a recurring weekly cadence (one weekday per
+      // tip, repeating indefinitely) instead of one-shot DATE triggers, which
+      // would silently stop firing forever once all of them had fired once.
       for (let i = 0; i < tips.length; i++) {
-        const date = new Date();
-        date.setDate(date.getDate() + (i * 3));
-        date.setHours(10, 0, 0, 0);
+        const weekday = (i % 7) + 1; // expo-notifications: 1=Sunday … 7=Saturday
 
         await Notifications.scheduleNotificationAsync({
           content: {
@@ -122,9 +122,12 @@ export class NotificationService {
             data: { type: 'health-tip', tipIndex: i },
           },
           trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: date,
-        },
+            type: Notifications.SchedulableTriggerInputTypes.CALENDAR,
+            weekday,
+            hour: 10,
+            minute: 0,
+            repeats: true,
+          },
         });
       }
     } catch (error) {
@@ -134,13 +137,19 @@ export class NotificationService {
 
   async triggerAchievementAlert(title: string, body: string): Promise<void> {
     try {
+      // Use a 1-second DATE trigger instead of null — trigger: null is
+      // foreground-only on iOS and silently dropped when the app is backgrounded.
+      const fireDate = new Date(Date.now() + 1000);
       await Notifications.scheduleNotificationAsync({
         content: {
           title,
           body,
           data: { type: 'achievement' },
         },
-        trigger: null, // Show immediately
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: fireDate,
+        },
       });
     } catch (error) {
       console.error("Error triggering achievement alert:", error);
@@ -174,56 +183,79 @@ export class NotificationService {
   }
 
   /**
-   * Schedule trial-end reminders promised in the paywall funnel:
-   * - ~2 days before billing (step 2 of trial-timeline)
-   * - ~1 day before as a backup nudge
+   * Schedule trial-end reminders promised in the paywall funnel.
+   *
+   * Uses percentage-based timing so reminders work for both sandbox trials
+   * (which Apple compresses to minutes) and real trials (days):
+   *   - First reminder at 67% elapsed (1/3 of trial remaining)
+   *   - Second reminder at 90% elapsed (1/10 of trial remaining)
+   *
+   * For a 3-day trial: fires at ~2 days in and ~2.7 days in.
+   * For a 3-minute sandbox trial: fires at ~2 min in and ~2.7 min in.
    */
-  async scheduleTrialEndReminders(trialEndsAt: string): Promise<void> {
+  async scheduleTrialEndReminders(trialEndsAt: string, trialStartedAt?: string): Promise<void> {
     try {
       await this.cancelTrialEndReminders();
 
       const permission = await requestNotificationPermissions();
       if (permission !== "granted") return;
 
-      const endMs = new Date(trialEndsAt).getTime();
-      if (!Number.isFinite(endMs) || endMs <= Date.now()) return;
-
-      const twoDayMs = endMs - 2 * 24 * 60 * 60 * 1000;
-      const oneDayMs = endMs - 1 * 24 * 60 * 60 * 1000;
       const now = Date.now();
+      const endMs = new Date(trialEndsAt).getTime();
+      if (!Number.isFinite(endMs) || endMs <= now) return;
+
+      // Use trialStartedAt if available, otherwise assume trial just started.
+      const startMs = trialStartedAt
+        ? new Date(trialStartedAt).getTime()
+        : now;
+      const totalDurationMs = Math.max(endMs - startMs, endMs - now);
+
+      // First reminder: 1/3 of trial remaining
+      const firstReminderMs = endMs - totalDurationMs * 0.33;
+      // Second reminder: 1/10 of trial remaining
+      const secondReminderMs = endMs - totalDurationMs * 0.10;
 
       const reminders: { atMs: number; body: string }[] = [];
 
-      if (twoDayMs > now) {
+      if (firstReminderMs > now + 5000) {
+        const remaining = endMs - firstReminderMs;
+        const remainingMin = Math.round(remaining / 60000);
+        const remainingDays = Math.round(remaining / 86400000);
+        const timeLabel = remainingDays >= 1
+          ? `${remainingDays} day${remainingDays > 1 ? "s" : ""}`
+          : `${remainingMin} minute${remainingMin !== 1 ? "s" : ""}`;
         reminders.push({
-          atMs: twoDayMs,
-          body: "Your Gutsy free trial ends in 2 days. Cancel anytime in Settings if you don't want to continue.",
+          atMs: firstReminderMs,
+          body: `Your Gutsy free trial ends in ${timeLabel}. Cancel anytime in Settings if you don't want to continue.`,
         });
       }
 
-      if (oneDayMs > now) {
+      if (secondReminderMs > now + 5000) {
+        const remaining = endMs - secondReminderMs;
+        const remainingMin = Math.round(remaining / 60000);
+        const remainingDays = Math.round(remaining / 86400000);
+        const timeLabel = remainingDays >= 1
+          ? `${remainingDays} day${remainingDays > 1 ? "s" : ""}`
+          : `${remainingMin} minute${remainingMin !== 1 ? "s" : ""}`;
         reminders.push({
-          atMs: oneDayMs,
-          body: "Your Gutsy free trial ends tomorrow. You'll be charged unless you cancel in your subscription settings.",
+          atMs: secondReminderMs,
+          body: `Your Gutsy free trial ends in ${timeLabel}. You'll be charged unless you cancel in Settings.`,
         });
       }
 
-      // Sandbox trials can be shorter than 2 days — always schedule at least one
-      // reminder one hour before expiry when the 2-day window has already passed.
+      // Absolute fallback: fire 5 seconds from now if trial is too short for
+      // either window (e.g., trial already > 90% elapsed when we schedule).
       if (reminders.length === 0) {
-        const oneHourMs = endMs - 60 * 60 * 1000;
-        if (oneHourMs > now) {
-          reminders.push({
-            atMs: oneHourMs,
-            body: "Your Gutsy free trial is ending soon. Cancel anytime in Settings if you don't want to continue.",
-          });
-        }
+        reminders.push({
+          atMs: now + 5000,
+          body: "Your Gutsy free trial is ending very soon. Cancel anytime in Settings if you don't want to continue.",
+        });
       }
 
       for (const reminder of reminders) {
         await Notifications.scheduleNotificationAsync({
           content: {
-            title: "Trial ending soon",
+            title: "⏰ Trial ending soon",
             body: reminder.body,
             data: { type: "trial-end-reminder" },
           },

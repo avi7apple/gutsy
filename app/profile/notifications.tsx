@@ -3,6 +3,7 @@ import { BorderRadius, Colors, Fonts, OnboardingButtonBar, Shadows, Spacing } fr
 import { rf, rs } from "@/lib/hooks/use-responsive";
 import { getDeviceInstructions, getNotificationPermissionStatus, initializeNotificationChannels, requestNotificationPermissions } from "@/lib/notification-permissions";
 import { notificationService } from "@/lib/notification-service";
+import { resetReviewPromptFlag } from "@/lib/review-prompt";
 import { fetchProfileSettings, updateNotificationSettings } from "@/lib/profile-settings";
 import { NotificationPermissionStatus } from "@/types/notifications";
 import { NotificationSettings } from "@/types/profile";
@@ -110,9 +111,18 @@ export default function NotificationsScreen() {
   async function handleSave() {
     if (!settings) return;
 
+    const anyReminderEnabled =
+      settings.dailyScanReminders || settings.weeklyProgressReports || settings.gutHealthTips;
+    if (anyReminderEnabled && permissionStatus !== "granted") {
+      Alert.alert(
+        "Notifications are off",
+        "You've turned on reminders, but notification permission isn't granted, so nothing will be delivered yet. Enable notifications for Gutsy in Settings to receive them.",
+      );
+    }
+
     try {
       setSaving(true);
-      
+
       // Save individual notification preferences
       await updateNotificationSettings(settings);
       
@@ -159,6 +169,11 @@ export default function NotificationsScreen() {
       console.error("Failed to trigger test notifications:", error);
       Alert.alert("Error", "Couldn't send test notifications.");
     }
+  }
+
+  async function resetReviewFlag(): Promise<void> {
+    await resetReviewPromptFlag();
+    Alert.alert("Reset", "Review prompt flag cleared. Next scan will show the modal again.");
   }
 
   function toggleSetting(key: keyof NotificationSettings) {
@@ -244,8 +259,8 @@ export default function NotificationsScreen() {
         {/* Test Section - Remove Later */}
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Testing</Text>
-          <TouchableOpacity 
-            style={styles.testButton} 
+          <TouchableOpacity
+            style={styles.testButton}
             onPress={triggerTestNotifications}
           >
             <Ionicons name="bug-outline" size={20} color={Colors.primary} />
@@ -253,6 +268,17 @@ export default function NotificationsScreen() {
           </TouchableOpacity>
           <Text style={styles.testDescription}>
             Tap to receive 3 test notifications immediately. This button will be removed in production.
+          </Text>
+
+          <TouchableOpacity
+            style={[styles.testButton, { marginTop: 12 }]}
+            onPress={resetReviewFlag}
+          >
+            <Ionicons name="refresh-outline" size={20} color={Colors.primary} />
+            <Text style={styles.testButtonText}>Reset Review Prompt Flag</Text>
+          </TouchableOpacity>
+          <Text style={styles.testDescription}>
+            Clears the &quot;already shown&quot; flag so the review modal appears again on the next scan.
           </Text>
         </View>
 

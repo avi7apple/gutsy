@@ -7,6 +7,21 @@ import { LayoutAnimation, Platform, Pressable, StyleSheet, Text, UIManager, View
 import { IngredientCard } from "./IngredientCard";
 import { cardStyles } from "./scan-result-styles";
 
+export type IngredientRouteParams = {
+  data: string;
+  productName?: string;
+  brandName?: string;
+  gutsyScore?: string;
+  hasAlternatives?: string;
+};
+
+export type IngredientProductContext = {
+  productName: string;
+  brandName: string;
+  gutsyScore: number;
+  hasAlternatives: boolean;
+};
+
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
 }
@@ -25,8 +40,13 @@ function countForFilter(items: ProductIngredient[], filterId: IngredientFilter):
   return items.filter((i) => i.level === "ben").length;
 }
 
-function defaultFilter(items: ProductIngredient[]): IngredientFilter {
-  return items.some((i) => i.level === "hi") ? "high" : "all";
+function summaryLine(items: ProductIngredient[]): string {
+  const counts = summaryCounts(items);
+  return `${counts.total} analyzed · ${counts.flagged} flagged · ${counts.neutral} neutral`;
+}
+
+function ingredientCardKey(ing: ProductIngredient, index: number): string {
+  return `${ing.name}-${ing.labelIndex ?? "n"}-${index}`;
 }
 
 function summaryCounts(items: ProductIngredient[]): { total: number; flagged: number; neutral: number } {
@@ -37,16 +57,20 @@ function summaryCounts(items: ProductIngredient[]): { total: number; flagged: nu
 
 interface IngredientAnalysisCardProps {
   ingredients: ProductIngredient[];
+  totalAnalyzed?: number;
   rawLabelIngredients?: string[];
+  productContext?: IngredientProductContext;
+  onIngredientPress?: (params: IngredientRouteParams) => void;
 }
 
 export function IngredientAnalysisCard({
   ingredients,
+  totalAnalyzed,
   rawLabelIngredients,
+  productContext,
+  onIngredientPress,
 }: IngredientAnalysisCardProps) {
-  const initialFilter = useMemo(() => defaultFilter(ingredients), [ingredients]);
-  const [filter, setFilter] = useState<IngredientFilter>(initialFilter);
-  const [expandedName, setExpandedName] = useState<string | null>(null);
+  const [filter, setFilter] = useState<IngredientFilter>("all");
   const [labelExpanded, setLabelExpanded] = useState(false);
 
   const filtered = useMemo(
@@ -54,7 +78,7 @@ export function IngredientAnalysisCard({
     [ingredients, filter],
   );
 
-  const counts = useMemo(() => summaryCounts(ingredients), [ingredients]);
+  const summaryText = useMemo(() => summaryLine(ingredients), [ingredients]);
   const hasRawLabel = Array.isArray(rawLabelIngredients) && rawLabelIngredients.length > 0;
   const showAnalysis = ingredients.length > 0;
 
@@ -66,9 +90,7 @@ export function IngredientAnalysisCard({
 
       {showAnalysis ? (
         <>
-          <Text style={styles.summary}>
-            {counts.total} analyzed · {counts.flagged} flagged · {counts.neutral} neutral
-          </Text>
+          <Text style={styles.summary}>{summaryText}</Text>
           <View style={styles.filterRow}>
             {FILTERS.map((f) => {
               const count = countForFilter(ingredients, f.id);
@@ -90,13 +112,24 @@ export function IngredientAnalysisCard({
             {filtered.length === 0 ? (
               <Text style={styles.empty}>No ingredients in this category.</Text>
             ) : (
-              filtered.map((ing) => (
+              filtered.map((ing, idx) => (
                 <IngredientCard
-                  key={ing.name}
+                  key={ingredientCardKey(ing, idx)}
                   ingredient={ing}
-                  expanded={expandedName === ing.name}
-                  onToggle={() =>
-                    setExpandedName((prev) => (prev === ing.name ? null : ing.name))
+                  onPress={
+                    onIngredientPress
+                      ? () =>
+                          onIngredientPress({
+                            data: JSON.stringify(ing),
+                            productName: productContext?.productName,
+                            brandName: productContext?.brandName,
+                            gutsyScore:
+                              productContext != null
+                                ? String(productContext.gutsyScore)
+                                : undefined,
+                            hasAlternatives: productContext?.hasAlternatives ? "1" : "0",
+                          })
+                      : undefined
                   }
                 />
               ))
@@ -117,7 +150,7 @@ export function IngredientAnalysisCard({
             <Text style={styles.labelTitle}>Full ingredients label</Text>
             <Ionicons
               name={labelExpanded ? "chevron-up" : "chevron-down"}
-              size={14}
+              size={15}
               color={ScanResultColors.chevron}
             />
           </Pressable>
@@ -132,9 +165,9 @@ export function IngredientAnalysisCard({
 
 const styles = StyleSheet.create({
   summary: {
-    fontSize: 12,
+    fontSize: 13,
     color: ScanResultColors.textMuted,
-    marginBottom: 10,
+    marginBottom: 4,
   },
   filterRow: {
     flexDirection: "row",
@@ -156,10 +189,10 @@ const styles = StyleSheet.create({
     backgroundColor: ScanResultColors.primary,
     borderColor: ScanResultColors.primary,
   },
-  filterText: { fontSize: 12, fontWeight: "500", color: ScanResultColors.textSecondary },
+  filterText: { fontSize: 13, fontWeight: "500", color: ScanResultColors.textSecondary },
   filterTextActive: { color: "#FFFFFF" },
   list: { gap: 8 },
-  empty: { fontSize: 12, color: ScanResultColors.textMuted, textAlign: "center", padding: 12 },
+  empty: { fontSize: 13, color: ScanResultColors.textMuted, textAlign: "center", padding: 12 },
   labelSection: {
     borderTopWidth: 1,
     borderTopColor: ScanResultColors.divider,
@@ -175,13 +208,13 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   labelTitle: {
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "600",
     color: ScanResultColors.textPrimary,
   },
   labelBody: {
-    fontSize: 12,
-    lineHeight: 19,
+    fontSize: 13,
+    lineHeight: 20,
     color: ScanResultColors.textBody,
     paddingBottom: 4,
   },

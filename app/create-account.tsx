@@ -1,8 +1,13 @@
 import { BorderRadius, Colors, Fonts, Shadows } from "@/constants/theme";
 import { finalizePostAuth, getRedirectUri, signInWithProvider, syncOnboardingToAccount } from "@/lib/auth";
+import { getPendingPurchase } from "@/lib/pending-purchase-storage";
+import {
+  hasDeviceSignedInBefore,
+  saveLocalPaywallFunnelStep,
+} from "@/lib/paywall-funnel-storage";
 import { supabase } from "@/lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useRouter, Link } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
     ActivityIndicator,
@@ -30,6 +35,7 @@ export default function CreateAccountScreen() {
   const [loading, setLoading] = useState<"apple" | "google" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [bootstrapping, setBootstrapping] = useState(true);
+  const [welcomeBack, setWelcomeBack] = useState(false);
 
   const handleOAuthRedirect = useCallback(async (url: string) => {
     const redirectTo = getRedirectUri();
@@ -53,6 +59,25 @@ export default function CreateAccountScreen() {
     await syncOnboardingToAccount();
     await finalizePostAuth(router);
   }, [router]);
+
+  useEffect(() => {
+    void (async () => {
+      const returning = await hasDeviceSignedInBefore();
+      setWelcomeBack(returning);
+
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      const pending = await getPendingPurchase();
+
+      // Only mark create-account as the funnel step for returning users,
+      // post-purchase redirects, or users who are already authenticated.
+      // Anonymous visitors from try-free should keep their prior funnel step.
+      if (returning || user || pending) {
+        await saveLocalPaywallFunnelStep("create_account");
+      }
+    })();
+  }, []);
 
   // If the user landed here while already authenticated (e.g. they signed
   // in via the welcome page, went through onboarding, and just completed a
@@ -109,6 +134,46 @@ export default function CreateAccountScreen() {
     }
   };
 
+  // DEV-ONLY: lets us reach post-paywall screens (tabs) in the simulator
+  // without a real Apple/Google account or a real purchase. Never runs in a
+  // release build. Remove before shipping if you don't want it kept around.
+  const handleDevTestSignIn = async () => {
+    if (!__DEV__) return;
+    setError(null);
+    setLoading("apple");
+    try {
+      const email = "qa-dev-tester@gutsy-test.local";
+      const password = "GutsyQaTester!2026";
+
+      const signIn = await supabase.auth.signInWithPassword({ email, password });
+      let userId = signIn.data?.user?.id;
+      if (signIn.error || !userId) {
+        const signUp = await supabase.auth.signUp({ email, password });
+        if (signUp.error) throw signUp.error;
+        userId = signUp.data?.user?.id;
+      }
+
+      if (!userId) throw new Error("No user id after dev sign-in");
+
+      await supabase.from("user_profiles").upsert(
+        {
+          id: userId,
+          subscription_status: "active",
+          subscription_tier: "dev_test",
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" },
+      );
+
+      await syncOnboardingToAccount();
+      setLoading(null);
+      await finalizePostAuth(router);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Dev sign-in failed");
+      setLoading(null);
+    }
+  };
+
   if (bootstrapping) {
     return (
       <SafeAreaView style={styles.container}>
@@ -124,11 +189,22 @@ export default function CreateAccountScreen() {
       <View style={styles.content}>
         <View style={styles.topSection}>
           <View style={styles.titleContainer}>
-            <Text style={styles.titleLine}>Create your</Text>
-            <Text style={styles.titleLine}>Gutsy Account</Text>
+            {welcomeBack ? (
+              <>
+                <Text style={styles.titleLine}>Welcome back</Text>
+                <Text style={styles.titleLine}>Sign in to Gutsy</Text>
+              </>
+            ) : (
+              <>
+                <Text style={styles.titleLine}>Create your</Text>
+                <Text style={styles.titleLine}>Gutsy Account</Text>
+              </>
+            )}
           </View>
           <Text style={styles.subtitle}>
-            Save your scans and get personalized gut health insights across all your devices.
+            {welcomeBack
+              ? "Sign in to restore your scans, subscription, and personalized gut insights."
+              : "Save your scans and get personalized gut health insights across all your devices."}
           </Text>
         </View>
 
@@ -187,9 +263,32 @@ export default function CreateAccountScreen() {
             </TouchableOpacity>
           </View>
 
-          <Text style={styles.footer}>
-            By continuing, you agree to our Terms of Service and Privacy Policy.
-          </Text>
+          {__DEV__ ? (
+            <TouchableOpacity
+              style={styles.devTestBtn}
+              onPress={() => void handleDevTestSignIn()}
+              disabled={!!loading}
+              activeOpacity={0.8}
+            >
+              <Text style={styles.devTestBtnText}>DEV: Sign in as QA test user</Text>
+            </TouchableOpacity>
+          ) : null}
+
+          <View style={styles.footerContainer}>
+            <Text style={styles.footer}>By continuing, you agree to our </Text>
+            <Link href="/profile/terms-of-use" asChild>
+              <TouchableOpacity>
+                <Text style={[styles.footer, styles.footerLink]}>Terms of Service</Text>
+              </TouchableOpacity>
+            </Link>
+            <Text style={styles.footer}> and </Text>
+            <Link href="/profile/privacy" asChild>
+              <TouchableOpacity>
+                <Text style={[styles.footer, styles.footerLink]}>Privacy Policy</Text>
+              </TouchableOpacity>
+            </Link>
+            <Text style={styles.footer}>.</Text>
+          </View>
         </View>
       </View>
     </SafeAreaView>
@@ -303,12 +402,36 @@ const styles = StyleSheet.create({
   googleBtnText: {
     color: "#374151",
   },
+  devTestBtn: {
+    alignSelf: "center",
+    marginTop: s(12),
+    paddingVertical: s(6),
+    paddingHorizontal: s(12),
+    borderRadius: BorderRadius.sm ?? 8,
+    borderWidth: 1,
+    borderColor: "#F59E0B",
+    backgroundColor: "#FFFBEB",
+  },
+  devTestBtnText: {
+    color: "#92400E",
+    fontSize: f(12),
+    fontWeight: "600",
+  },
+  footerContainer: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    paddingHorizontal: s(20),
+    marginBottom: s(16),
+  },
   footer: {
     fontFamily: Fonts.body,
     fontSize: f(12),
     color: Colors.textMuted,
     textAlign: "center",
-    paddingHorizontal: s(20),
-    marginBottom: s(16),
+  },
+  footerLink: {
+    color: Colors.primary,
+    textDecorationLine: "underline",
   },
 });

@@ -9,6 +9,14 @@ const { expo } = appJson;
 
 module.exports = {
   ...expo,
+  updates: {
+    url: "https://u.expo.dev/caf41175-44c3-4e77-85fa-c2bd6fe6467a",
+    enabled: true,
+    fallbackToCacheTimeout: 0,
+  },
+  runtimeVersion: {
+    policy: "appVersion",
+  },
   extra: {
     ...(expo.extra || {}),
     EXPO_PUBLIC_USDA_FDC_API_KEY: process.env.EXPO_PUBLIC_USDA_FDC_API_KEY || "",

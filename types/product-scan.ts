@@ -2,6 +2,9 @@
  * Product scan result model for the health-focused scan results screen.
  */
 
+import type { ImageSourcePropType } from "react-native";
+import type { RecallDetails, RecallStatus } from "@/lib/product-recalls";
+
 export type HealthGrade = "Excellent" | "Good" | "Okay" | "Poor" | "Avoid";
 
 export type IngredientLevel = "hi" | "med" | "lo" | "ben" | "neutral";
@@ -21,6 +24,10 @@ export interface AtAGlance {
   allergens: string[];
   packaging: string;
   realFoodRatio: number;
+  /** Ingredient lines classified as recognizable whole-food (per real-food heuristic). */
+  naturalIngredients?: string[];
+  /** Ingredient lines classified as ultra-processed / additive-like. */
+  processedIngredients?: string[];
 }
 
 export interface RegulatoryStatus {
@@ -29,13 +36,29 @@ export interface RegulatoryStatus {
   status: string;
 }
 
+export type QuantityTier = "major" | "moderate" | "trace";
+
 export interface ProductIngredient {
   name: string;
   role: string;
   level: IngredientLevel;
   badge: string;
+  /** 0-based position on the ingredients label. */
+  labelIndex?: number;
+  /** Parsed from label text when present, e.g. "cocoa (12%)". */
+  percentEstimate?: number;
+  quantityTier?: QuantityTier;
+  /** Label position + nutrition cross-link for the card subtitle. */
+  quantityContext?: string;
+  /** risk tier × label position weight — used for filtered sorting. */
+  relevanceScore?: number;
+  /** Presence-based level before nutrition/position display adjustment. */
+  intrinsicLevel?: IngredientLevel;
   whatItIs: string;
+  /** Primary health-impact copy (holistic framing). */
   gutImpact: string;
+  /** Preferred alias for gutImpact in newer payloads. */
+  healthImpact?: string;
   positives: string[];
   concerns: string[];
   riskContext: string;
@@ -44,7 +67,7 @@ export interface ProductIngredient {
 
 export interface HealthFlag {
   name: string;
-  severity: "High" | "Medium" | "Low" | "Low–Med";
+  severity: "High" | "Medium" | "Low" | "Low–Med" | "Benefit";
   dotColor: "red" | "amber" | "green";
   detail: string;
   isRelevant: boolean;
@@ -57,6 +80,7 @@ export interface ProductAlternative {
   gutsyScore: number;
   reason: string;
   barcode?: string;
+  mode?: "better" | "peer" | "best_available";
 }
 
 export interface ProductInsight {
@@ -64,13 +88,25 @@ export interface ProductInsight {
   brandName: string;
   parentCompany?: string;
   productImageUrl?: string;
+  /** Bundled asset for local menu photos — faster than URI round-trip. */
+  productImageSource?: ImageSourcePropType;
+  /** cover for food photos; contain for chain-logo fallback thumbnails */
+  productImageContentFit?: "cover" | "contain";
   gutsyScore: number;
   healthGrade: HealthGrade;
+  /** One-line overall health summary (legacy field name). */
   gutReaction: string;
-  hasActiveRecall: boolean;
-  recallUrl?: string;
+  /** Preferred alias for gutReaction in newer payloads. */
+  healthSummary?: string;
+  /** Result of the openFDA recall lookup; "unknown" when not checked. */
+  recallStatus: RecallStatus;
+  recallDetails?: RecallDetails;
+  /** Present only when recallStatus is "clear": a past, now-resolved recall on this product/brand. */
+  recallHistory?: RecallDetails;
   atAGlance: AtAGlance;
   ingredients: ProductIngredient[];
+  /** Total on-label ingredients analyzed; may exceed displayed card count. */
+  ingredientsAnalyzedCount?: number;
   healthFlags: HealthFlag[];
   alternatives: ProductAlternative[];
 }

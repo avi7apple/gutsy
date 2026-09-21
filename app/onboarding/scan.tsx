@@ -1,5 +1,16 @@
+import { useLocalSearchParams } from "expo-router";
 import { ScanScreenContent } from "../scan-content";
 
 export default function OnboardingScanScreen() {
-  return <ScanScreenContent variant="onboarding" />;
+  const { barcode, hookIngredient } = useLocalSearchParams<{
+    barcode?: string;
+    hookIngredient?: string;
+  }>();
+  return (
+    <ScanScreenContent
+      variant="onboarding"
+      barcode={barcode}
+      hookIngredient={hookIngredient}
+    />
+  );
 }

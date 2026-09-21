@@ -1,12 +1,25 @@
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as WebBrowser from "expo-web-browser";
-import type { Router } from "expo-router";
+import { useRouter } from "expo-router";
+type Router = ReturnType<typeof useRouter>;
 import { Platform } from "react-native";
-import { getOnboardingProfile } from "@/lib/onboarding-storage";
-import { isRevenueCatSupported, logInRevenueCatUser } from "@/lib/revenuecat";
+import { getOnboardingNotificationPreferences } from "@/lib/onboarding-notification-preferences";
+import { applyOnboardingProfileToLocal, getOnboardingProfile, mergeOnboardingProfiles } from "@/lib/onboarding-storage";
+import { notificationService } from "@/lib/notification-service";
 import {
-  applyPendingPurchaseForUser,
-  refreshRevenueCatAccess,
+  hydrateOnboardingFromCloud,
+  resolveOnboardingResumeRoute,
+  resolvePostQuestionnaireFunnelRoute,
+  userHasCompletedQuestionnaire,
+} from "@/lib/onboarding-progress";
+import {
+  clearLocalPaywallFunnelStep,
+  hasDeviceSignedInBefore,
+  markDeviceHasSignedIn,
+} from "@/lib/paywall-funnel-storage";
+import {
+  evaluateSubscriptionAccess,
+  linkRevenueCatSubscriptionForUser,
 } from "@/lib/subscription-access";
 import { supabase } from "@/lib/supabase";
 import {
@@ -175,38 +188,65 @@ export async function syncOnboardingToAccount(): Promise<void> {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return;
 
-  const profile = await getOnboardingProfile();
-  const onboarding = {
-    goal: profile.goal,
-    skinConcern: profile.skinConcern,
-    skinType: profile.skinType,
-    water: profile.water,
-    trigger: profile.trigger,
-    skinFeel: profile.skinFeel,
-    bloating: profile.bloating,
-    digestion: profile.digestion,
-    energyMood: profile.energyMood,
-    processedFood: profile.processedFood,
-  };
-
+  const local = await getOnboardingProfile();
   const { data: existingProfile } = await supabase
     .from("user_profiles")
-    .select("full_name")
+    .select("full_name, onboarding")
     .eq("id", user.id)
     .maybeSingle();
 
+  const cloudOnboarding =
+    (existingProfile?.onboarding as Partial<typeof local> | null) ?? null;
+
+  await applyOnboardingProfileToLocal(cloudOnboarding ?? {});
+  const refreshedLocal = await getOnboardingProfile();
+  const profile = mergeOnboardingProfiles(refreshedLocal, cloudOnboarding);
+  const hasOnboarding = Boolean(profile.goal);
+
   const fullName = resolveDisplayFullName(user, existingProfile?.full_name);
 
-  await supabase.from("user_profiles").upsert(
-    {
-      id: user.id,
-      email: user.email ?? undefined,
-      ...(fullName ? { full_name: fullName } : {}),
-      onboarding,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: "id" },
-  );
+  const payload: Record<string, unknown> = {
+    id: user.id,
+    email: user.email ?? undefined,
+    updated_at: new Date().toISOString(),
+  };
+
+  if (fullName) {
+    payload.full_name = fullName;
+  }
+
+  // Push merged onboarding when either side has answers — never wipe cloud
+  // data with empty local storage (e.g. fresh install on a second device).
+  if (hasOnboarding) {
+    payload.onboarding = {
+      goal: profile.goal,
+      skinConcern: profile.skinConcern,
+      skinType: profile.skinType,
+      water: profile.water,
+      trigger: profile.trigger,
+      skinFeel: profile.skinFeel,
+      bloating: profile.bloating,
+      digestion: profile.digestion,
+      energyMood: profile.energyMood,
+      processedFood: profile.processedFood,
+    };
+  }
+
+  // Only present if the user actually went through the notification
+  // preference screen — otherwise leave whatever's already on the row
+  // (or its column default) alone rather than silently overwriting it.
+  const localNotificationPrefs = await getOnboardingNotificationPreferences();
+  if (localNotificationPrefs) {
+    payload.notification_settings = localNotificationPrefs;
+  }
+
+  await supabase.from("user_profiles").upsert(payload, { onConflict: "id" });
+
+  // Apply the choice immediately rather than waiting for the next cold
+  // start's initializeNotificationSystem() call to pick it up.
+  if (localNotificationPrefs) {
+    await notificationService.updateNotificationSettings(localNotificationPrefs);
+  }
 }
 
 /**
@@ -214,7 +254,7 @@ export async function syncOnboardingToAccount(): Promise<void> {
  *
  * Priority:
  * 1. No auth user → paywall (defensive, shouldn't happen).
- * 2. Active RevenueCat entitlement → /(tabs).
+ * 2. Paid access (Supabase and/or RevenueCat) → /(tabs).
  * 3. Onboarding already completed in Supabase → /paywall (returning user, just needs to subscribe).
  * 4. No onboarding data yet → push into the onboarding funnel so they hit the paywall there.
  */
@@ -228,42 +268,44 @@ export async function finalizePostAuth(router: Router): Promise<void> {
     return;
   }
 
+  const returningDevice = await hasDeviceSignedInBefore();
+  await markDeviceHasSignedIn();
+
   try {
+    await hydrateOnboardingFromCloud(user.id);
     await syncOnboardingToAccount();
 
-    if (isRevenueCatSupported()) {
-      await logInRevenueCatUser(user.id);
+    try {
+      await linkRevenueCatSubscriptionForUser(user.id, { allowDemotion: false });
+    } catch (err) {
+      console.warn("Post-auth RevenueCat sync failed:", err);
     }
 
-    const pendingApplied = await applyPendingPurchaseForUser(user.id);
-    if (pendingApplied) {
-      router.replace("/(tabs)" as any);
-      return;
-    }
-
-    const unlocked = await refreshRevenueCatAccess(user.id);
-    if (unlocked) {
+    const access = await evaluateSubscriptionAccess(user.id, {
+      allowDemotion: false,
+    });
+    if (access.hasPaidAccess) {
       router.replace("/(tabs)" as any);
       return;
     }
   } catch (err) {
-    console.warn("Post-auth RevenueCat sync failed:", err);
+    console.warn("Post-auth subscription check failed:", err);
   }
 
-  // No active subscription. Decide between the paywall (returning user) and
-  // the onboarding funnel (first-time user) based on whether onboarding has
-  // been completed previously in Supabase.
-  let hasOnboardingGoal = false;
-  try {
-    const { data } = await supabase
-      .from("user_profiles")
-      .select("onboarding")
-      .eq("id", user.id)
-      .single();
-    hasOnboardingGoal = Boolean((data?.onboarding as { goal?: unknown } | null)?.goal);
-  } catch (err) {
-    console.warn("Failed to read onboarding state from Supabase:", err);
+  const hasCompletedQuestionnaire = await userHasCompletedQuestionnaire(user.id);
+
+  if (!hasCompletedQuestionnaire) {
+    router.replace((await resolveOnboardingResumeRoute(user.id)) as any);
+    return;
   }
 
-  router.replace((hasOnboardingGoal ? "/paywall" : "/onboarding/analyze-first") as any);
+  if (returningDevice) {
+    await clearLocalPaywallFunnelStep();
+  }
+
+  router.replace(
+    (await resolvePostQuestionnaireFunnelRoute(user.id, {
+      returningDevice,
+    })) as any,
+  );
 }

@@ -127,8 +127,7 @@ function buildDefaultProductInsight(result: Partial<ScanResult>): any {
         : gutsyScore >= 40
           ? "This product may have mixed effects depending on your overall diet and timing."
           : "This product may be a less ideal choice for your overall health profile.",
-    hasActiveRecall: false,
-    recallUrl: undefined,
+    recallStatus: "unknown",
     atAGlance: {
       additivesCount: 0,
       seedOils: null,
@@ -253,12 +252,8 @@ type GroqMessage =
 
 async function callGroq(messages: GroqMessage[], model: string): Promise<Partial<ScanResult>> {
   if (!GROQ_API_KEY) {
-    console.error("[DEBUG] callGroq - GROQ_API_KEY not set!");
     throw new Error("GROQ_API_KEY not set - please set it in Supabase Dashboard → Edge Functions → Secrets");
   }
-  console.log("[DEBUG] callGroq - Calling Groq API, model:", model);
-  console.log("[DEBUG] callGroq - Messages count:", messages.length);
-  console.log("[DEBUG] callGroq - First message preview:", JSON.stringify(messages[0]).substring(0, 200));
   const res = await fetch(GROQ_CHAT_URL, {
     method: "POST",
     headers: {
@@ -278,44 +273,24 @@ async function callGroq(messages: GroqMessage[], model: string): Promise<Partial
   } catch (_) {
     throw new Error(`Groq returned invalid JSON (status ${res.status}). Check your API key and model name.`);
   }
-  console.log("[DEBUG] callGroq - Response status:", res.status, res.ok);
   if (!res.ok) {
-    console.error("[DEBUG] callGroq - Groq API error:", JSON.stringify(data));
     const errMsg = (data?.error as any)?.message || (data?.error as any)?.code || JSON.stringify(data);
     throw new Error(`Groq error: ${res.status} ${errMsg}`);
   }
   const text = (data?.choices as { message?: { content?: string } }[] | undefined)?.[0]?.message?.content;
-  console.log("[DEBUG] callGroq - Response text length:", text?.length || 0);
   if (!text) throw new Error("Empty Groq response");
-  // #region agent log
-  fetch('http://127.0.0.1:7242/ingest/025d8125-b3f8-4cbb-a462-51b42cebb67c',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'analyze-scan/index.ts:138',message:'LLM raw response text',data:{textLength:text.length,textPreview:text.substring(0,200)},timestamp:Date.now(),runId:'run1',hypothesisId:'A'})}).catch(()=>{});
-  // #endregion
   const jsonStr = extractJsonFromText(text);
-  // #region agent log
-  fetch('http://127.0.0.1:7242/ingest/025d8125-b3f8-4cbb-a462-51b42cebb67c',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'analyze-scan/index.ts:151',message:'Extracted JSON string',data:{jsonStrLength:jsonStr.length,jsonStrPreview:jsonStr.substring(0,200)},timestamp:Date.now(),runId:'run1',hypothesisId:'B'})}).catch(()=>{});
-  // #endregion
   let parsed: Partial<ScanResult>;
   try {
     parsed = JSON.parse(jsonStr) as Partial<ScanResult>;
-    console.log("[DEBUG] callGroq - JSON parsed successfully, food_name:", parsed.food_name);
   } catch (firstErr) {
     const repaired = repairJson(jsonStr);
     try {
       parsed = JSON.parse(repaired) as Partial<ScanResult>;
-      console.log("[DEBUG] callGroq - JSON parsed after repair, food_name:", parsed.food_name);
     } catch (_secondErr) {
-      console.error("[DEBUG] callGroq - JSON parse failed, using fallback extraction:", firstErr instanceof Error ? firstErr.message : String(firstErr));
-      const pos = typeof (firstErr as SyntaxError).message === "string" && (firstErr as SyntaxError).message.includes("position ")
-        ? parseInt((firstErr as SyntaxError).message.replace(/.*position (\d+).*/, "$1"), 10) || 0
-        : 0;
-      if (pos > 0) console.error("[DEBUG] callGroq - Snippet around error:", jsonStr.substring(Math.max(0, pos - 40), pos + 40));
       parsed = extractPartialFromRawText(jsonStr);
-      console.log("[DEBUG] callGroq - Fallback partial result, food_name:", parsed.food_name);
     }
   }
-  // #region agent log
-  fetch('http://127.0.0.1:7242/ingest/025d8125-b3f8-4cbb-a462-51b42cebb67c',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'analyze-scan/index.ts:160',message:'Parsed LLM response',data:{hasError:!!(parsed as any).error,errorField:(parsed as any).error,foodName:parsed.food_name,hasImageUrl:!!parsed.image_url},timestamp:Date.now(),runId:'run1',hypothesisId:'C'})}).catch(()=>{});
-  // #endregion
   return parsed;
 }
 
@@ -432,45 +407,28 @@ function isQuotaError(msg: string): boolean {
 
 Deno.serve(async (req) => {
   try {
-    console.log("[DEBUG] Edge Function START - Method:", req.method);
-    console.log("[DEBUG] Edge Function START - URL:", req.url);
-    console.log("[DEBUG] Edge Function START - Headers:", JSON.stringify(Object.fromEntries(req.headers.entries())));
-    
     if (req.method === "OPTIONS") {
-      console.log("[DEBUG] Edge Function - OPTIONS request, returning CORS headers");
       return new Response(null, { headers: corsHeaders });
     }
 
     if (req.method !== "POST") {
-      console.log("[DEBUG] Edge Function - Method not POST, returning 405");
       return jsonResponse({ error: "Method not allowed" }, 405);
     }
 
-    console.log("[DEBUG] Edge Function - Reading request body...");
     let body: AnalyzeRequestBody;
     try {
       const bodyText = await req.text();
-      console.log("[DEBUG] Edge Function - Request body length:", bodyText.length);
-      console.log("[DEBUG] Edge Function - Request body preview:", bodyText.substring(0, 500));
       body = JSON.parse(bodyText) as AnalyzeRequestBody;
-      console.log("[DEBUG] Edge Function - Body parsed successfully");
     } catch (e) {
-      console.error("[DEBUG] Edge Function - JSON parse error:", e);
       return jsonResponse({ error: "Invalid JSON body", details: e instanceof Error ? e.message : String(e) }, 400);
     }
 
     const { scan_type, image_url, image_base64, barcode, profile } = body;
-    console.log("[DEBUG] Edge Function - scan_type:", scan_type);
-    console.log("[DEBUG] Edge Function - has barcode:", !!barcode);
-    console.log("[DEBUG] Edge Function - has image_url:", !!image_url);
-    console.log("[DEBUG] Edge Function - has image_base64:", !!image_base64);
-    console.log("[DEBUG] Edge Function - GROQ_API_KEY set:", !!GROQ_API_KEY);
     if (!scan_type || (scan_type !== "photo" && scan_type !== "barcode")) {
       return jsonResponse({ error: "scan_type must be 'photo' or 'barcode'" }, 400);
     }
 
     if (!GROQ_API_KEY) {
-      console.error("[DEBUG] Edge Function - GROQ_API_KEY not set");
       return jsonResponse(
         { error: "GROQ_API_KEY is not set. Add it in Supabase Dashboard → Edge Functions → Secrets." },
         500
@@ -490,7 +448,6 @@ Deno.serve(async (req) => {
             mimeType = fetched.mimeType;
           } catch (imgErr) {
             const msg = imgErr instanceof Error ? imgErr.message : String(imgErr);
-            console.error("[DEBUG] Edge Function - Image fetch failed:", msg);
             return jsonResponse(
               { error: "Could not load image. If using a signed URL, it may have expired or be inaccessible from the server." },
               500
@@ -516,30 +473,17 @@ Deno.serve(async (req) => {
       }
       if (scan_type === "barcode") {
         if (!barcode || typeof barcode !== "string") return jsonResponse({ error: "barcode required" }, 400);
-        console.log("[DEBUG] Edge Function - Calling Groq for barcode:", barcode);
-        console.log("[DEBUG] Edge Function - GROQ_API_KEY set:", !!GROQ_API_KEY);
         try {
           const llm = await callGroqForBarcode(barcode, profile);
-          console.log("[DEBUG] Edge Function - Groq response received, food_name:", llm.food_name);
-          // #region agent log
-          fetch('http://127.0.0.1:7242/ingest/025d8125-b3f8-4cbb-a462-51b42cebb67c',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'analyze-scan/index.ts:328',message:'LLM response before normalize',data:{hasError:!!(llm as any).error,errorField:(llm as any).error,foodName:llm.food_name,barcode},timestamp:Date.now(),runId:'run1',hypothesisId:'D'})}).catch(()=>{});
-          // #endregion
           const result = normalizeResult(llm, "barcode", {
             barcode,
             nutrition: (llm.nutrition as Record<string, number | undefined>) ?? {},
           });
-          // #region agent log
-          fetch('http://127.0.0.1:7242/ingest/025d8125-b3f8-4cbb-a462-51b42cebb67c',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'analyze-scan/index.ts:336',message:'Final result before sending',data:{foodName:result.food_name,hasError:!!(result as any).error,errorField:(result as any).error},timestamp:Date.now(),runId:'run1',hypothesisId:'E'})}).catch(()=>{});
-          // #endregion
           attachProductInsight(result);
           return jsonResponse(result);
         } catch (barcodeErr) {
-          console.error("[DEBUG] Edge Function - Barcode scan error:", barcodeErr);
-          console.error("[DEBUG] Edge Function - Error message:", barcodeErr instanceof Error ? barcodeErr.message : String(barcodeErr));
-          console.error("[DEBUG] Edge Function - Error stack:", barcodeErr instanceof Error ? barcodeErr.stack : undefined);
           const msg = barcodeErr instanceof Error ? barcodeErr.message : String(barcodeErr);
           if (isQuotaError(msg)) {
-            console.log("[DEBUG] Edge Function - Quota error detected, returning mock result");
             const mock = mockScanResult("barcode", { barcode });
             attachProductInsight(mock);
             return jsonResponse(mock);
@@ -550,12 +494,8 @@ Deno.serve(async (req) => {
       }
       return jsonResponse({ error: "Invalid request" }, 400);
     } catch (e) {
-      console.error("[DEBUG] Edge Function - Error in inner try block:", e);
-      console.error("[DEBUG] Edge Function - Error message:", e instanceof Error ? e.message : String(e));
-      console.error("[DEBUG] Edge Function - Error stack:", e instanceof Error ? e.stack : undefined);
       const message = e instanceof Error ? e.message : String(e);
       if (isQuotaError(message)) {
-        console.log("[DEBUG] Edge Function - Quota error in inner catch, returning mock");
         const mock = mockScanResult(scan_type, barcode ? { barcode } : {});
         attachProductInsight(mock);
         return jsonResponse(mock);
@@ -563,9 +503,6 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: message, details: e instanceof Error ? e.stack : String(e) }, 500);
     }
   } catch (topLevelError) {
-    console.error("[DEBUG] Edge Function - TOP LEVEL ERROR:", topLevelError);
-    console.error("[DEBUG] Edge Function - Error message:", topLevelError instanceof Error ? topLevelError.message : String(topLevelError));
-    console.error("[DEBUG] Edge Function - Error stack:", topLevelError instanceof Error ? topLevelError.stack : undefined);
     return jsonResponse({ 
       error: "Internal server error", 
       message: topLevelError instanceof Error ? topLevelError.message : String(topLevelError),

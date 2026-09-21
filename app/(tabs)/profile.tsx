@@ -12,6 +12,10 @@ import { rf, rs } from "@/lib/hooks/use-responsive";
 import { useRestorePurchases } from "@/lib/hooks/use-restore-purchases";
 import { shouldRetryQuery } from "@/lib/network-errors";
 import { getOnboardingProfile } from "@/lib/onboarding-storage";
+import {
+  clearDeviceSignedInFlag,
+  clearLocalPaywallFunnelStep,
+} from "@/lib/paywall-funnel-storage";
 import { logOutRevenueCatUser } from "@/lib/revenuecat";
 import { supabase } from "@/lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
@@ -137,7 +141,7 @@ export default function ProfileScreen() {
             // Show confirmation dialog
             Alert.alert(
               "Final Confirmation",
-              "Type 'DELETE' to confirm account deletion. This is your last chance to cancel.",
+              "This is your last chance to cancel. Tap \"Delete Forever\" to permanently delete your account.",
               [
                 { text: "Cancel", style: "cancel" },
                 {
@@ -168,6 +172,8 @@ export default function ProfileScreen() {
                       }
 
                       await logOutRevenueCatUser();
+                      await clearDeviceSignedInFlag();
+                      await clearLocalPaywallFunnelStep();
                       await supabase.auth.signOut();
 
                       Alert.alert(

@@ -9,21 +9,28 @@ interface ScanResultSheetChromeProps {
 
 export function ScanResultSheetChrome({ panHandlers, onPress }: ScanResultSheetChromeProps) {
   return (
-    <Pressable style={styles.handleZone} onPress={onPress} {...(panHandlers as any)}>
-      <View style={styles.handle} />
-    </Pressable>
+    <View style={styles.handleZone} {...(panHandlers as any)}>
+      <Pressable onPress={onPress} hitSlop={16} style={styles.pressZone}>
+        <View style={styles.handle} />
+      </Pressable>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   handleZone: {
     alignItems: "center",
-    paddingTop: 10,
-    paddingBottom: 6,
-    minHeight: 28,
+    paddingTop: 12,
+    paddingBottom: 8,
+    minHeight: 32,
+  },
+  pressZone: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 4,
   },
   handle: {
-    width: 52,
+    width: 56,
     height: 5,
     borderRadius: 999,
     backgroundColor: ScanResultColors.border,

@@ -1,0 +1,170 @@
+import type { CuratedChainMenu, CuratedChainMenuItem } from "@/lib/discover-menus/types";
+
+const LAST_VERIFIED = "2026-07-13";
+const NUTRITION_URL = "https://www.pizzahut.com/nutrition";
+
+const PIZZA_HUT_ITEMS: CuratedChainMenuItem[] = [
+  {
+    id: "pepperoni-thin-slice",
+    name: "Pepperoni Pizza (Thin 'N Crispy, 1 slice)",
+    ingredients:
+      "Thin N Crispy Crust (Enriched Bleached Wheat Flour [Flour, Niacin, Reduced Iron, Thiamine Mononitrate, Riboflavin, Folic Acid], Water, Soybean Oil, Sugar, Salt, Yeast, Dough Conditioners [DATEM, Enzymes, Ascorbic Acid]), Pizza Sauce (Tomato Paste, Water, Sugar, Salt, Spices, Garlic Powder, Onion Powder, Citric Acid), Pepperoni (Pork, Beef, Salt, Spices, Dextrose, Lactic Acid Starter Culture, Oleoresin of Paprika, Sodium Nitrite, BHA, BHT, Citric Acid, Flavoring), Mozzarella Cheese (Pasteurized Part-Skim Milk, Cheese Cultures, Salt, Enzymes, Modified Food Starch, Nonfat Milk, Powdered Cellulose)",
+    nutrition: {
+      calories: 210,
+      protein_g: 9,
+      fat_g: 10,
+      carbs_g: 20,
+      fiber_g: 1,
+      sugar_g: 2,
+      sodium_mg: 480,
+      saturated_fat_g: 4.5,
+    },
+    servingDescription: "1 slice (1/8 medium)",
+    allergens: ["wheat", "milk", "soy"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "cheese-pan-slice",
+    name: "Cheese Pizza (Original Pan, 1 slice)",
+    ingredients:
+      "Original Pan Dough (Enriched Bleached Wheat Flour, Water, Soybean Oil, Sugar, Salt, Yeast, Vital Wheat Gluten, Dough Conditioners [DATEM, Enzymes, Ascorbic Acid]; Pan-Fried in Soybean Oil), Pizza Sauce (Tomato Paste, Water, Sugar, Salt, Spices, Garlic Powder, Onion Powder, Citric Acid), Mozzarella Cheese (Pasteurized Part-Skim Milk, Cheese Cultures, Salt, Enzymes, Modified Food Starch, Nonfat Milk, Powdered Cellulose)",
+    nutrition: {
+      calories: 250,
+      protein_g: 10,
+      fat_g: 11,
+      carbs_g: 28,
+      fiber_g: 1,
+      sugar_g: 3,
+      sodium_mg: 520,
+      saturated_fat_g: 5,
+    },
+    servingDescription: "1 slice (1/8 medium)",
+    allergens: ["wheat", "milk", "soy"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "meat-lovers-slice",
+    name: "Meat Lover's Pizza (1 slice)",
+    ingredients:
+      "Thin N Crispy Crust (Enriched Bleached Wheat Flour, Water, Soybean Oil, Sugar, Salt, Yeast, Dough Conditioners [DATEM, Enzymes, Ascorbic Acid]), Pizza Sauce (Tomato Paste, Water, Sugar, Salt, Spices, Garlic Powder, Onion Powder, Citric Acid), Pepperoni (Pork, Beef, Salt, Spices, Dextrose, Lactic Acid Starter Culture, Sodium Nitrite, BHA, BHT), Italian Sausage (Pork, Water, Salt, Spices, Sugar, Monosodium Glutamate, Natural Flavors), Ham (Pork, Water, Salt, Sugar, Sodium Phosphates, Sodium Erythorbate, Sodium Nitrite), Bacon (Pork, Water, Salt, Sugar, Sodium Phosphates, Sodium Erythorbate, Sodium Nitrite, Smoke Flavoring), Seasoned Pork and Beef (Pork, Beef, Water, Textured Vegetable Protein [Soy Protein Concentrate, Caramel Color], Spices, Salt, Sugar, Monosodium Glutamate), Mozzarella Cheese (Pasteurized Part-Skim Milk, Cheese Cultures, Salt, Enzymes, Modified Food Starch, Nonfat Milk, Powdered Cellulose)",
+    nutrition: {
+      calories: 290,
+      protein_g: 13,
+      fat_g: 15,
+      carbs_g: 25,
+      fiber_g: 1,
+      sugar_g: 3,
+      sodium_mg: 720,
+      saturated_fat_g: 7,
+    },
+    servingDescription: "1 slice (1/8 medium pan)",
+    allergens: ["wheat", "milk", "soy"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "veggie-lovers-slice",
+    name: "Veggie Lover's Pizza (1 slice)",
+    ingredients:
+      "Thin N Crispy Crust (Enriched Bleached Wheat Flour, Water, Soybean Oil, Sugar, Salt, Yeast, Dough Conditioners [DATEM, Enzymes, Ascorbic Acid]), Pizza Sauce (Tomato Paste, Water, Sugar, Salt, Spices, Garlic Powder, Onion Powder, Citric Acid), Mozzarella Cheese (Pasteurized Part-Skim Milk, Cheese Cultures, Salt, Enzymes, Modified Food Starch, Nonfat Milk, Powdered Cellulose), Mushrooms, Green Bell Peppers, Red Onions, Black Olives (Olives, Water, Salt, Ferrous Gluconate), Diced Roma Tomatoes (Tomatoes, Tomato Juice, Citric Acid, Calcium Chloride)",
+    nutrition: {
+      calories: 220,
+      protein_g: 9,
+      fat_g: 9,
+      carbs_g: 26,
+      fiber_g: 2,
+      sugar_g: 4,
+      sodium_mg: 460,
+      saturated_fat_g: 4,
+    },
+    servingDescription: "1 slice (1/8 medium pan)",
+    allergens: ["wheat", "milk", "soy"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "breadsticks-order",
+    name: "Breadsticks (Order)",
+    ingredients:
+      "Breadstick Dough (Enriched Bleached Wheat Flour [Flour, Niacin, Reduced Iron, Thiamine Mononitrate, Riboflavin, Folic Acid], Water, Soybean Oil, Sugar, Salt, Yeast, Vital Wheat Gluten, Dough Conditioners [DATEM, Enzymes, Ascorbic Acid]), Breadstick Seasoning (Salt, Dehydrated Garlic, Spices, Romano Cheese [Pasteurized Milk, Cheese Cultures, Salt, Enzymes], Dextrose, Parsley, Natural Flavors, Silicon Dioxide, Soybean Oil), Soybean Oil",
+    nutrition: {
+      calories: 140,
+      protein_g: 5,
+      fat_g: 4,
+      carbs_g: 20,
+      fiber_g: 1,
+      sugar_g: 1,
+      sodium_mg: 280,
+      saturated_fat_g: 2,
+    },
+    servingDescription: "1 breadstick",
+    allergens: ["wheat", "milk", "soy"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "traditional-wings-8pc",
+    name: "Traditional Bone-In Wings (8 piece)",
+    ingredients: "Chicken Wings, Water, Salt, Sodium Phosphates, Modified Food Starch, Chicken Broth, Dextrose, Garlic Powder, Spice Extractives; Par-Fried in Soybean Oil with TBHQ and Dimethylpolysiloxane",
+    nutrition: {
+      calories: 640,
+      protein_g: 56,
+      fat_g: 44,
+      carbs_g: 0,
+      fiber_g: 0,
+      sugar_g: 0,
+      sodium_mg: 1680,
+      saturated_fat_g: 12,
+    },
+    servingDescription: "8 wings",
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "garden-salad",
+    name: "Garden Side Salad",
+    ingredients: "Iceberg and Romaine Lettuce Blend, Grape Tomatoes, Red Cabbage, Carrots, Cheddar Cheese (Pasteurized Milk, Cheese Cultures, Salt, Enzymes, Annatto, Potato Starch, Powdered Cellulose), Garlic Croutons (Enriched Wheat Flour, Canola and Sunflower Oil, Salt, Yeast, Sugar, Garlic Powder, Spices, Whey, Rosemary Extract)",
+    nutrition: {
+      calories: 35,
+      protein_g: 2,
+      fat_g: 0,
+      carbs_g: 7,
+      fiber_g: 2,
+      sugar_g: 4,
+      sodium_mg: 25,
+      saturated_fat_g: 0,
+    },
+    servingDescription: "1 salad without dressing",
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "personal-pan-pepperoni",
+    name: "Personal Pan Pepperoni Pizza",
+    ingredients:
+      "Personal Pan Dough (Enriched Bleached Wheat Flour, Water, Soybean Oil, Sugar, Salt, Yeast, Vital Wheat Gluten, Dough Conditioners [DATEM, Enzymes, Ascorbic Acid]; Pan-Fried in Soybean Oil), Pizza Sauce (Tomato Paste, Water, Sugar, Salt, Spices, Garlic Powder, Onion Powder, Citric Acid), Pepperoni (Pork, Beef, Salt, Spices, Dextrose, Lactic Acid Starter Culture, Oleoresin of Paprika, Sodium Nitrite, BHA, BHT, Citric Acid), Mozzarella Cheese (Pasteurized Part-Skim Milk, Cheese Cultures, Salt, Enzymes, Modified Food Starch, Nonfat Milk, Powdered Cellulose)",
+    nutrition: {
+      calories: 650,
+      protein_g: 26,
+      fat_g: 29,
+      carbs_g: 72,
+      fiber_g: 3,
+      sugar_g: 8,
+      sodium_mg: 1340,
+      saturated_fat_g: 13,
+    },
+    servingDescription: "1 personal pan pizza",
+    allergens: ["wheat", "milk", "soy"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+];
+
+export const PIZZA_HUT_MENU: CuratedChainMenu = {
+  chainId: "pizza-hut",
+  disclaimer:
+    "Nutrition and ingredients from Pizza Hut's official nutrition information. Slice values vary by crust type and size.",
+  items: PIZZA_HUT_ITEMS,
+};

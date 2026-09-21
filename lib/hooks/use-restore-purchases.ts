@@ -1,6 +1,7 @@
 import { useCallback, useState } from "react";
 import { Alert } from "react-native";
-import type { Router } from "expo-router";
+import { useRouter } from "expo-router";
+type Router = ReturnType<typeof useRouter>;
 
 import { restorePurchasesForCurrentUser } from "@/lib/subscription-access";
 

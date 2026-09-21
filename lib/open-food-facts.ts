@@ -3,6 +3,8 @@
  * API: https://world.openfoodfacts.org/
  */
 
+import { OFF_PRODUCT_IMAGE_FIELDS, pickOffImageUrl } from "@/lib/off-image";
+
 export interface OpenFoodFactsProduct {
   product_name?: string;
   image_url?: string;
@@ -37,28 +39,20 @@ export interface OpenFoodFactsResponse {
  */
 export async function fetchProductImage(barcode: string): Promise<string | null> {
   try {
-    const url = `https://world.openfoodfacts.org/api/v0/product/${barcode}.json`;
+    const url = `https://world.openfoodfacts.org/api/v2/product/${barcode}.json?fields=${OFF_PRODUCT_IMAGE_FIELDS}`;
     const response = await fetch(url);
-    
+
     if (!response.ok) {
       return null;
     }
-    
+
     const data = (await response.json()) as OpenFoodFactsResponse;
-    
+
     if (data.status !== 1 || !data.product) {
       return null;
     }
-    
-    // Try different image fields in order of preference
-    const imageUrl =
-      data.product.image_front_url ||
-      data.product.image_front_small_url ||
-      data.product.image_url ||
-      data.product.image_small_url ||
-      null;
-    
-    return imageUrl;
+
+    return pickOffImageUrl(data.product as Record<string, unknown>) ?? null;
   } catch (error) {
     console.error("Error fetching product image from Open Food Facts:", error);
     return null;
@@ -70,19 +64,19 @@ export async function fetchProductImage(barcode: string): Promise<string | null>
  */
 export async function fetchProductData(barcode: string): Promise<OpenFoodFactsProduct | null> {
   try {
-    const url = `https://world.openfoodfacts.org/api/v0/product/${barcode}.json`;
+    const url = `https://world.openfoodfacts.org/api/v2/product/${barcode}.json?fields=${OFF_PRODUCT_IMAGE_FIELDS}`;
     const response = await fetch(url);
-    
+
     if (!response.ok) {
       return null;
     }
-    
+
     const data = (await response.json()) as OpenFoodFactsResponse;
-    
+
     if (data.status !== 1 || !data.product) {
       return null;
     }
-    
+
     return data.product;
   } catch (error) {
     console.error("Error fetching product data from Open Food Facts:", error);

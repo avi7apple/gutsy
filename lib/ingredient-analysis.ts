@@ -1,22 +1,41 @@
 /**
  * Ingredient analysis for scan result Ingredients tab.
- * Calls Groq to normalize raw ingredient strings and return display names + gut-health impact + whyMatters.
+ * Calls Groq to normalize raw ingredient strings and return display names + health impact + whyMatters.
  */
 
 import type { OnboardingProfile } from "@/lib/onboarding-storage";
+import {
+  ingredientLabelNeedsLlmNormalize,
+  ingredientTokenNeedsEnglishNormalization,
+  stripIngredientMarkup,
+  translateIngredientList,
+  translateIngredientToken,
+} from "@/lib/ingredient-normalize";
+import { enrichIngredientCopy } from "@/lib/ingredient-staple-copy";
+import {
+  INGREDIENT_DB,
+  isKnownInert,
+  matchIngredientDbEntry,
+  type IngredientDbEntry,
+  type IngredientImpact,
+  type IngredientTier,
+} from "@/lib/ingredient-db";
 
 const GROQ_API_KEY = process.env.EXPO_PUBLIC_GROQ_API_KEY ?? "";
 const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
 const GROQ_TEXT_MODEL = "llama-3.1-8b-instant";
 const REQUEST_TIMEOUT_MS = 12_000;
 
-export type IngredientImpact = "negative" | "moderate" | "positive";
-export type IngredientTier = "main" | "supporting" | "micro";
+export type { IngredientImpact, IngredientTier };
 
 export interface AnalyzedIngredient {
   displayName: string;
   impact: IngredientImpact;
   whyMatters: string;
+  /** Identity + how it is sourced/made/processed — no health claims. */
+  whatItIs?: string;
+  concerns?: string[];
+  positives?: string[];
   tier?: IngredientTier;
   estimatedGrams?: number;
 }
@@ -33,41 +52,35 @@ export interface IngredientAnalysisResult {
   };
 }
 
-const JSON_SCHEMA = `You are a gut-health expert. Given a list of raw ingredients from a food product label, return a JSON object with a single key "items" (array of objects). For each RELEVANT ingredient (skip trivial ones like "salt" as sole entry if duplicated; merge sub-ingredients into parent when they're just variants like "[2% zinc]" — show "Vegetable Oil" not "Vegetable Oil [2% zinc]").
-Each item must have:
-- displayName (string): simple, clean name for the ingredient (e.g. "Vegetable Oil", "High Fructose Corn Syrup"). Strip percentages, bracketed additives, and redundant text. Use title case.
-- impact (string): one of "negative" (bad for gut), "moderate" (caution), "positive" (good for gut).
-- whyMatters (string): 1-2 concise sentences on why this ingredient matters. Always include gut-health impact (microbiome, bloating, inflammation, digestion). ALSO include skin and/or energy/mood effects when relevant for that ingredient.
-- tier (string, optional): one of "main"|"supporting"|"micro" where possible. Use "main" for primary ingredients, "supporting" for medium contributors, and "micro" for trace additives/spices.
-Include only ingredients that have a meaningful gut-health impact; you may omit water or very minor items. Output valid JSON only: no markdown, no trailing commas. Example: {"items":[{"displayName":"Vegetable Oil","impact":"negative","whyMatters":"Processed seed oils can disrupt gut microbiome balance and increase inflammation. In some people, this can worsen skin breakouts and energy dips."}]}`;
+const JSON_SCHEMA = `You are a holistic food health analyst. Given raw ingredients from a food label, return JSON: {"items":[...]}.
+
+Input may be Norwegian, German, French, Spanish, Italian, Dutch, Portuguese, or Polish — normalize names to English title case (e.g. Pâte de cacao → Cocoa Mass, Zucker → Sugar).
+
+For each meaningful ingredient (skip duplicate water/salt entries), each item has:
+- displayName (string): clean label name, title case.
+- impact (string): "negative" | "moderate" | "positive" | "neutral".
+- whatItIs (string): REQUIRED 2–3 sentences (min 40 words). Identity, source, how made/processed, food function. NO health claims. Never say only "used in processed foods".
+- concerns (string array): REQUIRED 2–4 health risk bullets when impact is negative or moderate. Include gut/digestion when relevant.
+- positives (string array): REQUIRED 2–3 bullets for EVERY ingredient including negative impact. Honest upsides: energy, flavor, GRAS status, functional role, typical-portion safety.
+- whyMatters (string): ONE bridging sentence summarizing why this matters in this product (legacy field — do not repeat bullets verbatim).
+- tier (string, optional): "main" | "supporting" | "micro".
+
+FIELD RULES: whatItIs = chemistry/source/process only. concerns = health downsides. positives = health upsides. No sentence may appear in more than one field.
+
+ULTRA-PROCESSED CONTEXT (sodas, energy drinks, candy, chips): added sugar, glucose, syrups, caffeine, taurine, phosphoric/citric acid, preservatives, artificial colors/flavors, and fortifying vitamins are "negative" or "moderate" — never "positive". Carbonated water alone may be "moderate". Whole-food "positive" ratings are rare in these products.
+
+NEUTRAL RULE: "neutral" is RESERVED for genuinely inert substances only (water, nitrogen, packaging gases). Every other ingredient has a physiological effect and must be rated "positive", "moderate", or "negative". Emulsifiers, thickeners, acids, starches, oils, and all additives are at least "moderate". If you do not recognize an ingredient, rate it "moderate" and note the limited data — never "neutral".
+
+EXAMPLE for Sugar:
+whatItIs: "Sucrose is a disaccharide refined from sugar cane or sugar beets through crushing, juicing, clarification, and crystallization. The crystals dissolve readily in seasoning blends. In instant noodles it sweetens the broth and balances salt and umami."
+concerns: ["Spikes blood glucose and insulin when eaten in large portions", "Frequent intake linked to weight gain and metabolic strain"]
+positives: ["Provides fast carbohydrate energy in modest amounts", "Improves flavor balance in savory seasoning blends", "GRAS-approved for food use worldwide"]
+
+Valid JSON only, no markdown.`;
 
 export function enrichWhyMatters(displayName: string, impact: IngredientImpact, rawWhy: string): string {
-  const text = rawWhy.trim();
-  const name = displayName.toLowerCase();
-  const lower = text.toLowerCase();
-
-  // Check if skin/energy effects are already mentioned
-  const mentionsSkin = /\bskin|acne|breakout|eczema|complexion|pores?\b/.test(lower);
-  const mentionsEnergyMood = /\benergy|mood|focus|fatigue|crash|irritab|brain fog|tired|alert\b/.test(lower);
-
-  // Ingredients that commonly affect skin
-  const skinRelevantIngredients = /sugar|syrup|sweetener|color|dye|oil|hydrogenated|fried|additive|preservative|msg|sodium|dairy|milk|whey|casein|gluten|wheat/i;
-  const skinRelevant = skinRelevantIngredients.test(name) && impact !== "positive";
-
-  // Ingredients that commonly affect energy/mood
-  const energyMoodIngredients = /sugar|syrup|caffeine|sweetener|refined|maltodextrin|artificial|aspartame|sucralose|fructose|glucose|dextrose|corn|starch|carrageenan/i;
-  const energyMoodRelevant = energyMoodIngredients.test(name) || impact === "negative";
-
-  const additions: string[] = [];
-  if (skinRelevant && !mentionsSkin) {
-    additions.push("May also affect skin clarity in sensitive individuals.");
-  }
-  if (energyMoodRelevant && !mentionsEnergyMood) {
-    additions.push("Can impact energy levels or mood stability.");
-  }
-
-  const enriched = [text || "Relevant to gut health.", ...additions].join(" ").trim();
-  return enriched.length > 300 ? enriched.slice(0, 297).trimEnd() + "..." : enriched;
+  const text = rawWhy.trim() || "Relevant to overall health.";
+  return text.length > 300 ? text.slice(0, 297).trimEnd() + "..." : text;
 }
 
 function extractJsonFromText(text: string): string {
@@ -132,7 +145,7 @@ function safeParse<T>(text: string): T | null {
 }
 
 function normalizeImpact(s: unknown): IngredientImpact {
-  if (s === "negative" || s === "moderate" || s === "positive") return s;
+  if (s === "negative" || s === "moderate" || s === "positive" || s === "neutral") return s;
   const str = String(s).toLowerCase();
   if (
     str.includes("negative") ||
@@ -148,15 +161,28 @@ function normalizeImpact(s: unknown): IngredientImpact {
     str.includes("caution") ||
     str.includes("yellow") ||
     str.includes("warning") ||
-    str.includes("neutral") ||
     str.includes("mixed")
   ) {
+    return "moderate";
+  }
+  if (str.includes("neutral")) {
+    // "Neutral" must be earned — only genuinely inert substances keep it,
+    // enforced by the isKnownInert() post-check at the call site.
+    return "neutral";
+  }
+  if (str.includes("unknown") || str.includes("unclear")) {
     return "moderate";
   }
   if (str.includes("positive") || str.includes("good") || str.includes("green") || str.includes("benefit")) {
     return "positive";
   }
   return "moderate";
+}
+
+/** Neutral is reserved for genuinely inert substances (water, nitrogen). */
+function enforceInertOnlyNeutral(impact: IngredientImpact, displayName: string): IngredientImpact {
+  if (impact !== "neutral") return impact;
+  return isKnownInert(displayName) ? "neutral" : "moderate";
 }
 
 function normalizeTier(s: unknown): IngredientTier | undefined {
@@ -177,218 +203,52 @@ function toTitleCase(input: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Rule-based ingredient pattern database.
-//
-// Each entry maps a regex to a clean display name, impact level, default tier,
-// and an evidence-based "why this matters" explanation that always mentions
-// gut/digestion and — where relevant — skin, bloating, or energy. Used both as
-// a fallback when the AI fails and as an augmentation layer to catch
-// high-impact ingredients (e.g., seed oils, artificial sweeteners) that the AI
-// might soft-pedal. Order matters: more specific patterns come first.
+// Rule-based ingredient classification lives in lib/ingredient-db/ —
+// ~420 pattern entries with graded risk levels, shared with the scoring
+// engine. PatternEntry is kept as a type alias for backward compatibility.
 // ---------------------------------------------------------------------------
 
-interface PatternEntry {
-  pattern: RegExp;
-  displayName: string;
-  impact: IngredientImpact;
-  tier: IngredientTier;
-  why: string;
-}
-
-const INGREDIENT_PATTERNS: PatternEntry[] = [
-  // --- Added sugars & syrups ---
-  { pattern: /high[\s-]*fructose corn syrup|\bhfcs\b/, displayName: "High Fructose Corn Syrup", impact: "negative", tier: "main",
-    why: "Concentrated fructose overwhelms gut processing, feeds inflammatory bacteria, drives bloating, and causes sharp blood-sugar spikes that crash energy and can trigger skin breakouts." },
-  { pattern: /corn syrup(?! solids)|glucose syrup|invert syrup|rice syrup/, displayName: "Corn Syrup", impact: "negative", tier: "supporting",
-    why: "Refined liquid sugar spikes blood glucose, encourages gut dysbiosis, and contributes to energy crashes and inflammatory skin flare-ups." },
-  { pattern: /\bcane sugar\b|\bsugar\b(?! substitute| alcohol)|sucrose|brown sugar|beet sugar|invert sugar|turbinado/, displayName: "Sugar", impact: "negative", tier: "supporting",
-    why: "Added sugar feeds opportunistic gut microbes, increases bloating and inflammation, and triggers energy and mood crashes; chronic intake is linked to acne." },
-  { pattern: /\bdextrose\b|\bfructose\b|\bmaltose\b|\bglucose\b(?! syrup| oxidase)/, displayName: "Refined Sugar", impact: "negative", tier: "micro",
-    why: "Refined simple sugars rapidly elevate blood glucose, disrupt the gut microbiome, and promote post-spike fatigue and skin inflammation." },
-  { pattern: /maltodextrin/, displayName: "Maltodextrin", impact: "negative", tier: "supporting",
-    why: "Has a higher glycemic index than table sugar and can suppress beneficial gut bacteria while promoting inflammation — impacting digestion and energy stability." },
-
-  // --- Artificial & non-nutritive sweeteners ---
-  { pattern: /sucralose|splenda/, displayName: "Sucralose", impact: "negative", tier: "supporting",
-    why: "Artificial sweetener shown to alter gut microbiome balance and glucose tolerance; frequent intake can worsen bloating and blunt steady energy regulation." },
-  { pattern: /aspartame|nutrasweet/, displayName: "Aspartame", impact: "negative", tier: "supporting",
-    why: "Linked to microbiome disruption, headaches, and mood/energy dips in sensitive individuals, and may amplify sugar cravings rather than satisfy them." },
-  { pattern: /acesulfame(?:[\s-]*k| potassium)?|ace-k/, displayName: "Acesulfame Potassium", impact: "negative", tier: "micro",
-    why: "Non-nutritive sweetener associated with gut microbiota disruption and altered metabolic and insulin signaling in research." },
-  { pattern: /saccharin/, displayName: "Saccharin", impact: "negative", tier: "micro",
-    why: "Has been shown to shift gut microbial composition and impair glucose handling in some studies, which can affect digestion and energy." },
-  { pattern: /\bstevia\b|steviol glycoside|rebaudioside/, displayName: "Stevia", impact: "moderate", tier: "micro",
-    why: "Plant-based sweetener generally better tolerated than artificial options, though some people report mild bloating or a bitter aftertaste affecting digestion." },
-  { pattern: /monk fruit|luo han guo/, displayName: "Monk Fruit Extract", impact: "moderate", tier: "micro",
-    why: "Zero-calorie natural sweetener that's generally gut-friendly, but products often pair it with erythritol which can cause bloating in sensitive guts." },
-  { pattern: /erythritol/, displayName: "Erythritol", impact: "moderate", tier: "supporting",
-    why: "Sugar alcohol that's mostly absorbed before the colon, but larger amounts can cause bloating and digestive upset; recent research links high blood levels to cardiovascular concerns." },
-  { pattern: /\bxylitol\b|\bsorbitol\b|\bmannitol\b|\bmaltitol\b|\bisomalt\b|\blactitol\b/, displayName: "Sugar Alcohols", impact: "negative", tier: "supporting",
-    why: "Poorly absorbed sugar alcohols ferment in the colon, commonly triggering gas, bloating, and loose stools — especially for sensitive digestion or IBS." },
-
-  // --- Processed seed & refined oils ---
-  { pattern: /soybean oil|soya oil/, displayName: "Soybean Oil", impact: "negative", tier: "main",
-    why: "Heavily refined seed oil rich in omega-6 linoleic acid that can tilt the body toward inflammation, worsening gut sensitivity and inflammatory skin conditions." },
-  { pattern: /canola oil|rapeseed oil/, displayName: "Canola Oil", impact: "negative", tier: "supporting",
-    why: "Industrially refined oil whose processing byproducts and omega-6 load can contribute to low-grade inflammation affecting gut and skin." },
-  { pattern: /sunflower oil(?! \(high oleic\))/, displayName: "Sunflower Oil", impact: "negative", tier: "supporting",
-    why: "High-linoleic-acid seed oil that can promote inflammatory signaling when consumed in excess, potentially worsening gut inflammation and skin reactivity." },
-  { pattern: /safflower oil/, displayName: "Safflower Oil", impact: "negative", tier: "supporting",
-    why: "Refined omega-6 dominant oil linked to pro-inflammatory effects at high intakes, which can aggravate gut and skin inflammation." },
-  { pattern: /\bcorn oil\b/, displayName: "Corn Oil", impact: "negative", tier: "supporting",
-    why: "Highly processed omega-6 seed oil associated with inflammatory signaling that can aggravate digestive and skin issues in sensitive individuals." },
-  { pattern: /cottonseed oil/, displayName: "Cottonseed Oil", impact: "negative", tier: "supporting",
-    why: "Industrial seed oil often carrying pesticide residues and high in omega-6 — linked to inflammation impacting gut and skin." },
-  { pattern: /\bvegetable oil\b/, displayName: "Vegetable Oil", impact: "negative", tier: "supporting",
-    why: "A blanket term for refined seed oils high in omega-6 fats that, consumed often, can promote inflammation — felt by the gut and on reactive skin." },
-  { pattern: /palm oil(?! fruit)|palm kernel oil/, displayName: "Palm Oil", impact: "moderate", tier: "supporting",
-    why: "High in saturated fat and often heavily processed; frequent intake may burden digestion and contribute to inflammation in some people." },
-  { pattern: /hydrogenated|partially hydrogenated|\btrans fat/, displayName: "Hydrogenated Oils", impact: "negative", tier: "main",
-    why: "A source of trans fats that drive systemic inflammation, damage the gut lining, and are tied to worse skin and cardiovascular markers." },
-
-  // --- Emulsifiers & stabilizers ---
-  { pattern: /carrageenan/, displayName: "Carrageenan", impact: "negative", tier: "supporting",
-    why: "Seaweed-derived emulsifier shown in studies to irritate the gut lining, increase intestinal permeability, and worsen digestive inflammation." },
-  { pattern: /polysorbate (?:80|60|20)/, displayName: "Polysorbates", impact: "negative", tier: "micro",
-    why: "Synthetic emulsifiers linked in research to altered gut microbiota, thinning of the protective mucus layer, and low-grade gut inflammation." },
-  { pattern: /carboxymethyl\s*cellulose|\bcmc\b|cellulose gum/, displayName: "Carboxymethyl Cellulose", impact: "negative", tier: "micro",
-    why: "Industrial emulsifier shown to disrupt the gut mucus barrier and alter microbiome composition, which can aggravate bloating and digestive sensitivity." },
-  { pattern: /mono[\s-]*and[\s-]*diglycerides|mono-?diglycerides/, displayName: "Mono- and Diglycerides", impact: "moderate", tier: "micro",
-    why: "Processed emulsifiers that may contain small amounts of trans fats and have been associated with gut barrier disruption in emerging research." },
-  { pattern: /sodium stearoyl lactylate|\bssl\b/, displayName: "Sodium Stearoyl Lactylate", impact: "moderate", tier: "micro",
-    why: "Synthetic dough conditioner/emulsifier generally recognized as safe, but part of the ultra-processed additive load the gut has to handle." },
-  { pattern: /\bdatem\b|diacetyl tartaric/, displayName: "DATEM", impact: "moderate", tier: "micro",
-    why: "Industrial emulsifier used in baked goods; limited direct evidence of harm, but it signals a heavily processed formulation." },
-  { pattern: /soy lecithin|sunflower lecithin|\blecithin\b/, displayName: "Lecithin", impact: "moderate", tier: "micro",
-    why: "Common emulsifier that's generally well tolerated; soy-derived versions may bother people sensitive to soy, and any emulsifier adds to processed-food load." },
-  { pattern: /xanthan gum/, displayName: "Xanthan Gum", impact: "moderate", tier: "micro",
-    why: "Fermented thickener that's generally safe but can cause bloating or loose stools in larger amounts or for sensitive digestion." },
-  { pattern: /guar gum/, displayName: "Guar Gum", impact: "moderate", tier: "micro",
-    why: "Soluble fiber thickener that can feed beneficial bacteria in small amounts but may cause gas and bloating at higher doses." },
-  { pattern: /locust bean gum|carob bean gum|gellan gum|\bagar\b/, displayName: "Plant Gums", impact: "moderate", tier: "micro",
-    why: "Plant-derived thickeners generally tolerated in small amounts, but can contribute to bloating for sensitive or IBS-prone guts." },
-
-  // --- Preservatives ---
-  { pattern: /\bbha\b|butylated hydroxyanisole/, displayName: "BHA", impact: "negative", tier: "micro",
-    why: "Synthetic preservative classified as a possible human carcinogen; offers no nutritional benefit and adds to the processed-additive burden on the gut." },
-  { pattern: /\bbht\b|butylated hydroxytoluene/, displayName: "BHT", impact: "negative", tier: "micro",
-    why: "Synthetic preservative with emerging concerns around hormonal and metabolic effects; a marker of ultra-processed formulation." },
-  { pattern: /\btbhq\b|tert-butylhydroquinone/, displayName: "TBHQ", impact: "negative", tier: "micro",
-    why: "Petroleum-derived preservative linked in studies to immune-system and gut changes; regulators cap it because of safety concerns at higher intakes." },
-  { pattern: /sodium nitrite|sodium nitrate|potassium nitrite|potassium nitrate/, displayName: "Nitrites / Nitrates", impact: "negative", tier: "supporting",
-    why: "Curing agents in processed meats that can form nitrosamines in the gut — a class of compounds linked to colon cancer risk and digestive inflammation." },
-  { pattern: /sodium benzoate|potassium benzoate|benzoic acid/, displayName: "Benzoate Preservatives", impact: "moderate", tier: "micro",
-    why: "Common preservative generally safe in small amounts, but can form trace benzene with vitamin C and may trigger reactions in sensitive individuals." },
-  { pattern: /potassium sorbate|sorbic acid/, displayName: "Sorbate Preservatives", impact: "moderate", tier: "micro",
-    why: "Antimicrobial preservative with low direct risk, but its presence marks a more processed product that may carry other gut-irritating ingredients." },
-  { pattern: /propyl gallate/, displayName: "Propyl Gallate", impact: "moderate", tier: "micro",
-    why: "Synthetic antioxidant preservative with early safety concerns; a signal of highly processed foods that may also burden the gut." },
-
-  // --- Artificial colors & flavors ---
-  { pattern: /\bred\s*(?:40|3|dye)\b|yellow\s*(?:5|6|dye)|blue\s*(?:1|2|dye)|fd&c|artificial color|allura red|tartrazine|sunset yellow|brilliant blue/, displayName: "Artificial Colors", impact: "negative", tier: "micro",
-    why: "Synthetic dyes associated with behavioral reactivity in children and allergic-type responses, offering zero nutritional upside while adding to chemical load." },
-  { pattern: /caramel color/, displayName: "Caramel Color", impact: "moderate", tier: "micro",
-    why: "Industrial colorant (especially Class III/IV) that can contain 4-MEI, a compound flagged for health concerns at high intakes." },
-  { pattern: /artificial flavor/, displayName: "Artificial Flavors", impact: "moderate", tier: "micro",
-    why: "An umbrella term for dozens of synthetic compounds; doesn't inherently harm the gut but signals a highly engineered, ultra-processed product." },
-  { pattern: /natural flavor/, displayName: "Natural Flavors", impact: "moderate", tier: "micro",
-    why: "A vague term that can hide dozens of proprietary compounds — usually fine, but an occasional contributor to bloating or sensitivity reactions." },
-
-  // --- Flavor enhancers ---
-  { pattern: /\bmsg\b|monosodium glutamate/, displayName: "MSG", impact: "moderate", tier: "micro",
-    why: "Generally recognized as safe, but sensitive individuals report headaches, bloating, or flushing after larger doses." },
-  { pattern: /disodium inosinate|disodium guanylate|\bi\+g\b/, displayName: "Flavor Enhancers", impact: "moderate", tier: "micro",
-    why: "Often used with MSG to intensify savory taste; harmless for most, but signals a heavily engineered flavor system rather than real ingredients." },
-  { pattern: /autolyzed yeast(?: extract)?|yeast extract|hydrolyzed (?:vegetable|soy|corn|wheat|plant) protein|hydrolyzed protein/, displayName: "Hydrolyzed Protein / Yeast Extract", impact: "moderate", tier: "micro",
-    why: "A hidden source of free glutamates (MSG-like effect) and a marker of ultra-processed formulation that can trigger reactions in sensitive people." },
-
-  // --- Phosphate additives ---
-  { pattern: /sodium phosphate|phosphoric acid|tripolyphosphate|disodium phosphate|potassium phosphate|pyrophosphate/, displayName: "Added Phosphates", impact: "moderate", tier: "micro",
-    why: "Inorganic phosphate additives are absorbed far more readily than natural phosphorus, and high cumulative intake has been linked to cardiovascular and kidney strain." },
-
-  // --- Refined starches & flours ---
-  { pattern: /modified (?:corn |food |wheat |potato )?starch/, displayName: "Modified Starch", impact: "moderate", tier: "supporting",
-    why: "Chemically or enzymatically altered starch used for texture; spikes blood sugar quickly and contributes to ultra-processed carbohydrate load." },
-  { pattern: /enriched (?:wheat |bleached )?flour|bleached (?:wheat )?flour|white flour/, displayName: "Refined Flour", impact: "negative", tier: "main",
-    why: "Stripped of fiber and nutrients, refined flour spikes blood sugar, can feed less helpful gut bacteria, and offers little for sustained energy." },
-
-  // --- Dairy & animal proteins (context-dependent) ---
-  { pattern: /whey protein (?:isolate|concentrate|blend)|milk protein (?:isolate|concentrate)|calcium caseinate|sodium caseinate|micellar casein|\bcasein\b|\bwhey\b/, displayName: "Dairy Protein", impact: "moderate", tier: "main",
-    why: "High-quality protein, but dairy proteins commonly trigger bloating, digestive discomfort, and inflammatory breakouts in people with lactose or dairy sensitivity." },
-  { pattern: /nonfat milk|skim milk|milk powder|milk solids|\bmilkfat\b|\bmilk\b(?! chocolate| allergen| thistle)/, displayName: "Milk", impact: "moderate", tier: "supporting",
-    why: "Conventional dairy is a common trigger for bloating, digestive upset, and acne flare-ups in the significant share of adults with lactose sensitivity." },
-  { pattern: /soy protein (?:isolate|concentrate)/, displayName: "Soy Protein Isolate", impact: "moderate", tier: "main",
-    why: "Highly processed plant protein; nutritionally solid, but heavy solvent processing and residual phytates can cause digestive discomfort in sensitive eaters." },
-
-  // --- Gluten & wheat ---
-  { pattern: /\bwheat\b|\bgluten\b|semolina|\bdurum\b|\bspelt\b|barley malt/, displayName: "Wheat / Gluten", impact: "moderate", tier: "supporting",
-    why: "Fine for most, but a well-known trigger for bloating, digestive distress, and inflammatory skin reactions in those with sensitivity, IBS, or celiac disease." },
-
-  // --- Caffeine & stimulants ---
-  { pattern: /\bcaffeine\b|guarana|green tea extract/, displayName: "Caffeine", impact: "moderate", tier: "supporting",
-    why: "Provides an energy boost but can accelerate gut motility (cramping, urgency), worsen reflux, and disrupt sleep when consumed late or in excess." },
-
-  // --- Sodium (high-salt context) ---
-  { pattern: /\bsalt\b(?! substitute)|\bsea salt\b|sodium chloride/, displayName: "Salt", impact: "moderate", tier: "supporting",
-    why: "Essential in small amounts, but processed foods often stack excess sodium that can drive water retention, puffiness, and digestive discomfort." },
-
-  // --- Positive / whole-food ingredients ---
-  { pattern: /rolled oats|whole (?:grain )?oats|steel[\s-]*cut oats|\boats?\b|oat flour|oat fiber/, displayName: "Oats", impact: "positive", tier: "main",
-    why: "Rich in beta-glucan fiber that feeds beneficial gut bacteria, supports steady blood sugar and lasting energy, and nourishes digestion." },
-  { pattern: /quinoa/, displayName: "Quinoa", impact: "positive", tier: "main",
-    why: "Whole-grain seed providing complete protein and fiber that supports the microbiome and delivers steady energy without blood-sugar crashes." },
-  { pattern: /brown rice(?! syrup| protein)/, displayName: "Brown Rice", impact: "positive", tier: "main",
-    why: "Whole grain offering fiber and micronutrients that help steady blood sugar and support a healthy gut environment." },
-  { pattern: /whole wheat|whole grain/, displayName: "Whole Grains", impact: "positive", tier: "supporting",
-    why: "Unrefined grains retain fiber, B vitamins, and minerals that nourish beneficial gut bacteria and support sustained energy." },
-  { pattern: /chia seed|flax ?seed|hemp seed|pumpkin seed|sesame seed/, displayName: "Seeds", impact: "positive", tier: "supporting",
-    why: "Provide omega-3 fats, fiber, and minerals that calm inflammation, support the gut lining, and can benefit skin clarity." },
-  { pattern: /\balmond(?:s)?\b(?! flavor| extract)|\bwalnut(?:s)?\b|\bcashew(?:s)?\b|\bpistachio|\bpecan(?:s)?\b|\bmacadamia/, displayName: "Nuts", impact: "positive", tier: "supporting",
-    why: "Whole nuts deliver fiber, healthy fats, and polyphenols linked to better microbiome diversity and more stable energy." },
-  { pattern: /olive oil|extra virgin/, displayName: "Olive Oil", impact: "positive", tier: "supporting",
-    why: "Rich in monounsaturated fats and polyphenols that are anti-inflammatory and support both gut-lining integrity and heart health." },
-  { pattern: /avocado oil|\bavocado\b/, displayName: "Avocado", impact: "positive", tier: "supporting",
-    why: "Provides monounsaturated fats, fiber, and potassium that support healthy digestion, steady energy, and skin hydration." },
-  { pattern: /\bberr(?:y|ies)\b|blueberr|strawberr|raspberr|blackberr|cranberr/, displayName: "Berries", impact: "positive", tier: "supporting",
-    why: "Packed with polyphenols and fiber that feed beneficial microbes and combat oxidative stress — benefits the gut, skin, and energy." },
-  { pattern: /\bapple(?!sauce concentrate| juice concentrate)\b/, displayName: "Apple", impact: "positive", tier: "supporting",
-    why: "A source of pectin fiber and polyphenols that nurture the gut microbiome and help moderate blood-sugar response." },
-  { pattern: /\bbanana\b/, displayName: "Banana", impact: "positive", tier: "supporting",
-    why: "Provides resistant starch (especially when less ripe) that feeds beneficial gut bacteria plus potassium for steady energy." },
-  { pattern: /spinach|\bkale\b|broccoli|cauliflower|brussels sprout|arugula/, displayName: "Leafy / Cruciferous Greens", impact: "positive", tier: "supporting",
-    why: "Deliver fiber, antioxidants, and sulfur compounds that support detox pathways, gut health, and calmer skin." },
-  { pattern: /\bchickpea\b|\blentil|\bblack bean|kidney bean|navy bean|pinto bean|garbanzo/, displayName: "Legumes", impact: "positive", tier: "main",
-    why: "A powerhouse of fiber, plant protein, and prebiotics that diversify the microbiome and keep energy and digestion steady." },
-  { pattern: /\binulin\b|chicory root/, displayName: "Chicory Root Fiber (Inulin)", impact: "moderate", tier: "supporting",
-    why: "Prebiotic fiber that feeds beneficial bacteria at moderate doses, but large amounts can cause noticeable bloating and gas." },
-  { pattern: /psyllium/, displayName: "Psyllium Husk", impact: "positive", tier: "supporting",
-    why: "Soluble fiber that supports regular bowel movements, feeds the microbiome, and helps smooth out blood sugar and energy." },
-  { pattern: /probiotic|live (?:active )?cultures|lactobacillus|bifidobacterium/, displayName: "Probiotics", impact: "positive", tier: "supporting",
-    why: "Live beneficial microbes that can enhance microbiome diversity, support digestion, and, for some, improve mood and skin." },
-  { pattern: /\bpea protein\b/, displayName: "Pea Protein", impact: "positive", tier: "main",
-    why: "Plant-based protein that's easy on digestion for most people and provides amino acids for lean muscle and sustained energy." },
-  { pattern: /hemp protein|brown rice protein|pumpkin seed protein/, displayName: "Plant Protein", impact: "positive", tier: "main",
-    why: "Allergy-friendly plant proteins that deliver amino acids while being gentle on digestion for most people." },
-  { pattern: /\beggs?\b|egg white/, displayName: "Egg", impact: "positive", tier: "main",
-    why: "Complete protein with choline and B vitamins that support lean muscle, stable energy, and skin health." },
-  { pattern: /turmeric/, displayName: "Turmeric", impact: "positive", tier: "micro",
-    why: "Curcumin-rich spice with anti-inflammatory effects that can calm gut inflammation and support clearer skin." },
-  { pattern: /\bginger\b/, displayName: "Ginger", impact: "positive", tier: "micro",
-    why: "Traditional digestive aid — soothes nausea, supports gastric emptying, and calms gut inflammation." },
-  { pattern: /cinnamon/, displayName: "Cinnamon", impact: "positive", tier: "micro",
-    why: "Can help moderate blood-sugar responses and provides antioxidants that support steady energy." },
-  { pattern: /cocoa processed with alkali|dutch(?:ed)? cocoa|alkalized cocoa/, displayName: "Dutch-Processed Cocoa", impact: "moderate", tier: "micro",
-    why: "Alkalization strips much of the beneficial flavanol content from cocoa, leaving color and taste but far fewer gut and heart benefits." },
-  { pattern: /\bcocoa\b|unsweetened cocoa|cacao/, displayName: "Cocoa", impact: "positive", tier: "supporting",
-    why: "Rich in flavanol polyphenols that feed beneficial gut bacteria and support mood and vascular health." },
-];
+export type PatternEntry = IngredientDbEntry;
 
 const VITAMIN_MINERAL_RE =
   /\bvitamin\b|\bniacin|riboflavin|thiamin|folate|folic acid|biotin|pantothen|pyridoxine|cyanocobalamin|ascorbic acid|tocopherol|cholecalciferol|calcium (?:carbonate|citrate|phosphate|pantothenate)|ferrous|\biron\b|\bzinc\b|selenium|manganese|\bcopper\b|chromium|molybdenum|potassium iodide|potassium chloride|magnesium (?:oxide|citrate|phosphate)/i;
 
+const ULTRA_PROCESSED_PRODUCT_RE =
+  /\b(chip|chips|doritos|cheetos|cookie|cookies|candy|chocolate|chocolat|cioccolato|schokolade|chocolade|confection|lindt|hershey|ghirardelli|ferrero|cadbury|milka|toblerone|nestle|kit\s*kat|snickers|truffle|praline|fudge|brownie|soda|cola|coke|pepsi|sprite|fanta|lemonade|energy drink|red bull|monster|rockstar|celsius|bang|instant noodle|ramen|buldak|shin)\b/i;
+
+function isUltraProcessedProductName(productName?: string): boolean {
+  if (!productName?.trim()) return false;
+  return ULTRA_PROCESSED_PRODUCT_RE.test(productName.toLowerCase());
+}
+
+function impactRank(impact: IngredientImpact): number {
+  if (impact === "negative") return 0;
+  if (impact === "moderate") return 1;
+  if (impact === "neutral") return 2;
+  return 3;
+}
+
+function matchIngredientPattern(raw: string): PatternEntry | null {
+  const translated = translateIngredientToken(stripIngredientMarkup(raw));
+  const matchText = translated.toLowerCase().replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ");
+  return matchIngredientDbEntry(matchText);
+}
+
+function isClearlyBeneficialWholeFood(name: string): boolean {
+  const match = matchIngredientPattern(name);
+  return match?.impact === "positive";
+}
+
+/** English display name for a raw or translated ingredient token. */
+export function englishIngredientDisplayName(raw: string): string {
+  const match = matchIngredientPattern(raw);
+  if (match) return match.displayName;
+  return cleanIngredientName(translateIngredientToken(raw));
+}
+
 function cleanIngredientName(raw: string): string {
   return toTitleCase(
-    raw
+    stripIngredientMarkup(raw)
       .replace(/\[[^\]]*\]/g, " ")
       .replace(/\([^)]{0,80}\)/g, " ")
       .replace(/\b\d+(?:\.\d+)?\s*%?\b/g, " ")
@@ -405,7 +265,7 @@ function cleanIngredientName(raw: string): string {
  */
 export function ruleBasedAnalyzeIngredients(
   ingredients: string[],
-  _productName?: string
+  productName?: string
 ): IngredientAnalysisResult {
   const cleaned = ingredients
     .map((s) => (typeof s === "string" ? s.trim() : ""))
@@ -423,16 +283,11 @@ export function ruleBasedAnalyzeIngredients(
   const seen = new Map<string, AnalyzedIngredient>();
 
   cleaned.forEach((raw, index) => {
-    const lower = raw.toLowerCase();
+    const translated = translateIngredientToken(stripIngredientMarkup(raw));
+    const lower = translated.toLowerCase();
     const matchText = lower.replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ");
 
-    let matched: PatternEntry | null = null;
-    for (const p of INGREDIENT_PATTERNS) {
-      if (p.pattern.test(matchText)) {
-        matched = p;
-        break;
-      }
-    }
+    const matched = matchIngredientPattern(raw);
 
     if (matched) {
       const key = matched.displayName.toLowerCase();
@@ -450,27 +305,42 @@ export function ruleBasedAnalyzeIngredients(
       return;
     }
 
-    // Unknown ingredient fallback.
-    const name = cleanIngredientName(raw);
+    // Unknown ingredient fallback — never default to beneficial.
+    const name = cleanIngredientName(translated);
     if (!name || name.length < 2) return;
     const key = name.toLowerCase();
     if (seen.has(key)) return;
 
+    const ultraProcessed = isUltraProcessedProductName(productName);
+
     if (VITAMIN_MINERAL_RE.test(lower)) {
       seen.set(key, {
         displayName: name,
-        impact: "positive",
-        whyMatters:
-          "Added vitamin or mineral that supports general nutritional needs; impact depends on dose and your overall diet.",
+        impact: ultraProcessed ? "moderate" : "positive",
+        whyMatters: enrichWhyMatters(
+          name,
+          ultraProcessed ? "moderate" : "positive",
+          ultraProcessed
+            ? "Fortifying vitamin or mineral added to an ultra-processed product; doses may exceed dietary needs and mainly signal engineered formulation."
+            : "Added vitamin or mineral that supports general nutritional needs; impact depends on dose and your overall diet.",
+        ),
         tier: "micro",
       });
       return;
     }
 
+    // Unknown ingredients are never "neutral" — anything with a physiological
+    // effect gets at least "moderate" until it's in the database.
     seen.set(key, {
-      displayName: name,
-      impact: "positive",
-      whyMatters: "Common food ingredient with no well-known gut-health concerns in typical amounts.",
+      displayName: englishIngredientDisplayName(raw),
+      impact: "moderate",
+      whyMatters: enrichWhyMatters(
+        name,
+        "moderate",
+        ultraProcessed
+          ? "Unrecognized ingredient in an ultra-processed product; treat with caution until you know what it is."
+          : "Limited public data for this ingredient — treated with caution until verified.",
+      ),
       tier: index < 3 ? "main" : index < 8 ? "supporting" : "micro",
     });
   });
@@ -483,7 +353,7 @@ export function ruleBasedAnalyzeIngredients(
   for (const it of items) {
     if (it.impact === "negative") redCount++;
     else if (it.impact === "moderate") yellowCount++;
-    else greenCount++;
+    else if (it.impact === "positive") greenCount++;
     if (it.tier) tierCounts[it.tier]++;
   }
   return { items, redCount, yellowCount, greenCount, tierCounts };
@@ -497,10 +367,113 @@ function buildCounts(items: AnalyzedIngredient[]): IngredientAnalysisResult {
   for (const it of items) {
     if (it.impact === "negative") redCount++;
     else if (it.impact === "moderate") yellowCount++;
-    else greenCount++;
+    else if (it.impact === "positive") greenCount++;
     if (it.tier) tierCounts[it.tier]++;
   }
   return { items, redCount, yellowCount, greenCount, tierCounts };
+}
+
+function findPatternForAiItem(item: AnalyzedIngredient, prepared: string[]): PatternEntry | null {
+  const direct = matchIngredientPattern(item.displayName);
+  if (direct) return direct;
+
+  const itemLower = item.displayName.toLowerCase();
+  for (const raw of prepared) {
+    const cleaned = cleanIngredientName(translateIngredientToken(stripIngredientMarkup(raw)));
+    if (!cleaned) continue;
+    const cl = cleaned.toLowerCase();
+    if (cl === itemLower || (cl.length > 3 && itemLower.length > 3 && (cl.includes(itemLower) || itemLower.includes(cl)))) {
+      const match = matchIngredientPattern(raw);
+      if (match) return match;
+    }
+  }
+  return null;
+}
+
+function mergeAiWithRuleCorrections(
+  aiItems: AnalyzedIngredient[],
+  prepared: string[],
+  productName?: string,
+): AnalyzedIngredient[] {
+  const ultraProcessed = isUltraProcessedProductName(productName);
+
+  const corrected = aiItems.map((item) => {
+    const pattern = findPatternForAiItem(item, prepared);
+
+    if (pattern && impactRank(pattern.impact) < impactRank(item.impact)) {
+      return {
+        ...item,
+        displayName: pattern.displayName,
+        impact: pattern.impact,
+        whyMatters: enrichWhyMatters(pattern.displayName, pattern.impact, pattern.why),
+        tier: item.tier ?? pattern.tier,
+      };
+    }
+
+    if (ultraProcessed && item.impact === "positive" && !isClearlyBeneficialWholeFood(item.displayName)) {
+      return {
+        ...item,
+        impact: "moderate" as const,
+        whyMatters: enrichWhyMatters(
+          item.displayName,
+          "moderate",
+          "Common in ultra-processed drinks; frequent intake adds sugar, acidity, or stimulants that strain metabolic and digestive health.",
+        ),
+      };
+    }
+
+    return item;
+  });
+
+  if (
+    ultraProcessed &&
+    corrected.length >= 3 &&
+    corrected.every((item) => item.impact === "positive")
+  ) {
+    return ruleBasedAnalyzeIngredients(prepared, productName).items;
+  }
+
+  const ruleResult = ruleBasedAnalyzeIngredients(prepared, productName);
+  const aiNames = new Set(corrected.map((i) => i.displayName.toLowerCase()));
+  const additions = ruleResult.items.filter(
+    (r) => r.impact !== "positive" && !aiNames.has(r.displayName.toLowerCase()),
+  );
+
+  const merged = additions.length > 0 ? [...corrected, ...additions] : corrected;
+  const finalized = merged.map((item) => ({
+    ...item,
+    displayName: englishIngredientDisplayName(item.displayName),
+    impact: enforceInertOnlyNeutral(item.impact, item.displayName),
+  }));
+
+  const hasRiskRated = finalized.some(
+    (item) => item.impact === "negative" || item.impact === "moderate",
+  );
+  const ruleHasRiskRated = ruleResult.items.some(
+    (item) => item.impact === "negative" || item.impact === "moderate",
+  );
+  if (!hasRiskRated && ruleHasRiskRated && finalized.length >= 2) {
+    return ruleResult.items.map((item) => ({
+      ...item,
+      displayName: englishIngredientDisplayName(item.displayName),
+    }));
+  }
+
+  return finalized;
+}
+
+/** Re-apply rule-based corrections to stored analysis (fixes cached scans on display). */
+export function reconcileAnalysisItems(
+  items: AnalyzedIngredient[],
+  rawIngredients: string[] | undefined,
+  productName?: string,
+): AnalyzedIngredient[] {
+  if (items.length === 0) return items;
+  const prepared =
+    rawIngredients?.length && rawIngredients.some((s) => String(s).trim().length > 0)
+      ? translateIngredientList(rawIngredients.map((s) => String(s)))
+      : items.map((i) => i.displayName);
+  return mergeAiWithRuleCorrections(items, prepared, productName);
 }
 
 /**
@@ -533,7 +506,7 @@ async function callGroqForIngredients(
           { role: "system", content: JSON_SCHEMA },
           { role: "user", content: userContent },
         ],
-        max_tokens: 2048,
+        max_tokens: 3800,
         temperature: 0.2,
       }),
       signal: controller.signal,
@@ -569,6 +542,9 @@ async function callGroqForIngredients(
       displayName?: string;
       impact?: string;
       whyMatters?: string;
+      whatItIs?: string;
+      concerns?: string[];
+      positives?: string[];
       tier?: string;
       estimatedGrams?: number;
     }>;
@@ -577,17 +553,30 @@ async function callGroqForIngredients(
   if (!parsed?.items || !Array.isArray(parsed.items)) return [];
 
   return parsed.items
-    .filter((x) => x && (x.displayName ?? x.whyMatters))
+    .filter((x) => x && (x.displayName ?? x.whyMatters ?? x.whatItIs))
     .map((x) => {
       const rawDisplayName = typeof x.displayName === "string" ? x.displayName.trim() || "Unknown" : "Unknown";
       const displayName = toTitleCase(rawDisplayName);
-      const impact = normalizeImpact(x.impact);
+      const impact = enforceInertOnlyNeutral(normalizeImpact(x.impact), displayName);
       const whyMattersBase =
-        typeof x.whyMatters === "string" ? x.whyMatters.trim() || "Relevant to gut health." : "Relevant to gut health.";
+        typeof x.whyMatters === "string" ? x.whyMatters.trim() || "Relevant to overall health." : "Relevant to overall health.";
+      const enriched = enrichIngredientCopy(displayName, impact, {
+        whatItIs: typeof x.whatItIs === "string" ? x.whatItIs.trim() : undefined,
+        concerns: Array.isArray(x.concerns)
+          ? x.concerns.map((c) => String(c).trim()).filter(Boolean)
+          : undefined,
+        positives: Array.isArray(x.positives)
+          ? x.positives.map((p) => String(p).trim()).filter(Boolean)
+          : undefined,
+      });
+
       return {
         displayName,
         impact,
         whyMatters: enrichWhyMatters(displayName, impact, whyMattersBase),
+        whatItIs: enriched.whatItIs || undefined,
+        concerns: enriched.concerns.length ? enriched.concerns : undefined,
+        positives: enriched.positives.length ? enriched.positives : undefined,
         tier: normalizeTier(x.tier),
         estimatedGrams:
           typeof x.estimatedGrams === "number" && Number.isFinite(x.estimatedGrams)
@@ -595,6 +584,74 @@ async function callGroqForIngredients(
             : undefined,
       };
     });
+}
+
+const NORMALIZE_JSON_SCHEMA = `Return exactly one JSON object with key "ingredients" (array of strings). Translate and normalize each raw label line to standard English ingredient names in title case. Input may be French, German, Italian, Spanish, Dutch, Portuguese, Polish, Norwegian, or Swedish. Preserve E-numbers and additive codes. Merge obvious duplicates. Valid JSON only.`;
+
+async function normalizeIngredientsWithLlm(
+  ingredients: string[],
+  productName?: string,
+): Promise<string[] | null> {
+  const listText = ingredients.map((ing, i) => `${i + 1}. ${ing}`).join("\n");
+  const userContent = productName
+    ? `Product: ${productName}\n\nRaw label ingredients (may be French, German, Italian, Spanish, Dutch, etc.):\n${listText}`
+    : `Raw label ingredients:\n${listText}`;
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 10_000);
+  try {
+    const res = await fetch(GROQ_CHAT_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${GROQ_API_KEY}`,
+      },
+      body: JSON.stringify({
+        model: GROQ_TEXT_MODEL,
+        messages: [
+          { role: "system", content: NORMALIZE_JSON_SCHEMA },
+          { role: "user", content: userContent },
+        ],
+        max_tokens: 1200,
+        temperature: 0.1,
+      }),
+      signal: controller.signal,
+    });
+    clearTimeout(timeout);
+    if (!res.ok) return null;
+
+    const data = (await res.json()) as Record<string, unknown>;
+    const rawContent = (data?.choices as Array<{ message?: { content?: string } }>)?.[0]?.message
+      ?.content;
+    const parsed = safeParse<{ ingredients?: string[] }>(
+      typeof rawContent === "string" ? rawContent : "",
+    );
+    if (!Array.isArray(parsed?.ingredients)) return null;
+    return parsed.ingredients.map((s) => String(s).trim()).filter(Boolean);
+  } catch {
+    clearTimeout(timeout);
+    return null;
+  }
+}
+
+async function prepareIngredientsForAnalysis(
+  ingredients: string[],
+  productName?: string,
+): Promise<string[]> {
+  let prepared = translateIngredientList(ingredients);
+  const joined = ingredients.join(", ");
+  const stillForeign =
+    ingredientLabelNeedsLlmNormalize(joined) ||
+    prepared.some(ingredientTokenNeedsEnglishNormalization);
+
+  if (stillForeign && GROQ_API_KEY) {
+    const llmNormalized = await normalizeIngredientsWithLlm(ingredients, productName);
+    if (llmNormalized && llmNormalized.length > 0) {
+      prepared = llmNormalized.map((token) => translateIngredientToken(token));
+    }
+  }
+
+  return prepared.filter((s) => s.length > 0);
 }
 
 /**
@@ -607,7 +664,7 @@ async function callGroqForIngredients(
  *      moderate) ingredients the rules caught but the AI missed.
  *
  * This guarantees the UI never shows "all ingredients safe" when the product
- * actually contains known gut-disruptive ingredients.
+ * actually contains known health-concerning ingredients.
  */
 export async function analyzeIngredients(
   ingredients: string[],
@@ -619,10 +676,12 @@ export async function analyzeIngredients(
     return { items: [], redCount: 0, yellowCount: 0, greenCount: 0, tierCounts: { main: 0, supporting: 0, micro: 0 } };
   }
 
+  const prepared = await prepareIngredientsForAnalysis(nonEmpty, productName);
+
   // No API key → deterministic rule-based analysis only.
   if (!GROQ_API_KEY) {
     console.warn("[ingredient-analysis] GROQ_API_KEY not set; using rule-based analysis.");
-    return ruleBasedAnalyzeIngredients(nonEmpty, productName);
+    return ruleBasedAnalyzeIngredients(prepared, productName);
   }
 
   let aiItems: AnalyzedIngredient[] = [];
@@ -630,7 +689,7 @@ export async function analyzeIngredients(
 
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      aiItems = await callGroqForIngredients(nonEmpty, productName);
+      aiItems = await callGroqForIngredients(prepared, productName);
       if (aiItems.length > 0) break;
     } catch (err) {
       lastError = err;
@@ -645,17 +704,11 @@ export async function analyzeIngredients(
     } else {
       console.warn("[ingredient-analysis] AI returned zero items; using rule-based fallback.");
     }
-    return ruleBasedAnalyzeIngredients(nonEmpty, productName);
+    return ruleBasedAnalyzeIngredients(prepared, productName);
   }
 
-  // Augment AI output with rule-based hits the AI missed (only non-positive
-  // ones — we trust the AI for "positive" classifications so we don't double-
-  // count harmless items).
-  const ruleResult = ruleBasedAnalyzeIngredients(nonEmpty, productName);
-  const aiNames = new Set(aiItems.map((i) => i.displayName.toLowerCase()));
-  const additions = ruleResult.items.filter(
-    (r) => r.impact !== "positive" && !aiNames.has(r.displayName.toLowerCase())
-  );
-  const merged = additions.length > 0 ? [...aiItems, ...additions] : aiItems;
+  // Augment AI output with rule-based corrections and any high-impact ingredients
+  // the AI missed or incorrectly marked as beneficial.
+  const merged = mergeAiWithRuleCorrections(aiItems, prepared, productName);
   return buildCounts(merged);
 }

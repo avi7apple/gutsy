@@ -1,7 +1,17 @@
 import { LiquidGlassTabBar } from "@/components/LiquidGlassTabBar";
 import { Colors, Fonts } from "@/constants/theme";
+import { resolveAuthenticatedUser } from "@/lib/auth-session";
 import { rf } from "@/lib/hooks/use-responsive";
-import { evaluateSubscriptionAccess, touchLastActive } from "@/lib/subscription-access";
+import {
+  resolveOnboardingResumeRoute,
+  userHasCompletedQuestionnaire,
+} from "@/lib/onboarding-progress";
+import { resolveAnonymousPostOnboardingRoute } from "@/lib/paywall-funnel-storage";
+import {
+  evaluateSubscriptionAccess,
+  revalidateSubscriptionAccess,
+  touchLastActive,
+} from "@/lib/subscription-access";
 import { supabase } from "@/lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
 import { Tabs, useRouter } from "expo-router";
@@ -20,6 +30,44 @@ export default function TabsLayout() {
   const lastRevalidatedAtRef = useRef<number>(0);
 
   useEffect(() => {
+    let cancelled = false;
+
+    // Block stale startup routing from leaving mid-onboarding users on the main app.
+    void (async () => {
+      try {
+        const { user } = await resolveAuthenticatedUser();
+        const questionnaireDone = await userHasCompletedQuestionnaire(user?.id);
+
+        if (!questionnaireDone) {
+          if (!cancelled) {
+            router.replace(
+              (await resolveOnboardingResumeRoute(user?.id)) as never,
+            );
+          }
+          return;
+        }
+
+        if (!user) {
+          if (!cancelled) {
+            router.replace(
+              (await resolveAnonymousPostOnboardingRoute()) as never,
+            );
+          }
+          return;
+        }
+
+        const access = await evaluateSubscriptionAccess(user.id, {
+          allowDemotion: false,
+        });
+        if (!access.hasPaidAccess && !cancelled) {
+          const hasSeenPaywall = Boolean(access.profile?.has_seen_paywall);
+          router.replace((hasSeenPaywall ? "/paywall" : "/try-free") as never);
+        }
+      } catch (err) {
+        console.warn("Tabs mount access guard failed:", err);
+      }
+    })();
+
     // Stamp last_active_at on cold start too — AppState only fires on
     // foreground/background transitions, not initial mount.
     void (async () => {
@@ -41,7 +89,10 @@ export default function TabsLayout() {
       void revalidateSubscription();
     });
 
-    return () => subscription.remove();
+    return () => {
+      cancelled = true;
+      subscription.remove();
+    };
 
     async function revalidateSubscription() {
       try {
@@ -61,7 +112,7 @@ export default function TabsLayout() {
         }
         lastRevalidatedAtRef.current = now;
 
-        const access = await evaluateSubscriptionAccess(user.id);
+        const access = await revalidateSubscriptionAccess(user.id);
         if (!access.hasPaidAccess) {
           router.replace("/paywall" as any);
         }
@@ -94,11 +145,11 @@ export default function TabsLayout() {
         }}
       />
       <Tabs.Screen
-        name="gut-helper"
+        name="discover"
         options={{
-          title: "Gut Helper",
+          title: "Discover",
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="chatbubbles" size={size} color={color} />
+            <Ionicons name="compass-outline" size={size} color={color} />
           ),
         }}
       />

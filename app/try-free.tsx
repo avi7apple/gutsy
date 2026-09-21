@@ -1,11 +1,15 @@
 import { BorderRadius, Colors, Fonts, Shadows, Spacing } from "@/constants/theme";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
+import { usePaywallFunnelAccessGuard } from "@/lib/hooks/use-paywall-funnel-access-guard";
+import { saveLocalPaywallFunnelStep } from "@/lib/paywall-funnel-storage";
 import { recordPaywallFunnelStep } from "@/lib/subscription-access";
 import { supabase } from "@/lib/supabase";
 import { rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
+import { getOnboardingProfile } from "@/lib/onboarding-storage";
+import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
     SafeAreaView,
     StatusBar,
@@ -25,10 +29,12 @@ import Animated, {
 } from "react-native-reanimated";
 
 const PHONE_HEIGHT_RATIO = 0.4;
-const VIEWFINDER_SIZE = 140;
 const SCAN_LINE_HEIGHT = 3;
 const NOTCH_WIDTH = 100;
 const NOTCH_HEIGHT = 28;
+// Space consumed inside the phone frame by everything except the viewfinder:
+// paddingTop(notch+16) + viewfinder gap + toolbarPill + shutterBtn + paddingBottom
+const PHONE_INNER_RESERVED = (NOTCH_HEIGHT + 16) + 12 + 28 + 8 + 40 + 16;
 
 export default function TryFreeScreen() {
   const router = useRouter();
@@ -36,9 +42,24 @@ export default function TryFreeScreen() {
   const breakpoint = useBreakpoint();
   const isSmallScreen = breakpoint === "small";
   const isCompactScreen = breakpoint === "small" || breakpoint === "medium";
+  const checkingAccess = usePaywallFunnelAccessGuard();
+  const [goal, setGoal] = useState<string | null>(null);
   useBlockBack();
 
   useEffect(() => {
+    getOnboardingProfile().then((p) => {
+      if (p?.goal) setGoal(p.goal);
+    });
+  }, []);
+
+  // Compute sizes first — used in animated styles below
+  const phoneHeight = winHeight * PHONE_HEIGHT_RATIO;
+  const phoneWidth = Math.min(phoneHeight * 0.52, winWidth * 0.7);
+  const viewfinderSize = Math.min(130, Math.max(72, phoneHeight - PHONE_INNER_RESERVED));
+  const cornerSize = Math.max(12, viewfinderSize * 0.16);
+
+  useEffect(() => {
+    void saveLocalPaywallFunnelStep("try_free");
     void (async () => {
       const {
         data: { user },
@@ -78,13 +99,14 @@ export default function TryFreeScreen() {
     ],
   }));
 
+  // viewfinderSize is defined above, before this hook — captured correctly
   const scanLineAnimatedStyle = useAnimatedStyle(() => ({
     transform: [
       {
         translateY: interpolate(
           scanLineY.value,
           [0, 1],
-          [0, VIEWFINDER_SIZE - SCAN_LINE_HEIGHT],
+          [0, viewfinderSize - SCAN_LINE_HEIGHT],
         ),
       },
     ],
@@ -92,15 +114,24 @@ export default function TryFreeScreen() {
 
   const handleTryFree = () => router.push("/reminder-promise");
 
-  const phoneHeight = winHeight * PHONE_HEIGHT_RATIO;
-  const phoneWidth = Math.min(phoneHeight * 0.52, winWidth * 0.7);
+  if (checkingAccess) {
+    return <View style={styles.accessCheck} />;
+  }
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" />
 
-      {/* Spacer matches the old restore nav row so layout stays unchanged */}
-      <View style={[styles.topBar, isCompactScreen && styles.topBarCompact]} />
+
+      <View style={[styles.topBar, isCompactScreen && styles.topBarCompact]}>
+        <TouchableOpacity
+          style={styles.signInBtn}
+          onPress={() => router.push("/create-account")}
+          hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+        >
+          <Text style={styles.signInText}>Already have an account? Sign in</Text>
+        </TouchableOpacity>
+      </View>
 
       {/* Headline */}
       <View style={[styles.headlineBlock, isCompactScreen && styles.headlineBlockCompact]}>
@@ -109,14 +140,7 @@ export default function TryFreeScreen() {
       </View>
 
       {/* Phone mockup */}
-      <View
-        style={[
-          styles.phoneWrap,
-          { height: phoneHeight },
-          isCompactScreen && styles.phoneWrapCompact,
-          isSmallScreen && styles.phoneWrapTight,
-        ]}
-      >
+      <View style={[styles.phoneWrap, { height: phoneHeight }]}>
         <Animated.View
           style={[
             styles.phoneFrame,
@@ -128,7 +152,7 @@ export default function TryFreeScreen() {
             phoneAnimatedStyle,
           ]}
         >
-          {/* Notch */}
+          {/* Dynamic island notch */}
           <View
             style={[
               styles.notch,
@@ -139,40 +163,40 @@ export default function TryFreeScreen() {
               },
             ]}
           />
-          {/* Screen content */}
-          <View style={styles.phoneScreen}>
-            <View
-              style={[
-                styles.viewfinder,
-                { width: VIEWFINDER_SIZE, height: VIEWFINDER_SIZE },
-              ]}
-            >
+
+          {/* Screen content — all inside the phone, no overflow */}
+          <View style={[styles.phoneScreen, { paddingTop: NOTCH_HEIGHT + 12 }]}>
+            {/* Viewfinder box */}
+            <View style={{ width: viewfinderSize, height: viewfinderSize }}>
               {/* L-shaped corner brackets */}
-              <View style={[styles.corner, styles.cornerTL]} />
-              <View style={[styles.corner, styles.cornerTR]} />
-              <View style={[styles.corner, styles.cornerBL]} />
-              <View style={[styles.corner, styles.cornerBR]} />
-              {/* Product emoji */}
-              <Text style={styles.emoji}>📦</Text>
-              {/* Scan line */}
-              <View
+              <View style={[styles.corner, styles.cornerTL, { width: cornerSize, height: cornerSize }]} />
+              <View style={[styles.corner, styles.cornerTR, { width: cornerSize, height: cornerSize }]} />
+              <View style={[styles.corner, styles.cornerBL, { width: cornerSize, height: cornerSize }]} />
+              <View style={[styles.corner, styles.cornerBR, { width: cornerSize, height: cornerSize }]} />
+              {/* Product silhouette */}
+              <Ionicons
+                name="cube-outline"
+                size={viewfinderSize * 0.35}
+                color="rgba(255,255,255,0.75)"
+                style={[styles.emoji, { marginTop: -(viewfinderSize * 0.35) / 2 }]}
+              />
+              {/* Scan line — absolutely positioned inside viewfinder */}
+              <Animated.View
                 style={[
-                  styles.scanLineContainer,
-                  { width: VIEWFINDER_SIZE, height: VIEWFINDER_SIZE },
+                  styles.scanLineWrap,
+                  { width: viewfinderSize },
+                  scanLineAnimatedStyle,
                 ]}
               >
-                <Animated.View
-                  style={[styles.scanLineWrap, scanLineAnimatedStyle]}
-                >
-                  <LinearGradient
-                    colors={["transparent", Colors.accent, "transparent"]}
-                    start={{ x: 0, y: 0.5 }}
-                    end={{ x: 1, y: 0.5 }}
-                    style={styles.scanLine}
-                  />
-                </Animated.View>
-              </View>
+                <LinearGradient
+                  colors={["transparent", Colors.accent, "transparent"]}
+                  start={{ x: 0, y: 0.5 }}
+                  end={{ x: 1, y: 0.5 }}
+                  style={{ height: SCAN_LINE_HEIGHT, width: "100%" }}
+                />
+              </Animated.View>
             </View>
+
             {/* Toolbar pill */}
             <View style={styles.toolbarPill}>
               <Text style={styles.toolbarLabel}>Scan</Text>
@@ -182,6 +206,7 @@ export default function TryFreeScreen() {
                 <View style={styles.toolbarIcon} />
               </View>
             </View>
+
             {/* Shutter button */}
             <View style={styles.shutterBtn} />
           </View>
@@ -190,24 +215,42 @@ export default function TryFreeScreen() {
 
       {/* Bottom action zone */}
       <View style={[styles.bottomZone, isCompactScreen && styles.bottomZoneCompact]}>
-        <Text style={[styles.noPayment, isSmallScreen && styles.noPaymentTight]}>✓ No Payment Due Now.</Text>
+        <Text style={[styles.noPayment, isSmallScreen && styles.noPaymentTight]}>No Payment Due Now.</Text>
+        {goal ? (
+          <View style={styles.goalChip}>
+            <Text style={styles.goalChipText}>Built for your goal: {goal}</Text>
+          </View>
+        ) : null}
         <TouchableOpacity
-          style={[styles.primaryBtn, isSmallScreen && styles.primaryBtnTight]}
+          style={styles.primaryBtn}
           onPress={handleTryFree}
           activeOpacity={0.85}
         >
-          <Text style={[styles.primaryBtnText, isSmallScreen && styles.primaryBtnTextTight]}>Try for $0.00</Text>
+          <Text style={styles.primaryBtnText}>Try for $0.00</Text>
         </TouchableOpacity>
-        <Text style={[styles.pricing, isSmallScreen && styles.pricingTight]}>Just $49.99 per year ($0.96/week) </Text>
+        <Text style={[styles.pricing, isSmallScreen && styles.pricingTight]}>Less than $1/week after trial. Cancel anytime.</Text>
       </View>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1, 
+  accessCheck: {
+    flex: 1,
     backgroundColor: Colors.background,
+  },
+  container: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
+  signInBtn: {
+    alignSelf: "flex-end",
+  },
+  signInText: {
+    fontFamily: Fonts.body,
+    fontSize: rf(14),
+    color: Colors.primary,
+    fontWeight: "600",
   },
   topBar: {
     flexDirection: "row",
@@ -221,7 +264,7 @@ const styles = StyleSheet.create({
   topBarCompact: {
     paddingHorizontal: Spacing.md,
     paddingVertical: Spacing.xs,
-    minHeight: rs(40),
+    minHeight: rs(36),
   },
   headlineBlock: {
     paddingHorizontal: Spacing.xxl,
@@ -231,7 +274,8 @@ const styles = StyleSheet.create({
   },
   headlineBlockCompact: {
     paddingHorizontal: Spacing.xl,
-    paddingTop: Spacing.md,
+    paddingTop: Spacing.sm,
+    paddingBottom: Spacing.sm,
   },
   headlineLine1: {
     fontFamily: Fonts.cardTitle,
@@ -255,18 +299,24 @@ const styles = StyleSheet.create({
     fontSize: rf(28),
     lineHeight: rf(34),
   },
+  goalChip: {
+    backgroundColor: `${Colors.primary}12`,
+    borderRadius: rs(20),
+    borderWidth: 1,
+    borderColor: `${Colors.primary}30`,
+    paddingHorizontal: rs(12),
+    paddingVertical: rs(5),
+  },
+  goalChipText: {
+    fontFamily: Fonts.body,
+    fontSize: rf(12),
+    color: Colors.primary,
+    fontWeight: "600",
+  },
   phoneWrap: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    minHeight: 220,
-  },
-  phoneWrapCompact: {
-    minHeight: 200,
-  },
-  phoneWrapTight: {
-    minHeight: 180,
-    paddingHorizontal: Spacing.md,
   },
   phoneFrame: {
     backgroundColor: "#1a1a1a",
@@ -288,18 +338,10 @@ const styles = StyleSheet.create({
     backgroundColor: "#0d0d0d",
     alignItems: "center",
     justifyContent: "center",
-    paddingTop: NOTCH_HEIGHT + 16,
-    paddingBottom: 24,
-  },
-  viewfinder: {
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 0,
+    paddingBottom: 12,
   },
   corner: {
     position: "absolute",
-    width: 20,
-    height: 20,
     borderColor: Colors.accent,
     borderWidth: 2,
   },
@@ -308,77 +350,71 @@ const styles = StyleSheet.create({
   cornerBL: { bottom: 0, left: 0, borderRightWidth: 0, borderTopWidth: 0 },
   cornerBR: { bottom: 0, right: 0, borderLeftWidth: 0, borderTopWidth: 0 },
   emoji: {
-    fontSize: rf(48),
-  },
-  scanLineContainer: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: "center",
-    justifyContent: "flex-start",
-    overflow: "hidden",
+    position: "absolute",
+    alignSelf: "center",
+    top: "50%",
   },
   scanLineWrap: {
-    width: "100%",
+    position: "absolute",
+    top: 0,
+    left: 0,
     height: SCAN_LINE_HEIGHT,
-    justifyContent: "center",
-  },
-  scanLine: {
-    height: SCAN_LINE_HEIGHT,
-    width: VIEWFINDER_SIZE,
   },
   toolbarPill: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 14,
     backgroundColor: "rgba(255,255,255,0.08)",
-    marginTop: 24,
-    minWidth: 120,
+    marginTop: 10,
+    width: "60%",
   },
   toolbarLabel: {
     fontFamily: Fonts.body,
-    fontSize: rf(12),
+    fontSize: rf(11),
     color: "rgba(255,255,255,0.6)",
   },
   toolbarIcons: {
     flexDirection: "row",
-    gap: 6,
+    gap: 4,
   },
   toolbarIcon: {
-    width: 20,
-    height: 20,
-    borderRadius: 4,
+    width: 16,
+    height: 16,
+    borderRadius: 3,
     backgroundColor: "rgba(255,255,255,0.12)",
   },
   shutterBtn: {
-    width: rs(56),
-    height: rs(56),
-    borderRadius: rs(28),
-    borderWidth: 3,
+    width: rs(40),
+    height: rs(40),
+    borderRadius: rs(20),
+    borderWidth: 2,
     borderColor: "rgba(255,255,255,0.5)",
     backgroundColor: "transparent",
-    marginTop: rs(12),
+    marginTop: 8,
   },
   bottomZone: {
     paddingHorizontal: Spacing.xxl,
-    paddingTop: Spacing.lg,
+    paddingTop: Spacing.xl,
     paddingBottom: Spacing.xxxl + 8,
     alignItems: "center",
+    gap: rs(12),
   },
   bottomZoneCompact: {
     paddingHorizontal: Spacing.xl,
-     paddingBottom: Spacing.xxxl,
+    paddingTop: Spacing.lg,
+    paddingBottom: Spacing.xxxl,
+    gap: rs(10),
   },
   noPayment: {
     fontFamily: Fonts.body,
     fontSize: rf(15),
     color: Colors.textMuted,
-    marginBottom: Spacing.md,
   },
   noPaymentTight: {
-    fontSize: rf(14),
-    marginBottom: Spacing.sm,
+    fontSize: rf(13),
   },
   primaryBtn: {
     backgroundColor: Colors.primary,
@@ -389,17 +425,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     ...Shadows.md,
   },
-  primaryBtnTight: {
-    paddingVertical: Spacing.lg,
-    paddingHorizontal: Spacing.xxl,
-  },
   primaryBtnText: {
     fontFamily: Fonts.cardTitle,
     fontSize: rf(18),
     color: "#FFFFFF",
-  },
-  primaryBtnTextTight: {
-    fontSize: rf(16),
   },
   pricing: {
     fontFamily: Fonts.body,
@@ -408,6 +437,7 @@ const styles = StyleSheet.create({
     marginTop: Spacing.lg,
   },
   pricingTight: {
-    marginTop: Spacing.md,
+    marginTop: Spacing.sm,
+    fontSize: rf(11),
   },
 });

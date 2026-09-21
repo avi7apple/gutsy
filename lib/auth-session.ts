@@ -1,3 +1,6 @@
+import { clearLastUserId, writeLastUserId } from "@/lib/last-user-cache";
+import { clearPaidAccessCache } from "@/lib/paid-access-cache";
+import { clearPersistedQueryCache } from "@/lib/query-persister";
 import { logOutRevenueCatUser } from "@/lib/revenuecat";
 import {
   isInvalidRefreshTokenError,
@@ -37,6 +40,17 @@ type ResolvedAuthUser = {
  * Falls back to the cached session only on network/timeout failures.
  */
 export async function resolveAuthenticatedUser(): Promise<ResolvedAuthUser> {
+  const {
+    data: { session },
+    error: sessionError,
+  } = await supabase.auth.getSession();
+
+  if (sessionError && isInvalidRefreshTokenError(sessionError)) {
+    await clearStaleAuthSession();
+    return { user: null, error: sessionError };
+  }
+
+  const cachedUser = session?.user ?? null;
   const { data, error } = await supabase.auth.getUser();
 
   if (data.user) {
@@ -46,6 +60,15 @@ export async function resolveAuthenticatedUser(): Promise<ResolvedAuthUser> {
   if (error && isInvalidRefreshTokenError(error)) {
     await clearStaleAuthSession();
     return { user: null, error };
+  }
+
+  // Transient validation failure — keep routing with the locally persisted session.
+  if (cachedUser && isRecoverableAuthNetworkError(error)) {
+    return { user: cachedUser, error: null };
+  }
+
+  if (cachedUser && !error) {
+    return { user: cachedUser, error: null };
   }
 
   return { user: null, error: error ?? null };
@@ -66,6 +89,17 @@ export function initAuthSessionRecovery(): () => void {
     (event, session) => {
       if (event === "SIGNED_OUT" && !session) {
         void logOutRevenueCatUser();
+        // Drop device caches seeded from this account so the next session
+        // (possibly a different user) never sees stale identity or data.
+        void clearLastUserId();
+        void clearPaidAccessCache();
+        void clearPersistedQueryCache();
+        return;
+      }
+      // Keep the last-user cache fresh so cold-start queries can resolve
+      // their persisted cache key before the async session restore finishes.
+      if (session?.user?.id) {
+        void writeLastUserId(session.user.id);
       }
     },
   );

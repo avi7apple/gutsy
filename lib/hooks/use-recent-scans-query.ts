@@ -1,4 +1,6 @@
+import { getPrimedLastUserId } from "@/lib/last-user-cache";
 import { shouldRetryQuery } from "@/lib/network-errors";
+import { resolveAuthUserForPersist } from "@/lib/persist-meal-scan";
 import { supabase } from "@/lib/supabase";
 import { useQuery } from "@tanstack/react-query";
 
@@ -7,6 +9,7 @@ export interface RecentScan {
   food_name: string;
   product_name?: string | null;
   image_url: string | null;
+  barcode?: string | null;
   bloat_score: number | null;
   gut_score?: number | null;
   created_at: string;
@@ -14,14 +17,14 @@ export interface RecentScan {
 }
 
 async function fetchRecentScans(limit: number = 5): Promise<RecentScan[]> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await resolveAuthUserForPersist();
   if (!user) {
     return [];
   }
 
   const { data, error: fetchError } = await supabase
     .from("meal_scans")
-    .select("id, food_name, product_name, image_url, bloat_score, gut_score, created_at, scan_type, analysis")
+    .select("id, food_name, product_name, image_url, barcode, bloat_score, gut_score, created_at, scan_type, analysis")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -47,9 +50,14 @@ async function fetchRecentScans(limit: number = 5): Promise<RecentScan[]> {
  * Hook to fetch recent meal scans for the current user using React Query.
  * Provides instant loading with cached data and background refetching.
  */
-export function useRecentScans(limit: number = 5) {
+export function useRecentScans(limit: number = 5, userId?: string | null) {
+  // On cold start the caller's userId is undefined until the async session
+  // restore resolves — fall back to the device-cached last user id so the
+  // first render hits the same key the persisted query cache was saved under
+  // (instead of a useless "anon" pass that always renders a skeleton).
+  const effectiveUserId = userId ?? getPrimedLastUserId() ?? "anon";
   return useQuery({
-    queryKey: ["recentScans"],
+    queryKey: ["recentScans", effectiveUserId],
     queryFn: () => fetchRecentScans(limit),
     staleTime: 1000 * 60 * 2,
     gcTime: 1000 * 60 * 15,
@@ -57,7 +65,9 @@ export function useRecentScans(limit: number = 5) {
     refetchOnWindowFocus: false,
     refetchOnMount: false,
     refetchOnReconnect: true,
-    initialData: [],
+    // placeholderData (not initialData) so restored cache isn't masked by a
+    // fake fresh-success empty array.
+    placeholderData: [] as RecentScan[],
     refetchInterval: 1000 * 60 * 3,
   });
 }

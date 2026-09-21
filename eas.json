@@ -12,6 +12,39 @@
       "env": {
         "APP_VARIANT": "development"
       }
+    },
+    "preview": {
+      "distribution": "internal",
+      "channel": "preview",
+      "ios": {
+        "resourceClass": "m-medium"
+      },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://djmrejmwiehnhrfjzqcu.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRqbXJlam13aWVobmhyZmp6cWN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA3MTkzMzcsImV4cCI6MjA4NjI5NTMzN30.s4lnJzc4ZtnqsdbdoUmZ9qhPQckffkmGSemZ4_vGDJo",
+        "EXPO_PUBLIC_GROQ_API_KEY": "REDACTED_GROQ_KEY",
+        "EXPO_PUBLIC_REVENUECAT_IOS_API_KEY": "appl_fKOdQsqcpkraxJccUjbFptJYHif",
+        "EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY": "test_itpLiXEqhztAiHeYOJmAakajdQi",
+        "EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID": "pro",
+        "EXPO_PUBLIC_USDA_FDC_API_KEY": "5RBhbqqRKy3LaFR6mnKvaC0u6l4Kl7oyUNFpkGB8",
+        "EXPO_PUBLIC_OPENFDA_API_KEY": "S1BLm4Jjtd0dZtggDzWlJ7zidQ7IIb2MrPY78hGl"
+      }
+    },
+    "production": {
+      "channel": "production",
+      "ios": {
+        "resourceClass": "m-medium"
+      },
+      "env": {
+        "EXPO_PUBLIC_SUPABASE_URL": "https://djmrejmwiehnhrfjzqcu.supabase.co",
+        "EXPO_PUBLIC_SUPABASE_ANON_KEY": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRqbXJlam13aWVobmhyZmp6cWN1Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzA3MTkzMzcsImV4cCI6MjA4NjI5NTMzN30.s4lnJzc4ZtnqsdbdoUmZ9qhPQckffkmGSemZ4_vGDJo",
+        "EXPO_PUBLIC_GROQ_API_KEY": "REDACTED_GROQ_KEY",
+        "EXPO_PUBLIC_REVENUECAT_IOS_API_KEY": "appl_fKOdQsqcpkraxJccUjbFptJYHif",
+        "EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY": "test_itpLiXEqhztAiHeYOJmAakajdQi",
+        "EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID": "pro",
+        "EXPO_PUBLIC_USDA_FDC_API_KEY": "5RBhbqqRKy3LaFR6mnKvaC0u6l4Kl7oyUNFpkGB8",
+        "EXPO_PUBLIC_OPENFDA_API_KEY": "S1BLm4Jjtd0dZtggDzWlJ7zidQ7IIb2MrPY78hGl"
+      }
     }
   },
   "submit": {

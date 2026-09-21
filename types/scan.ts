@@ -4,96 +4,25 @@
  */
 import type { ProductInsight } from "@/types/product-scan";
 
-export type ScanType = "photo" | "barcode" | "manual";
+import type { ChainAllergen } from "@/lib/discover-menus/types";
 
-/** Cooking states for ingredient detection */
-export type CookingState = "raw" | "cooked" | "processed";
+export type ScanType = "photo" | "barcode" | "manual" | "chain_menu";
 
-/** Cooking methods detected in meals */
-export type CookingMethod = "grilled" | "fried" | "boiled" | "roasted" | "steamed" | "baked" | "sautéed" | "raw";
+export type ProductPhotoCaptureMethod = "multi_step_product";
 
-/** Detected ingredient with meal analysis data */
-export interface DetectedIngredient {
-  name: string;
-  state: CookingState;
-  cookingMethod?: CookingMethod;
-  boundingBox: { x: number; y: number; width: number; height: number };
-  confidence: number;
-  estimatedGrams?: number;
-  itemCount?: number; // Number of visible items of this ingredient
+export interface ProductPhotoCaptureImages {
+  front?: string;
+  ingredients?: string;
+  nutrition?: string;
 }
 
-/** Portion estimation for meal components */
-export interface PortionEstimate {
-  ingredientName: string;
-  estimatedGrams: number;
-  confidence: number;
-  visualReference?: string; // "deck of cards", "palm size", etc.
-}
-
-/** Learned prior for ingredient-level portion estimation */
-export interface PortionLearningPrior {
-  ingredientName: string;
-  meanGrams: number;
-  confidence: number; // 0-1 derived from sample size and variance
-  sampleCount: number;
-}
-
-export interface VisualPortionPrior {
-  ingredientName: string;
-  conversionFactor: number;
-  sampleCount: number;
-  confidence: number;
-}
-
-export interface CameraCaptureMetadata {
-  width?: number;
-  height?: number;
-  hasDepthData?: boolean;
-  focalLengthMm?: number;
-  digitalZoomRatio?: number;
-  subjectDistanceM?: number;
-}
-
-/** Meal component analysis result */
-export interface MealComponent {
-  ingredient: DetectedIngredient;
-  portion: PortionEstimate;
-  nutrition: ScanNutrition;
-  gutImpact: {
-    bloatRisk: number; // 0-100
-    skinImpact: number; // 0-10
-    energyImpact: number; // 0-10
-    digestionImpact: number; // 0-10
-  };
-}
-
-/** Cooking analysis for meal preparation methods */
-export interface CookingAnalysis {
-  methods: CookingMethod[];
-  overallHealthImpact: "positive" | "neutral" | "negative";
-  recommendations: string[];
-  temperatureImpact?: string; // how cooking temperature affects nutrition
-}
-
-/** Portion adjustment options for user confirmation */
-export interface PortionAdjustment {
-  ingredientName: string;
-  currentGrams: number;
-  minGrams: number;
-  maxGrams: number;
-  suggestedGrams: number;
-  visualReference: string;
-}
-
-/** Meal detection result from vision AI */
-export interface MealDetectionResult {
-  isMeal: boolean;
-  ingredients: DetectedIngredient[];
-  cookingMethods: CookingMethod[];
-  portionEstimates: PortionEstimate[];
-  confidence: number;
-  totalEstimatedCalories?: number;
+export interface ProductPhotoCapturePayload {
+  front_base64: string;
+  ingredients_base64: string;
+  nutrition_base64: string;
+  front_url?: string;
+  ingredients_url?: string;
+  nutrition_url?: string;
 }
 
 export interface ScanAnalysis {
@@ -174,7 +103,7 @@ export interface ScanAnalysis {
   ingredientAnalysis?: {
     items: Array<{
       displayName: string;
-      impact: "negative" | "moderate" | "positive";
+      impact: "negative" | "moderate" | "positive" | "neutral";
       whyMatters: string;
       tier?: "main" | "supporting" | "micro";
       estimatedGrams?: number;
@@ -221,54 +150,55 @@ export interface ScanResult {
   /** Score reliability: high = full nutrition + ingredients; medium/low = limited data */
   confidence?: "high" | "medium" | "low";
   barcode?: string;
+  /** Curated chain menu identity when scan_type is chain_menu */
+  chain_id?: string;
+  menu_item_id?: string;
+  /** Official nutrition/ingredient page for chain menu items */
+  source_url?: string;
+  /** Official allergen flags from chain menu data */
+  chain_allergens?: ChainAllergen[];
   image_url?: string;
   image_storage_path?: string;
+  /** All captured label photos for multi-step product scans */
+  image_urls?: ProductPhotoCaptureImages;
+  /** How the photo scan was captured */
+  capture_method?: ProductPhotoCaptureMethod;
   /** Parsed ingredients list (e.g. from barcode product data) */
   ingredients?: string[];
-  /** Meal-specific data for multi-ingredient scans */
-  mealComponents?: MealComponent[];
-  /** Cooking analysis for meal preparation */
-  cookingAnalysis?: CookingAnalysis;
-  /** Portion adjustments available for user confirmation */
-  portionAdjustments?: PortionAdjustment[];
-  /** Whether this scan was detected as a meal vs product */
-  isMeal?: boolean;
-  /** Ingredient confirmations from user */
-  ingredientConfirmations?: Record<string, boolean>;
 }
 
-/** Request body for analyze-scan Edge Function */
+/** Request body for analyze-scan */
 export interface AnalyzeScanRequest {
-  scan_type: "photo" | "barcode";
+  scan_type: "photo" | "barcode" | "chain_menu";
   image_url?: string;
-  /** Base64 image when not uploading to storage (e.g. no auth) */
+  /** Base64 image when not uploading to storage (legacy single-image; unused) */
   image_base64?: string;
+  /** Multi-step packaged product photo capture */
+  productPhotoCapture?: ProductPhotoCapturePayload;
   barcode?: string;
-  /** Optional learned priors injected from user correction history */
-  learnedPortionPriors?: PortionLearningPrior[];
-  /** Optional visual-area priors from user corrections (sample_count >= 2 only) */
-  visualPortionPriors?: VisualPortionPrior[];
-  /** Optional camera metadata from capture for real-world portion scaling */
-  cameraMetadata?: CameraCaptureMetadata;
-  /** Meal-specific request data */
-  mealDetection?: {
-    enableMealDetection: boolean;
-    confidenceThreshold?: number; // Default 0.75
+  /** Curated Discover product identity — pins name/brand when barcode maps to the wrong OFF item */
+  curated_product?: {
+    name: string;
+    brand: string;
   };
+  /** Pinned display from Discover list — keeps score + image identical to browse UI */
+  curated_display?: {
+    imageUrl?: string;
+    gutScore?: number;
+    bloatScore?: number;
+    skinScore?: number;
+    digestionScore?: number;
+    energyScore?: number;
+    confidence?: "high" | "medium" | "low";
+  };
+  /** Curated chain menu identity (Discover Menu tab) */
+  chain_id?: string;
+  menu_item_id?: string;
 }
 
-/** Enhanced meal scan request with meal-specific data */
-export interface MealScanRequest extends AnalyzeScanRequest {
-  detectedIngredients?: DetectedIngredient[];
-  cookingMethods?: CookingMethod[];
-  portionEstimates?: PortionEstimate[];
-}
+export type PhotoWizardStep = 1 | 2 | 3;
 
-/** Enhanced scan result for meal analysis */
-export interface MealScanResult extends ScanResult {
-  mealComponents: MealComponent[];
-  cookingAnalysis: CookingAnalysis;
-  portionAdjustments: PortionAdjustment[];
-  isMeal: boolean;
-  ingredientConfirmations: Record<string, boolean>;
-}
+export type PhotoStepValidationResult = {
+  valid: boolean;
+  warning?: string;
+};

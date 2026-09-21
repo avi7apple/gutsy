@@ -1,7 +1,7 @@
 import { Colors, Fonts, Spacing } from "@/constants/theme";
 import { rf } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
-import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
+import type { BottomTabBarProps } from "expo-router/js-tabs";
 import React from "react";
 import {
     Platform,
@@ -20,7 +20,7 @@ const MIN_TAB_TOUCH = 44;
 
 const TAB_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
   index: "home",
-  "gut-helper": "chatbubbles",
+  discover: "compass-outline",
   scan: "scan",
   history: "list",
   profile: "person",
@@ -28,7 +28,7 @@ const TAB_ICONS: Record<string, keyof typeof Ionicons.glyphMap> = {
 
 const TAB_LABELS: Record<string, string> = {
   index: "Home",
-  "gut-helper": "Gut Helper",
+  discover: "Discover",
   scan: "Scan",
   history: "History",
   profile: "Profile",

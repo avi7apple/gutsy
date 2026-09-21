@@ -1,17 +1,32 @@
-import { FadeIn, ScanResultSkeleton } from "@/components/SkeletonCard";
+import { FadeIn } from "@/components/SkeletonCard";
+import { ScanResultSkeleton } from "@/components/scan-result/ScanResultSkeleton";
 import { Colors } from "@/constants/theme";
 import { rf, rs } from "@/lib/hooks/use-responsive";
+import { analyzeScan } from "@/lib/analyze-scan";
+import { loadAlternativesForScanResult } from "@/lib/alternatives-loader";
+import { parseDiscoverScanRouteParams } from "@/lib/curated-product-resolve";
+import { prefetchBarcodeScan } from "@/lib/discover-scan-prefetch";
+import { prefetchMenuItemImage } from "@/lib/prefetch-discover-assets";
 import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
-import type { AlternativeProduct } from "@/lib/product-alternatives";
+import { persistMealScan, resolveAuthUserForPersist } from "@/lib/persist-meal-scan";
+import { checkAndTriggerScanAchievements } from "@/lib/notification-integration";
+import { checkAndTriggerReview } from "@/lib/review-prompt";
+import { ReviewPromptModal } from "@/components/ReviewPromptModal";
+import {
+  enrichAlternativeProductsWithImages,
+  type AlternativeProduct,
+} from "@/lib/product-alternatives";
+import { finalizeAlternativesForDisplay } from "@/lib/alternative-display-filter";
+import { resolveProductImageUrl } from "@/lib/product-image-recovery";
 import { getPendingScanResult } from "@/lib/scan-result-store";
-import { updateUserStreak } from "@/lib/streak-calculator";
+import { isNetworkRequestFailure } from "@/lib/network-errors";
 import { supabase } from "@/lib/supabase";
 import type { ScanResult } from "@/types/scan";
-import { useQueryClient } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import { ScanResultSheet } from "./scan-result-sheet";
+import { useQueryClient } from "@tanstack/react-query";
+import { ScanResultSheet } from "@/components/scan-result/ScanResultSheet";
 
 /** Normalize analysis from DB: parse JSON if needed, preserve all keys so the scan result page shows the same forecast, key insights, and "what you can do now" as the original scan (single source of truth). */
 function normalizeAnalysis(raw: unknown): ScanResult["analysis"] {
@@ -80,7 +95,6 @@ function normalizeAnalysis(raw: unknown): ScanResult["analysis"] {
   } as ScanResult["analysis"];
 }
 
-/** Normalize nutrition from DB. */
 function normalizeNutrition(raw: unknown): ScanResult["nutrition"] {
   if (raw == null) return {};
   if (typeof raw === "string") {
@@ -92,6 +106,25 @@ function normalizeNutrition(raw: unknown): ScanResult["nutrition"] {
   }
   if (typeof raw !== "object" || Array.isArray(raw)) return {};
   return raw as ScanResult["nutrition"];
+}
+
+function normalizeImageUrls(raw: unknown): ScanResult["image_urls"] | undefined {
+  if (raw == null) return undefined;
+  if (typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      return undefined;
+    }
+  }
+  if (typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const obj = raw as Record<string, unknown>;
+  const urls = {
+    front: typeof obj.front === "string" ? obj.front : undefined,
+    ingredients: typeof obj.ingredients === "string" ? obj.ingredients : undefined,
+    nutrition: typeof obj.nutrition === "string" ? obj.nutrition : undefined,
+  };
+  return urls.front || urls.ingredients || urls.nutrition ? urls : undefined;
 }
 
 function normalizeIngredientAnalysis(raw: unknown): ScanResult["analysis"]["ingredientAnalysis"] | undefined {
@@ -120,7 +153,7 @@ function normalizeIngredientAnalysis(raw: unknown): ScanResult["analysis"]["ingr
           it.impact === "negative" || it.impact === "moderate" || it.impact === "positive"
             ? it.impact
             : "moderate",
-        whyMatters: typeof it.whyMatters === "string" ? it.whyMatters : "Relevant to gut health.",
+        whyMatters: typeof it.whyMatters === "string" ? it.whyMatters : "Relevant to overall health.",
       })),
     redCount: typeof parsed.redCount === "number" ? parsed.redCount : 0,
     yellowCount: typeof parsed.yellowCount === "number" ? parsed.yellowCount : 0,
@@ -128,7 +161,7 @@ function normalizeIngredientAnalysis(raw: unknown): ScanResult["analysis"]["ingr
   };
 }
 
-/** Normalize saved alternatives from DB (product + scores + whyBetter). */
+/** Normalize saved alternatives from DB (product + scores + whyBetter + mode). */
 function normalizeAlternatives(raw: unknown): AlternativeProduct[] {
   if (raw == null) return [];
   if (typeof raw === "string") {
@@ -139,38 +172,254 @@ function normalizeAlternatives(raw: unknown): AlternativeProduct[] {
     }
   }
   if (!Array.isArray(raw)) return [];
-  return raw.filter((item): item is AlternativeProduct => {
-    if (!item || typeof item !== "object") return false;
-    const o = item as Record<string, unknown>;
-    return (
-      o.product != null &&
-      typeof o.product === "object" &&
-      o.scores != null &&
-      typeof o.scores === "object"
-    );
-  }) as AlternativeProduct[];
+  return raw
+    .filter((item): item is AlternativeProduct => {
+      if (!item || typeof item !== "object") return false;
+      const o = item as Record<string, unknown>;
+      return (
+        o.product != null &&
+        typeof o.product === "object" &&
+        o.scores != null &&
+        typeof o.scores === "object"
+      );
+    }) as AlternativeProduct[];
+}
+
+async function checkAchievementsAfterScan(
+  userId: string,
+  gutScore: number | null | undefined,
+  onShowReview: () => void,
+) {
+  await new Promise<void>((r) => setTimeout(r, 1500));
+  const { data } = await supabase
+    .from("user_profiles")
+    .select("current_streak, total_scans")
+    .eq("id", userId)
+    .single();
+  if (!data) return;
+  await checkAndTriggerScanAchievements(
+    data.total_scans ?? 0,
+    data.current_streak ?? 0,
+    gutScore ?? undefined,
+  );
+  // Reuse the already-fetched (post-delay) profile so total_scans is fresh.
+  void checkAndTriggerReview(
+    data.total_scans ?? 0,
+    gutScore ?? undefined,
+    onShowReview,
+  );
 }
 
 export default function ScanResultScreen() {
-  const queryClient = useQueryClient();
   const router = useRouter();
-  const params = useLocalSearchParams<{ id?: string }>();
+  const queryClient = useQueryClient();
+  const params = useLocalSearchParams<{
+    id?: string;
+    barcode?: string;
+    productName?: string;
+    brandName?: string;
+    imageUrl?: string;
+    gutScore?: string;
+    bloatScore?: string;
+    skinScore?: string;
+    digestionScore?: string;
+    energyScore?: string;
+    scoreConfidence?: string;
+    chainId?: string;
+    menuItemId?: string;
+    viewOnly?: string;
+  }>();
   const [result, setResult] = useState<ScanResult | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [saved, setSaved] = useState(false);
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<OnboardingProfile | null>(null);
-  const [loggedAsEaten, setLoggedAsEaten] = useState(false);
   const [savedAlternatives, setSavedAlternatives] = useState<AlternativeProduct[] | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [alternativesLoading, setAlternativesLoading] = useState(false);
+  const [reviewPromptVisible, setReviewPromptVisible] = useState(false);
+  const alternativesRequestIdRef = useRef(0);
+  const savedScanIdRef = useRef<string | null>(null);
+  const pendingResultConsumedRef = useRef(false);
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  async function saveScanToHistory(
+    scanResult: ScanResult,
+    alternatives?: AlternativeProduct[],
+    existingScanId?: string | null,
+  ): Promise<string | null> {
+    const scanId = existingScanId ?? savedScanIdRef.current;
+    const outcome = await persistMealScan({
+      result: scanResult,
+      alternatives,
+      existingScanId: scanId,
+      queryClient,
+    });
+    if (outcome.ok && outcome.scanId) {
+      savedScanIdRef.current = outcome.scanId;
+      void resolveAuthUserForPersist().then((user) => {
+        if (!user) return;
+        void checkAchievementsAfterScan(
+          user.id,
+          scanResult.gut_score,
+          () => {
+            if (isMountedRef.current) setReviewPromptVisible(true);
+          },
+        );
+      });
+      return outcome.scanId;
+    }
+    if (!outcome.ok) {
+      console.warn("[scan-result] Failed to persist scan:", outcome.error);
+    }
+    return savedScanIdRef.current;
+  }
+
+  async function loadAlternativesForResult(
+    scanResult: ScanResult,
+    userProfile: OnboardingProfile | null,
+    options?: { persist?: boolean; existingScanId?: string | null },
+  ) {
+    const requestId = alternativesRequestIdRef.current + 1;
+    alternativesRequestIdRef.current = requestId;
+
+    setAlternativesLoading(true);
+    try {
+      const alts = await loadAlternativesForScanResult(scanResult, userProfile, {
+        maxCount: 6,
+        onEarlyResults: (partial) => {
+          if (alternativesRequestIdRef.current === requestId) {
+            setSavedAlternatives(partial);
+          }
+        },
+      });
+      if (alternativesRequestIdRef.current !== requestId) return;
+      if (isMountedRef.current) setSavedAlternatives(alts);
+      if (alts.length > 0 && options?.persist !== false) {
+        void saveScanToHistory(scanResult, alts, options?.existingScanId);
+      }
+    } catch {
+      if (alternativesRequestIdRef.current !== requestId) return;
+      setSavedAlternatives([]);
+    } finally {
+      if (alternativesRequestIdRef.current === requestId) {
+        setAlternativesLoading(false);
+      }
+    }
+  }
 
   useEffect(() => {
     loadScanResult();
     getOnboardingProfile().then(setProfile);
-  }, [params.id]);
+  }, [
+    params.id,
+    params.barcode,
+    params.productName,
+    params.brandName,
+    params.imageUrl,
+    params.gutScore,
+    params.chainId,
+    params.menuItemId,
+    params.viewOnly,
+  ]);
 
   async function loadScanResult() {
     setLoading(true);
+    setLoadError(null);
+    savedScanIdRef.current = params.id ? String(params.id) : null;
     try {
+      if (params.chainId && params.menuItemId) {
+        const activeProfile = profile ?? (await getOnboardingProfile());
+        if (!profile) setProfile(activeProfile);
+        const chainId = String(params.chainId);
+        const menuItemId = String(params.menuItemId);
+        prefetchMenuItemImage(chainId, menuItemId);
+        let quickShown = false;
+        const scanResult = await analyzeScan(
+          {
+            scan_type: "chain_menu",
+            chain_id: chainId,
+            menu_item_id: menuItemId,
+          },
+          activeProfile,
+          (quick) => {
+            if (!quickShown) {
+              quickShown = true;
+              setResult(quick);
+              setLoading(false);
+            }
+          },
+        );
+        setResult(scanResult);
+        setSavedAlternatives(null);
+        setLoading(false);
+        const viewOnly = params.viewOnly === "1";
+        if (viewOnly) {
+          void loadAlternativesForResult(scanResult, activeProfile, { persist: false });
+        } else {
+          const scanId = await saveScanToHistory(scanResult);
+          void loadAlternativesForResult(scanResult, activeProfile, { existingScanId: scanId });
+        }
+        return;
+      }
+
+      if (params.barcode) {
+        const activeProfile = profile ?? (await getOnboardingProfile());
+        if (!profile) setProfile(activeProfile);
+        const barcode = String(params.barcode);
+        const viewOnly = params.viewOnly === "1";
+        const discoverScan = parseDiscoverScanRouteParams({
+          barcode,
+          productName: params.productName ? String(params.productName) : undefined,
+          brandName: params.brandName ? String(params.brandName) : undefined,
+          imageUrl: params.imageUrl ? String(params.imageUrl) : undefined,
+          gutScore: params.gutScore ? String(params.gutScore) : undefined,
+          bloatScore: params.bloatScore ? String(params.bloatScore) : undefined,
+          skinScore: params.skinScore ? String(params.skinScore) : undefined,
+          digestionScore: params.digestionScore ? String(params.digestionScore) : undefined,
+          energyScore: params.energyScore ? String(params.energyScore) : undefined,
+          scoreConfidence: params.scoreConfidence ? String(params.scoreConfidence) : undefined,
+        });
+        prefetchBarcodeScan(discoverScan.barcode, {
+          name: discoverScan.curated_product?.name ?? "",
+          brand: discoverScan.curated_product?.brand,
+          imageUrl: discoverScan.curated_display?.imageUrl,
+        });
+        let quickShown = false;
+        const scanResult = await analyzeScan(
+          {
+            scan_type: "barcode",
+            barcode: discoverScan.barcode,
+            ...(discoverScan.curated_product ? { curated_product: discoverScan.curated_product } : {}),
+            ...(discoverScan.curated_display ? { curated_display: discoverScan.curated_display } : {}),
+          },
+          activeProfile,
+          (quick) => {
+            setResult(quick);
+            if (!quickShown) {
+              quickShown = true;
+              setLoading(false);
+            }
+          },
+        );
+        setResult(scanResult);
+        setLoading(false);
+        setSavedAlternatives(null);
+        if (viewOnly) {
+          void loadAlternativesForResult(scanResult, activeProfile, {
+            persist: false,
+          });
+        } else {
+          const scanId = await saveScanToHistory(scanResult);
+          void loadAlternativesForResult(scanResult, activeProfile, { existingScanId: scanId });
+        }
+        return;
+      }
+
       if (params.id) {
         const { data: { user } } = await supabase.auth.getUser();
         if (!user) {
@@ -212,66 +461,63 @@ export default function ScanResultScreen() {
             analysis: analysisWithIngredient,
             nutrition,
             image_url: data.image_url ?? null,
+            image_urls: normalizeImageUrls(data.image_urls),
+            capture_method: data.capture_method === "multi_step_product" ? "multi_step_product" : undefined,
+            confidence:
+              data.confidence === "high" || data.confidence === "medium" || data.confidence === "low"
+                ? data.confidence
+                : undefined,
             barcode: data.barcode ?? null,
             manufacturer: manufacturer ?? undefined,
             ingredients: ingredients.length > 0 ? ingredients : undefined,
           };
           setResult(scanResult);
-          setSaved(data.is_favorite === true);
-          setLoggedAsEaten(data.logged_as_eaten === true);
-          setSavedAlternatives(normalizeAlternatives(data.alternatives));
+          const cachedAlternatives = normalizeAlternatives(data.alternatives);
+          setSavedAlternatives(cachedAlternatives);
+          if (cachedAlternatives.length > 0) {
+            void enrichAlternativeProductsWithImages(
+              cachedAlternatives,
+              scanResult.barcode ?? undefined,
+            ).then((enriched) => {
+              setSavedAlternatives(
+                finalizeAlternativesForDisplay(scanResult, enriched),
+              );
+            });
+          }
+
+          const activeProfile = profile ?? (await getOnboardingProfile());
+          if (!profile) setProfile(activeProfile);
+          if (cachedAlternatives.length === 0) {
+            void loadAlternativesForResult(scanResult, activeProfile, {
+              existingScanId: String(params.id),
+            });
+          }
+
+          if (scanResult.barcode && scanResult.scan_type === "barcode") {
+            void resolveProductImageUrl({
+              barcode: scanResult.barcode,
+              name: scanResult.product_name ?? scanResult.food_name ?? "",
+              brand: scanResult.manufacturer ?? "",
+              existingUrl: scanResult.image_url ?? undefined,
+            }).then((recovered) => {
+              if (!recovered || recovered === scanResult.image_url) return;
+              setResult((prev) => (prev ? { ...prev, image_url: recovered } : prev));
+            });
+          }
         }
-      } else {
+      } else if (!pendingResultConsumedRef.current) {
         const pending = getPendingScanResult();
+        if (pending) pendingResultConsumedRef.current = true;
         setResult(pending);
         setSavedAlternatives(null);
       }
     } catch (err) {
       console.error("Error loading scan result:", err);
+      if (params.id && isNetworkRequestFailure(err)) {
+        setLoadError("We couldn't load this scan. Check your connection and try again.");
+      }
     } finally {
       setLoading(false);
-    }
-  }
-
-  async function handleLogAsEaten() {
-    if (!params.id || saving || loggedAsEaten) return;
-    setSaving(true);
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) return;
-      await supabase
-        .from("meal_scans")
-        .update({ logged_as_eaten: true })
-        .eq("id", params.id)
-        .eq("user_id", user.id);
-      
-      // Invalidate queries to update home page recent scans and history page
-      const today = new Date();
-      const todayKey = `${today.getFullYear()}-${today.getMonth()}-${today.getDate()}`;
-      queryClient.invalidateQueries({ queryKey: ["scansForDay", todayKey] });
-      queryClient.invalidateQueries({ queryKey: ["scansForDay"] }); // Invalidate all date keys
-      queryClient.invalidateQueries({ queryKey: ["allScans"] });
-      queryClient.invalidateQueries({ queryKey: ["recentScans"] });
-      queryClient.invalidateQueries({ queryKey: ["weekData"] });
-      queryClient.invalidateQueries({ queryKey: ["gutScore"] });
-      
-      // Force immediate refetch of user stats for streak update
-      queryClient.invalidateQueries({ queryKey: ["userStats"] });
-      queryClient.refetchQueries({ queryKey: ["userStats"] });
-      
-      // Update user streak after logging as eaten
-      await updateUserStreak(user.id);
-      
-      // Force another refetch after updating streak
-      queryClient.refetchQueries({ queryKey: ["userStats"] });
-      queryClient.refetchQueries({ queryKey: ["weekData"] });
-      queryClient.refetchQueries({ queryKey: ["gutScore"] });
-      
-      setLoggedAsEaten(true);
-    } catch (e) {
-      console.warn("Log as eaten error", e);
-    } finally {
-      setSaving(false);
     }
   }
 
@@ -282,10 +528,20 @@ export default function ScanResultScreen() {
   if (!result) {
     return (
       <View style={styles.container}>
-        <Text style={styles.message}>No scan result found.</Text>
-        <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
-          <Text style={styles.backBtnText}>Go Back</Text>
+        <Text style={styles.message}>
+          {loadError ?? "No scan result found."}
+        </Text>
+        <TouchableOpacity
+          style={styles.backBtn}
+          onPress={() => (loadError ? loadScanResult() : router.back())}
+        >
+          <Text style={styles.backBtnText}>{loadError ? "Try Again" : "Go Back"}</Text>
         </TouchableOpacity>
+        {loadError ? (
+          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+            <Text style={styles.backBtnText}>Go Back</Text>
+          </TouchableOpacity>
+        ) : null}
       </View>
     );
   }
@@ -298,14 +554,15 @@ export default function ScanResultScreen() {
         profile={profile}
         onDismiss={() => router.back()}
         onContinue={() => {}}
-        saved={saved}
-        saving={saving}
         savedScanId={params.id || null}
-        loggedAsEaten={loggedAsEaten}
-        onLogAsEaten={handleLogAsEaten}
         onScanAgain={() => router.push("/(tabs)/scan")}
         fromOnboarding={false}
         savedAlternatives={savedAlternatives}
+        alternativesLoading={alternativesLoading || savedAlternatives === null}
+      />
+      <ReviewPromptModal
+        visible={reviewPromptVisible}
+        onClose={() => setReviewPromptVisible(false)}
       />
     </FadeIn>
   );

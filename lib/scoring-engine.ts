@@ -1,34 +1,58 @@
 /**
- * Scoring Engine v3 — built from scratch with nutritional-science calibration.
+ * Scoring Engine v5 — overall product health (Gutsy Score).
  *
  * Core design principles:
- * 1. Scores are per SERVING, not per 100 g. A serving-size estimator converts
- *    API nutrition (usually per 100 g) to a realistic portion.
- * 2. Food-category intelligence: probiotic, high-fiber, ultra-processed, etc.
- *    each have their own scoring curves and bonuses/penalties.
- * 3. Ingredient-list signal analysis with position weighting.
- * 4. Composite gut score uses the user's specified weighting formula.
- * 5. Confidence indicator (high / medium / low) so the UI can display reliability.
+ * 1. Scores are per SERVING, not per 100 g (per-serving sources pass
+ *    nutrition_basis: "per_serving" and skip rescaling).
+ * 2. Gutsy Score (gut_score) is a weighted composite of five health pillars:
+ *    ingredient quality (30%), processing (25%), nutrition (25%),
+ *    positive signals (15%), gut personal hint (5%).
+ * 3. All pillar math is CONTINUOUS: piecewise-linear nutrient curves,
+ *    risk-weighted additive penalties from lib/ingredient-db, and soft
+ *    (order-preserving) caps instead of hard min/max — so two different
+ *    products essentially never collapse onto the same score.
+ * 4. Missing data narrows the scoring basis and lowers confidence instead of
+ *    collapsing to constants; name-only products score via category priors +
+ *    name signals.
+ * 5. Four impact chips (bloat, skin, energy, digestion) remain personalized 0–10 sub-scores.
+ * 6. Profile triggers still meaningfully adjust the overall score after pillar blend.
  *
- * CALIBRATION BENCHMARKS (validated at the bottom of this file):
- *   Plain kefir 200 ml  → 85-92    Doritos 30 g bag  → 28-38
- *   Kimchi 50 g          → 84-90    Banana 1 medium   → 70-78
- *   Greek yogurt 150 g   → 83-90    Big Mac            → 15-25
- *
- * Sub-score scales:
- *   bloat_score     0-10 (higher = BETTER, less bloating)
- *   skin_score      0-10 (higher = better for skin)
- *   energy_score    0-10 (higher = better sustained energy)
- *   digestion_score 0-10 (higher = better digestion)
- *   gut_score       0-100 (composite)
+ * CALIBRATION BENCHMARKS (see test-scores.ts):
+ *   Plain kefir 200 ml  → 85-92    Doritos 30 g bag   → 28-38
+ *   Kimchi 50 g          → 84-90    Banana 1 medium    → 70-78
+ *   Greek yogurt 150 g   → 83-90    Big Mac             → 15-25
+ *   Coca-Cola 12 oz      → 18-28    EVOO 1 tbsp         → 88-95
+ *   Wonder Bread         → 35-45    Oats 80 g           → 75-85
+ *   Honey Nut Cheerios   → 45-58    Plain Greek yogurt  → 78-92
+ *   Kind bar             → 40-55    Apple               → 85-95
  */
 
+import { computeHealthSignals, type HealthSignals } from "@/lib/health-signals";
+import { matchIngredientDbEntry, riskWeightForLevel } from "@/lib/ingredient-db";
 import type { OnboardingProfile } from "@/lib/onboarding-storage";
-import type { ProductInfo } from "@/lib/product-lookup";
+import {
+  classifyProduct,
+  getSugarsPer100g,
+  isUltraProcessedCategory,
+  type ProductCategory,
+} from "@/lib/product-taxonomy";
+import {
+  type AdditiveCategory,
+} from "@/lib/scan-result/additive-detection";
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  PUBLIC TYPES
 // ═══════════════════════════════════════════════════════════════════════════
+
+import type { ProductInfo } from "@/lib/product-lookup";
+
+export interface ScoreBreakdown {
+  ingredientQuality: number;
+  processingLevel: number;
+  nutritionalProfile: number;
+  positiveSignals: number;
+  gutHint: number;
+}
 
 export interface ComputedScores {
   bloat_score: number;   // 0-10
@@ -39,6 +63,10 @@ export interface ComputedScores {
   confidence: "high" | "medium" | "low";
 }
 
+export interface ComputedScoresWithBreakdown extends ComputedScores {
+  breakdown: ScoreBreakdown;
+}
+
 export type FoodCategory =
   | "probiotic"
   | "high_fiber"
@@ -47,6 +75,7 @@ export type FoodCategory =
   | "anti_inflammatory"
   | "whole_food"
   | "refined_grain"
+  | "restaurant_meal"
   | "general";
 
 /** Sub-types within ultra_processed for differentiated scoring (name-based). */
@@ -54,6 +83,7 @@ export type UltraProcessedSubtype =
   | "sugar_sweetened_beverage"
   | "instant_noodle"
   | "salty_snack"
+  | "fast_food"
   | null;
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -81,14 +111,16 @@ const HIGH_FIBER_KEYWORDS = [
 const ULTRA_PROCESSED_KEYWORDS = [
   "chip", "chips", "doritos", "cheetos", "fritos", "pringles",
   "cookie", "cookies", "oreo", "biscuit",
-  "candy", "gummy", "gummies", "skittles", "m&m",
+  "candy", "candy bar", "gummy", "gummies", "skittles", "m&m", "milk chocolate",
   "soda", "cola", "coke", "pepsi", "sprite", "fanta", "mountain dew", "7up", "dr pepper",
   "carbonated", "soft drink", "lemonade", "fruit punch",
   "energy drink", "red bull", "monster",
   "instant noodle", "ramen", "cup noodle", "buldak", "shin ramen", "shin ramyun", "maruchan", "nissin", "top ramen",
   "fast food", "burger", "big mac", "whopper", "mcnugget",
   "hot dog", "corn dog",
-  "sugary cereal", "froot loops", "cocoa puffs",
+  "sugary cereal", "froot loops", "cocoa puffs", "cheerios", "cheerio",
+  "honey nut", "frosted flakes", "lucky charms", "cinnamon toast", "cap'n crunch",
+  "trix", "wheaties", "corn pops", "apple jacks", "cereal",
   "frozen pizza", "pizza roll",
 ];
 
@@ -98,6 +130,46 @@ const SUGAR_SWEETENED_BEVERAGE_KEYWORDS = [
   "energy drink", "red bull", "monster",
 ];
 
+/** Separates conventional, diet/zero, and functional sodas for scoring spread. */
+type BeverageQualityTier = "conventional_ssb" | "diet_zero" | "functional";
+
+function detectBeverageQualityTier(product: ProductInfo): BeverageQualityTier | null {
+  const text = `${product.name} ${product.brand ?? ""} ${product.ingredients ?? ""} ${product.categories ?? ""}`.toLowerCase();
+  const sugar = product.nutrition?.sugar_g;
+  const fiber = product.nutrition?.fiber_g ?? 0;
+
+  if (/\b(olipop|poppi|zevia|culture pop|virgil'?s|prebiotic soda)\b/i.test(text)) {
+    return "functional";
+  }
+  if (/\b(prebiotic|inulin|chicory root|olismart)\b/i.test(text) && /\b(soda|cola|sparkling)\b/i.test(text)) {
+    return "functional";
+  }
+  if (fiber >= 5 && sugar != null && sugar <= 10) return "functional";
+
+  if (/\b(diet|zero sugar|sugar free|sugar-free|no sugar)\b/i.test(text)) return "diet_zero";
+  if (sugar != null && sugar <= 1 && /\b(cola|soda|sprite|pepsi|coke|dr pepper)\b/i.test(text)) {
+    return "diet_zero";
+  }
+
+  if (SUGAR_SWEETENED_BEVERAGE_KEYWORDS.some((k) => textHasKw(text, k))) {
+    return "conventional_ssb";
+  }
+  return null;
+}
+
+/** Separates conventional packaged cookies from better-for-you brands. */
+type CookieQualityTier = "conventional_cookie" | "better_for_you_cookie";
+
+const BETTER_FOR_YOU_COOKIE_PATTERNS =
+  /\b(simple mills|partake|highkey|lenny|l[e']?onard|back to nature|nana's|madegood)\b/i;
+
+function detectCookieQualityTier(product: ProductInfo): CookieQualityTier | null {
+  const text = `${product.name} ${product.brand ?? ""} ${product.ingredients ?? ""} ${product.categories ?? ""}`.toLowerCase();
+  if (!/\b(cookie|cookies|biscuit|oreo|chips\s*ahoy)\b/i.test(text)) return null;
+  if (BETTER_FOR_YOU_COOKIE_PATTERNS.test(text)) return "better_for_you_cookie";
+  return "conventional_cookie";
+}
+
 const INSTANT_NOODLE_KEYWORDS = [
   "ramen", "buldak", "shin ramen", "shin ramyun", "cup noodle", "instant noodle",
   "maruchan", "nissin", "top ramen",
@@ -105,6 +177,11 @@ const INSTANT_NOODLE_KEYWORDS = [
 
 const SALTY_SNACK_KEYWORDS = [
   "cheetos", "doritos", "fritos", "pringles", "chips", "crisps",
+];
+
+const FAST_FOOD_KEYWORDS = [
+  "fast food", "burger", "big mac", "whopper", "mcnugget", "mcnuggets",
+  "hot dog", "corn dog", "french fries", "fried chicken",
 ];
 
 const ANTI_INFLAMMATORY_KEYWORDS = [
@@ -126,7 +203,7 @@ const WHOLE_FOOD_KEYWORDS = [
 ];
 
 const REFINED_GRAIN_KEYWORDS = [
-  "white rice", "white bread", "white flour", "enriched flour",
+  "white rice", "white bread", "white flour", "enriched flour", "enriched wheat flour",
   "white pasta", "macaroni", "spaghetti", "all-purpose flour",
   "bleached flour",
 ];
@@ -191,6 +268,54 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, v));
 }
 
+/**
+ * Piecewise-linear interpolation over sorted [value, score] breakpoints.
+ * Clamps to the first/last score outside the range. The workhorse of v5's
+ * continuous scoring — distinct inputs map to distinct outputs.
+ */
+function curve(value: number, points: Array<[number, number]>): number {
+  if (points.length === 0) return 0;
+  if (value <= points[0][0]) return points[0][1];
+  const last = points[points.length - 1];
+  if (value >= last[0]) return last[1];
+  for (let i = 1; i < points.length; i++) {
+    const [x1, y1] = points[i - 1];
+    const [x2, y2] = points[i];
+    if (value <= x2) {
+      const t = (value - x1) / (x2 - x1);
+      return y1 + t * (y2 - y1);
+    }
+  }
+  return last[1];
+}
+
+/**
+ * Order-preserving asymptotic cap: scores above `cap` are compressed toward
+ * it (slope 0.25) instead of flattened onto it, so ranking survives.
+ */
+function softCap(score: number, cap: number, slope = 0.25): number {
+  return score <= cap ? score : cap + (score - cap) * slope;
+}
+
+/** Order-preserving asymptotic floor — mirror of softCap. */
+function softFloor(score: number, floor: number, slope = 0.25): number {
+  return score >= floor ? score : floor - (floor - score) * slope;
+}
+
+/**
+ * Deterministic tie-breaker for low-confidence (name-only) products: a stable
+ * hash of the product identity mapped to [-3, +3]. Prevents walls of identical
+ * fallback scores in category lists without introducing run-to-run randomness.
+ */
+function nameTieBreak(product: ProductInfo): number {
+  const key = `${product.barcode || ""}|${product.brand || ""}|${product.name}`;
+  let hash = 5381;
+  for (let i = 0; i < key.length; i++) {
+    hash = ((hash << 5) + hash + key.charCodeAt(i)) | 0;
+  }
+  return ((Math.abs(hash) % 61) - 30) / 10;
+}
+
 function ingredientsLower(ing?: string): string {
   return (ing ?? "").toLowerCase();
 }
@@ -201,12 +326,31 @@ function splitOrdered(ing?: string): string[] {
     .split(/[,;]|\s+and\s+|\n/)
     .map((s) => s.trim())
     .filter(Boolean)
-    .slice(0, 30);
+    .slice(0, 40);
+}
+
+// Word-boundary keyword matching. Plain substring matching caused real
+// misclassifications: "chocolate".includes("cola") scored chocolate bars as
+// sodas, "chipotle" hit "chip", etc.
+const KW_REGEX_CACHE = new Map<string, RegExp>();
+
+function kwRegex(k: string): RegExp {
+  let re = KW_REGEX_CACHE.get(k);
+  if (!re) {
+    const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    re = new RegExp(`(?<![a-z0-9])${escaped}(?![a-z0-9])`, "i");
+    KW_REGEX_CACHE.set(k, re);
+  }
+  return re;
+}
+
+function textHasKw(text: string, k: string): boolean {
+  return kwRegex(k).test(text);
 }
 
 function countKw(text: string, kws: string[]): number {
   let c = 0;
-  for (const k of kws) if (text.includes(k)) c++;
+  for (const k of kws) if (textHasKw(text, k)) c++;
   return c;
 }
 
@@ -219,7 +363,7 @@ function weightedCount(ordered: string[], kws: string[], direction: "bad" | "goo
       ? (i <= 2 ? 1.0 : i <= 5 ? 0.7 : i <= 9 ? 0.4 : 0.2)
       : (i <= 2 ? 1.2 : i <= 5 ? 1.0 : i <= 9 ? 0.7 : 0.4);
     for (const k of kws) {
-      if (ing.includes(k)) { sum += w; break; }
+      if (textHasKw(ing, k)) { sum += w; break; }
     }
   }
   return sum;
@@ -242,13 +386,13 @@ function estimateServingG(product: ProductInfo): number {
   // Milk, plant milk
   if (/milk|oat milk|almond milk|soy milk/.test(text)) return 250;
   // Juice, soft drink
-  if (/juice|soda|cola|lemonade|energy drink|kombucha/.test(text)) return 250;
+  if (/juice|\bsoda\b|\bcola\b|lemonade|energy drink|kombucha/.test(text)) return 250;
   // Bread
   if (/bread|toast|bagel|muffin|bun/.test(text)) return 70;
+  // Oats / porridge (before generic cereal — oats products often categorized as cereals)
+  if (/oats|oatmeal|porridge/.test(text)) return 80;
   // Cereal
   if (/cereal|granola|muesli/.test(text)) return 45;
-  // Oats / porridge
-  if (/oats|oatmeal|porridge/.test(text)) return 80;
   // Chips / crisps / snack
   if (/chips|crisps|doritos|cheetos|pringles|popcorn|pretzel|snack/.test(text)) return 30;
   // Chocolate / candy bar
@@ -285,6 +429,8 @@ function estimateServingG(product: ProductInfo): number {
   if (/pizza/.test(text)) return 150;
   // Sauce / condiment
   if (/sauce|ketchup|mayo|mustard|dressing/.test(text)) return 20;
+  // Cooking oils
+  if (/olive oil|avocado oil|coconut oil|sesame oil|grapeseed oil|oil\b/.test(text)) return 15;
 
   return 100; // default
 }
@@ -303,9 +449,24 @@ interface ServingNutrition {
 }
 
 function toServing(product: ProductInfo): ServingNutrition {
+  const n = product.nutrition;
+  // Per-serving sources (chain menus, label-scanned servings) are already
+  // absolute — rescaling them by estimateServingG would double-count.
+  if (product.nutrition_basis === "per_serving") {
+    return {
+      calories: Math.round(n.calories ?? 0),
+      protein_g: +(n.protein_g ?? 0).toFixed(1),
+      carbs_g: +(n.carbs_g ?? 0).toFixed(1),
+      fat_g: +(n.fat_g ?? 0).toFixed(1),
+      fiber_g: +(n.fiber_g ?? 0).toFixed(1),
+      sugar_g: +(n.sugar_g ?? 0).toFixed(1),
+      sodium_mg: Math.round(n.sodium_mg ?? 0),
+      saturated_fat_g: +(n.saturated_fat_g ?? 0).toFixed(1),
+      servingG: product.serving_g ?? estimateServingG(product),
+    };
+  }
   const s = estimateServingG(product);
   const f = s / 100; // scale factor
-  const n = product.nutrition;
   return {
     calories: Math.round((n.calories ?? 0) * f),
     protein_g: +((n.protein_g ?? 0) * f).toFixed(1),
@@ -324,24 +485,49 @@ function toServing(product: ProductInfo): ServingNutrition {
 // ═══════════════════════════════════════════════════════════════════════════
 
 function detectCategory(product: ProductInfo): FoodCategory {
+  // Restaurant/chain items are prepared food — never let wholesome-sounding
+  // component names ("Chicken Bowl") earn whole-food treatment, nor "Burger"
+  // trigger packaged ultra-processed subtypes. They get their own context.
+  if (product.source === "chain_menu" || product.categories === "chain_menu") {
+    return "restaurant_meal";
+  }
+
   const text = `${product.name} ${product.categories ?? ""} ${product.ingredients ?? ""}`.toLowerCase();
+  const taxonomy = classifyProduct(product);
 
   // Order matters — most specific first
-  if (PROBIOTIC_KEYWORDS.some((k) => text.includes(k))) return "probiotic";
-  if (ULTRA_PROCESSED_KEYWORDS.some((k) => text.includes(k))) return "ultra_processed";
-  if (ANTI_INFLAMMATORY_KEYWORDS.some((k) => text.includes(k))) return "anti_inflammatory";
-  if (WHOLE_FOOD_KEYWORDS.some((k) => text.includes(k))) return "whole_food";
-  if (HIGH_FIBER_KEYWORDS.some((k) => text.includes(k))) return "high_fiber";
-  if (REFINED_GRAIN_KEYWORDS.some((k) => text.includes(k))) return "refined_grain";
+  if (PROBIOTIC_KEYWORDS.some((k) => textHasKw(text, k))) return "probiotic";
+  if (taxonomy === "sweet_breakfast_cereal") return "ultra_processed";
+  if (taxonomy === "snack_bar") return "general";
+  if (ULTRA_PROCESSED_KEYWORDS.some((k) => textHasKw(text, k))) return "ultra_processed";
+  if (ANTI_INFLAMMATORY_KEYWORDS.some((k) => textHasKw(text, k))) return "anti_inflammatory";
+  if (/\b(?:fruit )?juice\b/.test(text) && !/vegetable juice|lemon juice|lime juice/.test(text)) {
+    return "high_sugar";
+  }
+  if (WHOLE_FOOD_KEYWORDS.some((k) => textHasKw(text, k))) return "whole_food";
+  if (REFINED_GRAIN_KEYWORDS.some((k) => textHasKw(text, k))) return "refined_grain";
+  if (
+    HIGH_FIBER_KEYWORDS.some((k) => {
+      if (k === "bean") return /\bbeans?\b/.test(text) && !/soybean/.test(text);
+      if (k === "pea") return /\bpeas?\b/.test(text) && !/chickpea/.test(text);
+      if (k === "oat" || k === "oats") {
+        return /\boats?\b/.test(text) && taxonomy === "plain_cereal";
+      }
+      return textHasKw(text, k);
+    })
+  ) {
+    return "high_fiber";
+  }
   return "general";
 }
 
 /** Name/categories-only sub-type for ultra_processed; call only when category is ultra_processed. */
 function detectUltraProcessedSubtype(product: ProductInfo): UltraProcessedSubtype {
   const text = `${product.name} ${product.categories ?? ""}`.toLowerCase();
-  if (SUGAR_SWEETENED_BEVERAGE_KEYWORDS.some((k) => text.includes(k))) return "sugar_sweetened_beverage";
-  if (INSTANT_NOODLE_KEYWORDS.some((k) => text.includes(k))) return "instant_noodle";
-  if (SALTY_SNACK_KEYWORDS.some((k) => text.includes(k))) return "salty_snack";
+  if (SUGAR_SWEETENED_BEVERAGE_KEYWORDS.some((k) => textHasKw(text, k))) return "sugar_sweetened_beverage";
+  if (INSTANT_NOODLE_KEYWORDS.some((k) => textHasKw(text, k))) return "instant_noodle";
+  if (SALTY_SNACK_KEYWORDS.some((k) => textHasKw(text, k))) return "salty_snack";
+  if (FAST_FOOD_KEYWORDS.some((k) => textHasKw(text, k))) return "fast_food";
   return null;
 }
 
@@ -386,9 +572,9 @@ function analyzeIngredients(product: ProductInfo): IngredientSignals {
   const ordered = splitOrdered(product.ingredients);
 
   const liveCultures = /live cultures|active cultures|live and active/.test(ing) ||
-    PROBIOTIC_KEYWORDS.some((k) => k !== "fermented" && ing.includes(k));
+    PROBIOTIC_KEYWORDS.some((k) => k !== "fermented" && textHasKw(ing, k));
   const wholeGrain = /whole grain|whole wheat|100% whole/.test(ing);
-  const prebiotic = PREBIOTIC_KEYWORDS.some((k) => ing.includes(k));
+  const prebiotic = PREBIOTIC_KEYWORDS.some((k) => textHasKw(ing, k));
   const omega3 = /omega.?3|fish oil|flaxseed oil|chia seed/.test(ing);
   const antioxidants = /vitamin c|vitamin e|polyphenol|antioxidant|green tea extract|turmeric/.test(ing);
   const hfcs = /high fructose corn syrup|hfcs/.test(ing);
@@ -444,7 +630,7 @@ function scoreBloating(
   // Ultra-processed: differentiate by sub-type (soda lowest, then ramen, then chips, then other)
   if (cat === "ultra_processed") {
     const subtype = detectUltraProcessedSubtype(product);
-    let s = subtype === "sugar_sweetened_beverage" ? 2 : subtype === "instant_noodle" || subtype === "salty_snack" ? 3 : 4;
+    let s = subtype === "sugar_sweetened_beverage" ? 2 : subtype === "instant_noodle" || subtype === "salty_snack" || subtype === "fast_food" ? 3 : 4;
     const effSodium = effectiveSodiumForPenalty(sn, subtype);
     if (effSodium > 600) s -= 1;
     if (sig.sweetenerCount > 0) s -= 1;
@@ -511,7 +697,7 @@ function scoreDigestion(
 
   if (cat === "ultra_processed") {
     const subtype = detectUltraProcessedSubtype(product);
-    let s = subtype === "sugar_sweetened_beverage" ? 2 : subtype === "instant_noodle" || subtype === "salty_snack" ? 3 : 4;
+    let s = subtype === "sugar_sweetened_beverage" ? 2 : subtype === "instant_noodle" || subtype === "salty_snack" || subtype === "fast_food" ? 3 : 4;
     if (sn.fiber_g >= 3) s += 1;
     if (sig.additiveCount > 5) s -= 1;
     return clamp(Math.round(s), 0, 10);
@@ -557,7 +743,7 @@ function scoreSkin(
 ): number {
   if (cat === "ultra_processed") {
     const subtype = detectUltraProcessedSubtype(product);
-    let s = subtype === "sugar_sweetened_beverage" ? 1 : subtype === "instant_noodle" ? 2 : subtype === "salty_snack" ? 2.5 : 3;
+    let s = subtype === "sugar_sweetened_beverage" ? 1 : subtype === "instant_noodle" ? 2 : subtype === "salty_snack" || subtype === "fast_food" ? 2.5 : 3;
     const effSugar = effectiveSugarForPenalty(sn, subtype);
     if (effSugar > 15) s -= 1;
     if (sig.artificialColorCount > 0) s -= 1;
@@ -648,7 +834,7 @@ function scoreEnergy(
   // Ultra-processed = energy crash; sub-type bases for differentiation
   if (cat === "ultra_processed") {
     const subtype = detectUltraProcessedSubtype(product);
-    s = subtype === "sugar_sweetened_beverage" ? 2 : subtype === "instant_noodle" ? 3 : subtype === "salty_snack" ? 3.5 : 3.5;
+    s = subtype === "sugar_sweetened_beverage" ? 2 : subtype === "instant_noodle" ? 3 : subtype === "salty_snack" || subtype === "fast_food" ? 3 : 3.5;
     return clamp(Math.round(s), 0, 10);
   }
 
@@ -664,99 +850,464 @@ function scoreEnergy(
   return clamp(Math.round(s), 0, 10);
 }
 
-// ── BASE NUTRITIONAL SCORE (0-10) ────────────────────────────────────────
+// ═══════════════════════════════════════════════════════════════════════════
+//  5. GUTSY SCORE PILLARS (0–100 each, continuous)
+// ═══════════════════════════════════════════════════════════════════════════
 
-function scoreBaseNutritional(sn: ServingNutrition): number {
-  let s = 5;
+/** Calibration anchors per category. Used (a) in the missing-data proxy and
+ * (b) as a 15% blend on each pillar — an anchor, never a funnel. */
+const CATEGORY_PRIORS: Record<FoodCategory, { iq: number; proc: number; nut: number }> = {
+  probiotic: { iq: 82, proc: 78, nut: 72 },
+  high_fiber: { iq: 78, proc: 72, nut: 70 },
+  ultra_processed: { iq: 35, proc: 28, nut: 35 },
+  high_sugar: { iq: 40, proc: 40, nut: 35 },
+  anti_inflammatory: { iq: 80, proc: 78, nut: 72 },
+  whole_food: { iq: 82, proc: 82, nut: 74 },
+  refined_grain: { iq: 55, proc: 48, nut: 52 },
+  restaurant_meal: { iq: 55, proc: 38, nut: 48 },
+  general: { iq: 62, proc: 60, nut: 58 },
+};
 
-  // Protein is almost always good
-  if (sn.protein_g >= 15) s += 1.5;
-  else if (sn.protein_g >= 8) s += 1;
+const PRIOR_BLEND = 0.15;
 
-  // Fiber
-  if (sn.fiber_g >= 5) s += 1.5;
-  else if (sn.fiber_g >= 2) s += 0.5;
-
-  // Low sugar is better
-  if (sn.sugar_g < 5) s += 1;
-  else if (sn.sugar_g > 20) s -= 1;
-
-  // Moderate fat is fine; excessive is not
-  if (sn.fat_g > 25) s -= 1;
-  if (sn.saturated_fat_g > 8) s -= 0.5;
-
-  // Reasonable calories (not too dense per serving)
-  if (sn.calories > 500) s -= 1;
-  else if (sn.calories < 200 && sn.protein_g >= 5) s += 0.5;
-
-  // Low sodium
-  if (sn.sodium_mg < 200) s += 0.5;
-  else if (sn.sodium_mg > 800) s -= 1;
-
-  return clamp(Math.round(s), 0, 10);
+function blendWithPrior(computed: number, prior: number): number {
+  return (1 - PRIOR_BLEND) * computed + PRIOR_BLEND * prior;
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-//  5. INGREDIENT SIGNAL BONUSES / PENALTIES (applied to gut_score)
-// ═══════════════════════════════════════════════════════════════════════════
+// --- Nutrient curves (per estimated serving) --------------------------------
 
-function ingredientGutBonus(sig: IngredientSignals): number {
-  let bonus = 0;
+const SUGAR_POINTS: Array<[number, number]> = [
+  [0, 100], [5, 82], [10, 64], [15, 48], [25, 26], [40, 10], [60, 0],
+];
+const FIBER_POINTS: Array<[number, number]> = [
+  [0, 38], [2, 56], [4, 72], [6, 85], [10, 96], [15, 100], [20, 100], [30, 88],
+];
+const SODIUM_POINTS: Array<[number, number]> = [
+  [0, 88], [140, 82], [300, 70], [500, 56], [800, 38], [1200, 20], [2000, 4],
+];
+const SATFAT_POINTS: Array<[number, number]> = [
+  [0, 90], [2, 80], [5, 62], [8, 45], [12, 28], [20, 8],
+];
+const PROTEIN_POINTS: Array<[number, number]> = [
+  [0, 42], [5, 60], [10, 76], [15, 88], [25, 100],
+];
+const CALORIE_POINTS: Array<[number, number]> = [
+  [80, 90], [200, 76], [300, 62], [400, 48], [600, 24], [900, 8],
+];
+const SUGAR_DENSITY_POINTS: Array<[number, number]> = [
+  [5, 95], [10, 72], [15, 55], [25, 32], [50, 8],
+];
+// realFoodRatio is expressed 0-100 by lib/real-food-classification.
+const REAL_FOOD_POINTS: Array<[number, number]> = [
+  [0, -10], [25, -5], [50, 2], [75, 8], [100, 12],
+];
 
-  // Positive (gentle — sub-scores already account for these)
-  if (sig.liveCultures) bonus += 5;
-  if (sig.wholeGrain) bonus += 1;
-  if (sig.prebiotic) bonus += 3;
-  if (sig.omega3) bonus += 2;
-  if (sig.antioxidants) bonus += 1;
+// --- Ingredient risk analysis (drives IQ + processing pillars) --------------
 
-  // Negative (gentle — sub-scores already penalize heavily)
-  if (sig.hfcs) bonus -= 3;
-  if (sig.partiallyHydro) bonus -= 4;
-  if (sig.artificialColorCount >= 1) bonus -= Math.min(sig.artificialColorCount, 3);
-  if (sig.modifiedStarchPrimary) bonus -= 2;
-  if (sig.additiveCount > 5) bonus -= 4;
-  else if (sig.additiveCount > 3) bonus -= 2;
-  if (sig.friedRefinedCount >= 2) bonus -= 5;
-  else if (sig.friedRefinedCount >= 1) bonus -= 2;
-
-  return bonus;
+interface RiskAnalysis {
+  /** Position-weighted sum of risk weights for moderate/negative DB matches
+   *  plus a small caution load for unknown tokens. */
+  riskLoad: number;
+  /** Position-weighted load from positive (whole-food) DB matches. */
+  positiveLoad: number;
+  matchedCount: number;
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-//  6. CATEGORY BONUSES / PENALTIES (applied to gut_score)
-// ═══════════════════════════════════════════════════════════════════════════
+function positionWeightBad(index: number): number {
+  return index <= 2 ? 1.0 : index <= 5 ? 0.8 : index <= 9 ? 0.55 : 0.35;
+}
 
-function categoryGutBonus(cat: FoodCategory, rawGut?: number): number {
-  switch (cat) {
-    case "probiotic": return (rawGut != null && rawGut >= 80) ? 4 : 6;
-    case "high_fiber": return 2;
-    case "anti_inflammatory": return 3;
-    case "whole_food": return 4;
-    case "refined_grain": return -3;
-    case "ultra_processed": return -3;
-    case "high_sugar": return -3;
-    default: return 0;
+function positionWeightGood(index: number): number {
+  return index <= 2 ? 1.2 : index <= 5 ? 1.0 : index <= 9 ? 0.7 : 0.4;
+}
+
+function analyzeIngredientRisk(ordered: string[]): RiskAnalysis {
+  let riskLoad = 0;
+  let positiveLoad = 0;
+  let matchedCount = 0;
+
+  for (let i = 0; i < ordered.length; i++) {
+    const token = ordered[i].toLowerCase().replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+    if (!token) continue;
+    const entry = matchIngredientDbEntry(token);
+    if (!entry) {
+      // Unknown ingredient: small caution load — never free.
+      riskLoad += 0.4 * positionWeightBad(i);
+      continue;
+    }
+    matchedCount++;
+    if (entry.impact === "positive") {
+      positiveLoad += positionWeightGood(i);
+    } else if (entry.impact !== "neutral") {
+      riskLoad += riskWeightForLevel(entry.riskLevel) * positionWeightBad(i);
+    }
   }
+
+  return { riskLoad, positiveLoad, matchedCount };
+}
+
+/** Continuous name-derived signal for products with little/no label data. */
+function nameSignalScore(product: ProductInfo): number {
+  const text = `${product.name} ${product.brand ?? ""} ${product.categories ?? ""}`.toLowerCase();
+  const pos =
+    countKw(text, PROBIOTIC_KEYWORDS) +
+    countKw(text, WHOLE_FOOD_KEYWORDS) +
+    countKw(text, ANTI_INFLAMMATORY_KEYWORDS) +
+    countKw(text, HIGH_FIBER_KEYWORDS);
+  const neg =
+    countKw(text, ULTRA_PROCESSED_KEYWORDS) +
+    countKw(text, REFINED_GRAIN_KEYWORDS) +
+    countKw(text, SUGAR_SWEETENED_BEVERAGE_KEYWORDS);
+  return clamp(52 + 6 * pos - 7 * neg, 20, 85);
+}
+
+function hasSeedOilInTopThree(items: string[], seedOil: string | null): boolean {
+  if (!seedOil) return false;
+  const top = items.slice(0, 3).join(" ").toLowerCase();
+  return /soybean oil|canola|rapeseed|corn oil|sunflower|safflower|cottonseed|vegetable oil|grapeseed/.test(top);
+}
+
+function isPureOilProduct(product: ProductInfo, items: string[]): boolean {
+  const text = `${product.name} ${product.ingredients ?? ""}`.toLowerCase();
+  if (!/oil|olive|avocado|coconut|sesame/.test(text)) return false;
+  if (items.length === 0) return /olive oil|extra virgin/.test(text);
+  return items.length <= 2 && items.every((i) => /oil|olive|avocado|coconut|sesame/i.test(i));
+}
+
+/** Shared context computed once per product. */
+interface PillarContext {
+  product: ProductInfo;
+  sn: ServingNutrition;
+  cat: FoodCategory;
+  sig: IngredientSignals;
+  signals: HealthSignals;
+  subtype: UltraProcessedSubtype;
+  taxonomy: ProductCategory;
+  risk: RiskAnalysis;
+  bevTier: BeverageQualityTier | null;
+  cookieTier: CookieQualityTier | null;
+  hasIngredients: boolean;
+  pureOil: boolean;
+}
+
+// --- Ingredient quality pillar ----------------------------------------------
+
+function scoreIngredientQualityPillar(ctx: PillarContext): number {
+  const { signals, subtype, taxonomy, bevTier, cookieTier, risk } = ctx;
+
+  let score = 88;
+
+  // Risk-weighted additive penalty with soft saturation: one high-risk
+  // ingredient ≈ −22; a heavy Doritos-class load ≈ −45; asymptote −62.
+  // Fermented dairy's base (milk, cream) is the food itself, not an additive
+  // load — halve it so plain kefir/yogurt aren't penalized for containing milk.
+  const effectiveRiskLoad = ctx.cat === "probiotic" ? risk.riskLoad * 0.5 : risk.riskLoad;
+  score -= 62 * (1 - Math.exp(-effectiveRiskLoad / 9));
+
+  // Multiple sugar aliases signal engineered sweetness.
+  const aliases = signals.sugarAliasCount;
+  if (aliases >= 2) score -= 10 * (1 - Math.exp(-(aliases - 1) / 2));
+
+  // Seed oil prominence.
+  if (hasSeedOilInTopThree(signals.ingredientItems, signals.seedOils)) score -= 8;
+  else if (signals.seedOils) score -= 4;
+
+  // Short, real ingredient lists earn back; whole-food content earns back.
+  const itemCount = signals.ingredientItems.length;
+  if (itemCount > 0) score += curve(itemCount, [[1, 8], [3, 5], [6, 2], [10, 0]]);
+  score += Math.min(12, risk.positiveLoad * 1.6);
+
+  // Soft category coherence pulls (order-preserving, never funnels).
+  if (subtype === "sugar_sweetened_beverage" || bevTier === "conventional_ssb") score = softCap(score, 34);
+  if (bevTier === "diet_zero") score = softFloor(score, 50);
+  if (bevTier === "functional") score = softFloor(score, 58);
+  if (cookieTier === "better_for_you_cookie") score = softFloor(score, 55);
+  if (cookieTier === "conventional_cookie") score = softCap(score, 38);
+  if (subtype === "salty_snack") score = softCap(score, 36);
+  if (subtype === "fast_food") score = softCap(score, 30);
+  if (taxonomy === "sweet_breakfast_cereal") score = softCap(score, 55);
+  if (signals.additiveResult.count >= 8) score = softCap(score, 20);
+  else if (signals.additiveResult.count >= 5) score = softCap(score, 38);
+
+  score = blendWithPrior(score, CATEGORY_PRIORS[ctx.cat].iq);
+  return clamp(score, 3, 100);
+}
+
+// --- Nutrition pillar ---------------------------------------------------------
+
+function scoreNutritionalPillar(ctx: PillarContext): number {
+  const { product, sn, cat, signals, subtype, taxonomy, bevTier, cookieTier, pureOil } = ctx;
+  const n = product.nutrition;
+
+  const parts: Array<{ w: number; s: number }> = [];
+
+  // Sugar (with SSB imputation when the label value is missing).
+  const rawSugarPresent = n.sugar_g != null;
+  const sugarVal = rawSugarPresent
+    ? sn.sugar_g
+    : subtype === "sugar_sweetened_beverage"
+      ? 26
+      : null;
+  if (sugarVal != null) {
+    let s = curve(sugarVal, SUGAR_POINTS);
+    // Intrinsic sugar (whole fruit, plain dairy ferments) is not added sugar.
+    const intrinsic =
+      (cat === "whole_food" || cat === "probiotic" || cat === "anti_inflammatory") &&
+      signals.sugarAliasCount === 0;
+    if (intrinsic) s = Math.max(s, Math.min(100, 60 + sn.fiber_g * 3));
+    parts.push({ w: 0.25, s });
+  }
+
+  // Fiber & protein are meaningless axes for pure oils — skip, renormalize.
+  if (!pureOil && n.fiber_g != null) {
+    parts.push({ w: 0.2, s: curve(sn.fiber_g, FIBER_POINTS) });
+  }
+
+  const rawSodiumPresent = n.sodium_mg != null;
+  const sodiumVal = rawSodiumPresent
+    ? sn.sodium_mg
+    : subtype === "instant_noodle"
+      ? 1000
+      : null;
+  if (sodiumVal != null) parts.push({ w: 0.2, s: curve(sodiumVal, SODIUM_POINTS) });
+
+  if (n.saturated_fat_g != null) parts.push({ w: 0.15, s: curve(sn.saturated_fat_g, SATFAT_POINTS) });
+
+  if (!pureOil && n.protein_g != null) parts.push({ w: 0.1, s: curve(sn.protein_g, PROTEIN_POINTS) });
+
+  if (n.calories != null) {
+    let s = curve(sn.calories, CALORIE_POINTS);
+    // Calorie-dense but protein-rich foods shouldn't score like empty calories.
+    if (sn.protein_g >= 15) s = Math.max(s, 70);
+    parts.push({ w: 0.1, s });
+  }
+
+  // Sugar density per 100 g (replaces the old hard cap) — skipped for
+  // whole foods with purely intrinsic sugars.
+  const sugar100 = getSugarsPer100g(product);
+  const intrinsicOnly =
+    (cat === "whole_food" || cat === "probiotic") && signals.sugarAliasCount === 0;
+  if (sugar100 != null && !intrinsicOnly) {
+    parts.push({ w: 0.1, s: curve(sugar100, SUGAR_DENSITY_POINTS) });
+  }
+
+  const prior = CATEGORY_PRIORS[cat].nut;
+  if (parts.length === 0) {
+    // No nutrition data at all: prior + name signal, never a constant.
+    return clamp(0.6 * prior + 0.4 * nameSignalScore(product), 5, 95);
+  }
+
+  const totalW = parts.reduce((a, p) => a + p.w, 0);
+  let score = parts.reduce((a, p) => a + p.w * p.s, 0) / totalW;
+
+  if (cat === "probiotic") score += 12;
+  if (cat === "whole_food" && signals.ingredientItems.length === 1) score = softFloor(score, 76);
+
+  // Soft coherence pulls.
+  if (subtype === "sugar_sweetened_beverage" || bevTier === "conventional_ssb") score = softCap(score, 22);
+  if (bevTier === "diet_zero") score = softFloor(score, 55);
+  if (bevTier === "functional") score = softFloor(score, 62);
+  if (cookieTier === "better_for_you_cookie") score = softFloor(score, 58);
+  if (cookieTier === "conventional_cookie") score = softCap(score, 32);
+  if (subtype === "instant_noodle") score = softCap(score, 32);
+  if (subtype === "salty_snack") score = softCap(score, 45);
+  if (subtype === "fast_food") score = softCap(score, 36);
+  if (cat === "restaurant_meal" && sn.sodium_mg >= 900) score = softCap(score, 42);
+  if (taxonomy === "sweet_breakfast_cereal") {
+    score = softCap(score, 55);
+    score = softFloor(score, 48);
+  }
+  if (taxonomy === "snack_bar") {
+    score = softCap(score, 55);
+    score = softFloor(score, 38);
+  }
+
+  score = blendWithPrior(score, prior);
+  return clamp(score, 3, 100);
+}
+
+// --- Processing pillar --------------------------------------------------------
+
+function scoreProcessingPillar(ctx: PillarContext, nutScore: number, nameSig: number): number {
+  const { cat, signals, subtype, taxonomy, bevTier, cookieTier, risk, hasIngredients } = ctx;
+  const prior = CATEGORY_PRIORS[cat].proc;
+
+  if (!hasIngredients) {
+    // Empty text would read as NOVA 1 — use the prior/name/nutrition proxy.
+    return clamp(0.55 * prior + 0.25 * nameSig + 0.2 * nutScore, 5, 95);
+  }
+
+  let novaLevel = signals.novaLevel;
+  if (subtype === "sugar_sweetened_beverage" || isUltraProcessedCategory(taxonomy)) novaLevel = 4;
+
+  const novaBase: Record<HealthSignals["novaLevel"], number> = {
+    1: 90,
+    2: 75,
+    3: 55,
+    4: 25,
+  };
+
+  let score = novaBase[novaLevel];
+
+  // Additive density spreads products within the same NOVA class. Kept gentle
+  // — ingredient quality already charges for the additives themselves.
+  const density = risk.riskLoad / Math.max(1, signals.ingredientItems.length);
+  score -= 10 * (1 - Math.exp(-density / 1.5));
+
+  score += curve(signals.realFoodRatio, REAL_FOOD_POINTS);
+
+  if (cat === "whole_food") score += 5;
+  if (cat === "refined_grain") score -= 12;
+  if (cat === "restaurant_meal") score -= 10;
+
+  if (cat === "refined_grain" && signals.additiveResult.count >= 2) score = softCap(score, 42);
+  if (subtype === "sugar_sweetened_beverage" || bevTier === "conventional_ssb") score = softCap(score, 22);
+  if (bevTier === "diet_zero") score = softFloor(score, 48);
+  if (bevTier === "functional") score = softFloor(score, 55);
+  if (cookieTier === "better_for_you_cookie") score = softFloor(score, 50);
+  if (cookieTier === "conventional_cookie") score = softCap(score, 28);
+  if (subtype === "salty_snack") score = softCap(score, 28);
+  if (subtype === "fast_food") score = softCap(score, 25);
+  if (taxonomy === "snack_bar") score = softCap(score, 55);
+  if (taxonomy === "sweet_breakfast_cereal") {
+    score = softCap(score, 44);
+    score = softFloor(score, 38);
+  }
+
+  score = blendWithPrior(score, prior);
+  return clamp(score, 3, 100);
+}
+
+// --- Positive signals pillar ----------------------------------------------------
+
+function scorePositiveSignalsPillar(ctx: PillarContext): number {
+  const { cat, sig, signals, taxonomy, risk } = ctx;
+
+  let posLoad = 0;
+  if (cat === "probiotic") posLoad += 2.6;
+  if (cat === "whole_food") posLoad += 1.5;
+  if (cat === "whole_food" && signals.ingredientItems.length === 1) posLoad += 0.4;
+  if (cat === "high_fiber") posLoad += 1.2;
+  if (cat === "anti_inflammatory") posLoad += 1.2;
+  if (sig.liveCultures) posLoad += 1.0;
+  if (sig.wholeGrain) posLoad += 0.8;
+  if (sig.omega3) posLoad += 0.8;
+  if (sig.prebiotic) posLoad += 0.6;
+  if (sig.antioxidants) posLoad += 0.4;
+  if (ctx.pureOil && /olive|avocado/i.test(ctx.product.name)) posLoad += 0.6;
+  if (cat === "restaurant_meal") {
+    // Garnish earn-back is capped hard — lettuce on a burger is not a salad.
+    posLoad += Math.min(1, risk.positiveLoad / 7);
+  } else {
+    posLoad += Math.min(2, risk.positiveLoad / 5);
+  }
+
+  let negLoad = 0;
+  if (cat === "ultra_processed") negLoad += 1.5;
+  if (cat === "refined_grain") negLoad += 1.2;
+  if (cat === "high_sugar") negLoad += 1.0;
+  if (cat === "restaurant_meal") negLoad += 1.5;
+  if (ctx.subtype === "fast_food") negLoad += 1.0;
+  if (taxonomy === "sweet_breakfast_cereal") negLoad += 1.0;
+  if (taxonomy === "snack_bar") negLoad += 0.7;
+  negLoad += Math.min(2.5, risk.riskLoad / 8);
+
+  const score =
+    50 + 34 * (1 - Math.exp(-posLoad / 2.6)) - 28 * (1 - Math.exp(-negLoad / 1.8));
+  return clamp(score, 0, 100);
+}
+
+function scoreGutHintPillar(
+  bloat: number,
+  digestion: number,
+  skin: number,
+  energy: number,
+): number {
+  const avg = (bloat + digestion + skin + energy) / 4;
+  return clamp(avg * 10, 0, 100);
+}
+
+const RESTAURANT_INDULGENT_RE =
+  /burger|big mac|whopper|fries|fried|crispy|nugget|tender|pizza|hot dog|corn dog|shake|mcflurry|blizzard|frosty|donut|doughnut|croissant|danish|brownie|sundae|ice cream/i;
+
+function computeGutsyScoreFromPillars(breakdown: ScoreBreakdown): number {
+  return (
+    breakdown.ingredientQuality * 0.3 +
+    breakdown.processingLevel * 0.25 +
+    breakdown.nutritionalProfile * 0.25 +
+    breakdown.positiveSignals * 0.15 +
+    breakdown.gutHint * 0.05
+  );
+}
+
+function buildScoreBreakdown(
+  ctx: PillarContext,
+  bloat: number,
+  digestion: number,
+  skin: number,
+  energy: number,
+): ScoreBreakdown {
+  const { product, sn, cat, signals, hasIngredients } = ctx;
+
+  const nut = scoreNutritionalPillar(ctx);
+  const nameSig = nameSignalScore(product);
+
+  let iq: number;
+  if (hasIngredients) {
+    iq = scoreIngredientQualityPillar(ctx);
+  } else {
+    // Missing ingredients: proxy from real per-product attributes — nutrition
+    // spread + category anchor + name signal — never a constant.
+    iq = clamp(0.5 * nut + 0.3 * CATEGORY_PRIORS[cat].iq + 0.2 * nameSig, 10, 90);
+  }
+
+  const proc = scoreProcessingPillar(ctx, nut, nameSig);
+  const pos = scorePositiveSignalsPillar(ctx);
+
+  const breakdown: ScoreBreakdown = {
+    ingredientQuality: iq,
+    processingLevel: proc,
+    nutritionalProfile: nut,
+    positiveSignals: pos,
+    gutHint: scoreGutHintPillar(bloat, digestion, skin, energy),
+  };
+
+  const productText = `${product.name} ${product.categories ?? ""}`.toLowerCase();
+  if (/oats|oatmeal|porridge/.test(productText) && signals.ingredientItems.length <= 2 && sn.calories > 260) {
+    breakdown.nutritionalProfile = softCap(breakdown.nutritionalProfile, 66);
+  }
+  if (cat === "probiotic" && /kefir|yogurt|yoghurt/.test(productText)) {
+    breakdown.positiveSignals = Math.min(100, breakdown.positiveSignals + 4);
+    breakdown.nutritionalProfile = Math.min(100, breakdown.nutritionalProfile + 4);
+  }
+
+  return breakdown;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  7. CONFIDENCE INDICATOR
+//  6. CONFIDENCE INDICATOR
 // ═══════════════════════════════════════════════════════════════════════════
 
 function determineConfidence(product: ProductInfo): "high" | "medium" | "low" {
-  const hasNutrition = product.nutrition.calories != null ||
-    product.nutrition.protein_g != null ||
-    product.nutrition.fat_g != null;
+  const n = product.nutrition;
+  const presentCount = [
+    n.calories, n.protein_g, n.carbs_g, n.fat_g,
+    n.fiber_g, n.sugar_g, n.sodium_mg, n.saturated_fat_g,
+  ].filter((v) => v != null).length;
   const hasIngredients = !!product.ingredients?.trim();
 
-  if (hasNutrition && hasIngredients) return "high";
-  if (hasNutrition || hasIngredients) return "medium";
+  // Chain menus are aggregated recipe data, not a lab-verified label.
+  if (product.source === "chain_menu") {
+    return hasIngredients && presentCount >= 4 ? "medium" : "low";
+  }
+
+  if (hasIngredients && presentCount >= 6) return "high";
+  if (hasIngredients || presentCount >= 4) return "medium";
   return "low";
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
-//  8. USER-SPECIFIC ADJUSTMENTS
+//  7. USER-SPECIFIC ADJUSTMENTS
 // ═══════════════════════════════════════════════════════════════════════════
 
 function applyUserAdjustments(
@@ -802,8 +1353,6 @@ function applyUserAdjustments(
 
   // Inflammation concern → boost weight of skin/energy
   if (/inflam/.test(trigger)) {
-    // Skin and energy are already computed; just let the user know these matter more
-    // We won't change sub-scores but can nudge gut if skin/energy are low
     if (scores.skin <= 4) scores.gut = clamp(scores.gut - 5, 0, 100);
     if (scores.energy <= 4) scores.gut = clamp(scores.gut - 3, 0, 100);
   }
@@ -815,59 +1364,68 @@ function applyUserAdjustments(
 //  MAIN: computeScores
 // ═══════════════════════════════════════════════════════════════════════════
 
-export function computeScores(product: ProductInfo, profile?: OnboardingProfile | null): ComputedScores {
+export function computeScoresWithBreakdown(
+  product: ProductInfo,
+  profile?: OnboardingProfile | null,
+): ComputedScoresWithBreakdown {
   const sn = toServing(product);
   const cat = detectCategory(product);
   const sig = analyzeIngredients(product);
+  const signals = computeHealthSignals(product);
   const confidence = determineConfidence(product);
-
   const subtype = cat === "ultra_processed" ? detectUltraProcessedSubtype(product) : null;
+  const taxonomy = classifyProduct(product);
+  const hasIngredients = !!product.ingredients?.trim();
+  const ordered = splitOrdered(product.ingredients);
 
-  // Sub-scores (all 0-10)
+  const ctx: PillarContext = {
+    product,
+    sn,
+    cat,
+    sig,
+    signals,
+    subtype,
+    taxonomy,
+    risk: analyzeIngredientRisk(ordered),
+    bevTier: detectBeverageQualityTier(product),
+    cookieTier: detectCookieQualityTier(product),
+    hasIngredients,
+    pureOil: isPureOilProduct(product, signals.ingredientItems),
+  };
+
   const bloat = scoreBloating(sn, cat, sig, product);
   const digestion = scoreDigestion(sn, cat, sig, product);
   const skin = scoreSkin(sn, cat, sig, product);
   const energy = scoreEnergy(sn, cat, sig, product);
-  const base = scoreBaseNutritional(sn);
 
-  // Composite gut score (user's specified formula)
-  let gut = Math.round(
-    (digestion * 0.30 +
-     bloat * 0.25 +
-     energy * 0.20 +
-     skin * 0.15 +
-     base * 0.10) * 10
-  );
+  const breakdown = buildScoreBreakdown(ctx, bloat, digestion, skin, energy);
+  let gut = computeGutsyScoreFromPillars(breakdown);
 
-  const rawGut = gut;
-  // Apply category + ingredient bonuses/penalties ON TOP of composite
-  gut += categoryGutBonus(cat, rawGut);
-  gut += ingredientGutBonus(sig);
+  // Final coherence pulls — soft, so ranking above/below thresholds survives.
+  if (hasIngredients && signals.novaLevel >= 4) gut = softCap(gut, 58);
 
-  const effSugar = effectiveSugarForPenalty(sn, subtype);
-  const effSodium = effectiveSodiumForPenalty(sn, subtype);
-
-  // Steeper sugar penalty so sodas land in low 20s
-  if (effSugar > 25) gut -= 8;
-  else if (effSugar > 15) gut -= 5;
-
-  // Inflammatory ingredient penalty (cumulative, gentle)
-  if (sig.inflammatoryCount > 0) {
-    gut -= Math.min(Math.round(sig.inflammatoryCount * 0.5), 4);
+  if (ctx.bevTier === "diet_zero") gut = softFloor(gut, 46);
+  else if (ctx.bevTier === "functional") gut = softFloor(gut, 58);
+  else if (ctx.bevTier === "conventional_ssb") {
+    const sugar = sn.sugar_g || product.nutrition?.sugar_g || 0;
+    if (sugar >= 12 || sugar === 0) gut = softCap(gut, 30);
   }
 
-  // Heavy per-serving sodium penalties (ramen, chips, etc.)
-  if (effSodium > 1000) gut -= 15;
-  else if (effSodium > 800) gut -= 12;
-  else if (effSodium > 600) gut -= 5;
-  if (sn.calories > 500) gut -= 5;
+  if (ctx.cookieTier === "better_for_you_cookie") gut = softFloor(gut, 53);
+  else if (ctx.cookieTier === "conventional_cookie") gut = softCap(gut, 36);
 
-  // Extra penalty for sugar-sweetened beverages so Coke/Sprite stay ~20-28
-  if (subtype === "sugar_sweetened_beverage") gut -= 5;
+  // Indulgent restaurant items (burgers, fried, pizza, shakes) can't ride
+  // real-ingredient statements into "decent" territory.
+  if (cat === "restaurant_meal" && RESTAURANT_INDULGENT_RE.test(product.name)) {
+    gut = softCap(gut, 34);
+  }
 
-  gut = clamp(gut, 0, 100);
+  // Low-confidence products get a stable identity-derived tie-break so
+  // fallback scores don't wall up on one number in category lists.
+  if (confidence === "low") gut += nameTieBreak(product);
 
-  // User-specific adjustments
+  gut = clamp(Math.round(gut), 1, 100);
+
   const adjusted = applyUserAdjustments(
     { bloat, skin, energy, digestion, gut },
     product,
@@ -881,5 +1439,17 @@ export function computeScores(product: ProductInfo, profile?: OnboardingProfile 
     digestion_score: adjusted.digestion,
     gut_score: adjusted.gut,
     confidence,
+    breakdown: {
+      ingredientQuality: Math.round(breakdown.ingredientQuality),
+      processingLevel: Math.round(breakdown.processingLevel),
+      nutritionalProfile: Math.round(breakdown.nutritionalProfile),
+      positiveSignals: Math.round(breakdown.positiveSignals),
+      gutHint: Math.round(breakdown.gutHint),
+    },
   };
+}
+
+export function computeScores(product: ProductInfo, profile?: OnboardingProfile | null): ComputedScores {
+  const { breakdown: _b, ...scores } = computeScoresWithBreakdown(product, profile);
+  return scores;
 }

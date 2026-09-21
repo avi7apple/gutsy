@@ -8,9 +8,20 @@
  *   Phase 2: Secondary variants + fallback sources — only if Phase 1 fails
  */
 
-// Per-request timeout - aggressive for fast user experience
-const LOOKUP_TIMEOUT_MS = 4_000; // 4 seconds (was 18) - fast fail for better UX
-const SECONDARY_TIMEOUT_MS = 6_000; // 6 seconds total for secondary lookups
+import { filterUsMarketProducts, pickUsEnglishName } from "@/lib/discover-us-filter";
+import { getDiscoverCategoryCuratedByBarcode } from "@/lib/discover-category-seeds";
+import { extractOffIngredients, scoreIngredientListQuality } from "@/lib/off-ingredients";
+import { findRetailerCatalogEntry } from "@/lib/discover-retailer-catalog";
+import { getGtinLookupVariants } from "@/lib/barcode-normalize";
+import {
+  OFF_PRODUCT_IMAGE_FIELDS,
+  pickOffImageUrl,
+  prefetchProductImage,
+} from "@/lib/off-image";
+
+// Per-request timeout — OFF can take 5–7s on mobile; too aggressive = false "not found"
+const LOOKUP_TIMEOUT_MS = 6_000;
+const SECONDARY_TIMEOUT_MS = 8_000;
 
 // ---------------------------------------------------------------------------
 // In-memory product cache — avoids redundant API calls for the same barcode
@@ -67,6 +78,14 @@ function isRateLimited(source: string): boolean {
 
 function markRateLimited(source: string): void {
   _rateLimitedUntil[source] = Date.now() + RATE_LIMIT_COOLDOWN_MS;
+}
+
+export function isOpenFoodFactsRateLimited(): boolean {
+  return isRateLimited("openfoodfacts");
+}
+
+export function markOpenFoodFactsRateLimited(): void {
+  markRateLimited("openfoodfacts");
 }
 
 /** Create a timeout promise that rejects after specified time */
@@ -130,8 +149,12 @@ export interface ProductInfo {
     sodium_mg?: number;
     saturated_fat_g?: number;
   };
+  /** Basis of the nutrition values; absent means per 100 g. */
+  nutrition_basis?: "per_100g" | "per_serving";
+  /** Serving weight in grams when nutrition_basis is "per_serving". */
+  serving_g?: number;
   /** Which database the product was found in */
-  source: "openfoodfacts" | "usda" | "upcitemdb" | "barcodelookup";
+  source: "openfoodfacts" | "usda" | "upcitemdb" | "barcodelookup" | "chain_menu";
 }
 
 // ---------------------------------------------------------------------------
@@ -219,14 +242,36 @@ function mergeNutrition(
   };
 }
 
+function pickMergedIngredients(primary?: string, secondary?: string): string | undefined {
+  const p = primary?.trim();
+  const s = secondary?.trim();
+  if (!p && !s) return undefined;
+  if (!p) return s;
+  if (!s) return p;
+
+  const pScore = scoreIngredientListQuality(p);
+  const sScore = scoreIngredientListQuality(s);
+  if (sScore > pScore + 5) {
+    return mergeIngredientLists(s, p);
+  }
+  return mergeIngredientLists(p, s);
+}
+
 function enrichProduct(primary: ProductInfo, secondary?: ProductInfo | null): ProductInfo {
   if (!secondary) return primary;
 
-  const mergedIngredients = mergeIngredientLists(primary.ingredients, secondary.ingredients);
+  const offImage =
+    primary.source === "openfoodfacts"
+      ? primary.imageUrl
+      : secondary.source === "openfoodfacts"
+        ? secondary.imageUrl
+        : undefined;
+
+  const mergedIngredients = pickMergedIngredients(primary.ingredients, secondary.ingredients);
   return {
     ...primary,
     brand: primary.brand || secondary.brand,
-    imageUrl: primary.imageUrl || secondary.imageUrl,
+    imageUrl: offImage || primary.imageUrl || secondary.imageUrl,
     ingredients: mergedIngredients,
     categories: primary.categories || secondary.categories,
     serving_size_display: primary.serving_size_display ?? secondary.serving_size_display,
@@ -235,24 +280,23 @@ function enrichProduct(primary: ProductInfo, secondary?: ProductInfo | null): Pr
   };
 }
 
-// ---------------------------------------------------------------------------
-// Open Food Facts (primary)
-// ---------------------------------------------------------------------------
-
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-async function lookupOpenFoodFacts(barcode: string, isRetry = false): Promise<ProductInfo | null> {
+async function fetchOpenFoodFactsByCode(
+  code: string,
+  displayBarcode: string,
+  isRetry = false,
+): Promise<ProductInfo | null> {
   if (isRateLimited("openfoodfacts")) {
     console.warn("[OFF] rate-limited, skipping");
     return null;
   }
-  const code = (barcode && String(barcode).replace(/\D/g, "")) || "";
   if (!code || code.length < 8) {
-    console.warn("[OFF] invalid barcode:", barcode, "->", code);
+    console.warn("[OFF] invalid barcode:", displayBarcode, "->", code);
     return null;
   }
 
-  const url = `https://world.openfoodfacts.org/api/v0/product/${code}.json`;
+  const url = `https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${OFF_PRODUCT_IMAGE_FIELDS}`;
   const doFetch = async (): Promise<Response> =>
     fetchWithTimeout(url, {
       headers: {
@@ -292,6 +336,11 @@ async function lookupOpenFoodFacts(barcode: string, isRetry = false): Promise<Pr
       return null;
     }
 
+    if (json.status === 0) {
+      console.warn("[OFF] product not found for", code);
+      return null;
+    }
+
     const p: any = json.product;
     if (!p || (typeof p === "object" && Object.keys(p).length === 0)) {
       console.warn("[OFF] empty/missing product for", code, "status:", json.status);
@@ -313,11 +362,7 @@ async function lookupOpenFoodFacts(barcode: string, isRetry = false): Promise<Pr
     }
 
     const n: any = p.nutriments ?? {};
-    const ingredientsText = (p.ingredients_text || p.ingredients_text_en || "").trim();
-    const ingredientsFromArray = Array.isArray(p.ingredients)
-      ? p.ingredients.map((i: any) => i?.text?.trim()).filter(Boolean).join(", ")
-      : "";
-    const ingredients = ingredientsText || ingredientsFromArray || undefined;
+    const ingredients = extractOffIngredients(p as Record<string, unknown>);
 
     // Extract serving size information
     const serving_size_display = (p.serving_size || "").trim() || undefined;
@@ -349,9 +394,8 @@ async function lookupOpenFoodFacts(barcode: string, isRetry = false): Promise<Pr
     return {
       name: String(name).trim(),
       brand: (p.brands || "").trim(),
-      barcode,
-      // Prefer smallest image for faster load; order must stay small → large for performance
-      imageUrl: p.image_front_small_url || p.image_front_url || p.image_front_thumb_url || p.image_url || undefined,
+      barcode: displayBarcode,
+      imageUrl: pickOffImageUrl(p as Record<string, unknown>),
       ingredients: ingredients || undefined,
       categories: (p.categories || "").trim() || undefined,
       serving_size_display,
@@ -384,11 +428,23 @@ async function lookupOpenFoodFacts(barcode: string, isRetry = false): Promise<Pr
     const isTimeout = msg.includes("Request timeout");
     if (isTimeout && !isRetry) {
       console.log("[OFF] timeout, retrying once for", code);
-      return lookupOpenFoodFacts(barcode, true);
+      return fetchOpenFoodFactsByCode(code, displayBarcode, true);
     }
     console.warn("[OFF] lookup failed for barcode", code, ":", msg);
     return null;
   }
+}
+
+async function lookupOpenFoodFacts(barcode: string, isRetry = false): Promise<ProductInfo | null> {
+  const variants = getGtinLookupVariants(barcode);
+  if (variants.length === 0) return null;
+
+  for (const code of variants) {
+    const hit = await fetchOpenFoodFactsByCode(code, barcode, isRetry);
+    if (hit) return hit;
+  }
+
+  return null;
 }
 
 /** Normalize for name similarity: lowercase, collapse spaces, remove punctuation */
@@ -417,8 +473,23 @@ function nameMatchScore(searchName: string, productName: string): number {
 }
 
 /** Map one OFF search hit to ProductInfo; returns null if name missing. */
-function offHitToProductInfo(p: any): ProductInfo | null {
-  const name =
+function normalizeOffBrand(raw: string): string {
+  const first = raw.split(",")[0]?.trim() ?? "";
+  if (!first) return "";
+  return first
+    .split(/\s+/)
+    .map((word) => {
+      if (!word) return word;
+      if (word.length <= 3 && word === word.toUpperCase()) return word;
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    })
+    .join(" ");
+}
+
+function offHitToProductInfo(p: any, preferEnglish = false): ProductInfo | null {
+  const name = preferEnglish
+    ? pickUsEnglishName(p as Record<string, unknown>)
+    :
     p.product_name ||
     p.product_name_en ||
     p.generic_name_en ||
@@ -428,11 +499,7 @@ function offHitToProductInfo(p: any): ProductInfo | null {
   if (!String(name).trim()) return null;
 
   const n: any = p.nutriments ?? {};
-  const ingredientsText = (p.ingredients_text || p.ingredients_text_en || "").trim();
-  const ingredientsFromArray = Array.isArray(p.ingredients)
-    ? p.ingredients.map((i: any) => i?.text?.trim()).filter(Boolean).join(", ")
-    : "";
-  const ingredients = ingredientsText || ingredientsFromArray || undefined;
+  const ingredients = extractOffIngredients(p as Record<string, unknown>);
 
   // Extract serving size information
   const serving_size_display = (p.serving_size || "").trim() || undefined;
@@ -463,9 +530,9 @@ function offHitToProductInfo(p: any): ProductInfo | null {
 
   return {
     name: String(name).trim(),
-    brand: (p.brands || "").trim(),
+    brand: normalizeOffBrand(String(p.brands || "").trim()),
     barcode: String(p.code || p._id || ""),
-    imageUrl: p.image_front_small_url || p.image_front_url || p.image_front_thumb_url || p.image_url || undefined,
+    imageUrl: pickOffImageUrl(p as Record<string, unknown>),
     ingredients: ingredients || undefined,
     categories: (p.categories || "").trim() || undefined,
     serving_size_display,
@@ -489,6 +556,155 @@ function offHitToProductInfo(p: any): ProductInfo | null {
   };
 }
 
+/** Fields safe for OFF v2 search — omit nutriments (503 risk). */
+const OFF_SEARCH_FIELDS =
+  "code,product_name,product_name_en,generic_name,generic_name_en,brands,categories,ingredients_text,ingredients_text_en,countries,countries_tags,image_front_url,image_front_small_url";
+
+/** Restrict discover browse to US-sold products. */
+export const OFF_US_COUNTRY_FILTER =
+  "tagtype_1=countries&tag_contains_1=contains&tag_1=en:united-states";
+
+export type OFFSearchHost = "world" | "us";
+
+export type OFFSearchOptions = {
+  host?: OFFSearchHost;
+  maxPageSize?: number;
+  page?: number;
+  /** Try legacy CGI search before v2 (more reliable for US category browse). */
+  preferCgi?: boolean;
+  /** Prefer English product names when mapping OFF hits. */
+  preferEnglish?: boolean;
+};
+
+function offSearchBaseUrl(host: OFFSearchHost = "world"): string {
+  return host === "us"
+    ? "https://us.openfoodfacts.org/api/v2/search"
+    : "https://world.openfoodfacts.org/api/v2/search";
+}
+
+function offCgiSearchBaseUrl(host: OFFSearchHost = "world"): string {
+  return host === "us"
+    ? "https://us.openfoodfacts.org/cgi/search.pl"
+    : "https://world.openfoodfacts.org/cgi/search.pl";
+}
+
+function mapOffSearchProducts(
+  products: unknown,
+  excludeDigits: string,
+  options?: { usOnly?: boolean; preferEnglish?: boolean },
+): ProductInfo[] {
+  if (!Array.isArray(products)) return [];
+
+  const rawByBarcode = new Map<string, Record<string, unknown>>();
+  const out: ProductInfo[] = [];
+  const preferEnglish = options?.preferEnglish === true || options?.usOnly === true;
+
+  for (const p of products) {
+    const raw = p as Record<string, unknown>;
+    const info = offHitToProductInfo(p, preferEnglish);
+    if (!info) continue;
+    if (excludeDigits && String(info.barcode).replace(/\D/g, "") === excludeDigits) continue;
+    const key = String(info.barcode).replace(/\D/g, "");
+    if (key) rawByBarcode.set(key, raw);
+    out.push(info);
+  }
+
+  if (options?.usOnly) {
+    return filterUsMarketProducts(out, rawByBarcode);
+  }
+  return out;
+}
+
+async function fetchOFFSearchCgi(
+  queryString: string,
+  pageSize: number,
+  excludeDigits: string,
+  options?: OFFSearchOptions & { usOnly?: boolean },
+): Promise<ProductInfo[]> {
+  const host = options?.host ?? "world";
+  const page = Math.max(1, options?.page ?? 1);
+  const size = Math.min(Math.max(1, pageSize), options?.maxPageSize ?? 24);
+  try {
+    const res = await fetchWithTimeout(
+      `${offCgiSearchBaseUrl(host)}?${queryString}&action=process&json=1&page=${page}&page_size=${size}`,
+      { headers: { "User-Agent": "Gutsy/1.0 (https://github.com/gutsy-app)" } },
+      10_000,
+    );
+    if (res.status === 429) {
+      markRateLimited("openfoodfacts");
+      return [];
+    }
+    if (!res.ok) {
+      console.warn("[OFF] CGI search HTTP", res.status, "host:", host);
+      return [];
+    }
+
+    const data: any = await res.json().catch(() => null);
+    return mapOffSearchProducts(data?.products, excludeDigits, {
+      usOnly: options?.usOnly,
+      preferEnglish: options?.preferEnglish,
+    });
+  } catch {
+    return [];
+  }
+}
+
+async function fetchOFFSearchV2(
+  queryString: string,
+  pageSize: number,
+  excludeDigits: string,
+  options?: OFFSearchOptions & { usOnly?: boolean },
+): Promise<ProductInfo[]> {
+  const host = options?.host ?? "world";
+  const maxPageSize = options?.maxPageSize ?? 24;
+  const page = Math.max(1, options?.page ?? 1);
+
+  try {
+    const res = await fetchWithTimeout(
+      `${offSearchBaseUrl(host)}?${queryString}&page=${page}&page_size=${Math.min(Math.max(1, pageSize), maxPageSize)}&fields=${OFF_SEARCH_FIELDS}`,
+      { headers: { "User-Agent": "Gutsy/1.0 (https://github.com/gutsy-app)" } },
+      8_000,
+    );
+    if (res.status === 429) {
+      markRateLimited("openfoodfacts");
+      return [];
+    }
+    if (res.ok) {
+      const data: any = await res.json().catch(() => null);
+      return mapOffSearchProducts(data?.products, excludeDigits, {
+        usOnly: options?.usOnly,
+        preferEnglish: options?.preferEnglish,
+      });
+    }
+    console.warn("[OFF] v2 search HTTP", res.status, "host:", host);
+  } catch {
+    // fall through
+  }
+  return [];
+}
+
+async function fetchOFFSearch(
+  queryString: string,
+  pageSize: number,
+  excludeBarcode?: string | null,
+  options?: OFFSearchOptions & { usOnly?: boolean },
+): Promise<ProductInfo[]> {
+  if (isRateLimited("openfoodfacts")) return [];
+
+  const excludeDigits = excludeBarcode ? String(excludeBarcode).replace(/\D/g, "") : "";
+
+  if (options?.preferCgi) {
+    const cgi = await fetchOFFSearchCgi(queryString, pageSize, excludeDigits, options);
+    if (cgi.length > 0) return cgi;
+    return fetchOFFSearchV2(queryString, pageSize, excludeDigits, options);
+  }
+
+  const v2 = await fetchOFFSearchV2(queryString, pageSize, excludeDigits, options);
+  if (v2.length > 0) return v2;
+
+  return fetchOFFSearchCgi(queryString, pageSize, excludeDigits, options);
+}
+
 /**
  * Search Open Food Facts by term and return multiple products (for alternatives).
  * Excludes product with excludeBarcode when provided.
@@ -497,112 +713,152 @@ export async function searchOFFByTerm(
   term: string,
   pageSize: number,
   excludeBarcode?: string | null,
+  options?: OFFSearchOptions,
 ): Promise<ProductInfo[]> {
   if (!term?.trim()) return [];
-  if (isRateLimited("openfoodfacts")) return [];
 
   const searchTerms = encodeURIComponent(term.trim().slice(0, 80));
-  const excludeDigits = excludeBarcode ? String(excludeBarcode).replace(/\D/g, "") : "";
+  return fetchOFFSearch(
+    `search_terms=${searchTerms}`,
+    pageSize,
+    excludeBarcode,
+    options,
+  );
+}
 
-  try {
-    // Use OFF API v2 which properly supports fields parameter and returns image URLs
-    const fields = "code,product_name,product_name_en,generic_name,generic_name_en,brands,categories,nutriments,ingredients_text,ingredients_text_en,ingredients,image_front_small_url,image_front_url,image_url,image_front_thumb_url";
-    const res = await fetchWithTimeout(
-      `https://world.openfoodfacts.org/api/v2/search?search_terms=${searchTerms}&page_size=${Math.min(Math.max(1, pageSize), 24)}&fields=${fields}`,
-      { headers: { "User-Agent": "Gutsy/1.0 (https://github.com/gutsy-app)" } },
-      8_000,
-    );
-    if (res.status === 429) {
-      markRateLimited("openfoodfacts");
-      return [];
-    }
-    if (!res.ok) return [];
+/**
+ * Search Open Food Facts by brand tag (more reliable than free-text for store brands).
+ */
+export async function searchOFFByBrand(
+  brand: string,
+  pageSize: number,
+  excludeBarcode?: string | null,
+  options?: OFFSearchOptions,
+): Promise<ProductInfo[]> {
+  if (!brand?.trim()) return [];
 
-    const data: any = await res.json().catch(() => null);
-    if (!data) return [];
-    
-    // OFF v2 API response structure: data.products (not data.products)
-    const products = data.products;
-    if (!Array.isArray(products)) {
-      console.warn("[OFF] No products array in v2 response:", Object.keys(data));
-      return [];
-    }
+  const slug = brand
+    .trim()
+    .toLowerCase()
+    .replace(/['']/g, "")
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 
-    const out: ProductInfo[] = [];
-    for (const p of products) {
-      const info = offHitToProductInfo(p);
-      if (!info) continue;
-      if (excludeDigits && String(info.barcode).replace(/\D/g, "") === excludeDigits) continue;
-      
-      // Debug: Log image URLs for first few products
-      if (out.length < 3) {
-        console.log("[OFF] Product:", info.name, "Image URL:", info.imageUrl);
-      }
-      
-      out.push(info);
-    }
-    return out;
-  } catch {
-    return [];
-  }
+  if (!slug) return [];
+
+  return fetchOFFSearch(
+    `tagtype_0=brands&tag_contains_0=contains&tag_0=${encodeURIComponent(slug)}`,
+    pageSize,
+    excludeBarcode,
+    options,
+  );
 }
 
 /**
  * Search Open Food Facts by category tag (e.g. "soft-drinks", "instant-noodles").
- * Uses search.pl with tag filter; returns products for alternatives when search by term yields few.
  */
 export async function searchOFFByCategory(
   categorySlug: string,
   pageSize: number,
   excludeBarcode?: string | null,
+  options?: OFFSearchOptions,
 ): Promise<ProductInfo[]> {
   if (!categorySlug?.trim()) return [];
-  if (isRateLimited("openfoodfacts")) return [];
   const slug = categorySlug.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
   if (!slug) return [];
 
-  try {
-    // Use OFF API v2 which properly supports fields parameter and returns image URLs
-    const fields = "code,product_name,product_name_en,generic_name,generic_name_en,brands,categories,nutriments,ingredients_text,ingredients_text_en,ingredients,image_front_small_url,image_front_url,image_url,image_front_thumb_url";
-    const res = await fetchWithTimeout(
-      `https://world.openfoodfacts.org/api/v2/search?tagtype_0=categories&tag_contains_0=contains&tag_0=${encodeURIComponent(slug)}&page_size=${Math.min(Math.max(1, pageSize), 24)}&fields=${fields}`,
-      { headers: { "User-Agent": "Gutsy/1.0 (https://github.com/gutsy-app)" } },
-      8_000,
-    );
-    if (res.status === 429) {
-      markRateLimited("openfoodfacts");
-      return [];
-    }
-    if (!res.ok) return [];
+  return fetchOFFSearch(
+    `tagtype_0=categories&tag_contains_0=contains&tag_0=${encodeURIComponent(slug)}`,
+    pageSize,
+    excludeBarcode,
+    options,
+  );
+}
 
-    const data: any = await res.json().catch(() => null);
-    if (!data) return [];
-    
-    // OFF v2 API response structure: data.products (not data.products)
-    const products = data.products;
-    if (!Array.isArray(products)) {
-      console.warn("[OFF] No products array in v2 response:", Object.keys(data));
-      return [];
-    }
+export type OFFDiscoverQuery =
+  | { type: "category"; value: string }
+  | { type: "term"; value: string };
 
-    const excludeDigits = excludeBarcode ? String(excludeBarcode).replace(/\D/g, "") : "";
-    const out: ProductInfo[] = [];
-    for (const p of products) {
-      const info = offHitToProductInfo(p);
-      if (!info) continue;
-      if (excludeDigits && String(info.barcode).replace(/\D/g, "") === excludeDigits) continue;
-      
-      // Debug: Log image URLs for first few products
-      if (out.length < 3) {
-        console.log("[OFF] Product:", info.name, "Image URL:", info.imageUrl);
-      }
-      
-      out.push(info);
-    }
-    return out;
-  } catch {
-    return [];
+function buildDiscoverUsQueryString(query: OFFDiscoverQuery): string {
+  if (query.type === "category") {
+    const slug = query.value.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+    return `tagtype_0=categories&tag_contains_0=contains&tag_0=${encodeURIComponent(slug)}&${OFF_US_COUNTRY_FILTER}`;
   }
+  const searchTerms = encodeURIComponent(query.value.trim().slice(0, 80));
+  return `search_terms=${searchTerms}&${OFF_US_COUNTRY_FILTER}`;
+}
+
+/**
+ * Search OFF for Discover category browse — legacy; categories use curated barcodes.
+ */
+export async function searchOFFDiscoverQuery(
+  query: OFFDiscoverQuery,
+  pageSize: number,
+  page: number,
+  excludeBarcode?: string | null,
+): Promise<{ products: ProductInfo[]; hostUsed: OFFSearchHost | null }> {
+  if (isRateLimited("openfoodfacts")) {
+    return { products: [], hostUsed: null };
+  }
+
+  const queryString = buildDiscoverUsQueryString(query);
+  let products = await fetchOFFSearch(queryString, pageSize, excludeBarcode, {
+    host: "us",
+    page,
+    maxPageSize: pageSize,
+    preferCgi: true,
+    preferEnglish: true,
+    usOnly: false,
+  });
+  if (products.length === 0 && query.type === "term") {
+    const termsOnly = `search_terms=${encodeURIComponent(query.value.trim().slice(0, 80))}`;
+    products = await fetchOFFSearch(termsOnly, pageSize, excludeBarcode, {
+      host: "us",
+      page,
+      maxPageSize: pageSize,
+      preferCgi: true,
+      preferEnglish: true,
+      usOnly: false,
+    });
+  }
+
+  // Category tag without country filter (some OFF tags 503 with country constraint).
+  if (products.length === 0 && query.type === "category") {
+    const slug = query.value.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+    const tagOnly = `tagtype_0=categories&tag_contains_0=contains&tag_0=${encodeURIComponent(slug)}`;
+    products = await fetchOFFSearch(tagOnly, pageSize, excludeBarcode, {
+      host: "us",
+      page,
+      maxPageSize: pageSize,
+      preferCgi: true,
+      preferEnglish: true,
+      usOnly: false,
+    });
+  }
+
+  return { products, hostUsed: products.length > 0 ? "us" : null };
+}
+
+/** Search OFF US database by brand tag slug (for Discover category scroll). */
+export async function searchOFFDiscoverByBrand(
+  brandSlug: string,
+  pageSize: number,
+  page: number,
+  excludeBarcode?: string | null,
+): Promise<ProductInfo[]> {
+  if (isRateLimited("openfoodfacts") || !brandSlug?.trim()) return [];
+
+  const slug = brandSlug.trim().toLowerCase();
+  const queryString = `tagtype_0=brands&tag_contains_0=contains&tag_0=${encodeURIComponent(slug)}`;
+  return fetchOFFSearch(queryString, pageSize, excludeBarcode, {
+    host: "us",
+    page,
+    maxPageSize: pageSize,
+    preferCgi: true,
+    preferEnglish: true,
+    usOnly: false,
+  });
 }
 
 /**
@@ -741,7 +997,10 @@ async function lookupUsdaFdc(barcode: string): Promise<ProductInfo | null> {
         brand: String(brand).trim(),
         barcode,
         imageUrl: undefined,
-        ingredients: food.ingredients,
+        ingredients:
+          typeof food.ingredients === "string" && food.ingredients.trim()
+            ? food.ingredients.trim()
+            : undefined,
         categories: food.foodCategory,
         nutrition: {
           calories: validatedCalories,
@@ -789,7 +1048,10 @@ function usdaFoodToProductInfo(food: any): ProductInfo | null {
     brand: String(food.brandOwner ?? food.brandName ?? "").trim(),
     barcode: food.gtinUpc != null ? String(food.gtinUpc) : "",
     imageUrl: undefined,
-    ingredients: food.ingredients,
+    ingredients:
+      typeof food.ingredients === "string" && food.ingredients.trim()
+        ? food.ingredients.trim()
+        : undefined,
     categories: food.foodCategory,
     nutrition: {
       calories: typeof validatedCalories === "number" ? Math.round(validatedCalories) : undefined,
@@ -964,36 +1226,6 @@ function pickBest(results: (ProductInfo | null)[]): ProductInfo | null {
 }
 
 /**
- * Resolve with the first array that has a "good" result, or when all promises have settled.
- * Speeds up barcode lookup by returning as soon as OFF or USDA returns a valid product.
- */
-function firstSuccessOrAll(
-  promises: [Promise<ProductInfo | null>, Promise<ProductInfo | null>],
-): Promise<(ProductInfo | null)[]> {
-  return new Promise((resolve) => {
-    const results: (ProductInfo | null)[] = [null, null];
-    let settled = 0;
-    let done = false;
-    const maybeResolve = (index: number, value: ProductInfo | null) => {
-      if (done) return;
-      results[index] = value;
-      if (value != null && hasEnoughInfo(value)) {
-        done = true;
-        resolve(results);
-        return;
-      }
-      settled++;
-      if (settled === 2) {
-        done = true;
-        resolve(results);
-      }
-    };
-    promises[0].then((v) => maybeResolve(0, v)).catch(() => maybeResolve(0, null));
-    promises[1].then((v) => maybeResolve(1, v)).catch(() => maybeResolve(1, null));
-  });
-}
-
-/**
  * Look up a product by barcode.
  *
  * Uses a **phased** strategy to avoid overwhelming mobile networks:
@@ -1003,7 +1235,7 @@ function firstSuccessOrAll(
  *             primary variant (up to 4 more requests). Only fires if Phase 1
  *             returned nothing.
  *
- * Results are cached in-memory (15 min TTL, 100 entries) so re-scanning the same
+ * Results are cached in-memory (30 min TTL, 200 entries) so re-scanning the same
  * product is instant and we hit OFF less often, reducing 429 rate limits.
  */
 export async function lookupProduct(barcode: string): Promise<ProductInfo | null> {
@@ -1019,14 +1251,15 @@ export async function lookupProduct(barcode: string): Promise<ProductInfo | null
   const cached = getCached(canonicalBarcode);
   if (cached) {
     console.log("[lookup] cache hit:", cached.name);
+    prefetchProductImage(cached.imageUrl);
     return { ...cached };
   }
 
   // ── Phase 1: Parallel lookup with aggressive timeout (4s total) ─
   const startTime = Date.now();
   
-  // Run both lookups in parallel with individual timeouts
-  const phase1Promise = firstSuccessOrAll([
+  // Wait for both OFF and USDA so USDA can't win the race before OFF returns an image.
+  const phase1: (ProductInfo | null)[] = await Promise.all([
     withTimeout(lookupOpenFoodFacts(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) => {
       console.warn("[lookup] OFF error for", variants[0], ":", e instanceof Error ? e.message : String(e));
       return null;
@@ -1034,14 +1267,8 @@ export async function lookupProduct(barcode: string): Promise<ProductInfo | null
     withTimeout(lookupUsdaFdc(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) => {
       console.warn("[lookup] USDA error for", variants[0], ":", e instanceof Error ? e.message : String(e));
       return null;
-    })
-  ]);
-
-  // Add overall timeout for Phase 1
-  const phase1: (ProductInfo | null)[] = await Promise.race([
-    phase1Promise,
-    createTimeout(LOOKUP_TIMEOUT_MS).then(() => [])
-  ]).catch(() => []);
+    }),
+  ]).catch(() => [null, null] as (ProductInfo | null)[]);
   
   const phase1Time = Date.now() - startTime;
   console.log(`[lookup] phase1 completed in ${phase1Time}ms:`, phase1.map((r) => r ? `${r.source}:${r.name}` : "null"));
@@ -1063,6 +1290,7 @@ export async function lookupProduct(barcode: string): Promise<ProductInfo | null
           ? enrichProduct(found, offCandidate)
           : found;
     enriched.barcode = canonicalBarcode;
+    prefetchProductImage(enriched.imageUrl);
     setCache(canonicalBarcode, enriched);
     return enriched;
   }
@@ -1121,6 +1349,7 @@ export async function lookupProduct(barcode: string): Promise<ProductInfo | null
       const secondary = phase2.find((p) => p && p.source !== found!.source) ?? null;
       const enriched = enrichProduct(found, secondary);
       enriched.barcode = canonicalBarcode;
+      prefetchProductImage(enriched.imageUrl);
       setCache(canonicalBarcode, enriched);
       return enriched;
     }
@@ -1128,7 +1357,88 @@ export async function lookupProduct(barcode: string): Promise<ProductInfo | null
 
   const totalTime = Date.now() - startTime;
   console.warn(`[lookup] product not found for barcode: ${canonicalBarcode} (total time: ${totalTime}ms)`);
+
+  const catalogEntry = findRetailerCatalogEntry(trimmed);
+  if (catalogEntry && catalogEntry.name.toLowerCase() !== "store brand product") {
+    const catalogProduct: ProductInfo = {
+      name: catalogEntry.name,
+      brand: catalogEntry.brand,
+      barcode: canonicalBarcode,
+      imageUrl: catalogEntry.imageUrl,
+      nutrition: {},
+      source: "openfoodfacts",
+    };
+    setCache(canonicalBarcode, catalogProduct);
+    return catalogProduct;
+  }
+
+  const categoryCurated = getDiscoverCategoryCuratedByBarcode(trimmed);
+  if (categoryCurated) {
+    const catalogHit = findRetailerCatalogEntry(categoryCurated.barcode);
+    const categoryProduct: ProductInfo = {
+      name: categoryCurated.name,
+      brand: categoryCurated.brand,
+      barcode: canonicalBarcode,
+      imageUrl: categoryCurated.imageUrl ?? catalogHit?.imageUrl,
+      nutrition: {},
+      source: "openfoodfacts",
+    };
+    setCache(canonicalBarcode, categoryProduct);
+    return categoryProduct;
+  }
+
   return null;
+}
+
+/** Fast OFF-only lookup for Discover category scoring (skips USDA / fallback APIs). */
+export async function lookupOffProductByBarcode(
+  barcode: string,
+  timeoutMs = LOOKUP_TIMEOUT_MS,
+): Promise<ProductInfo | null> {
+  const deadline = Date.now() + timeoutMs;
+  const variants = getGtinLookupVariants(barcode);
+
+  for (const code of variants) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0 || isRateLimited("openfoodfacts")) break;
+
+    try {
+      const hit = await Promise.race([
+        fetchOpenFoodFactsByCode(code, barcode),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), remaining)),
+      ]);
+      if (hit) return hit;
+    } catch {
+      continue;
+    }
+  }
+
+  return null;
+}
+
+/** Image-only lookup via UPCItemDB and Barcode Lookup (skips OFF / USDA). */
+export async function lookupProductImageFromFallbackApis(
+  barcode: string,
+): Promise<string | undefined> {
+  const variants = getBarcodeVariants(barcode);
+  if (variants.length === 0) return undefined;
+
+  const tasks: Promise<ProductInfo | null>[] = [];
+  for (const variant of variants.slice(0, 2)) {
+    tasks.push(
+      withTimeout(lookupUpcItemDb(variant), LOOKUP_TIMEOUT_MS).catch(() => null),
+    );
+    tasks.push(
+      withTimeout(lookupBarcodeLookup(variant), LOOKUP_TIMEOUT_MS).catch(() => null),
+    );
+  }
+
+  const results = await Promise.all(tasks);
+  for (const hit of results) {
+    const url = hit?.imageUrl?.trim();
+    if (url) return url;
+  }
+  return undefined;
 }
 
 /**
@@ -1136,10 +1446,10 @@ export async function lookupProduct(barcode: string): Promise<ProductInfo | null
  * scan is as fast as subsequent ones.  Fire-and-forget — errors are ignored.
  */
 export function warmUpConnections(): void {
-  // Warm with lightweight GET to fully establish DNS + TLS + HTTP keep-alive
-  fetch("https://world.openfoodfacts.org/api/v0/product/0.json", {
-    headers: { "User-Agent": "Gutsy/1.0" },
-  }).catch(() => {});
+  fetch(
+    `https://world.openfoodfacts.org/api/v2/product/0.json?fields=code,image_front_small_url`,
+    { headers: { "User-Agent": "Gutsy/1.0" } },
+  ).catch(() => {});
 
   const usdaKey = getUsdaApiKey();
   if (usdaKey) {

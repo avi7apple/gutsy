@@ -29,7 +29,9 @@ if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental
 }
 
 const ADDITIVES_ROW_KEY = "__additives__";
+const REAL_FOOD_ROW_KEY = "__realFood__";
 const MAX_VISIBLE_ADDITIVES = 8;
+const MAX_VISIBLE_INGREDIENTS = 12;
 
 interface RowDef {
   key: string;
@@ -41,6 +43,10 @@ interface RowDef {
 }
 
 function buildRows(at: AtAGlance): RowDef[] {
+  const naturalCount = at.naturalIngredients?.length ?? 0;
+  const processedCount = at.processedIngredients?.length ?? 0;
+  const hasRealFoodBreakdown = naturalCount + processedCount > 0;
+
   return [
     {
       key: ADDITIVES_ROW_KEY,
@@ -86,26 +92,41 @@ function buildRows(at: AtAGlance): RowDef[] {
       dot: packagingDot(at.packaging),
     },
     {
-      key: "realFood",
+      key: REAL_FOOD_ROW_KEY,
       icon: "nutrition-outline",
       label: "Real food ratio",
       value: `${at.realFoodRatio}%`,
       dot: realFoodDot(at.realFoodRatio),
+      expandable: hasRealFoodBreakdown,
     },
   ];
 }
 
+export type AdditiveRouteParams = {
+  name: string;
+  category: string;
+  matchedFrom?: string;
+};
+
 interface AtAGlanceCardProps {
   atAGlance: AtAGlance;
+  onAdditivePress?: (params: AdditiveRouteParams) => void;
 }
 
-export function AtAGlanceCard({ atAGlance }: AtAGlanceCardProps) {
+export function AtAGlanceCard({ atAGlance, onAdditivePress }: AtAGlanceCardProps) {
   const rows = buildRows(atAGlance);
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
   const visibleAdditives = atAGlance.additives ?? [];
   const displayAdditives = visibleAdditives.slice(0, MAX_VISIBLE_ADDITIVES);
   const hiddenCount = Math.max(0, visibleAdditives.length - MAX_VISIBLE_ADDITIVES);
+
+  const naturalIngredients = atAGlance.naturalIngredients ?? [];
+  const processedIngredients = atAGlance.processedIngredients ?? [];
+  const displayNatural = naturalIngredients.slice(0, MAX_VISIBLE_INGREDIENTS);
+  const displayProcessed = processedIngredients.slice(0, MAX_VISIBLE_INGREDIENTS);
+  const hiddenNatural = Math.max(0, naturalIngredients.length - MAX_VISIBLE_INGREDIENTS);
+  const hiddenProcessed = Math.max(0, processedIngredients.length - MAX_VISIBLE_INGREDIENTS);
 
   const toggleRow = (key: string, expandable?: boolean) => {
     if (!expandable) return;
@@ -119,6 +140,7 @@ export function AtAGlanceCard({ atAGlance }: AtAGlanceCardProps) {
       {rows.map((row, index) => {
         const isExpanded = expandedKey === row.key;
         const isAdditives = row.key === ADDITIVES_ROW_KEY;
+        const isRealFood = row.key === REAL_FOOD_ROW_KEY;
 
         return (
           <View key={row.key}>
@@ -128,7 +150,7 @@ export function AtAGlanceCard({ atAGlance }: AtAGlanceCardProps) {
               disabled={!row.expandable}
             >
               <View style={styles.iconCol}>
-                <Ionicons name={row.icon} size={15} color={ScanResultColors.textMuted} />
+                <Ionicons name={row.icon} size={16} color={ScanResultColors.textMuted} />
               </View>
               <Text style={styles.label}>{row.label}</Text>
               <Text style={styles.value} numberOfLines={2}>
@@ -138,7 +160,7 @@ export function AtAGlanceCard({ atAGlance }: AtAGlanceCardProps) {
               {row.expandable ? (
                 <Ionicons
                   name={isExpanded ? "chevron-up" : "chevron-down"}
-                  size={13}
+                  size={14}
                   color={ScanResultColors.chevron}
                   style={styles.chevron}
                 />
@@ -150,16 +172,89 @@ export function AtAGlanceCard({ atAGlance }: AtAGlanceCardProps) {
             {isAdditives && isExpanded ? (
               <View style={styles.additiveList}>
                 {displayAdditives.map((additive) => (
-                  <View key={additive.name} style={styles.additiveRow}>
-                    <Text style={styles.additiveName}>{additive.name}</Text>
-                    <View style={styles.categoryPill}>
-                      <Text style={styles.categoryText}>{additive.category}</Text>
+                  <Pressable
+                    key={additive.name}
+                    style={({ pressed }) => [
+                      styles.additiveCard,
+                      pressed && onAdditivePress && styles.additiveCardPressed,
+                    ]}
+                    onPress={() =>
+                      onAdditivePress?.({
+                        name: additive.name,
+                        category: additive.category,
+                      })
+                    }
+                    disabled={!onAdditivePress}
+                  >
+                    <View style={styles.additiveCardContent}>
+                      <Text style={styles.additiveName}>{additive.name}</Text>
+                      <View style={styles.categoryPill}>
+                        <Text style={styles.categoryText}>{additive.category}</Text>
+                      </View>
                     </View>
-                  </View>
+                    {onAdditivePress ? (
+                      <Ionicons
+                        name="chevron-forward"
+                        size={14}
+                        color={ScanResultColors.chevron}
+                        style={styles.additiveChevron}
+                      />
+                    ) : null}
+                  </Pressable>
                 ))}
                 {hiddenCount > 0 ? (
                   <Text style={styles.moreText}>+{hiddenCount} more</Text>
                 ) : null}
+              </View>
+            ) : null}
+
+            {isRealFood && isExpanded ? (
+              <View style={styles.realFoodList}>
+                <View style={styles.realFoodSection}>
+                  <View style={styles.realFoodSectionHeader}>
+                    <View style={[styles.realFoodDot, { backgroundColor: ScanResultColors.riskGreen }]} />
+                    <Text style={styles.realFoodSectionTitle}>Whole & simple foods</Text>
+                  </View>
+                  {displayNatural.length > 0 ? (
+                    <>
+                      <View style={styles.ingredientChipRow}>
+                        {displayNatural.map((name, index) => (
+                          <View key={`natural-${index}-${name}`} style={styles.naturalChip}>
+                            <Text style={styles.naturalChipText}>{name}</Text>
+                          </View>
+                        ))}
+                      </View>
+                      {hiddenNatural > 0 ? (
+                        <Text style={styles.moreText}>+{hiddenNatural} more</Text>
+                      ) : null}
+                    </>
+                  ) : (
+                    <Text style={styles.emptySectionText}>None on this label</Text>
+                  )}
+                </View>
+
+                <View style={styles.realFoodSection}>
+                  <View style={styles.realFoodSectionHeader}>
+                    <View style={[styles.realFoodDot, { backgroundColor: ScanResultColors.riskAmber }]} />
+                    <Text style={styles.realFoodSectionTitle}>Refined & industrial</Text>
+                  </View>
+                  {displayProcessed.length > 0 ? (
+                    <>
+                      <View style={styles.ingredientChipRow}>
+                        {displayProcessed.map((name, index) => (
+                          <View key={`processed-${index}-${name}`} style={styles.processedChip}>
+                            <Text style={styles.processedChipText}>{name}</Text>
+                          </View>
+                        ))}
+                      </View>
+                      {hiddenProcessed > 0 ? (
+                        <Text style={styles.moreText}>+{hiddenProcessed} more</Text>
+                      ) : null}
+                    </>
+                  ) : (
+                    <Text style={styles.emptySectionText}>None on this label</Text>
+                  )}
+                </View>
               </View>
             ) : null}
           </View>
@@ -184,14 +279,14 @@ const styles = StyleSheet.create({
     borderBottomColor: ScanResultColors.divider,
   },
   rowLast: { borderBottomWidth: 0 },
-  iconCol: { width: 20, marginRight: 8 },
+  iconCol: { width: 22, marginRight: 8 },
   label: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 14,
     color: ScanResultColors.textPrimary,
   },
   value: {
-    fontSize: 13,
+    fontSize: 14,
     color: ScanResultColors.textSecondary,
     marginRight: 8,
     maxWidth: "38%",
@@ -208,21 +303,37 @@ const styles = StyleSheet.create({
   additiveList: {
     paddingLeft: 28,
     paddingRight: 12,
-    paddingBottom: 10,
+    paddingTop: 8,
+    paddingBottom: 14,
     borderBottomWidth: 1,
     borderBottomColor: ScanResultColors.divider,
-    gap: 6,
+    gap: 12,
   },
-  additiveRow: {
+  additiveCard: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    backgroundColor: ScanResultColors.neutralBg,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: ScanResultColors.border,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
     gap: 8,
   },
-  additiveName: {
+  additiveCardPressed: {
+    opacity: 0.85,
+  },
+  additiveCardContent: {
     flex: 1,
-    fontSize: 12,
-    color: ScanResultColors.textBody,
+    gap: 6,
+  },
+  additiveName: {
+    fontSize: 14,
+    fontWeight: "500",
+    color: ScanResultColors.textPrimary,
+  },
+  additiveChevron: {
+    marginLeft: 4,
   },
   categoryPill: {
     backgroundColor: ScanResultColors.neutralBg,
@@ -233,19 +344,84 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
   },
   categoryText: {
-    fontSize: 10,
+    fontSize: 11,
     fontWeight: "500",
     color: ScanResultColors.textSecondary,
   },
   moreText: {
-    fontSize: 11,
+    fontSize: 12,
+    color: ScanResultColors.textMuted,
+    fontStyle: "italic",
+  },
+  realFoodList: {
+    paddingLeft: 28,
+    paddingRight: 12,
+    paddingTop: 8,
+    paddingBottom: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: ScanResultColors.divider,
+    gap: 14,
+  },
+  realFoodSection: {
+    gap: 8,
+  },
+  realFoodSectionHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  realFoodDot: {
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+  },
+  realFoodSectionTitle: {
+    fontSize: 12,
+    fontWeight: "600",
+    color: ScanResultColors.textSecondary,
+    textTransform: "uppercase",
+    letterSpacing: 0.4,
+  },
+  ingredientChipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 6,
+  },
+  naturalChip: {
+    backgroundColor: ScanResultColors.riskGreenBg,
+    borderWidth: 1,
+    borderColor: "#C8E6C9",
+    borderRadius: 20,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    maxWidth: "100%",
+  },
+  naturalChipText: {
+    fontSize: 12,
+    color: ScanResultColors.riskGreenText,
+  },
+  processedChip: {
+    backgroundColor: ScanResultColors.riskAmberBg,
+    borderWidth: 1,
+    borderColor: "#F5DEB3",
+    borderRadius: 20,
+    paddingVertical: 4,
+    paddingHorizontal: 10,
+    maxWidth: "100%",
+  },
+  processedChipText: {
+    fontSize: 12,
+    color: ScanResultColors.riskAmberText,
+  },
+  emptySectionText: {
+    fontSize: 12,
     color: ScanResultColors.textMuted,
     fontStyle: "italic",
   },
   topFlags: {
-    fontSize: 12,
+    fontSize: 13,
     color: ScanResultColors.textMuted,
-    lineHeight: 18,
+    lineHeight: 19,
     marginTop: 10,
   },
 });

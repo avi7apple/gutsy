@@ -63,6 +63,16 @@ export async function persistQueryCache(queryClient: QueryClient): Promise<void>
   }
 }
 
+/** Drop the persisted cache entirely (e.g. on sign-out, so the next account
+ * never sees the previous user's data). */
+export async function clearPersistedQueryCache(): Promise<void> {
+  try {
+    await AsyncStorage.removeItem(CACHE_KEY);
+  } catch {
+    // best-effort
+  }
+}
+
 /** Restore cached query data into the QueryClient on app start. */
 export async function restoreQueryCache(queryClient: QueryClient): Promise<void> {
   try {

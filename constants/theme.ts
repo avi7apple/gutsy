@@ -173,8 +173,8 @@ export const Shadows = {
 
 export const HitSlop = { top: 10, bottom: 10, left: 10, right: 10 };
 
-/** Total steps in the full onboarding flow (welcome → … → improve-gut → goal → … → all-set) */
-export const ONBOARDING_TOTAL_STEPS = 20;
+/** Total steps across the full onboarding flow (goal → … → skin-type). */
+export const ONBOARDING_TOTAL_STEPS = 18;
 
 /** Fixed position for primary CTA across onboarding (Get Started / Continue) */
 export const OnboardingButtonBar = {

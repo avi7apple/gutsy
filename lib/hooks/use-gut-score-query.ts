@@ -268,7 +268,7 @@ export function useGutScore(selectedDate?: Date | null) {
   return useQuery({
     queryKey: ["gutScore", dateKey],
     queryFn: () => fetchGutScore(selectedDate),
-    staleTime: 1000 * 60 * 2,
+    staleTime: 0,
     gcTime: 1000 * 60 * 15,
     retry: shouldRetryQuery,
     refetchOnWindowFocus: false,
@@ -281,3 +281,5 @@ export function useGutScore(selectedDate?: Date | null) {
     refetchInterval: 1000 * 60 * 3,
   });
 }
+
+export { fetchGutScore, writeCachedGutScore };

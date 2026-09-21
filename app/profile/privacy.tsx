@@ -35,7 +35,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
     body: [
       "Account and profile data: email, name, profile preferences, onboarding answers, and account metadata.",
       "Scan data: food/product names, barcode details, analysis results, gut/score fields, and timestamps.",
-      "Images: photo scans may be uploaded and stored securely to support scan results and history.",
+      "Images: product label photos from 3-step photo scans may be uploaded and stored securely to support scan results and history.",
       "Technical and usage data: app events, diagnostics, and logs needed for reliability and fraud/abuse prevention.",
     ],
   },

@@ -1,0 +1,172 @@
+import type { CuratedChainMenu, CuratedChainMenuItem } from "@/lib/discover-menus/types";
+
+const LAST_VERIFIED = "2026-07-13";
+const NUTRITION_URL = "https://www.mcdonalds.com/us/en-us/about-our-food/nutrition-calculator.html";
+
+const MCDONALDS_ITEMS: CuratedChainMenuItem[] = [
+  {
+    id: "big-mac",
+    name: "Big Mac",
+    description: "Classic double-decker burger with special sauce",
+    ingredients:
+      "100% Pure USDA Inspected Beef Patties (Salt, Black Pepper), Big Mac Bun (Enriched Flour [Wheat Flour, Malted Barley Flour, Niacin, Reduced Iron, Thiamine Mononitrate, Riboflavin, Folic Acid], Water, Sugar, Yeast, Soybean Oil, Salt, Wheat Gluten, Sesame Seeds, Dough Conditioners [DATEM, Ascorbic Acid, Mono and Diglycerides, Enzymes], Vinegar, Soy Lecithin), Big Mac Sauce (Soybean Oil, Sweet Relish [Diced Pickles, Sugar, High Fructose Corn Syrup, Distilled Vinegar, Salt, Xanthan Gum, Calcium Chloride, Spice Extractives], Distilled Vinegar, Water, Egg Yolks, Onion Powder, Spices, Salt, Propylene Glycol Alginate, Garlic Powder, Hydrolyzed Vegetable Protein [Corn, Soy, Wheat], Caramel Color, Turmeric, Paprika, Soy Lecithin), Pasteurized Process American Cheese (Milk, Cream, Water, Sodium Citrate, Salt, Cheese Cultures, Citric Acid, Enzymes, Soy Lecithin, Color Added), Shredded Lettuce, Pickle Slices (Cucumbers, Water, Distilled Vinegar, Salt, Calcium Chloride, Alum, Potassium Sorbate, Natural Flavors, Polysorbate 80, Turmeric Extract), Onions",
+    nutrition: {
+      calories: 590,
+      protein_g: 26,
+      fat_g: 34,
+      carbs_g: 46,
+      fiber_g: 3,
+      sugar_g: 9,
+      sodium_mg: 1050,
+      saturated_fat_g: 11,
+    },
+    servingDescription: "1 sandwich",
+    allergens: ["wheat", "milk", "eggs", "soy", "sesame"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "quarter-pounder-cheese",
+    name: "Quarter Pounder with Cheese",
+    ingredients:
+      "Quarter Pound 100% Beef Patty (100% Pure USDA Inspected Beef, Salt, Black Pepper), Sesame Seed Bun (Enriched Flour [Wheat Flour, Malted Barley Flour, Niacin, Reduced Iron, Thiamine Mononitrate, Riboflavin, Folic Acid], Water, Sugar, Yeast, Soybean Oil, Salt, Wheat Gluten, Potato Flour, Dough Conditioners [DATEM, Ascorbic Acid, Mono and Diglycerides, Enzymes], Vinegar, Sesame Seeds), Pasteurized Process American Cheese (Milk, Cream, Water, Sodium Citrate, Salt, Cheese Cultures, Citric Acid, Enzymes, Soy Lecithin, Color Added), Ketchup (Tomato Concentrate, Distilled Vinegar, High Fructose Corn Syrup, Corn Syrup, Salt, Natural Flavors), Pickle Slices (Cucumbers, Water, Distilled Vinegar, Salt, Calcium Chloride, Alum, Potassium Sorbate, Natural Flavors, Polysorbate 80, Turmeric Extract), Slivered Onions, Mustard (Distilled Vinegar, Water, Mustard Seed, Salt, Turmeric, Paprika, Spice Extractive)",
+    nutrition: {
+      calories: 520,
+      protein_g: 30,
+      fat_g: 26,
+      carbs_g: 42,
+      fiber_g: 2,
+      sugar_g: 10,
+      sodium_mg: 1140,
+      saturated_fat_g: 12,
+    },
+    servingDescription: "1 sandwich",
+    allergens: ["wheat", "milk", "eggs", "soy", "sesame"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "mcchicken",
+    name: "McChicken",
+    ingredients:
+      "McChicken Patty (Boneless Chicken, Water, Vegetable Oil [Canola Oil, Corn Oil, Soybean Oil, Hydrogenated Soybean Oil], Enriched Bleached Flour [Wheat Flour, Niacin, Reduced Iron, Thiamine Mononitrate, Riboflavin, Folic Acid], Modified Corn Starch, Sea Salt, Spices, Potassium Chloride, Paprika, Dextrose, Sodium Phosphates, Leavening [Ammonium Bicarbonate, Sodium Aluminum Phosphate, Baking Soda, Monocalcium Phosphate], Wheat Starch, Natural Flavors, Yeast Extract, Yellow Corn Flour, Caramel Color; Fried in Vegetable Oil with TBHQ and Dimethylpolysiloxane), Bun (Enriched Flour [Wheat Flour, Malted Barley Flour, Niacin, Reduced Iron, Thiamine Mononitrate, Riboflavin, Folic Acid], Water, Sugar, Yeast, Soybean Oil, Salt, Wheat Gluten, Dough Conditioners [DATEM, Ascorbic Acid, Mono and Diglycerides, Enzymes]), Mayonnaise (Soybean Oil, Water, Egg Yolks, Distilled Vinegar, Sugar, Salt, Xanthan Gum, Potassium Sorbate, Lemon Juice Concentrate, Calcium Disodium EDTA), Shredded Lettuce",
+    nutrition: {
+      calories: 400,
+      protein_g: 14,
+      fat_g: 21,
+      carbs_g: 39,
+      fiber_g: 2,
+      sugar_g: 5,
+      sodium_mg: 750,
+      saturated_fat_g: 4,
+    },
+    servingDescription: "1 sandwich",
+    allergens: ["wheat", "milk", "eggs", "soy", "sesame"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "chicken-mcnuggets-10",
+    name: "Chicken McNuggets (10 piece)",
+    ingredients:
+      "White Boneless Chicken, Water, Vegetable Oil (Canola Oil, Corn Oil, Soybean Oil, Hydrogenated Soybean Oil), Enriched Flour (Wheat Flour, Niacin, Reduced Iron, Thiamine Mononitrate, Riboflavin, Folic Acid), Bleached Wheat Flour, Yellow Corn Flour, Vegetable Starch (Modified Corn, Wheat, Rice, Pea, Corn), Salt, Leavening (Baking Soda, Sodium Aluminum Phosphate, Sodium Acid Pyrophosphate, Calcium Lactate, Monocalcium Phosphate), Spices, Yeast Extract, Lemon Juice Solids, Dextrose, Natural Flavors; Fried in Vegetable Oil with TBHQ, Citric Acid, and Dimethylpolysiloxane",
+    nutrition: {
+      calories: 410,
+      protein_g: 23,
+      fat_g: 24,
+      carbs_g: 26,
+      fiber_g: 1,
+      sugar_g: 0,
+      sodium_mg: 900,
+      saturated_fat_g: 4,
+    },
+    servingDescription: "10 pieces",
+    allergens: ["wheat", "soy"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "medium-fries",
+    name: "Medium French Fries",
+    ingredients: "Potatoes, Vegetable Oil (Canola Oil, Corn Oil, Soybean Oil, Hydrogenated Soybean Oil, Natural Beef Flavor [Wheat and Milk Derivatives]), Dextrose, Sodium Acid Pyrophosphate (Maintains Color), Salt; Fried in Vegetable Oil with TBHQ, Citric Acid, and Dimethylpolysiloxane",
+    nutrition: {
+      calories: 320,
+      protein_g: 4,
+      fat_g: 15,
+      carbs_g: 43,
+      fiber_g: 4,
+      sugar_g: 0,
+      sodium_mg: 260,
+      saturated_fat_g: 2,
+    },
+    servingDescription: "Medium",
+    allergens: ["soy"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "egg-mcmuffin",
+    name: "Egg McMuffin",
+    ingredients:
+      "English Muffin (Enriched Flour [Wheat Flour, Malted Barley Flour, Niacin, Reduced Iron, Thiamine Mononitrate, Riboflavin, Folic Acid], Water, Yeast, Sugar, Wheat Gluten, Degermed Yellow Corn Meal, Soybean Oil, Salt, Calcium Propionate, Baking Soda, Mono and Diglycerides, DATEM, Citric Acid), USDA Grade A Egg, Canadian Bacon (Pork, Water, Salt, Sugar, Sodium Phosphates, Sodium Erythorbate, Sodium Nitrite), Pasteurized Process American Cheese (Milk, Cream, Water, Sodium Citrate, Salt, Cheese Cultures, Citric Acid, Enzymes, Soy Lecithin, Color Added), Clarified Butter (Pasteurized Cream)",
+    nutrition: {
+      calories: 310,
+      protein_g: 17,
+      fat_g: 13,
+      carbs_g: 30,
+      fiber_g: 2,
+      sugar_g: 3,
+      sodium_mg: 770,
+      saturated_fat_g: 6,
+    },
+    servingDescription: "1 sandwich",
+    allergens: ["wheat", "milk", "eggs", "soy"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "filet-o-fish",
+    name: "Filet-O-Fish",
+    ingredients:
+      "Fish Filet Patty (Wild-Caught Alaskan Pollock, Vegetable Oil [Canola Oil, Corn Oil, Soybean Oil, Hydrogenated Soybean Oil], Bleached Wheat Flour, Yellow Corn Flour, Modified Corn Starch, Salt, Whey Powder, Dextrose, Dried Yeast, Sugar, Cellulose Gum, Paprika and Turmeric Extract, Natural Flavors; Fried in Vegetable Oil with TBHQ and Dimethylpolysiloxane), Bun (Enriched Flour [Wheat Flour, Malted Barley Flour, Niacin, Reduced Iron, Thiamine Mononitrate, Riboflavin, Folic Acid], Water, Sugar, Yeast, Soybean Oil, Salt, Wheat Gluten, Dough Conditioners [DATEM, Ascorbic Acid, Mono and Diglycerides, Enzymes]), Tartar Sauce (Soybean Oil, Pickle Relish [Diced Pickles, Vinegar, Salt, Capers, Potassium Sorbate, Calcium Chloride, Xanthan Gum], Egg Yolks, Water, Onions, Distilled Vinegar, Sugar, Spice, Parsley, Potassium Sorbate, Calcium Disodium EDTA), Pasteurized Process American Cheese Half Slice (Milk, Cream, Water, Sodium Citrate, Salt, Cheese Cultures, Citric Acid, Enzymes, Soy Lecithin, Color Added)",
+    nutrition: {
+      calories: 390,
+      protein_g: 16,
+      fat_g: 19,
+      carbs_g: 39,
+      fiber_g: 2,
+      sugar_g: 5,
+      sodium_mg: 580,
+      saturated_fat_g: 4,
+    },
+    servingDescription: "1 sandwich",
+    allergens: ["wheat", "milk", "eggs", "fish", "soy"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "apple-slices",
+    name: "Apple Slices",
+    ingredients: "Apples, Calcium Ascorbate (a Blend of Calcium and Vitamin C to Maintain Freshness and Color)",
+    nutrition: {
+      calories: 15,
+      protein_g: 0,
+      fat_g: 0,
+      carbs_g: 4,
+      fiber_g: 1,
+      sugar_g: 3,
+      sodium_mg: 0,
+      saturated_fat_g: 0,
+    },
+    servingDescription: "1 pouch",
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+];
+
+export const MCDONALDS_MENU: CuratedChainMenu = {
+  chainId: "mcdonalds",
+  disclaimer:
+    "Nutrition and ingredients from McDonald's official nutrition information. Formulations may vary. See McDonald's for the latest allergen details.",
+  items: MCDONALDS_ITEMS,
+};

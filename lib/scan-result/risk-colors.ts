@@ -14,6 +14,33 @@ export function getScoreRiskDot(score: number): RiskDot {
   return "red";
 }
 
+/** Circle badge colors for Gutsy score (matches GutsyScoreRing thresholds). */
+export function getScoreRiskBadgeStyles(score: number): {
+  bg: string;
+  text: string;
+  accent: string;
+} {
+  if (score >= 70) {
+    return {
+      bg: ScanResultColors.riskGreenBg,
+      text: ScanResultColors.riskGreenText,
+      accent: ScanResultColors.riskGreen,
+    };
+  }
+  if (score >= 40) {
+    return {
+      bg: ScanResultColors.riskAmberBg,
+      text: ScanResultColors.riskAmberText,
+      accent: ScanResultColors.riskAmber,
+    };
+  }
+  return {
+    bg: ScanResultColors.riskRedBg,
+    text: ScanResultColors.riskRedText,
+    accent: ScanResultColors.riskRed,
+  };
+}
+
 export function getHealthGradeStyles(grade: string): { bg: string; text: string } {
   switch (grade) {
     case "Excellent":
@@ -121,6 +148,9 @@ export function dotColorValue(dot: RiskDot): string {
 export function severityBadgeStyles(severity: string): { bg: string; text: string } {
   if (severity === "High") {
     return { bg: ScanResultColors.riskRedBg, text: ScanResultColors.riskRedText };
+  }
+  if (severity === "Benefit") {
+    return { bg: ScanResultColors.riskGreenBg, text: ScanResultColors.riskGreenText };
   }
   if (severity === "Low–Med") {
     return { bg: ScanResultColors.riskAmberBg, text: ScanResultColors.riskAmberText };

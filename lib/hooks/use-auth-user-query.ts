@@ -20,9 +20,19 @@ type AuthUserPayload = {
 };
 
 async function fetchAuthUser(): Promise<AuthUserPayload> {
+  // Local session read first — the network getUser() validation adds a full
+  // round-trip (up to the 5s timeout) to every cold start. Token refresh and
+  // the auth recovery listener handle server-side invalidation separately.
   const {
-    data: { user },
-  } = await supabase.auth.getUser();
+    data: { session },
+  } = await supabase.auth.getSession();
+  let user = session?.user ?? null;
+  if (!user) {
+    const {
+      data: { user: fetchedUser },
+    } = await supabase.auth.getUser();
+    user = fetchedUser;
+  }
   if (!user) {
     return { user: null, profileFullName: null };
   }

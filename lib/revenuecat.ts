@@ -6,7 +6,7 @@ import type {
   PurchasesOfferings,
   PurchasesPackage,
 } from "react-native-purchases";
-import { PURCHASES_ERROR_CODE } from "react-native-purchases";
+import { LOG_LEVEL, PURCHASES_ERROR_CODE } from "react-native-purchases";
 
 type PurchasesType = typeof import("react-native-purchases").default;
 
@@ -28,6 +28,12 @@ const IOS_KEY = process.env.EXPO_PUBLIC_REVENUECAT_IOS_API_KEY;
 const ANDROID_KEY = process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY;
 const ENTITLEMENT_ID = process.env.EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID;
 
+if (!ENTITLEMENT_ID) {
+  console.warn(
+    "[RC] EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID is not set. Entitlement checks will fall back to any active entitlement — set this before shipping to production.",
+  );
+}
+
 type ConfigureOptions = {
   userId?: string | null;
 };
@@ -35,6 +41,7 @@ type ConfigureOptions = {
 const runtimeState = {
   configuredKey: null as string | null,
   currentUserId: null as string | null,
+  logLevelSet: false,
 };
 
 function getPlatformApiKey(): string | undefined {
@@ -43,6 +50,16 @@ function getPlatformApiKey(): string | undefined {
 
 export function isRevenueCatSupported(): boolean {
   return Boolean(purchasesModule && getPlatformApiKey());
+}
+
+function applyLogLevelOnce(): void {
+  if (!purchasesModule || runtimeState.logLevelSet) return;
+  try {
+    purchasesModule.setLogLevel(__DEV__ ? LOG_LEVEL.DEBUG : LOG_LEVEL.WARN);
+  } catch {
+    // Older SDKs may not support setLogLevel; non-fatal.
+  }
+  runtimeState.logLevelSet = true;
 }
 
 /** Configure RC if needed without logging out the current identified user. */
@@ -54,6 +71,7 @@ export async function ensureRevenueCatConfigured(): Promise<boolean> {
   const needsFreshConfigure = runtimeState.configuredKey !== apiKey;
 
   if (needsFreshConfigure) {
+    applyLogLevelOnce();
     purchasesModule.configure({
       apiKey,
       appUserID: runtimeState.currentUserId ?? undefined,
@@ -75,6 +93,7 @@ export async function configureRevenueCat(
   const needsFreshConfigure = runtimeState.configuredKey !== apiKey;
 
   if (needsFreshConfigure) {
+    applyLogLevelOnce();
     purchasesModule.configure({
       apiKey,
       appUserID: userId ?? runtimeState.currentUserId ?? undefined,
@@ -85,8 +104,12 @@ export async function configureRevenueCat(
   }
 
   if (userId && runtimeState.currentUserId !== userId) {
-    await purchasesModule.logIn(userId);
-    runtimeState.currentUserId = userId;
+    try {
+      await purchasesModule.logIn(userId);
+      runtimeState.currentUserId = userId;
+    } catch (error) {
+      console.warn("[RC] logIn during configure failed:", error);
+    }
   }
 
   return true;
@@ -96,37 +119,63 @@ export async function logInRevenueCatUser(userId: string): Promise<CustomerInfo 
   if (!userId) return null;
   const ready = await configureRevenueCat({ userId });
   if (!ready || !purchasesModule) return null;
-  const result: LogInResult = await purchasesModule.logIn(userId);
-  runtimeState.currentUserId = userId;
-  return result.customerInfo;
+  try {
+    const result: LogInResult = await purchasesModule.logIn(userId);
+    runtimeState.currentUserId = userId;
+    return result.customerInfo;
+  } catch (error) {
+    console.warn("[RC] logIn failed:", error);
+    return null;
+  }
 }
 
 export async function logOutRevenueCatUser(): Promise<void> {
   if (!purchasesModule) return;
   if (!runtimeState.currentUserId) return;
-  await purchasesModule.logOut();
-  runtimeState.currentUserId = null;
+  try {
+    await purchasesModule.logOut();
+  } catch (error) {
+    // logOut throws if already anonymous — safe to ignore.
+    console.warn("[RC] logOut failed:", error);
+  } finally {
+    runtimeState.currentUserId = null;
+  }
 }
 
 export async function getRevenueCatCustomerInfo(): Promise<CustomerInfo | null> {
   if (!purchasesModule) return null;
   const ready = await ensureRevenueCatConfigured();
   if (!ready) return null;
-  return purchasesModule.getCustomerInfo();
+  try {
+    return await purchasesModule.getCustomerInfo();
+  } catch (error) {
+    console.warn("[RC] getCustomerInfo failed:", error);
+    return null;
+  }
 }
 
 export async function restoreRevenueCatPurchases(): Promise<CustomerInfo | null> {
   if (!purchasesModule) return null;
   const ready = await ensureRevenueCatConfigured();
   if (!ready) return null;
-  return purchasesModule.restorePurchases();
+  try {
+    return await purchasesModule.restorePurchases();
+  } catch (error) {
+    console.warn("[RC] restorePurchases failed:", error);
+    return null;
+  }
 }
 
 export async function getRevenueCatOfferings(): Promise<PurchasesOfferings | null> {
   if (!purchasesModule) return null;
   const ready = await ensureRevenueCatConfigured();
   if (!ready) return null;
-  return purchasesModule.getOfferings();
+  try {
+    return await purchasesModule.getOfferings();
+  } catch (error) {
+    console.warn("[RC] getOfferings failed:", error);
+    return null;
+  }
 }
 
 export async function purchaseRevenueCatPackage(
@@ -135,8 +184,33 @@ export async function purchaseRevenueCatPackage(
   if (!purchasesModule) return null;
   const ready = await ensureRevenueCatConfigured();
   if (!ready) return null;
+  // Purchase errors (including user-cancelled) must surface to the caller.
   const result = await purchasesModule.purchasePackage(selectedPackage);
   return result.customerInfo ?? null;
+}
+
+/**
+ * Subscribe to RevenueCat CustomerInfo updates (renewals, expirations,
+ * deferred/Ask-to-Buy purchases, billing-issue recovery, family sharing).
+ * Returns an unsubscribe function.
+ */
+export function addRevenueCatCustomerInfoListener(
+  listener: (info: CustomerInfo) => void,
+): () => void {
+  if (!purchasesModule) return () => {};
+  try {
+    purchasesModule.addCustomerInfoUpdateListener(listener);
+  } catch (error) {
+    console.warn("[RC] addCustomerInfoUpdateListener failed:", error);
+    return () => {};
+  }
+  return () => {
+    try {
+      purchasesModule?.removeCustomerInfoUpdateListener(listener);
+    } catch {
+      // ignore
+    }
+  };
 }
 
 export function isRevenueCatPurchaseCancelled(error: unknown): boolean {
@@ -157,9 +231,7 @@ export type RevenueCatOfferings = PurchasesOfferings;
 export function hasActiveRevenueCatEntitlement(
   info: CustomerInfo | null | undefined,
 ): boolean {
-  if (!info) return false;
-  if (!ENTITLEMENT_ID) return false;
-  return Boolean(info.entitlements?.active?.[ENTITLEMENT_ID]);
+  return getActiveRevenueCatEntitlement(info) !== null;
 }
 
 export function getRevenueCatEntitlementId(): string | undefined {
@@ -170,10 +242,36 @@ type ActiveEntitlement = NonNullable<
   CustomerInfo["entitlements"]["active"]
 >[string];
 
+let warnedEntitlementFallback = false;
+
+/**
+ * Resolve the active entitlement.
+ *
+ * Prefers the configured `ENTITLEMENT_ID`. If that exact entitlement isn't
+ * present but the customer DOES have some other active entitlement, fall back
+ * to it. This prevents a single dashboard/env typo from locking out the entire
+ * paying user base — the safe failure mode is to grant access, not revoke it.
+ */
 export function getActiveRevenueCatEntitlement(
   info: CustomerInfo | null | undefined,
 ): ActiveEntitlement | null {
   if (!info) return null;
-  if (!ENTITLEMENT_ID) return null;
-  return info.entitlements?.active?.[ENTITLEMENT_ID] ?? null;
+  const active = info.entitlements?.active ?? {};
+
+  if (ENTITLEMENT_ID && active[ENTITLEMENT_ID]) {
+    return active[ENTITLEMENT_ID];
+  }
+
+  const activeKeys = Object.keys(active);
+  if (activeKeys.length === 0) return null;
+
+  if (ENTITLEMENT_ID && !warnedEntitlementFallback) {
+    warnedEntitlementFallback = true;
+    console.warn(
+      `[RC] Configured entitlement "${ENTITLEMENT_ID}" is not active, but "${activeKeys[0]}" is. ` +
+        "Falling back to it. Verify EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID matches the RevenueCat dashboard.",
+    );
+  }
+
+  return active[activeKeys[0]] ?? null;
 }

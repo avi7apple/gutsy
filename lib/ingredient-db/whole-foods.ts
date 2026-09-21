@@ -1,0 +1,141 @@
+/** Whole foods and minimally processed positives — grains, produce, proteins, ferments, herbs. */
+
+import type { IngredientDbEntry } from "@/lib/ingredient-db/types";
+
+export const WHOLE_FOOD_ENTRIES: IngredientDbEntry[] = [
+  // --- Whole grains ---
+  { pattern: /rolled oats|whole (?:grain )?oats|steel[\s-]*cut oats|\boats?\b|oat flour|oat fiber|oat bran/, displayName: "Oats", impact: "positive", riskLevel: 1, tier: "main", category: "whole_food",
+    why: "Rich in beta-glucan fiber that supports steady blood sugar, cardiovascular health, and lasting energy; also nourishes beneficial gut bacteria." },
+  { pattern: /quinoa/, displayName: "Quinoa", impact: "positive", riskLevel: 1, tier: "main", category: "whole_food",
+    why: "Whole-grain seed providing complete protein and fiber that supports metabolic health and delivers steady energy without blood-sugar crashes." },
+  { pattern: /brown rice(?! syrup| protein)/, displayName: "Brown Rice", impact: "positive", riskLevel: 1, tier: "main", category: "whole_food",
+    why: "Whole grain offering fiber and micronutrients that help steady blood sugar and support overall nutritional quality." },
+  { pattern: /wild rice/, displayName: "Wild Rice", impact: "positive", riskLevel: 1, tier: "main", category: "whole_food",
+    why: "Fiber- and protein-rich aquatic grain with more antioxidants than white rice." },
+  { pattern: /whole wheat|whole grain|sprouted (?:wheat|grain)/, displayName: "Whole Grains", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Unrefined grains retain fiber, B vitamins, and minerals linked to better metabolic markers and sustained energy." },
+  { pattern: /\bbuckwheat\b|\bmillet\b|\bamaranth\b|\bfarro\b|\bteff\b|\bsorghum\b|pearl(?:ed)? barley|\bbarley\b(?! malt)/, displayName: "Ancient Grains", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Minimally refined grains that provide fiber, plant protein, and minerals for steady energy and metabolic support." },
+
+  // --- Seeds & nuts ---
+  { pattern: /chia seed|flax ?seed|hemp seed|pumpkin seed|sesame seed|sunflower seed/, displayName: "Seeds", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Provide omega-3 fats, fiber, and minerals that calm inflammation and support cardiovascular and skin health." },
+  { pattern: /\balmond(?:s)?\b(?! flavor| extract)|\bwalnut(?:s)?\b|\bcashew(?:s)?\b|\bpistachio|\bpecan(?:s)?\b|\bmacadamia|almond (?:flour|butter|meal)/, displayName: "Nuts", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Whole nuts deliver fiber, healthy fats, and polyphenols linked to better metabolic health and more stable energy." },
+  { pattern: /\bpeanuts?\b|peanut butter(?! flavor)/, displayName: "Peanuts", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Affordable source of plant protein, fiber, and niacin; a major allergen but nutritionally solid for the non-allergic." },
+
+  // --- Healthy oils ---
+  { pattern: /extra virgin olive oil|olive oil|extra virgin/, displayName: "Olive Oil", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Rich in monounsaturated fats and polyphenols that are anti-inflammatory and support both heart health and overall metabolic wellness." },
+  { pattern: /avocado oil|\bavocado\b/, displayName: "Avocado", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Provides monounsaturated fats, fiber, and potassium that support metabolic health, steady energy, and skin hydration." },
+  { pattern: /sesame oil|toasted sesame/, displayName: "Sesame Oil", impact: "positive", riskLevel: 1, tier: "micro", category: "whole_food",
+    why: "Traditional oil with lignan antioxidants and a balanced fatty-acid profile when used in culinary amounts." },
+  { pattern: /flaxseed oil|fish oil|algal oil|krill oil/, displayName: "Omega-3 Oil", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Concentrated omega-3 fats that actively counter inflammation and support heart, brain, and skin health." },
+
+  // --- Fruits ---
+  { pattern: /\bberr(?:y|ies)\b|blueberr|strawberr|raspberr|blackberr|cranberr/, displayName: "Berries", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Packed with polyphenols and fiber that combat oxidative stress and support metabolic and skin health." },
+  { pattern: /\bapple(?!sauce concentrate| juice concentrate)\b/, displayName: "Apple", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "A source of pectin fiber and polyphenols that help moderate blood-sugar response and provide antioxidant support." },
+  { pattern: /\bbanana\b/, displayName: "Banana", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Provides resistant starch (especially when less ripe) plus potassium for steady energy and blood-pressure support." },
+  { pattern: /\borange(?:s)?\b(?! (?:soda|drink|flavor))|\bmandarin|\btangerine|\bgrapefruit|\blemon\b|\blime\b(?! juice)/, displayName: "Citrus", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Vitamin C and flavonoid-rich fruit supporting immune function, iron absorption, and skin collagen." },
+  { pattern: /lemon juice|lime juice/, displayName: "Citrus Juice", impact: "positive", riskLevel: 1, tier: "micro", category: "whole_food",
+    why: "Fresh citrus juice adds vitamin C and brightness without meaningful sugar at culinary amounts." },
+  { pattern: /\bmango\b|\bpineapple\b|\bpeach\b|\bpear\b|\bwatermelon\b|\bcantaloupe\b|\bkiwi\b|\bpapaya\b|\bgrapes?\b(?! (?:juice|syrup))/, displayName: "Fruit", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Whole fruit pairs natural sugars with fiber, water, and micronutrients — a fundamentally different metabolic package than added sugar." },
+  { pattern: /pomegranate|\bacai\b|goji berr/, displayName: "Antioxidant Fruit", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Deeply pigmented fruits rich in polyphenols that support vascular and skin health." },
+  { pattern: /\braisins?\b|\bdates?\b(?! syrup| paste| sugar)|dried (?:cranberries|apricots|figs|fruit)/, displayName: "Dried Fruit", impact: "moderate", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Concentrated fruit with fiber and minerals intact, but sugar-dense — easy to overconsume compared with fresh fruit." },
+  { pattern: /\bcoconut\b(?! oil| sugar| nectar)/, displayName: "Coconut", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Provides fiber and minerals along with saturated fat; fine as a whole-food ingredient in moderation." },
+  { pattern: /\bolives?\b(?! oil)/, displayName: "Olives", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Monounsaturated fats and polyphenols in whole-food form; brined versions add sodium." },
+
+  // --- Vegetables & aromatics ---
+  { pattern: /spinach|\bkale\b|broccoli|cauliflower|brussels sprout|arugula|collard|swiss chard|bok choy/, displayName: "Leafy / Cruciferous Greens", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Deliver fiber, antioxidants, and sulfur compounds that support detox pathways, metabolic health, and calmer skin." },
+  { pattern: /\bromaine\b|iceberg lettuce|\blettuce\b|mixed greens|spring mix/, displayName: "Lettuce", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Hydrating leafy base adding folate, vitamin K, and volume with almost no calories." },
+  { pattern: /\btomato(?:es)?\b(?! powder)|tomato paste|crushed tomato|diced tomato/, displayName: "Tomatoes", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Lycopene-rich fruit-vegetable supporting cardiovascular and skin health; cooked forms concentrate the antioxidants." },
+  { pattern: /\bcarrots?\b|sweet potato(?:es)?|\bpumpkin\b(?! seed| spice)|butternut|\bbeets?\b(?! sugar| juice| color)/, displayName: "Root Vegetables", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Carotenoid- and fiber-rich roots that support immune function, skin, and steady energy." },
+  { pattern: /\bcucumbers?\b|\bcelery\b(?! juice powder| powder| salt)|\bzucchini\b|bell peppers?|\basparagus\b|green beans?|\bcabbage\b|\bradish/, displayName: "Vegetables", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Whole vegetables add fiber, potassium, and phytonutrients that support digestion and metabolic health." },
+  { pattern: /jalapeño|jalapeno|chipotle (?:chile|pepper)|poblano|serrano|habanero|chile pepper|chili pepper|red pepper(?! flake)|green chil/, displayName: "Chile Peppers", impact: "positive", riskLevel: 1, tier: "micro", category: "whole_food",
+    why: "Capsaicin-containing peppers with anti-inflammatory and metabolism-supporting compounds; can bother reflux-prone eaters." },
+  { pattern: /\bonions?\b|\bshallots?\b|\bleeks?\b|green onion|scallion/, displayName: "Onions", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Rich in prebiotic fructans and quercetin supporting gut bacteria and vascular health; a FODMAP trigger for some IBS sufferers." },
+  { pattern: /\bgarlic\b/, displayName: "Garlic", impact: "positive", riskLevel: 1, tier: "micro", category: "whole_food",
+    why: "Allicin-containing aromatic with documented cardiovascular and immune benefits; a FODMAP trigger for some." },
+  { pattern: /\bmushrooms?\b|shiitake|portobello|cremini/, displayName: "Mushrooms", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Provide beta-glucans, B vitamins, and umami depth that supports immune and metabolic health." },
+  { pattern: /\bseaweed\b|\bnori\b|\bkelp\b|\bwakame\b|\bkombu\b/, displayName: "Seaweed", impact: "positive", riskLevel: 1, tier: "micro", category: "whole_food",
+    why: "Mineral-dense sea vegetable providing iodine and unique fibers that feed beneficial gut bacteria." },
+  { pattern: /\bcorn\b(?! syrup| starch| oil| flour| dog)|sweet corn|corn on the cob/, displayName: "Corn", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Whole-kernel corn provides fiber, lutein, and resistant starch — unlike its refined derivatives." },
+  { pattern: /\bpotato(?:es)?\b(?! starch| chips| flour)/, displayName: "Potatoes", impact: "moderate", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Whole potatoes offer potassium and resistant starch when cooled, but preparation (frying) determines most of their health impact." },
+
+  // --- Legumes ---
+  { pattern: /\bchickpea\b|\blentil|\bblack bean|kidney bean|navy bean|pinto bean|garbanzo|cannellini|\bedamame\b|refried beans|fava bean/, displayName: "Legumes", impact: "positive", riskLevel: 1, tier: "main", category: "whole_food",
+    why: "A powerhouse of fiber and plant protein linked to better metabolic markers, cardiovascular health, and steady energy." },
+
+  // --- Fiber supplements ---
+  { pattern: /psyllium/, displayName: "Psyllium Husk", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Soluble fiber that supports regular bowel movements and helps smooth out blood sugar and cholesterol markers." },
+
+  // --- Ferments & probiotics ---
+  { pattern: /probiotic|live (?:active )?cultures|lactobacillus|bifidobacterium|s\.? thermophilus|l\.? bulgaricus|acidophilus/, displayName: "Probiotics", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Live beneficial microbes that can enhance microbiome diversity and, for some, improve mood, skin, and digestive comfort." },
+  { pattern: /\bkefir\b|\bkimchi\b|sauerkraut|\bkombucha\b|\bmiso\b|\btempeh\b|\bnatto\b|sourdough (?:culture|starter)/, displayName: "Fermented Foods", impact: "positive", riskLevel: 1, tier: "main", category: "whole_food",
+    why: "Traditional ferments deliver live cultures and bioavailable nutrients that support the gut microbiome and digestion." },
+  { pattern: /greek yogurt|\byogurt\b|\byoghurt\b|\bskyr\b/, displayName: "Yogurt", impact: "positive", riskLevel: 1, tier: "main", category: "whole_food",
+    why: "Cultured dairy with protein and live bacteria supporting gut health; plain versions beat sugar-sweetened ones." },
+  { pattern: /apple cider vinegar/, displayName: "Apple Cider Vinegar", impact: "positive", riskLevel: 1, tier: "micro", category: "whole_food",
+    why: "Fermented vinegar that may modestly blunt post-meal blood-sugar spikes." },
+
+  // --- Animal proteins (whole) ---
+  { pattern: /\beggs?\b|egg white(?!s? powder)|egg yolk(?!s? powder)/, displayName: "Egg", impact: "positive", riskLevel: 1, tier: "main", category: "whole_food",
+    why: "Complete protein with choline and B vitamins that support lean muscle, stable energy, and skin health." },
+  { pattern: /chicken breast|grilled chicken|\bchicken\b(?! fat| flavor| broth| stock| by-product)|\bturkey\b(?! bacon)/, displayName: "Poultry", impact: "positive", riskLevel: 1, tier: "main", category: "whole_food",
+    why: "Lean complete protein supporting muscle and satiety; preparation (grilled vs fried) drives most of the health difference." },
+  { pattern: /\bsalmon\b|\btuna\b|\bsardines?\b|\bmackerel\b|\banchov|\bcod\b|\btilapia\b|\bhalibut\b|white fish|\bshrimp\b|\bprawns?\b/, displayName: "Fish & Seafood", impact: "positive", riskLevel: 1, tier: "main", category: "whole_food",
+    why: "Provides complete protein and omega-3 fats that counter inflammation and support heart, brain, and skin health." },
+  { pattern: /grass[\s-]?fed beef|\bbeef\b(?! fat| tallow| jerky| by-product)|\bsteak\b|\bpork\b(?! rind)|\blamb\b/, displayName: "Red Meat", impact: "moderate", riskLevel: 2, tier: "main", category: "whole_food",
+    why: "Complete protein rich in iron and B12, but frequent high intakes of red meat are linked to cardiovascular and colorectal risk." },
+  { pattern: /bone broth|chicken broth|chicken stock|beef broth|vegetable broth|vegetable stock/, displayName: "Broth", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Hydrating savory base with amino acids like glycine; packaged versions can carry meaningful sodium." },
+
+  // --- Plant proteins ---
+  { pattern: /\bpea protein\b/, displayName: "Pea Protein", impact: "positive", riskLevel: 1, tier: "main", category: "whole_food",
+    why: "Plant-based protein that provides amino acids for lean muscle and sustained energy with generally good tolerability." },
+  { pattern: /hemp protein|brown rice protein|pumpkin seed protein/, displayName: "Plant Protein", impact: "positive", riskLevel: 1, tier: "main", category: "whole_food",
+    why: "Allergy-friendly plant proteins that deliver amino acids while being gentle on digestion for most people." },
+  { pattern: /\btofu\b/, displayName: "Tofu", impact: "positive", riskLevel: 1, tier: "main", category: "whole_food",
+    why: "Minimally processed soy protein with complete amino acids and cholesterol-free profile." },
+
+  // --- Herbs & spices ---
+  { pattern: /turmeric/, displayName: "Turmeric", impact: "positive", riskLevel: 1, tier: "micro", category: "whole_food",
+    why: "Curcumin-rich spice with anti-inflammatory effects that can support metabolic and skin health." },
+  { pattern: /\bginger\b/, displayName: "Ginger", impact: "positive", riskLevel: 1, tier: "micro", category: "whole_food",
+    why: "Traditional anti-inflammatory spice — soothes nausea, supports gastric emptying, and may calm digestive inflammation." },
+  { pattern: /cinnamon/, displayName: "Cinnamon", impact: "positive", riskLevel: 1, tier: "micro", category: "whole_food",
+    why: "Can help moderate blood-sugar responses and provides antioxidants that support steady energy." },
+  { pattern: /\bcilantro\b|\bparsley\b|\bbasil\b|\boregano\b|\bthyme\b|\brosemary\b(?! extract)|\bsage\b|\bdill\b|\bmint\b|bay lea(?:f|ves)|\bchives?\b/, displayName: "Herbs", impact: "positive", riskLevel: 1, tier: "micro", category: "whole_food",
+    why: "Fresh and dried herbs concentrate polyphenols and add flavor without sodium or calories." },
+  { pattern: /\bcumin\b|\bcoriander\b|\bpaprika\b(?! extract| oleoresin)|black pepper|\bcayenne\b|chili powder|red pepper flake|garlic powder|onion powder|\bspices?\b|\bseasonings?\b|italian seasoning|curry powder|\bcloves?\b|\bnutmeg\b|\bcardamom\b|\ballspice\b|\bfennel\b|\banise\b|juniper berr/, displayName: "Spices", impact: "positive", riskLevel: 1, tier: "micro", category: "whole_food",
+    why: "Culinary spices add antioxidants and flavor depth with negligible calories or sodium." },
+  { pattern: /green tea|matcha/, displayName: "Green Tea", impact: "positive", riskLevel: 1, tier: "micro", category: "whole_food",
+    why: "Catechin-rich tea supporting metabolic and cardiovascular health with gentle caffeine." },
+  { pattern: /dark chocolate|cocoa processed with alkali|dutch(?:ed)? cocoa|alkalized cocoa/, displayName: "Dutch-Processed Cocoa", impact: "moderate", riskLevel: 2, tier: "micro", category: "whole_food",
+    why: "Alkalization strips much of the beneficial flavanol content from cocoa, leaving color and taste but far fewer cardiovascular and antioxidant benefits." },
+  { pattern: /\bcocoa\b|unsweetened cocoa|\bcacao\b/, displayName: "Cocoa", impact: "positive", riskLevel: 1, tier: "supporting", category: "whole_food",
+    why: "Rich in flavanol polyphenols that support vascular health, mood, and antioxidant defenses." },
+];

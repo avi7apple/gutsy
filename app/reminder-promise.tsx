@@ -1,11 +1,15 @@
 import { BorderRadius, Colors, Fonts, Shadows, Spacing } from "@/constants/theme";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
+import { usePaywallFunnelAccessGuard } from "@/lib/hooks/use-paywall-funnel-access-guard";
+import { saveLocalPaywallFunnelStep } from "@/lib/paywall-funnel-storage";
 import { recordPaywallFunnelStep } from "@/lib/subscription-access";
 import { supabase } from "@/lib/supabase";
 import { rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
+import { getOnboardingProfile } from "@/lib/onboarding-storage";
+import { requestNotificationPermissions } from "@/lib/notification-permissions";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import {
     SafeAreaView,
     StatusBar,
@@ -33,14 +37,14 @@ const BADGE_SIZE = 28;
 
 const CARD_CONTENT = [
   {
-    emoji: "🔔",
-    text: "We'll remind you before your trial turns into a subscription.",
+    icon: "notifications-outline",
+    text: "We'll remind you 24 hours before your trial ends — so you're never surprised. Use the 3 days to scan everything you eat.",
   },
   {
-    emoji: "✋",
+    icon: "close-circle-outline",
     text: "Cancel anytime from your device settings — no hassle.",
   },
-  { emoji: "💳", text: "Full refund within 7 days if you're not satisfied." },
+  { icon: "card-outline", text: "Full refund within 7 days if you're not satisfied." },
 ] as const;
 
 export default function ReminderPromiseScreen() {
@@ -48,9 +52,18 @@ export default function ReminderPromiseScreen() {
   const breakpoint = useBreakpoint();
   const isSmallScreen = breakpoint === "small";
   const isCompactScreen = breakpoint === "small" || breakpoint === "medium";
+  const checkingAccess = usePaywallFunnelAccessGuard();
+  const [goal, setGoal] = useState<string | null>(null);
   useBlockBack();
 
   useEffect(() => {
+    getOnboardingProfile().then((p) => {
+      if (p?.goal) setGoal(p.goal);
+    });
+  }, []);
+
+  useEffect(() => {
+    void saveLocalPaywallFunnelStep("reminder_promise");
     void (async () => {
       const {
         data: { user },
@@ -170,12 +183,23 @@ export default function ReminderPromiseScreen() {
     transform: [{ translateY: card3Y.value }],
   }));
 
-  const handleBack = () => router.back();
-  const handleContinue = () => router.push("/trial-timeline");
+  const handleBack = () => {
+    if (router.canGoBack()) router.back();
+  };
+  const handleContinue = async () => {
+    await requestNotificationPermissions().catch(() => {});
+    router.push("/notification-preferences");
+  };
+
+  if (checkingAccess) {
+    return <View style={styles.accessCheck} />;
+  }
 
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" />
+
+
       <View style={[styles.content, isCompactScreen && styles.contentCompact]}>
         {/* Nav */}
         <View style={[styles.nav, isSmallScreen && styles.navCompact]}>
@@ -230,7 +254,11 @@ export default function ReminderPromiseScreen() {
                   },
                 ]}
               >
-                <Text style={[styles.bellEmoji, isSmallScreen && styles.bellEmojiTight]}>🔔</Text>
+                <Ionicons
+                  name="notifications"
+                  size={isSmallScreen ? rf(48) : rf(56)}
+                  color={Colors.primary}
+                />
                 <Animated.View
                   style={[
                     styles.badge,
@@ -248,17 +276,26 @@ export default function ReminderPromiseScreen() {
             </Animated.View>
           </View>
 
+          {goal ? (
+            <View style={[styles.goalBanner, isSmallScreen && styles.goalBannerTight]}>
+              <Text style={[styles.goalBannerText, isSmallScreen && styles.goalBannerTextTight]}>
+                {"During your trial, you'll see exactly how foods affect your goal: "}
+                <Text style={styles.goalBannerAccent}>{goal.toLowerCase()}</Text>
+                {"."}
+              </Text>
+            </View>
+          ) : null}
           <View style={[styles.cards, isSmallScreen && styles.cardsTight]}>
             <Animated.View style={[styles.card, isSmallScreen && styles.cardTight, card1Style]}>
-              <Text style={[styles.cardEmoji, isSmallScreen && styles.cardEmojiTight]}>{CARD_CONTENT[0].emoji}</Text>
+              <Ionicons name={CARD_CONTENT[0].icon} size={isSmallScreen ? rf(18) : rf(20)} color={Colors.primary} style={styles.cardIcon} />
               <Text style={[styles.cardText, isSmallScreen && styles.cardTextTight]}>{CARD_CONTENT[0].text}</Text>
             </Animated.View>
             <Animated.View style={[styles.card, isSmallScreen && styles.cardTight, card2Style]}>
-              <Text style={[styles.cardEmoji, isSmallScreen && styles.cardEmojiTight]}>{CARD_CONTENT[1].emoji}</Text>
+              <Ionicons name={CARD_CONTENT[1].icon} size={isSmallScreen ? rf(18) : rf(20)} color={Colors.primary} style={styles.cardIcon} />
               <Text style={[styles.cardText, isSmallScreen && styles.cardTextTight]}>{CARD_CONTENT[1].text}</Text>
             </Animated.View>
             <Animated.View style={[styles.card, isSmallScreen && styles.cardTight, card3Style]}>
-              <Text style={[styles.cardEmoji, isSmallScreen && styles.cardEmojiTight]}>{CARD_CONTENT[2].emoji}</Text>
+              <Ionicons name={CARD_CONTENT[2].icon} size={isSmallScreen ? rf(18) : rf(20)} color={Colors.primary} style={styles.cardIcon} />
               <Text style={[styles.cardText, isSmallScreen && styles.cardTextTight]}>{CARD_CONTENT[2].text}</Text>
             </Animated.View>
           </View>
@@ -266,7 +303,7 @@ export default function ReminderPromiseScreen() {
 
         {/* Bottom zone */}
         <View style={[styles.bottomZone, isCompactScreen && styles.bottomZoneCompact]}>
-          <Text style={[styles.noPayment, isSmallScreen && styles.noPaymentTight]}>✓ No Payment Due Now.</Text>
+          <Text style={[styles.noPayment, isSmallScreen && styles.noPaymentTight]}>No Payment Due Now.</Text>
           <TouchableOpacity
             style={[styles.primaryBtn, isSmallScreen && styles.primaryBtnTight]}
             onPress={handleContinue}
@@ -282,6 +319,10 @@ export default function ReminderPromiseScreen() {
 }
 
 const styles = StyleSheet.create({
+  accessCheck: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -371,12 +412,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  bellEmoji: {
-    fontSize: rf(64),
-  },
-  bellEmojiTight: {
-    fontSize: rf(54),
-  },
   badge: {
     position: "absolute",
     top: -4,
@@ -389,6 +424,35 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.cardTitle,
     fontSize: rf(14),
     color: "#FFFFFF",
+  },
+  goalBanner: {
+    backgroundColor: `${Colors.primary}0D`,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: `${Colors.primary}22`,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    marginBottom: Spacing.sm,
+  },
+  goalBannerTight: {
+    paddingVertical: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    marginBottom: Spacing.xs,
+  },
+  goalBannerText: {
+    fontFamily: Fonts.body,
+    fontSize: rf(13),
+    color: Colors.textSecondary,
+    lineHeight: rf(18),
+    textAlign: "center",
+  },
+  goalBannerTextTight: {
+    fontSize: rf(12),
+    lineHeight: rf(17),
+  },
+  goalBannerAccent: {
+    fontFamily: Fonts.cardTitle,
+    color: Colors.primary,
   },
   cards: {
     gap: Spacing.sm,
@@ -410,13 +474,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.sm,
     paddingHorizontal: Spacing.md,
   },
-  cardEmoji: {
-    fontSize: rf(20),
+  cardIcon: {
     marginRight: Spacing.sm,
-  },
-  cardEmojiTight: {
-    fontSize: rf(18),
-    marginRight: Spacing.xs,
   },
   cardText: {
     flex: 1,
@@ -458,7 +517,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xxl,
   },
   primaryBtnText: {
-    fontFamily: Fonts.button,
+    fontFamily: Fonts.cardTitle,
     fontSize: rf(18),
     color: "#FFFFFF",
   },

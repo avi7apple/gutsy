@@ -1,31 +1,93 @@
 import { resolveAuthenticatedUser } from "@/lib/auth-session";
 import { Colors } from "@/constants/theme";
 import { isNetworkRequestFailure } from "@/lib/network-errors";
-import { getOnboardingProfile } from "@/lib/onboarding-storage";
-import { evaluateSubscriptionAccess, getSubscriptionProfile, hasPaidAccess } from "@/lib/subscription-access";
+import {
+  resolveIncompleteOnboardingRoute,
+  resolveOnboardingResumeRoute,
+  userHasCompletedQuestionnaire,
+} from "@/lib/onboarding-progress";
+import { markDeviceHasSignedIn } from "@/lib/paywall-funnel-storage";
+import { parseScanDeeplink, savePendingScanDeeplink } from "@/lib/pending-deeplink";
+import {
+  evaluateSubscriptionAccess,
+  getSubscriptionProfile,
+  hasPaidAccess,
+  linkRevenueCatSubscriptionForUser,
+} from "@/lib/subscription-access";
 import { Redirect } from "expo-router";
 import { useEffect, useState } from "react";
-import { View } from "react-native";
+import { Linking, View } from "react-native";
+
+/** Capture marketing scan deep links so onboarding can land directly on the product. */
+async function captureInitialScanDeeplink(): Promise<void> {
+  try {
+    const url = await Linking.getInitialURL();
+    const parsed = parseScanDeeplink(url);
+    if (parsed) {
+      await savePendingScanDeeplink(parsed);
+    }
+  } catch (err) {
+    console.warn("Failed to capture initial deep link:", err);
+  }
+}
+
+async function userHasCompletedOnboarding(userId: string): Promise<boolean> {
+  return userHasCompletedQuestionnaire(userId);
+}
 
 export default function Index() {
   const [isLoading, setIsLoading] = useState(true);
   const [redirectTo, setRedirectTo] = useState<string | null>(null);
 
   useEffect(() => {
+    const sub = Linking.addEventListener("url", ({ url }) => {
+      const parsed = parseScanDeeplink(url);
+      if (parsed) void savePendingScanDeeplink(parsed);
+    });
     checkAuthAndOnboarding();
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function checkAuthAndOnboarding() {
+    await captureInitialScanDeeplink();
     try {
       const { user } = await resolveAuthenticatedUser();
 
       if (user) {
-        // User is authenticated - check if they have completed onboarding
-        const profile = await getOnboardingProfile();
+        void markDeviceHasSignedIn();
 
-        if (profile?.goal) {
+        const cachedProfile = await getSubscriptionProfile(user.id);
+        const alreadyPaid = hasPaidAccess(cachedProfile);
+
+        const hasOnboarding = await userHasCompletedOnboarding(user.id);
+
+        // Fast path: paying users who finished onboarding go straight to the app.
+        // Reconcile with RevenueCat in the background (non-destructive) so a
+        // slow/failing RC network call can never delay a known-good subscriber.
+        if (alreadyPaid && hasOnboarding) {
+          void linkRevenueCatSubscriptionForUser(user.id, {
+            allowDemotion: false,
+          }).catch((error) => {
+            console.warn("Background RevenueCat reconcile failed:", error);
+          });
+          setRedirectTo("/(tabs)");
+          return;
+        }
+
+        // Not yet paid per Supabase — block on RC so a fresh/anonymous purchase
+        // is picked up before we decide routing.
+        try {
+          await linkRevenueCatSubscriptionForUser(user.id, { allowDemotion: false });
+        } catch (error) {
+          console.warn("Startup RevenueCat link failed:", error);
+        }
+
+        if (hasOnboarding) {
           try {
-            const access = await evaluateSubscriptionAccess(user.id);
+            const access = await evaluateSubscriptionAccess(user.id, {
+              allowDemotion: false,
+            });
             if (access.hasPaidAccess) {
               setRedirectTo("/(tabs)");
             } else {
@@ -46,22 +108,11 @@ export default function Index() {
             setRedirectTo("/paywall");
           }
         } else {
-          // Authenticated but onboarding not complete
-          setRedirectTo("/onboarding/welcome");
+          setRedirectTo(await resolveOnboardingResumeRoute(user.id));
         }
       } else {
-        // Not authenticated - check if onboarding data exists
-        const profile = await getOnboardingProfile();
-
-        if (profile?.goal) {
-          // Onboarding done but no auth + no purchase yet -> re-enter the paywall funnel.
-          // /try-free -> /reminder-promise -> /trial-timeline handles the anonymous purchase,
-          // and /create-account is reached only after a successful purchase.
-          setRedirectTo("/try-free");
-        } else {
-          // No onboarding data - start onboarding
-          setRedirectTo("/onboarding/welcome");
-        }
+        // Not authenticated - resume onboarding or continue paywall funnel
+        setRedirectTo(await resolveIncompleteOnboardingRoute());
       }
     } catch (error) {
       if (isNetworkRequestFailure(error)) {
@@ -69,8 +120,11 @@ export default function Index() {
       } else {
         console.error("Error checking auth/onboarding:", error);
       }
-      // On unexpected startup errors, keep prior onboarding fallback behavior.
-      setRedirectTo("/onboarding/welcome");
+      try {
+        setRedirectTo(await resolveIncompleteOnboardingRoute());
+      } catch {
+        setRedirectTo("/onboarding/welcome");
+      }
     } finally {
       setIsLoading(false);
     }

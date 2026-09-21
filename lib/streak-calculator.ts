@@ -40,23 +40,26 @@ export async function calculateUserStreak(userId: string): Promise<{
     let currentStreak = 0;
     let longestStreak = 0;
     let tempStreak = 0;
-    let lastScanDate = scans[scans.length - 1].created_at;
+    // Raw timestamp of the latest scan, kept only for persisting to the DB column.
+    const lastScanDate = scans[scans.length - 1].created_at;
 
     const now = new Date();
     const today = formatDateKey(now);
     const yesterday = formatDateKey(new Date(now.getTime() - 24 * 60 * 60 * 1000));
 
+    // Derived from the same deduped/bucketed `sortedDates` used for the streak
+    // walk below, so the "is this today or yesterday" check can never disagree
+    // with the day-boundary logic that follows.
+    const mostRecentDate = sortedDates[sortedDates.length - 1];
+
     console.log('[StreakCalculator] Debug:', {
       today,
       yesterday,
-      mostRecentDate: formatDateKey(new Date(lastScanDate)),
+      mostRecentDate,
       sortedDates: sortedDates.slice(-5), // Show last 5 dates
       lastScanDate
     });
 
-    // Check if the most recent scan is today or yesterday
-    const mostRecentDate = formatDateKey(new Date(lastScanDate));
-    
     // If no scans today or yesterday, current streak is 0 (longest streak still preserved)
     if (mostRecentDate !== today && mostRecentDate !== yesterday) {
       console.log('[StreakCalculator] No recent scans, returning 0 streak');

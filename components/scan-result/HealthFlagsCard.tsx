@@ -85,7 +85,7 @@ function FlagRow({
           <Text style={[styles.badgeText, { color: badge.text }]}>{flag.severity}</Text>
         </View>
         <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
-          <Ionicons name="chevron-down" size={13} color={ScanResultColors.chevron} />
+          <Ionicons name="chevron-down" size={14} color={ScanResultColors.chevron} />
         </Animated.View>
       </Pressable>
       {expanded ? (
@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   dot: { width: 8, height: 8, borderRadius: 4 },
   name: {
     flex: 1,
-    fontSize: 13,
+    fontSize: 14,
     fontWeight: "500",
     color: ScanResultColors.textPrimary,
   },
@@ -117,11 +117,11 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     marginRight: 4,
   },
-  badgeText: { fontSize: 10, fontWeight: "600" },
+  badgeText: { fontSize: 11, fontWeight: "600" },
   detail: {
-    fontSize: 12,
+    fontSize: 13,
     color: ScanResultColors.textSecondary,
-    lineHeight: 19.2,
+    lineHeight: 20.8,
     paddingTop: 2,
     paddingBottom: 10,
     paddingLeft: 18,

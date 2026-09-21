@@ -3,6 +3,7 @@ import { rf, rs } from "@/lib/hooks/use-responsive";
 import React from "react";
 import {
     ActivityIndicator,
+    StyleProp,
     StyleSheet,
     Text,
     TextStyle,
@@ -16,7 +17,7 @@ interface OnboardingButtonProps {
   variant?: "primary" | "secondary" | "text";
   disabled?: boolean;
   loading?: boolean;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
   textStyle?: TextStyle;
   disabledBackgroundColor?: string;
 }

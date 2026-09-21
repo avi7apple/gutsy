@@ -1,134 +1,296 @@
+import { CachedImage } from "@/components/ui/CachedImage";
+import { Shimmer } from "@/components/SkeletonCard";
+import { DiscoverGutsyScoreBadge } from "@/components/discover/DiscoverGutsyScoreBadge";
 import { ScanResultColors } from "@/constants/theme";
+import { getAlternativesEmptyMessage, MIN_GUT_DELTA } from "@/lib/alternative-archetypes";
+import { isHeuristicOffImageUrl, normalizeOffImageUrl } from "@/lib/off-image";
+import { getCuratedSeedImageUrl, pickBestAlternativeImage, resolveProductImageUrl } from "@/lib/product-image-recovery";
+import { getScoreRiskBadgeStyles } from "@/lib/scan-result/risk-colors";
 import type { ProductAlternative } from "@/types/product-scan";
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import * as Haptics from "expo-haptics";
+import React, { useEffect, useState } from "react";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { cardStyles } from "./scan-result-styles";
+
+function AlternativeRow({
+  alt,
+  delta,
+  onSelect,
+  locked,
+  onLockedPress,
+}: {
+  alt: ProductAlternative;
+  delta: number | null;
+  onSelect: () => void;
+  locked?: boolean;
+  onLockedPress?: () => void;
+}) {
+  const initialImageUri = (() => {
+    const best = pickBestAlternativeImage(
+      alt.imageUrl,
+      getCuratedSeedImageUrl(alt.barcode),
+    );
+    if (!best || isHeuristicOffImageUrl(best)) return undefined;
+    return normalizeOffImageUrl(best);
+  })();
+
+  const [imageUri, setImageUri] = useState(initialImageUri);
+  const [imageFailed, setImageFailed] = useState(false);
+  const [imageRecovering, setImageRecovering] = useState(() => !initialImageUri);
+
+  useEffect(() => {
+    setImageFailed(false);
+    if (initialImageUri) {
+      setImageUri(initialImageUri);
+      setImageRecovering(false);
+      return;
+    }
+    let cancelled = false;
+    setImageRecovering(true);
+    void resolveProductImageUrl({
+      barcode: alt.barcode ?? "",
+      name: alt.productName,
+      brand: alt.brandName,
+      existingUrl: pickBestAlternativeImage(alt.imageUrl, getCuratedSeedImageUrl(alt.barcode)),
+    }).then((recovered) => {
+      if (!cancelled) {
+        setImageUri(recovered);
+        setImageRecovering(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [alt.barcode, alt.brandName, alt.productName, initialImageUri]);
+
+  const showImage = !!imageUri && !imageFailed;
+
+  const handleImageError = () => {
+    if (imageFailed || imageRecovering) return;
+    setImageRecovering(true);
+    void resolveProductImageUrl({
+      barcode: alt.barcode ?? "",
+      name: alt.productName,
+      brand: alt.brandName,
+      existingUrl: imageUri,
+      forceRefresh: true,
+    }).then((recovered) => {
+      setImageRecovering(false);
+      if (recovered && recovered !== imageUri) {
+        setImageUri(recovered);
+        return;
+      }
+      setImageFailed(true);
+    });
+  };
+
+  const handlePress = () => {
+    if (process.env.EXPO_OS === "ios") {
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    }
+    if (locked) {
+      onLockedPress?.();
+      return;
+    }
+    onSelect();
+  };
+
+  return (
+    <Pressable
+      style={({ pressed }) => [
+        styles.altCard,
+        locked && styles.altCardLocked,
+        pressed && styles.altCardPressed,
+      ]}
+      onPress={handlePress}
+    >
+      <View style={styles.altImage}>
+        {showImage ? (
+          <CachedImage
+            source={{ uri: imageUri! }}
+            style={styles.altImg}
+            onError={handleImageError}
+          />
+        ) : imageRecovering ? (
+          <Shimmer width={48} height={48} borderRadius={11} />
+        ) : (
+          <Ionicons name="nutrition-outline" size={24} color={ScanResultColors.riskGreen} />
+        )}
+      </View>
+      <View style={styles.altMeta}>
+        <Text style={styles.altName} numberOfLines={2}>
+          {alt.productName}
+        </Text>
+        {alt.brandName ? (
+          <Text style={styles.altBrand} numberOfLines={1}>
+            {alt.brandName}
+          </Text>
+        ) : null}
+        {locked ? (
+          <View style={styles.lockedReasonRow}>
+            <Ionicons name="lock-closed" size={12} color={ScanResultColors.textMuted} />
+            <Text style={styles.lockedReason}>Upgrade to view</Text>
+          </View>
+        ) : delta != null && delta > 0 ? (
+          <View style={[styles.deltaBadge, { backgroundColor: getScoreRiskBadgeStyles(delta).bg }]}>
+            <Text style={[styles.deltaText, { color: getScoreRiskBadgeStyles(delta).text }]}>
+              {delta >= MIN_GUT_DELTA ? `+${delta} pts` : `+${delta}`}
+            </Text>
+          </View>
+        ) : null}
+      </View>
+      <DiscoverGutsyScoreBadge score={alt.gutsyScore} size="sm" />
+    </Pressable>
+  );
+}
 
 interface BetterAlternativesCardProps {
   alternatives: ProductAlternative[];
+  currentScore: number;
   loading?: boolean;
+  alternativesLocked?: boolean;
   onSelectAlternative: (alt: ProductAlternative) => void;
-  onScanToCompare: () => void;
+  onLockedAlternativePress?: () => void;
 }
 
 export function BetterAlternativesCard({
   alternatives,
+  currentScore,
   loading,
+  alternativesLocked,
   onSelectAlternative,
-  onScanToCompare,
+  onLockedAlternativePress,
 }: BetterAlternativesCardProps) {
-  return (
-    <View style={cardStyles.card}>
-      <Text style={cardStyles.sectionLabel}>Better alternatives</Text>
-      {loading ? (
-        <Text style={styles.loading}>Finding alternatives…</Text>
-      ) : alternatives.length === 0 ? (
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyText}>
-            Look for products in this category with a Gutsy score above 70
-          </Text>
-        </View>
-      ) : (
-        <View style={styles.list}>
-          {alternatives.map((alt) => (
-            <Pressable
-              key={`${alt.productName}-${alt.brandName}`}
-              style={styles.altCard}
-              onPress={() => onSelectAlternative(alt)}
-            >
-              <View style={styles.altImage}>
-                {alt.imageUrl ? (
-                  <Image source={{ uri: alt.imageUrl }} style={styles.altImg} />
-                ) : (
-                  <Ionicons name="nutrition-outline" size={22} color={ScanResultColors.riskGreen} />
-                )}
-              </View>
-              <View style={styles.altMeta}>
-                <Text style={styles.altName} numberOfLines={2}>
-                  {alt.productName}
-                </Text>
-                <Text style={styles.altReason} numberOfLines={2}>
-                  {alt.reason}
-                </Text>
-              </View>
-              <View style={styles.scoreCircle}>
-                <Text style={styles.scoreNum}>{Math.round(alt.gutsyScore)}</Text>
-              </View>
-            </Pressable>
+  const visible = alternatives.slice(0, 6);
+
+  if (loading) {
+    return (
+      <View style={cardStyles.card}>
+        <Text style={styles.title}>Better alternatives</Text>
+        <View style={styles.loadingRow}>
+          {[0, 1, 2, 3].map((i) => (
+            <Shimmer key={i} width="100%" height={72} borderRadius={14} style={styles.loadingCard} />
           ))}
         </View>
-      )}
-      <Pressable style={styles.compareBtn} onPress={onScanToCompare}>
-        <Ionicons name="scan-outline" size={18} color={ScanResultColors.primary} />
-        <Text style={styles.compareText}>Scan to compare</Text>
-      </Pressable>
+      </View>
+    );
+  }
+
+  if (visible.length === 0) {
+    return (
+      <View style={cardStyles.card}>
+        <Text style={styles.title}>Better alternatives</Text>
+        <Text style={styles.emptyText}>
+          {getAlternativesEmptyMessage(currentScore)}
+        </Text>
+      </View>
+    );
+  }
+
+  return (
+    <View style={cardStyles.card}>
+      <Text style={styles.title}>Better alternatives</Text>
+      <View style={styles.list}>
+        {visible.map((alt) => {
+          const delta =
+            typeof alt.gutsyScore === "number"
+              ? Math.round(alt.gutsyScore - currentScore)
+              : null;
+          return (
+            <AlternativeRow
+              key={alt.barcode ? `${alt.barcode}-${alt.productName}` : `${alt.productName}-${alt.brandName}`}
+              alt={alt}
+              delta={delta}
+              locked={alternativesLocked}
+              onLockedPress={onLockedAlternativePress}
+              onSelect={() => onSelectAlternative(alt)}
+            />
+          );
+        })}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  list: { gap: 8 },
-  loading: { fontSize: 12, color: ScanResultColors.textMuted, marginBottom: 10 },
-  emptyCard: {
-    borderWidth: 1.5,
-    borderStyle: "dashed",
-    borderColor: ScanResultColors.dashedAccent,
-    backgroundColor: ScanResultColors.neutralBg,
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 10,
+  title: {
+    ...cardStyles.sectionLabel,
+    marginBottom: 12,
   },
-  emptyText: { fontSize: 12, color: ScanResultColors.textSecondary, textAlign: "center" },
+  list: {
+    gap: 10,
+  },
   altCard: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: ScanResultColors.card,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: ScanResultColors.border,
-    padding: 12,
-    gap: 10,
-    minHeight: 44,
+    gap: 12,
+    padding: 10,
+    borderRadius: 14,
+    backgroundColor: ScanResultColors.neutralBg,
+  },
+  altCardLocked: {
+    opacity: 0.72,
+  },
+  altCardPressed: {
+    opacity: 0.85,
   },
   altImage: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
+    width: 48,
+    height: 48,
+    borderRadius: 11,
     backgroundColor: ScanResultColors.imageBg,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
-  altImg: { width: 44, height: 44 },
-  altMeta: { flex: 1, minWidth: 0 },
-  altName: { fontSize: 13, fontWeight: "600", color: ScanResultColors.textPrimary },
-  altReason: { fontSize: 11, color: ScanResultColors.textSecondary, marginTop: 2 },
-  scoreCircle: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: ScanResultColors.riskGreenBg,
-    alignItems: "center",
-    justifyContent: "center",
+  altImg: {
+    width: 48,
+    height: 48,
   },
-  scoreNum: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: ScanResultColors.riskGreenText,
+  altMeta: {
+    flex: 1,
+    gap: 2,
   },
-  compareBtn: {
+  altName: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: ScanResultColors.textPrimary,
+  },
+  altBrand: {
+    fontSize: 12,
+    color: ScanResultColors.textMuted,
+  },
+  deltaBadge: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 8,
+    marginTop: 4,
+  },
+  deltaText: {
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  lockedReasonRow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    marginTop: 10,
-    borderWidth: 1.5,
-    borderColor: ScanResultColors.primary,
-    borderRadius: 12,
-    paddingVertical: 13,
-    minHeight: 44,
-    backgroundColor: ScanResultColors.card,
+    gap: 4,
+    marginTop: 4,
   },
-  compareText: { fontSize: 13, fontWeight: "600", color: ScanResultColors.primary },
+  lockedReason: {
+    fontSize: 11,
+    color: ScanResultColors.textMuted,
+  },
+  emptyText: {
+    fontSize: 14,
+    color: ScanResultColors.textMuted,
+    lineHeight: 20,
+  },
+  loadingRow: {
+    gap: 10,
+  },
+  loadingCard: {
+    marginBottom: 0,
+  },
 });

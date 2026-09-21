@@ -109,3 +109,44 @@ The streaks and total scans system is **fully implemented and ready for testing*
 - ✅ Both home page and profile page show relevant data
 
 The system will automatically initialize and calculate streaks for existing users once they start adding new scans. The database triggers ensure all data stays consistent and up-to-date.
+
+## Gutsy Score v4 — Overall Health Scoring
+
+**Status:** Implemented with signal coherence calibration (new scans use updated engine; historical scores unchanged)
+
+The headline **Gutsy Score** (`gut_score`, 0–100) reflects overall product health. Four impact chips (Bloat, Skin, Digestion, Energy) remain personalized 0–10 sub-scores shown separately on scan results.
+
+Scoring, at-a-glance dots, health flags, and ingredient analysis are independent layers. The Gutsy Score is computed live by `computeScoresWithBreakdown` — **Discover/catalog barcodes no longer substitute hardcoded scores** (that was causing Honey Nut Cheerios to stay at 72).
+
+### Pillar weights
+
+| Pillar | Weight | Source signals |
+|--------|--------|----------------|
+| Ingredient quality | 30% | Additives, seed oils, HFCS, trans fats, artificial colors/sweeteners |
+| Processing level | 25% | NOVA tier (taxonomy-aware), real-food ratio, ultra-processed category |
+| Nutritional profile | 25% | Per-serving sugar, sodium, fiber, protein; per-100g sugar caps for cereals |
+| Positive signals | 15% | Probiotics, whole foods, fiber; fortification discounted on UPF |
+| Gut personal hint | 5% | Average of four impact chip sub-scores |
+
+### Key files
+
+- [`lib/scoring-engine.ts`](lib/scoring-engine.ts) — `computeScores()`, `computeScoresWithBreakdown()`
+- [`lib/health-signals.ts`](lib/health-signals.ts) — shared additive/NOVA/sugar-alias signals (powers at-a-glance UI)
+- [`lib/product-taxonomy.ts`](lib/product-taxonomy.ts) — sweet cereal, soda, snack bar classification
+- [`lib/score-coherence.ts`](lib/score-coherence.ts) — post-score caps when High flags fire
+- [`lib/health-flags.ts`](lib/health-flags.ts) — deterministic health flags (aligned with signals)
+- [`docs/SCORING.md`](docs/SCORING.md) — internal scoring reference
+- [`test-scores.ts`](test-scores.ts) — calibration benchmarks (run with `npm run test:scores`)
+
+### Profile personalization
+
+Onboarding triggers (lactose, gluten, IBS, inflammation) still meaningfully adjust the overall Gutsy Score after the pillar blend and coherence gate, in addition to the impact chips.
+
+## Better Alternatives & Discover Taxonomy
+
+**Status:** Implemented — leaf-level subcategories, strict US-only alternatives, Yuka-style empty states
+
+- **Discover** — one tile per leaf subcategory (~80 aisles), grouped by section on the Discover tab. Legacy group URLs (`cereals-breakfast`, etc.) redirect to a primary leaf.
+- **Alternatives** — curated leaf pool first, then US-only OFF search; strict gates (image, brand, exact leaf match, higher gut score only). Returns 0–6 results, never off-category filler.
+- **Classification** — Honey Nut Cheerios → `cereals` (not `nuts`); OFF category tie-breakers and brand locks.
+- **Docs** — [`docs/ALTERNATIVES.md`](docs/ALTERNATIVES.md); run `npm run test:alternatives` for golden cases.

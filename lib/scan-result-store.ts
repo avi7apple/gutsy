@@ -11,3 +11,4 @@ export function getPendingScanResult(): ScanResult | null {
   pendingScanResult = null;
   return result;
 }
+

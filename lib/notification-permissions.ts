@@ -4,13 +4,8 @@ import { Platform } from "react-native";
 
 export async function requestNotificationPermissions(): Promise<NotificationPermissionStatus> {
   try {
-    if (Platform.OS === 'ios') {
-      const { status } = await Notifications.requestPermissionsAsync();
-      return status as NotificationPermissionStatus;
-    } else {
-      const { status } = await Notifications.requestPermissionsAsync();
-      return status as NotificationPermissionStatus;
-    }
+    const { status } = await Notifications.requestPermissionsAsync();
+    return status as NotificationPermissionStatus;
   } catch (error) {
     console.error("Error requesting notification permissions:", error);
     return "denied";

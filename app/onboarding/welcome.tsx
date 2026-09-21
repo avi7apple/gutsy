@@ -1,45 +1,58 @@
 import OnboardingButton from "@/components/onboarding/OnboardingButton";
+import {
+  WelcomeCarousel,
+  type WelcomeCarouselHandle,
+} from "@/components/onboarding/welcome/WelcomeCarousel";
+import { WELCOME_SLIDES } from "@/components/onboarding/welcome/welcome-slides";
 import { BorderRadius, Colors, Fonts, OnboardingButtonBar, Shadows, Spacing } from "@/constants/theme";
 import { finalizePostAuth, signInWithProvider, syncOnboardingToAccount } from "@/lib/auth";
+import {
+  hasAnyQuestionnaireProgress,
+  hydrateOnboardingFromCloud,
+  userHasCompletedQuestionnaire,
+} from "@/lib/onboarding-progress";
+import { getOnboardingProfile } from "@/lib/onboarding-storage";
 import { rf, rs } from "@/lib/hooks/use-responsive";
+import { consumePendingScanDeeplink } from "@/lib/pending-deeplink";
+import {
+  evaluateSubscriptionAccess,
+  linkRevenueCatSubscriptionForUser,
+} from "@/lib/subscription-access";
 import { supabase } from "@/lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
-import { Image } from "expo-image";
+import * as Haptics from "expo-haptics";
+import { Asset } from "expo-asset";
 import { useRouter, type Href } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
-    ActivityIndicator,
-    Modal,
-    SafeAreaView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    TouchableWithoutFeedback,
-    useWindowDimensions,
-    View,
+  ActivityIndicator,
+  Modal,
+  SafeAreaView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  TouchableWithoutFeedback,
+  View,
 } from "react-native";
 import Animated, {
-    Easing,
-    runOnJS,
-    useAnimatedStyle,
-    useSharedValue,
-    withDelay,
-    withSpring,
-    withTiming,
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const SHEET_HEIGHT = rs(220);
 const NEW_ACCOUNT_SHEET_HEIGHT = rs(360);
-
-const MIN_IMAGE_WIDTH = rs(280);
-const MIN_IMAGE_HEIGHT = rs(200);
+const LAST_SLIDE_INDEX = WELCOME_SLIDES.length - 1;
 
 export default function WelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const { width: winWidth, height: winHeight } = useWindowDimensions();
+  const carouselRef = useRef<WelcomeCarouselHandle>(null);
+  const [activeIndex, setActiveIndex] = useState(0);
   const [showSignInSheet, setShowSignInSheet] = useState(false);
   const [sheetClosing, setSheetClosing] = useState(false);
   const [loading, setLoading] = useState<"apple" | "google" | null>(null);
@@ -49,95 +62,49 @@ export default function WelcomeScreen() {
 
   const sheetTranslateY = useSharedValue(SHEET_HEIGHT);
   const newAccountTranslateY = useSharedValue(NEW_ACCOUNT_SHEET_HEIGHT);
+  const ctaOpacity = useSharedValue(0);
+  const ctaTranslateY = useSharedValue(16);
 
-  // Animation values
-  const logoOpacity = useSharedValue(0);
-  const logoTranslateY = useSharedValue(-20);
-  const logoScale = useSharedValue(0.9);
-
-  const imageOpacity = useSharedValue(0);
-  const imageScale = useSharedValue(0.8);
-
-  const textOpacity = useSharedValue(0);
-  const textTranslateY = useSharedValue(30);
-
-  const buttonOpacity = useSharedValue(0);
-  const buttonTranslateY = useSharedValue(30);
-
-  const signInOpacity = useSharedValue(0);
+  const isLastSlide = activeIndex >= LAST_SLIDE_INDEX;
 
   useEffect(() => {
-    // Logo animation - fade in from top with scale
-    logoOpacity.value = withTiming(1, {
-      duration: 600,
+    const assetIds = WELCOME_SLIDES.map((s) => s.phoneImage).filter(
+      (src) => typeof src === "number",
+    ) as number[];
+    if (assetIds.length > 0) {
+      void Asset.loadAsync(assetIds);
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      const pending = await consumePendingScanDeeplink();
+      if (active && pending?.barcode) {
+        router.replace({
+          pathname: "/onboarding/scan",
+          params: {
+            barcode: pending.barcode,
+            ...(pending.hookIngredient ? { hookIngredient: pending.hookIngredient } : {}),
+          },
+        });
+      }
+    })();
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    ctaOpacity.value = withTiming(1, {
+      duration: 550,
       easing: Easing.out(Easing.ease),
     });
-    logoTranslateY.value = withSpring(0, {
-      damping: 15,
-      stiffness: 100,
+    ctaTranslateY.value = withTiming(0, {
+      duration: 550,
+      easing: Easing.out(Easing.ease),
     });
-    logoScale.value = withSpring(1, {
-      damping: 12,
-      stiffness: 100,
-    });
-
-    // Image animation - fade in with scale up
-    imageOpacity.value = withDelay(
-      200,
-      withTiming(1, {
-        duration: 800,
-        easing: Easing.out(Easing.ease),
-      })
-    );
-    imageScale.value = withDelay(
-      200,
-      withSpring(1, {
-        damping: 12,
-        stiffness: 80,
-      })
-    );
-
-    // Text animation - slide up with fade
-    textOpacity.value = withDelay(
-      400,
-      withTiming(1, {
-        duration: 700,
-        easing: Easing.out(Easing.ease),
-      })
-    );
-    textTranslateY.value = withDelay(
-      400,
-      withSpring(0, {
-        damping: 15,
-        stiffness: 100,
-      })
-    );
-
-    // Button animation - slide up with fade
-    buttonOpacity.value = withDelay(
-      600,
-      withTiming(1, {
-        duration: 600,
-        easing: Easing.out(Easing.ease),
-      })
-    );
-    buttonTranslateY.value = withDelay(
-      600,
-      withSpring(0, {
-        damping: 15,
-        stiffness: 100,
-      })
-    );
-
-    // Sign in text - fade in
-    signInOpacity.value = withDelay(
-      800,
-      withTiming(1, {
-        duration: 500,
-        easing: Easing.out(Easing.ease),
-      })
-    );
-    // Intentionally empty deps - animations should only run once on mount
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -150,7 +117,7 @@ export default function WelcomeScreen() {
         easing: Easing.out(Easing.cubic),
       });
     }
-  }, [showSignInSheet]);
+  }, [showSignInSheet, sheetTranslateY]);
 
   useEffect(() => {
     if (showNewAccountSheet) {
@@ -160,7 +127,7 @@ export default function WelcomeScreen() {
         easing: Easing.out(Easing.cubic),
       });
     }
-  }, [showNewAccountSheet]);
+  }, [newAccountTranslateY, showNewAccountSheet]);
 
   const sheetAnimatedStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: sheetTranslateY.value }],
@@ -170,39 +137,32 @@ export default function WelcomeScreen() {
     transform: [{ translateY: newAccountTranslateY.value }],
   }));
 
-  // Animated styles
-  const logoAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: logoOpacity.value,
-    transform: [
-      { translateY: logoTranslateY.value },
-      { scale: logoScale.value },
-    ],
-  }));
-
-  const imageAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: imageOpacity.value,
-    transform: [{ scale: imageScale.value }],
-  }));
-
-  const textAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: textOpacity.value,
-    transform: [{ translateY: textTranslateY.value }],
-  }));
-
-  const buttonAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: buttonOpacity.value,
-    transform: [{ translateY: buttonTranslateY.value }],
-  }));
-
-  const signInAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: signInOpacity.value,
+  const ctaAnimatedStyle = useAnimatedStyle(() => ({
+    opacity: ctaOpacity.value,
+    transform: [{ translateY: ctaTranslateY.value }],
   }));
 
   const handleGetStarted = () => {
-    router.push("/onboarding/analyze-first" as Href);
+    router.push("/onboarding/problem-hook" as Href);
+  };
+
+  const handlePrimaryPress = () => {
+    if (isLastSlide) {
+      handleGetStarted();
+      return;
+    }
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    carouselRef.current?.goToNext();
+  };
+
+  const handleBackPress = () => {
+    if (activeIndex <= 0) return;
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    carouselRef.current?.goToPrevious();
   };
 
   const openSignInSheet = () => setShowSignInSheet(true);
+
   const closeSignInSheet = () => {
     if (loading) return;
     setSheetClosing(true);
@@ -214,7 +174,7 @@ export default function WelcomeScreen() {
           runOnJS(setShowSignInSheet)(false);
           runOnJS(setSheetClosing)(false);
         }
-      }
+      },
     );
   };
 
@@ -229,13 +189,13 @@ export default function WelcomeScreen() {
           runOnJS(setNewAccountSheetClosing)(false);
           if (onClosed) runOnJS(onClosed)();
         }
-      }
+      },
     );
   };
 
   const handleStartOnboarding = () => {
     closeNewAccountSheet(() => {
-      router.push("/onboarding/analyze-first" as Href);
+      router.push("/onboarding/problem-hook" as Href);
     });
   };
 
@@ -250,32 +210,49 @@ export default function WelcomeScreen() {
         return;
       }
 
-      // Check whether this OAuth account already has a Gutsy profile with
-      // completed onboarding. If not, treat it as a fresh sign-up and steer
-      // the user into the onboarding funnel via the welcome sheet below.
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      let hasExistingAccount = false;
+      let shouldFinalize = false;
+
       if (user) {
+        await hydrateOnboardingFromCloud(user.id);
+
         try {
-          const { data } = await supabase
-            .from("user_profiles")
-            .select("onboarding")
-            .eq("id", user.id)
-            .single();
-          hasExistingAccount = Boolean(
-            (data?.onboarding as { goal?: unknown } | null)?.goal,
-          );
-        } catch (lookupErr) {
-          console.warn("user_profiles lookup failed:", lookupErr);
+          await linkRevenueCatSubscriptionForUser(user.id, { allowDemotion: false });
+        } catch (linkErr) {
+          console.warn("RevenueCat link on sign-in failed:", linkErr);
+        }
+
+        try {
+          const access = await evaluateSubscriptionAccess(user.id, {
+            allowDemotion: false,
+          });
+          if (access.hasPaidAccess) {
+            shouldFinalize = true;
+          }
+        } catch (accessErr) {
+          console.warn("Subscription check on sign-in failed:", accessErr);
+        }
+
+        if (!shouldFinalize) {
+          const hasCompleted = await userHasCompletedQuestionnaire(user.id);
+          if (hasCompleted) {
+            shouldFinalize = true;
+          } else {
+            const profile = await getOnboardingProfile();
+            if (hasAnyQuestionnaireProgress(profile)) {
+              shouldFinalize = true;
+            }
+          }
         }
       }
 
       await syncOnboardingToAccount();
+
       setLoading(null);
 
-      if (hasExistingAccount) {
+      if (shouldFinalize) {
         setShowSignInSheet(false);
         await finalizePostAuth(router);
       } else {
@@ -292,59 +269,40 @@ export default function WelcomeScreen() {
     <View style={styles.container}>
       <StatusBar barStyle="dark-content" />
       <SafeAreaView style={styles.safeArea}>
-        {/* Logo at top */}
-        <Animated.View style={[styles.logoContainer, { width: winWidth * 0.28 }, logoAnimatedStyle]}>
-          <Image
-            source={require("@/assets/images/logo.png")}
-            style={styles.logo}
-            contentFit="contain"
+        <View style={styles.main}>
+          {activeIndex > 0 ? (
+            <TouchableOpacity
+              onPress={handleBackPress}
+              style={styles.backButton}
+              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              accessibilityRole="button"
+              accessibilityLabel="Previous slide"
+            >
+              <Ionicons name="chevron-back" size={20} color="#2E2E2E" />
+            </TouchableOpacity>
+          ) : null}
+
+          <WelcomeCarousel
+            ref={carouselRef}
+            activeIndex={activeIndex}
+            onIndexChange={setActiveIndex}
           />
-        </Animated.View>
-
-        {/* Welcome Image - use current dimensions so size is correct on load */}
-        <Animated.View
-          style={[
-            styles.imageContainer,
-            {
-              width: Math.max(winWidth * 0.9, MIN_IMAGE_WIDTH),
-              maxHeight: Math.max(winHeight * 0.4, MIN_IMAGE_HEIGHT),
-            },
-            imageAnimatedStyle,
-          ]}
-        >
-          <Image
-            source={require("@/assets/images/welcome.png")}
-            style={styles.welcomeImage}
-            contentFit="contain"
-          />
-        </Animated.View>
-
-        {/* Main Text */}
-        <Animated.View style={[styles.textContainer, textAnimatedStyle]}>
-          <Text style={styles.mainText}>
-            Fix your gut.{"\n"}Fix everything.
-          </Text>
-        </Animated.View>
-
-        {/* Bottom: CTA + Sign In (kept higher) */}
-        <View style={styles.bottomSection}>
-          <Animated.View style={[styles.ctaSection, buttonAnimatedStyle]}>
-            <OnboardingButton
-              title="Get Started"
-              onPress={handleGetStarted}
-              style={styles.getStartedButton}
-            />
-          </Animated.View>
-          <Animated.View style={[styles.signInContainer, signInAnimatedStyle]}>
-            <OnboardingButton
-              title="Already have an account? Sign in"
-              onPress={openSignInSheet}
-              variant="text"
-              style={styles.signInButton}
-              textStyle={styles.signInText}
-            />
-          </Animated.View>
         </View>
+
+        <Animated.View style={[styles.bottomSection, ctaAnimatedStyle]}>
+          <OnboardingButton
+            title={isLastSlide ? "Get Started" : "Continue"}
+            onPress={handlePrimaryPress}
+            style={styles.getStartedButton}
+          />
+          <OnboardingButton
+            title="Already have an account? Sign in"
+            onPress={openSignInSheet}
+            variant="text"
+            style={styles.signInButton}
+            textStyle={styles.signInText}
+          />
+        </Animated.View>
       </SafeAreaView>
 
       <Modal
@@ -354,60 +312,67 @@ export default function WelcomeScreen() {
         onRequestClose={closeSignInSheet}
       >
         <TouchableWithoutFeedback onPress={closeSignInSheet}>
-          <View style={styles.sheetBackdrop} />
-        </TouchableWithoutFeedback>
-        <Animated.View
-          style={[
-            styles.sheetContainer,
-            { paddingBottom: Math.max(insets.bottom, Spacing.lg) },
-            sheetAnimatedStyle,
-          ]}
-          pointerEvents="box-none"
-        >
-          <TouchableWithoutFeedback>
-            <View style={styles.sheetContent}>
-              <View style={styles.sheetHandle} />
-              {error ? (
-                <View style={styles.sheetError}>
-                  <Ionicons name="alert-circle" size={18} color={Colors.error} />
-                  <Text style={styles.sheetErrorText}>{error}</Text>
+          <View style={styles.sheetOverlay}>
+            <TouchableWithoutFeedback>
+              <Animated.View
+                style={[
+                  styles.sheetContainer,
+                  { paddingBottom: Math.max(insets.bottom, Spacing.lg) },
+                  sheetAnimatedStyle,
+                ]}
+              >
+                <TouchableOpacity
+                  onPress={closeSignInSheet}
+                  style={styles.sheetHandleTouchArea}
+                  activeOpacity={1}
+                  disabled={!!loading}
+                >
+                  <View style={styles.sheetHandle} />
+                </TouchableOpacity>
+                <View style={styles.sheetBody}>
+                  {error ? (
+                    <View style={styles.sheetError}>
+                      <Ionicons name="alert-circle" size={18} color={Colors.error} />
+                      <Text style={styles.sheetErrorText}>{error}</Text>
+                    </View>
+                  ) : null}
+                  <View style={styles.sheetButtons}>
+                    <TouchableOpacity
+                      style={[styles.providerBtn, styles.appleBtn]}
+                      onPress={() => handleSignInWithProvider("apple")}
+                      disabled={!!loading}
+                      activeOpacity={0.8}
+                    >
+                      {loading === "apple" ? (
+                        <ActivityIndicator size="small" color={Colors.primary} />
+                      ) : (
+                        <>
+                          <Ionicons name="logo-apple" size={24} color="#FFF" />
+                          <Text style={[styles.providerBtnText, styles.appleBtnText]}>Sign in with Apple</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      style={[styles.providerBtn, styles.googleBtn]}
+                      onPress={() => handleSignInWithProvider("google")}
+                      disabled={!!loading}
+                      activeOpacity={0.8}
+                    >
+                      {loading === "google" ? (
+                        <ActivityIndicator size="small" color={Colors.primary} />
+                      ) : (
+                        <>
+                          <Ionicons name="logo-google" size={24} color="#374151" />
+                          <Text style={[styles.providerBtnText, styles.googleBtnText]}>Sign in with Google</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  </View>
                 </View>
-              ) : null}
-              <View style={styles.sheetButtons}>
-                <TouchableOpacity
-                  style={[styles.providerBtn, styles.appleBtn]}
-                  onPress={() => handleSignInWithProvider("apple")}
-                  disabled={!!loading}
-                  activeOpacity={0.8}
-                >
-                  {loading === "apple" ? (
-                    <ActivityIndicator size="small" color={Colors.primary} />
-                  ) : (
-                    <>
-                      <Ionicons name="logo-apple" size={24} color="#FFF" />
-                      <Text style={[styles.providerBtnText, styles.appleBtnText]}>Sign in with Apple</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-                <TouchableOpacity
-                  style={[styles.providerBtn, styles.googleBtn]}
-                  onPress={() => handleSignInWithProvider("google")}
-                  disabled={!!loading}
-                  activeOpacity={0.8}
-                >
-                  {loading === "google" ? (
-                    <ActivityIndicator size="small" color={Colors.primary} />
-                  ) : (
-                    <>
-                      <Ionicons name="logo-google" size={24} color="#374151" />
-                      <Text style={[styles.providerBtnText, styles.googleBtnText]}>Sign in with Google</Text>
-                    </>
-                  )}
-                </TouchableOpacity>
-              </View>
-            </View>
-          </TouchableWithoutFeedback>
-        </Animated.View>
+              </Animated.View>
+            </TouchableWithoutFeedback>
+          </View>
+        </TouchableWithoutFeedback>
       </Modal>
 
       <Modal
@@ -433,7 +398,7 @@ export default function WelcomeScreen() {
             <Text style={styles.newAccountHeading}>Welcome to Gutsy!</Text>
             <Text style={styles.newAccountBody}>
               Looks like you don&apos;t have an account yet. Let&apos;s set you
-              up with a personalized gut health plan — it only takes a couple
+              up with personalized health insights — it only takes a couple
               of minutes.
             </Text>
             <TouchableOpacity
@@ -457,68 +422,30 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    alignItems: "center",
-    justifyContent: "space-between",
-    paddingTop: rs(Spacing.xxl),
-    paddingBottom: rs(Spacing.xxxl),
   },
-
-  // Logo (width set inline from useWindowDimensions)
-  logoContainer: {
-    height: rs(44),
-    marginTop: rs(Spacing.lg),
-    marginBottom: rs(Spacing.xl),
-  },
-  logo: {
-    width: "100%",
-    height: "100%",
-  },
-
-  // Welcome Image (width/maxHeight set inline from useWindowDimensions)
-  imageContainer: {
+  main: {
     flex: 1,
+  },
+  backButton: {
+    position: "absolute",
+    top: rs(40),
+    left: rs(Spacing.lg),
+    zIndex: 10,
+    width: rs(32),
+    height: rs(32),
     alignItems: "center",
     justifyContent: "center",
-    marginVertical: rs(Spacing.xl),
   },
-  welcomeImage: {
-    width: "100%",
-    height: "100%",
-  },
-
-  // Text
-  textContainer: {
-    paddingHorizontal: rs(Spacing.xxl),
-    marginBottom: rs(Spacing.xxxl),
-    alignItems: "center",
-  },
-  mainText: {
-    fontSize: rf(36),
-    fontWeight: "700",
-    color: "#2E2E2E",
-    textAlign: "center",
-    lineHeight: rf(44),
-    letterSpacing: -0.8,
-  },
-
   bottomSection: {
     width: "100%",
     paddingTop: rs(OnboardingButtonBar.paddingTop),
     paddingBottom: rs(OnboardingButtonBar.paddingBottom),
     paddingHorizontal: rs(OnboardingButtonBar.paddingHorizontal),
-  },
-  ctaSection: {
-    width: "100%",
-    marginBottom: rs(Spacing.lg),
+    gap: rs(Spacing.lg),
   },
   getStartedButton: {
     backgroundColor: "#325C3A",
     ...Shadows.md,
-  },
-
-  // Sign In
-  signInContainer: {
-    width: "100%",
   },
   signInButton: {
     alignSelf: "center",
@@ -528,33 +455,30 @@ const styles = StyleSheet.create({
     fontSize: rf(15),
     fontWeight: "500",
   },
-
-  // Sign-in sheet (same buttons as auth page)
-  sheetBackdrop: {
-    ...StyleSheet.absoluteFillObject,
+  sheetOverlay: {
+    flex: 1,
+    justifyContent: "flex-end",
     backgroundColor: "rgba(0,0,0,0.4)",
   },
   sheetContainer: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    bottom: 0,
     borderTopLeftRadius: BorderRadius.xl,
     borderTopRightRadius: BorderRadius.xl,
     backgroundColor: Colors.background,
     ...Shadows.lg,
   },
-  sheetContent: {
-    paddingHorizontal: rs(Spacing.xxl),
+  sheetHandleTouchArea: {
     paddingTop: rs(Spacing.md),
+    paddingBottom: rs(Spacing.lg),
+    alignItems: "center",
+  },
+  sheetBody: {
+    paddingHorizontal: rs(Spacing.xxl),
   },
   sheetHandle: {
     width: rs(36),
     height: 4,
     borderRadius: 2,
     backgroundColor: Colors.border,
-    alignSelf: "center",
-    marginBottom: rs(Spacing.lg),
   },
   sheetError: {
     flexDirection: "row",
@@ -604,8 +528,14 @@ const styles = StyleSheet.create({
   googleBtnText: {
     color: "#374151",
   },
-
-  // New-account bottom sheet
+  sheetBackdrop: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.4)",
+  },
   newAccountSheetContainer: {
     position: "absolute",
     left: 0,

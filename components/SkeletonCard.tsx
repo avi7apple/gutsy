@@ -205,30 +205,6 @@ export function HomeHeaderSkeleton() {
   );
 }
 
-/** Scan result loading skeleton */
-export function ScanResultSkeleton() {
-  return (
-    <View style={{ flex: 1, backgroundColor: Colors.background, padding: 24, gap: 20, paddingTop: 60 }}>
-      {/* Image placeholder */}
-      <Shimmer width="100%" height={200} borderRadius={BorderRadius.lg} />
-      {/* Title */}
-      <Shimmer width="60%" height={24} />
-      {/* Score */}
-      <View style={{ flexDirection: "row", gap: 12, alignItems: "center" }}>
-        <ShimmerCircle size={64} />
-        <View style={{ flex: 1, gap: 8 }}>
-          <Shimmer width="80%" height={16} />
-          <Shimmer width="50%" height={14} />
-        </View>
-      </View>
-      {/* Content lines */}
-      <Shimmer width="100%" height={14} />
-      <Shimmer width="90%" height={14} />
-      <Shimmer width="95%" height={14} />
-    </View>
-  );
-}
-
 const skeletonStyles = StyleSheet.create({
   card: {
     backgroundColor: Colors.surface,

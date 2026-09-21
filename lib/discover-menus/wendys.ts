@@ -1,0 +1,170 @@
+import type { CuratedChainMenu, CuratedChainMenuItem } from "@/lib/discover-menus/types";
+
+const LAST_VERIFIED = "2026-07-13";
+const NUTRITION_URL = "https://www.wendys.com/nutrition";
+
+const WENDYS_ITEMS: CuratedChainMenuItem[] = [
+  {
+    id: "daves-single",
+    name: "Dave's Single",
+    ingredients:
+      "Fresh Beef Patty (100% Fresh North American Beef), Premium Bun (Enriched Wheat Flour, Water, Sugar, Yeast, Soybean Oil, Salt, Wheat Gluten, Dough Conditioners [DATEM, Mono and Diglycerides, Ascorbic Acid, Enzymes], Calcium Propionate, Calcium Sulfate, Sesame Seeds), American Cheese (Cultured Pasteurized Milk and Skim Milk, Water, Cream, Sodium Citrate, Salt, Enzymes, Sorbic Acid, Annatto and Oleoresin Paprika Color, Soy Lecithin), Ketchup (Tomato Concentrate, High Fructose Corn Syrup, Distilled Vinegar, Corn Syrup, Salt, Onion Powder, Spice, Natural Flavors), Mayonnaise (Soybean Oil, Water, Egg Yolks, Distilled Vinegar, Sugar, Salt, Lemon Juice Concentrate, Xanthan Gum, Calcium Disodium EDTA), Crinkle-Cut Pickles (Cucumbers, Water, Distilled Vinegar, Salt, Calcium Chloride, Potassium Sorbate, Alum, Natural Flavors, Polysorbate 80, Turmeric Extractive), Tomato, Lettuce, Onion",
+    nutrition: {
+      calories: 590,
+      protein_g: 29,
+      fat_g: 34,
+      carbs_g: 40,
+      fiber_g: 2,
+      sugar_g: 8,
+      sodium_mg: 1120,
+      saturated_fat_g: 14,
+    },
+    servingDescription: "1 sandwich",
+    allergens: ["wheat", "milk", "eggs", "soy", "sesame"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "spicy-chicken-sandwich",
+    name: "Spicy Chicken Sandwich",
+    ingredients:
+      "Spicy Chicken Breast (Chicken Breast with Rib Meat, Water, Wheat Flour, Seasoning [Dried Red Pepper, Salt, Paprika, Monosodium Glutamate, Dried Garlic, Spices, Dextrose, Extractives of Paprika], Modified Corn Starch, Sodium Phosphates, Salt, Leavening [Sodium Acid Pyrophosphate, Sodium Bicarbonate], Yellow Corn Flour, Dried Yeast; Fried in Vegetable Oil [Soybean Oil, Corn Oil, Hydrogenated Soybean Oil, Dimethylpolysiloxane]), Premium Bun (Enriched Wheat Flour, Water, Sugar, Yeast, Soybean Oil, Salt, Wheat Gluten, Dough Conditioners [DATEM, Mono and Diglycerides, Ascorbic Acid, Enzymes], Calcium Propionate), Mayonnaise (Soybean Oil, Water, Egg Yolks, Distilled Vinegar, Sugar, Salt, Lemon Juice Concentrate, Xanthan Gum, Calcium Disodium EDTA), Tomato, Lettuce",
+    nutrition: {
+      calories: 500,
+      protein_g: 28,
+      fat_g: 20,
+      carbs_g: 51,
+      fiber_g: 3,
+      sugar_g: 7,
+      sodium_mg: 1270,
+      saturated_fat_g: 4,
+    },
+    servingDescription: "1 sandwich",
+    allergens: ["wheat", "milk", "eggs", "soy", "sesame"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "jr-bacon-cheeseburger",
+    name: "Jr. Bacon Cheeseburger",
+    ingredients:
+      "Fresh Beef Patty (100% Fresh North American Beef), Applewood Smoked Bacon (Pork, Water, Salt, Sugar, Sodium Phosphates, Sodium Erythorbate, Sodium Nitrite, Natural Smoke Flavor), Bun (Enriched Wheat Flour, Water, Sugar, Yeast, Soybean Oil, Salt, Wheat Gluten, Dough Conditioners [DATEM, Mono and Diglycerides, Ascorbic Acid], Calcium Propionate), American Cheese (Cultured Pasteurized Milk and Skim Milk, Water, Cream, Sodium Citrate, Salt, Enzymes, Sorbic Acid, Annatto and Oleoresin Paprika Color, Soy Lecithin), Mayonnaise (Soybean Oil, Water, Egg Yolks, Distilled Vinegar, Sugar, Salt, Xanthan Gum, Calcium Disodium EDTA), Tomato, Lettuce",
+    nutrition: {
+      calories: 390,
+      protein_g: 20,
+      fat_g: 22,
+      carbs_g: 27,
+      fiber_g: 1,
+      sugar_g: 6,
+      sodium_mg: 840,
+      saturated_fat_g: 9,
+    },
+    servingDescription: "1 sandwich",
+    allergens: ["wheat", "milk", "eggs", "soy", "sesame"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "apple-pecan-salad",
+    name: "Apple Pecan Chicken Salad (Full)",
+    ingredients:
+      "Spring Mix and Iceberg Lettuce Blend, Grilled Chicken Breast (Chicken Breast with Rib Meat, Water, Seasoning [Salt, Sugar, Yeast Extract, Maltodextrin, Natural Flavor, Spice], Sodium Phosphates, Modified Corn Starch), Red and Green Apples (Apples, Ascorbic Acid, Citric Acid, Calcium Chloride), Roasted Pecans (Pecans, Sugar, Salt, Peanut Oil), Dried Cranberries (Cranberries, Sugar, Sunflower Oil), Blue Cheese Crumbles (Pasteurized Milk, Cheese Cultures, Salt, Enzymes, Natamycin), Pomegranate Vinaigrette (Water, Sugar, White Wine Vinegar, Soybean Oil, Pomegranate Juice Concentrate, Salt, Dried Onion, Xanthan Gum, Dried Garlic, Sodium Benzoate and Potassium Sorbate, Calcium Disodium EDTA)",
+    nutrition: {
+      calories: 560,
+      protein_g: 38,
+      fat_g: 26,
+      carbs_g: 42,
+      fiber_g: 7,
+      sugar_g: 28,
+      sodium_mg: 1090,
+      saturated_fat_g: 9,
+    },
+    servingDescription: "1 full salad with dressing",
+    allergens: ["milk", "tree_nuts"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "baked-potato-plain",
+    name: "Baked Potato (Plain)",
+    ingredients: "Russet Potato",
+    nutrition: {
+      calories: 270,
+      protein_g: 7,
+      fat_g: 0,
+      carbs_g: 61,
+      fiber_g: 7,
+      sugar_g: 3,
+      sodium_mg: 25,
+      saturated_fat_g: 0,
+    },
+    servingDescription: "1 potato",
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "chili-small",
+    name: "Chili (Small)",
+    ingredients:
+      "Chili Base (Water, Tomato Puree [Water, Tomato Paste], Chili Beans [Water, Pink Beans, Kidney Beans, Salt, Calcium Chloride], Diced Tomatoes in Juice, Ground Beef, Onions, Celery, Green Peppers, Chili Seasoning [Spices, Salt, Sugar, Monosodium Glutamate, Dehydrated Garlic, Modified Corn Starch, Silicon Dioxide, Disodium Inosinate and Guanylate, Extractives of Paprika, Citric Acid, Natural Smoke Flavor])",
+    nutrition: {
+      calories: 240,
+      protein_g: 17,
+      fat_g: 11,
+      carbs_g: 21,
+      fiber_g: 5,
+      sugar_g: 5,
+      sodium_mg: 870,
+      saturated_fat_g: 4.5,
+    },
+    servingDescription: "Small",
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "chicken-nuggets-10",
+    name: "Chicken Nuggets (10 piece)",
+    ingredients:
+      "Chicken Breast with Rib Meat, Water, Wheat Flour, Salt, Seasoning (Yeast Extract, Salt, Spices, Dextrose, Onion Powder, Flavors, Safflower Oil, Modified Corn Starch), Sodium Phosphates, Modified Corn Starch, Yellow Corn Flour, Leavening (Sodium Acid Pyrophosphate, Sodium Bicarbonate), Spices, Dried Yeast, Extractives of Paprika, Natural Flavor; Fried in Vegetable Oil (Soybean Oil, Corn Oil, Hydrogenated Soybean Oil, Dimethylpolysiloxane, Citric Acid)",
+    nutrition: {
+      calories: 450,
+      protein_g: 22,
+      fat_g: 28,
+      carbs_g: 26,
+      fiber_g: 2,
+      sugar_g: 0,
+      sodium_mg: 930,
+      saturated_fat_g: 5,
+    },
+    servingDescription: "10 pieces",
+    allergens: ["wheat", "soy"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "medium-fries",
+    name: "Natural-Cut Fries (Medium)",
+    ingredients: "Potatoes, Vegetable Oil (Soybean Oil, Corn Oil, Palm Oil, Hydrogenated Soybean Oil), Sea Salt, Sodium Acid Pyrophosphate (Maintains Color), Dextrose; Fried in Vegetable Oil (Soybean Oil, Corn Oil, Hydrogenated Soybean Oil, Dimethylpolysiloxane, Citric Acid)",
+    nutrition: {
+      calories: 350,
+      protein_g: 4,
+      fat_g: 17,
+      carbs_g: 47,
+      fiber_g: 4,
+      sugar_g: 0,
+      sodium_mg: 320,
+      saturated_fat_g: 3,
+    },
+    servingDescription: "Medium",
+    allergens: ["soy"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+];
+
+export const WENDYS_MENU: CuratedChainMenu = {
+  chainId: "wendys",
+  disclaimer:
+    "Nutrition and ingredients from Wendy's official nutrition information. Formulations may vary by location.",
+  items: WENDYS_ITEMS,
+};

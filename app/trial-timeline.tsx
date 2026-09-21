@@ -6,6 +6,8 @@ import {
 } from "@/constants/theme";
 import { finalizePostAuth, syncOnboardingToAccount } from "@/lib/auth";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
+import { usePaywallFunnelAccessGuard } from "@/lib/hooks/use-paywall-funnel-access-guard";
+import { useRestorePurchases } from "@/lib/hooks/use-restore-purchases";
 import {
   getRevenueCatEntitlementId,
   getRevenueCatOfferings,
@@ -15,9 +17,13 @@ import {
   purchaseRevenueCatPackage,
   type RevenueCatPackage,
 } from "@/lib/revenuecat";
-import { savePendingPurchase } from "@/lib/pending-purchase-storage";
 import {
-  applyRevenueCatCustomerInfo,
+  buildPurchaseContext,
+  savePendingPurchase,
+} from "@/lib/pending-purchase-storage";
+import { saveLocalPaywallFunnelStep } from "@/lib/paywall-funnel-storage";
+import {
+  linkRevenueCatSubscriptionForUser,
   recordPaywallFunnelStep,
 } from "@/lib/subscription-access";
 import { supabase } from "@/lib/supabase";
@@ -67,20 +73,20 @@ const FILL_PAUSE = 400;
 
 const TIMELINE_NODES = [
   {
-    emoji: "🔒",
+    icon: "lock-open-outline",
     label: "Today",
-    description: "You get full access to everything right away.",
+    description: "Scan your first product. Discover what's really in the foods you eat every day.",
     isAccentWhenActive: true,
   },
   {
-    emoji: "🔔",
-    label: "In 2 Days - Reminder",
-    description: "We'll send you a reminder before your trial ends.",
+    icon: "notifications-outline",
+    label: "In 2 Days — Reminder",
+    description: "We'll remind you before your trial ends. Most users find 2–3 ingredients to cut by now.",
     isAccentWhenActive: true,
   },
   {
-    emoji: "👑",
-    label: "In 3 Days - Billing Starts",
+    icon: "star-outline",
+    label: "In 3 Days — Billing Starts",
     description: "", // filled with dynamic date below
     isAccentWhenActive: false,
   },
@@ -115,19 +121,19 @@ const PLANS: { id: PlanId; name: string; price: string; caption: string }[] = [
 
 const WEEKLY_FEATURES = [
   {
-    title: "Gut health scanning",
+    title: "Unlimited product scans",
     description:
-      "Get instant insights with a quick scan of your meals and symptoms.",
+      "Get instant ingredient analysis on any packaged food, drink, or snack.",
   },
   {
-    title: "Personalized recommendations",
+    title: "Personalized health scores",
     description:
-      "Tailored to your gut profile so you know what to eat and avoid.",
+      "Tuned to your gut profile so you know exactly what to eat and avoid.",
   },
   {
-    title: "Track your progress",
+    title: "Better alternatives, instantly",
     description:
-      "See your gut score and trends over time with simple dashboards.",
+      "Every scan shows you a healthier swap that works for your goals.",
   },
 ] as const;
 
@@ -135,6 +141,8 @@ export default function TrialTimelineScreen() {
   const router = useRouter();
   const [selectedPlan, setSelectedPlan] = useState<PlanId>("yearly");
   const billingDateStr = useMemo(() => getBillingDate(), []);
+  const checkingAccess = usePaywallFunnelAccessGuard();
+  const { restoring, handleRestore } = useRestorePurchases(router);
   useBlockBack();
 
   const [packages, setPackages] = useState<RevenueCatPackage[]>([]);
@@ -144,6 +152,7 @@ export default function TrialTimelineScreen() {
   const fillProgress = useSharedValue(0);
 
   useEffect(() => {
+    void saveLocalPaywallFunnelStep("trial_timeline");
     void (async () => {
       const {
         data: { user },
@@ -233,7 +242,9 @@ export default function TrialTimelineScreen() {
     ],
   }));
 
-  const handleBack = () => router.back();
+  const handleBack = () => {
+    if (router.canGoBack()) router.back();
+  };
 
   const handleStartTrial = useCallback(async () => {
     if (purchasing) return;
@@ -259,15 +270,22 @@ export default function TrialTimelineScreen() {
 
     setPurchasing(true);
     try {
+      const {
+        data: { user: authUser },
+      } = await supabase.auth.getUser();
+
+      // Link RC to Supabase before purchase so the transaction isn't stranded
+      // on an anonymous App User ID.
+      if (authUser && isRevenueCatSupported()) {
+        await logInRevenueCatUser(authUser.id);
+      }
+
       const purchaseInfo = await purchaseRevenueCatPackage(selectedPackage);
       if (!purchaseInfo) {
         throw new Error("We couldn't complete the purchase. Please try again.");
       }
 
-      const purchaseContext = {
-        pricePaid: selectedPackage.product.price ?? null,
-        currency: selectedPackage.product.currencyCode ?? null,
-      };
+      const purchaseContext = buildPurchaseContext(selectedPackage, purchaseInfo);
 
       await savePendingPurchase(purchaseInfo, purchaseContext);
 
@@ -293,31 +311,19 @@ export default function TrialTimelineScreen() {
         originalAppUserId: purchaseInfo?.originalAppUserId ?? null,
       });
 
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) {
+      if (!authUser) {
+        await saveLocalPaywallFunnelStep("create_account");
         router.push("/create-account");
         return;
       }
 
       await syncOnboardingToAccount();
 
-      if (isRevenueCatSupported()) {
-        try {
-          await logInRevenueCatUser(user.id);
-        } catch (err) {
-          console.warn("RC logIn after purchase failed:", err);
-        }
-      }
-
-      const unlocked = await applyRevenueCatCustomerInfo(
-        user.id,
-        purchaseInfo,
-        purchaseContext,
-      );
+      const unlocked = await linkRevenueCatSubscriptionForUser(authUser.id, {
+        allowDemotion: false,
+      });
       if (unlocked) {
-        await recordPaywallFunnelStep(user.id, "purchase_completed");
+        await recordPaywallFunnelStep(authUser.id, "purchase_completed");
         router.replace("/(tabs)" as any);
         return;
       }
@@ -339,9 +345,15 @@ export default function TrialTimelineScreen() {
   const selectedCaption =
     PLANS.find((p) => p.id === selectedPlan)?.caption ?? PLANS[1].caption;
 
+  if (checkingAccess) {
+    return <View style={styles.accessCheck} />;
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" />
+
+
       <View style={styles.content}>
         {/* Nav */}
         <View style={styles.nav}>
@@ -351,6 +363,19 @@ export default function TrialTimelineScreen() {
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
           >
             <Ionicons name="arrow-back" size={s(24)} color={Colors.text} />
+          </TouchableOpacity>
+          <View style={styles.navSpacer} />
+          <TouchableOpacity
+            onPress={() => void handleRestore()}
+            disabled={restoring || purchasing}
+            style={styles.navBtn}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+          >
+            {restoring ? (
+              <ActivityIndicator size="small" color={Colors.textMuted} />
+            ) : (
+              <Text style={styles.restoreText}>Restore</Text>
+            )}
           </TouchableOpacity>
         </View>
 
@@ -418,9 +443,15 @@ export default function TrialTimelineScreen() {
                           : styles.nodeCircleNeutral,
                       ]}
                     >
-                      <Text style={styles.nodeEmoji}>
-                        {TIMELINE_NODES[i].emoji}
-                      </Text>
+                      <Ionicons
+                        name={TIMELINE_NODES[i].icon}
+                        size={f(22)}
+                        color={
+                          TIMELINE_NODES[i].isAccentWhenActive
+                            ? Colors.primary
+                            : Colors.textSecondary
+                        }
+                      />
                     </View>
                   </Animated.View>
                   <View style={styles.nodeTextBlock}>
@@ -429,7 +460,7 @@ export default function TrialTimelineScreen() {
                     </Text>
                     <Text style={styles.nodeDescription}>
                       {i === 2
-                        ? `On ${billingDateStr} you'll be charged. Cancel before then to avoid charges.`
+                        ? `Only charged if you love it. Cancel before ${billingDateStr} with one tap.`
                         : TIMELINE_NODES[i].description}
                     </Text>
                   </View>
@@ -443,12 +474,17 @@ export default function TrialTimelineScreen() {
         {selectedPlan === "weekly" && (
           <View style={styles.featureListSection}>
             <Text style={styles.featureListHeading}>
-              Unlock Gutsy to understand your gut better.
+              Start scanning today. Upgrade anytime.
             </Text>
             <View style={styles.featureItemsContainer}>
               {WEEKLY_FEATURES.map((feature, index) => (
                 <View key={index} style={styles.featureItem}>
-                  <Text style={styles.featureCheck}>✓</Text>
+                  <Ionicons
+                    name="checkmark"
+                    size={f(16)}
+                    color={Colors.primary}
+                    style={styles.featureCheck}
+                  />
                   <View style={styles.featureTextBlock}>
                     <Text style={styles.featureTitle}>{feature.title}</Text>
                     <Text style={styles.featureDescription}>
@@ -520,11 +556,18 @@ export default function TrialTimelineScreen() {
         </View>
       </View>
 
+      {/* Product stat */}
+      <View style={styles.testimonialWrap}>
+        <Text style={styles.testimonialText}>
+          {"Most \"healthy\" packaged foods contain 4–8 additives your body may not recognize. Gutsy decodes all of them."}
+        </Text>
+      </View>
+
       {/* Bottom button bar */}
       <View style={styles.bottomZone}>
         <Text style={styles.noPayment}>
           {selectedPlan === "yearly"
-            ? "✓ No Payment Due Now."
+            ? "No Payment Due Now."
             : "Charged today: $9.99"}
         </Text>
         <TouchableOpacity
@@ -546,6 +589,11 @@ export default function TrialTimelineScreen() {
           )}
         </TouchableOpacity>
         <Text style={styles.pricing}>{selectedCaption}</Text>
+        <Text style={styles.legalDisclosure}>
+          Payment charged to your Apple ID at confirmation. Subscription renews automatically
+          unless cancelled at least 24 hours before the end of the current period. Manage or
+          cancel anytime in your Apple ID account settings.
+        </Text>
       </View>
     </SafeAreaView>
   );
@@ -555,6 +603,10 @@ export default function TrialTimelineScreen() {
 // Every value uses s() or f() so it scales proportionally with screen width.
 // No breakpoints, no conditional styles — identical visual at every size.
 const styles = StyleSheet.create({
+  accessCheck: {
+    flex: 1,
+    backgroundColor: Colors.background,
+  },
   container: {
     flex: 1,
     backgroundColor: Colors.background,
@@ -569,8 +621,16 @@ const styles = StyleSheet.create({
     alignItems: "center",
     marginBottom: s(16),
   },
+  navSpacer: {
+    flex: 1,
+  },
   navBtn: {
     padding: s(8),
+  },
+  restoreText: {
+    fontFamily: Fonts.body,
+    fontSize: f(14),
+    color: Colors.textMuted,
   },
   headlineWrap: {
     alignItems: "center",
@@ -585,6 +645,7 @@ const styles = StyleSheet.create({
   },
   headlineAccent: {
     color: Colors.primary,
+    fontStyle: "italic",
   },
   timelineSection: {
     position: "relative",
@@ -613,9 +674,6 @@ const styles = StyleSheet.create({
     marginBottom: s(18),
   },
   featureCheck: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: f(16),
-    color: Colors.text,
     marginRight: s(12),
     marginTop: s(4),
   },
@@ -678,9 +736,6 @@ const styles = StyleSheet.create({
     backgroundColor: `${Colors.text}18`,
     borderWidth: 2,
     borderColor: Colors.border,
-  },
-  nodeEmoji: {
-    fontSize: f(24),
   },
   nodeTextBlock: {
     flex: 1,
@@ -770,6 +825,19 @@ const styles = StyleSheet.create({
     borderColor: Colors.primary,
     backgroundColor: Colors.primary,
   },
+  testimonialWrap: {
+    paddingHorizontal: s(24),
+    paddingVertical: s(10),
+    alignItems: "center",
+  },
+  testimonialText: {
+    fontFamily: Fonts.body,
+    fontSize: f(13),
+    color: Colors.textMuted,
+    textAlign: "center",
+    fontStyle: "italic",
+    lineHeight: f(18),
+  },
   bottomZone: {
     paddingHorizontal: s(24),
     paddingBottom: s(24),
@@ -777,7 +845,7 @@ const styles = StyleSheet.create({
   },
   noPayment: {
     fontFamily: Fonts.body,
-    fontSize: f(14),
+    fontSize: f(15),
     color: Colors.textMuted,
     marginTop: s(12),
     marginBottom: s(12),
@@ -796,13 +864,23 @@ const styles = StyleSheet.create({
   },
   primaryBtnText: {
     fontFamily: Fonts.cardTitle,
-    fontSize: f(17),
+    fontSize: f(18),
     color: "#FFFFFF",
   },
   pricing: {
     fontFamily: Fonts.body,
-    fontSize: f(11),
+    fontSize: f(12),
     color: Colors.textMuted,
     marginTop: s(12),
+  },
+  legalDisclosure: {
+    fontFamily: Fonts.body,
+    fontSize: f(10),
+    color: Colors.textMuted,
+    opacity: 0.7,
+    textAlign: "center",
+    marginTop: s(8),
+    lineHeight: f(14),
+    paddingHorizontal: s(8),
   },
 });

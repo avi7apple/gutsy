@@ -1,0 +1,172 @@
+import type { CuratedChainMenu, CuratedChainMenuItem } from "@/lib/discover-menus/types";
+
+const LAST_VERIFIED = "2026-07-13";
+const NUTRITION_URL = "https://www.chick-fil-a.com/nutrition-allergens";
+
+const CHICK_FIL_A_ITEMS: CuratedChainMenuItem[] = [
+  {
+    id: "chicken-sandwich",
+    name: "Chick-fil-A Chicken Sandwich",
+    ingredients:
+      "Chicken Breast Fillet (100% Natural Whole Breast Filet, Seasoning [Salt, Monosodium Glutamate, Sugar, Spices, Paprika], Seasoned Coater [Enriched Bleached Flour {Bleached Wheat Flour, Malted Barley Flour, Niacin, Iron, Thiamine Mononitrate, Riboflavin, Folic Acid}, Sugar, Salt, Monosodium Glutamate, Nonfat Milk, Leavening {Baking Soda, Sodium Aluminum Phosphate, Monocalcium Phosphate}, Spice, Soybean Oil, Color {Paprika}], Milk Wash [Water, Whole Powdered Egg, Nonfat Milk Solids]; Fully Refined Peanut Oil with Dimethylpolysiloxane), Buttered Bun (Enriched Flour, Water, High Fructose Corn Syrup, Yeast, Palm and Soybean Oil, Sugar, Wheat Gluten, Salt, Dough Conditioners [DATEM, Mono and Diglycerides, Ascorbic Acid, Enzymes], Calcium Propionate, Soy Lecithin, Butter Flavor), Dill Pickle Chips (Cucumbers, Water, Vinegar, Salt, Alum, Potassium Sorbate, Natural Flavors, Polysorbate 80, Yellow 5, Blue 1)",
+    nutrition: {
+      calories: 440,
+      protein_g: 28,
+      fat_g: 19,
+      carbs_g: 40,
+      fiber_g: 2,
+      sugar_g: 6,
+      sodium_mg: 1350,
+      saturated_fat_g: 4,
+    },
+    servingDescription: "1 sandwich",
+    allergens: ["wheat", "milk", "eggs", "peanuts"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "spicy-deluxe-sandwich",
+    name: "Spicy Deluxe Sandwich",
+    ingredients:
+      "Spicy Chicken Breast Fillet (100% Natural Whole Breast Filet, Seasoning [Salt, Sugar, Spices, Paprika, Monosodium Glutamate, Dried Red Pepper], Seasoned Coater [Enriched Bleached Flour, Sugar, Salt, Monosodium Glutamate, Spices Including Red Pepper, Nonfat Milk, Leavening {Baking Soda, Sodium Aluminum Phosphate, Monocalcium Phosphate}, Soybean Oil, Paprika Color], Milk Wash [Water, Whole Powdered Egg, Nonfat Milk Solids]; Fully Refined Peanut Oil with Dimethylpolysiloxane), Multigrain Brioche Bun (Enriched Flour, Water, Sugar, Yeast, Whole Wheat Flour, Palm and Soybean Oil, Cracked Wheat, Rye Meal, Wheat Gluten, Eggs, Salt, Oats, Dough Conditioners [DATEM, Mono and Diglycerides, Ascorbic Acid, Enzymes], Calcium Propionate, Millet, Flaxseed), Pepper Jack Cheese (Pasteurized Milk, Cheese Cultures, Salt, Jalapeno Peppers, Enzymes), Lettuce, Tomato, Dill Pickle Chips (Cucumbers, Water, Vinegar, Salt, Alum, Potassium Sorbate, Natural Flavors, Polysorbate 80, Yellow 5, Blue 1)",
+    nutrition: {
+      calories: 540,
+      protein_g: 34,
+      fat_g: 26,
+      carbs_g: 42,
+      fiber_g: 2,
+      sugar_g: 7,
+      sodium_mg: 1750,
+      saturated_fat_g: 8,
+    },
+    servingDescription: "1 sandwich",
+    allergens: ["wheat", "milk", "eggs", "peanuts"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "grilled-chicken-sandwich",
+    name: "Grilled Chicken Sandwich",
+    ingredients:
+      "Grilled Chicken Breast (100% Natural Whole Breast Filet, Chicken Broth, Salt, Sugar, Garlic Powder, Onion Powder, Spices, Paprika, Lemon Peel, Vinegar Powder [Maltodextrin, Modified Corn Starch, White Distilled Vinegar], Sea Salt, Yeast Extract, Sunflower Oil, Natural Flavor), Multigrain Brioche Bun (Enriched Flour, Water, Sugar, Yeast, Whole Wheat Flour, Palm and Soybean Oil, Cracked Wheat, Rye Meal, Wheat Gluten, Eggs, Salt, Oats, Dough Conditioners [DATEM, Mono and Diglycerides, Ascorbic Acid, Enzymes], Calcium Propionate, Millet, Flaxseed), Lettuce, Tomato, Honey Roasted BBQ Sauce (Soybean Oil, Sugar, Water, Distilled Vinegar, Honey, Tomato Paste, Egg Yolk, Salt, Mustard Flour, Modified Corn Starch, Spices, Xanthan Gum, Smoke Flavor, Garlic Powder, Onion Powder, Propylene Glycol Alginate, Paprika)",
+    nutrition: {
+      calories: 390,
+      protein_g: 28,
+      fat_g: 12,
+      carbs_g: 44,
+      fiber_g: 4,
+      sugar_g: 9,
+      sodium_mg: 770,
+      saturated_fat_g: 2.5,
+    },
+    servingDescription: "1 sandwich",
+    allergens: ["wheat", "milk", "eggs", "soy"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "nuggets-8-count",
+    name: "Chick-fil-A Nuggets (8 count)",
+    ingredients:
+      "Chicken Breast Nuggets (100% Natural Whole Breast Meat, Seasoning [Salt, Monosodium Glutamate, Sugar, Spices, Paprika], Seasoned Coater [Enriched Bleached Flour, Sugar, Salt, Monosodium Glutamate, Nonfat Milk, Leavening {Baking Soda, Sodium Aluminum Phosphate, Monocalcium Phosphate}, Spice, Soybean Oil, Paprika Color], Milk Wash [Water, Whole Powdered Egg, Nonfat Milk Solids]; Fully Refined Peanut Oil with Dimethylpolysiloxane)",
+    nutrition: {
+      calories: 250,
+      protein_g: 27,
+      fat_g: 11,
+      carbs_g: 11,
+      fiber_g: 0,
+      sugar_g: 1,
+      sodium_mg: 1210,
+      saturated_fat_g: 2.5,
+    },
+    servingDescription: "8 nuggets",
+    allergens: ["wheat", "milk", "eggs", "peanuts"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "waffle-potato-fries-medium",
+    name: "Waffle Potato Fries (Medium)",
+    ingredients: "Potatoes, Canola Oil, Disodium Dihydrogen Pyrophosphate (to Maintain Color), Dextrose; Cooked in Canola Oil with Dimethylpolysiloxane",
+    nutrition: {
+      calories: 420,
+      protein_g: 5,
+      fat_g: 24,
+      carbs_g: 45,
+      fiber_g: 5,
+      sugar_g: 0,
+      sodium_mg: 260,
+      saturated_fat_g: 4,
+    },
+    servingDescription: "Medium",
+    allergens: ["peanuts"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "cobb-salad-grilled",
+    name: "Cobb Salad with Grilled Chicken",
+    ingredients:
+      "Romaine and Iceberg Lettuce Blend, Grilled Chicken Breast (100% Natural Whole Breast Filet, Chicken Broth, Salt, Sugar, Garlic Powder, Onion Powder, Spices, Paprika, Vinegar Powder, Sea Salt, Yeast Extract, Sunflower Oil, Natural Flavor), Grape Tomatoes, Hard-Boiled Egg, Shredded Monterey Jack and Cheddar Cheese (Pasteurized Milk, Cheese Cultures, Salt, Enzymes, Annatto Color, Potato Starch, Corn Starch, Powdered Cellulose, Natamycin), Bacon Crumbles (Pork, Water, Salt, Sugar, Sodium Phosphates, Sodium Erythorbate, Sodium Nitrite, Natural Smoke Flavor), Roasted Corn Kernels, Charred Tomato Crispy Red Bell Peppers (Red Bell Peppers, Rice Flour, Tomato Powder, Salt, Paprika Extract, Canola Oil), Avocado Lime Ranch Dressing (Soybean Oil, Water, Buttermilk, Avocado Puree, Distilled Vinegar, Sugar, Salt, Egg Yolk, Lime Juice Concentrate, Garlic Puree, Spices, Xanthan Gum, Onion Powder, Natural Flavor, Calcium Disodium EDTA)",
+    nutrition: {
+      calories: 830,
+      protein_g: 42,
+      fat_g: 60,
+      carbs_g: 31,
+      fiber_g: 6,
+      sugar_g: 10,
+      sodium_mg: 2220,
+      saturated_fat_g: 13,
+    },
+    servingDescription: "1 salad with dressing",
+    allergens: ["milk", "eggs"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "mac-cheese",
+    name: "Mac & Cheese",
+    ingredients:
+      "Pasta (Water, Semolina Wheat), Cheese Sauce (Milk, Cheddar Cheese [Pasteurized Milk, Cheese Cultures, Salt, Enzymes], Butter [Cream, Salt], Parmesan Cheese, Romano Cheese, Heavy Cream, Water, Nonfat Dry Milk, Modified Corn Starch, Salt, Sodium Phosphate, Lactic Acid, Annatto and Paprika Extract), Shredded Cheddar Cheese (Pasteurized Milk, Cheese Cultures, Salt, Enzymes, Annatto, Potato Starch, Corn Starch, Powdered Cellulose)",
+    nutrition: {
+      calories: 450,
+      protein_g: 20,
+      fat_g: 27,
+      carbs_g: 33,
+      fiber_g: 2,
+      sugar_g: 4,
+      sodium_mg: 1180,
+      saturated_fat_g: 16,
+    },
+    servingDescription: "1 tray",
+    allergens: ["wheat", "milk"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+  {
+    id: "greek-yogurt-parfait",
+    name: "Greek Yogurt Parfait",
+    ingredients: "Greek Yogurt (Cultured Pasteurized Nonfat Milk, Cane Sugar, Water, Natural Flavors, Lemon Juice Concentrate, Live and Active Cultures [S. Thermophilus, L. Bulgaricus, L. Acidophilus, Bifidus, L. Casei]), Fresh Strawberries, Blueberries, Harvest Nut Granola (Whole Grain Oats, Brown Sugar, Canola Oil, Honey, Almonds, Coconut, Pecans, Sunflower Seeds, Natural Flavor, Salt, Cinnamon, Soy Lecithin)",
+    nutrition: {
+      calories: 270,
+      protein_g: 13,
+      fat_g: 9,
+      carbs_g: 36,
+      fiber_g: 2,
+      sugar_g: 26,
+      sodium_mg: 80,
+      saturated_fat_g: 3.5,
+    },
+    servingDescription: "1 parfait",
+    allergens: ["milk", "tree_nuts", "wheat"],
+    sourceUrl: NUTRITION_URL,
+    lastVerified: LAST_VERIFIED,
+  },
+];
+
+export const CHICK_FIL_A_MENU: CuratedChainMenu = {
+  chainId: "chick-fil-a",
+  disclaimer:
+    "Nutrition and ingredients from Chick-fil-A's official nutrition information. Peanut oil is used in many items — see Chick-fil-A for allergen guidance.",
+  items: CHICK_FIL_A_ITEMS,
+};

@@ -1,0 +1,1 @@
+{"sessionId":"096a94","location":"lib/auth.ts:module-load","message":"expo-apple-authentication resolved","data":{"isAvailableAsync":"function","signInAsync":"function","platform":"ios"},"timestamp":1782663080410,"hypothesisId":"H1","runId":"post-fix"}

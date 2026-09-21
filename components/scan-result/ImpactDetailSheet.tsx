@@ -2,8 +2,9 @@ import { ScanResultColors } from "@/constants/theme";
 import { getScoreRiskColor } from "@/lib/scan-result/risk-colors";
 import type { ScanAnalysis } from "@/types/scan";
 import { Ionicons } from "@expo/vector-icons";
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import {
+  Animated,
   Modal,
   Pressable,
   StyleSheet,
@@ -14,10 +15,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ImpactAreaId, ImpactChip } from "./ImpactRow";
 
 const FALLBACK_DESCRIPTION: Record<ImpactAreaId, string> = {
-  skin: "Several ingredients in this product can drive inflammation, oil production, or blood-sugar spikes — all triggers for reactive skin.",
-  bloat: "This product contains ingredients that commonly ferment in the gut, pull in water, or disrupt the mucus layer — a common recipe for gas and bloating.",
-  dig: "Some ingredients can disrupt microbiome balance, irritate the gut lining, or slow digestion.",
-  energy: "This product may spike blood sugar, promote post-meal crashes, or disrupt steady energy and focus.",
+  skin: "Several ingredients can drive low-grade inflammation, glycation, or blood-sugar swings — common triggers for reactive skin and uneven complexion.",
+  bloat: "Fermentable fibers, sugar alcohols, or high-FODMAP ingredients may produce gas and abdominal distension; sodium and ultra-processed additives can also add to water retention.",
+  dig: "Ultra-processed ingredients, low fiber, and high sodium can add metabolic and digestive load — slowing transit, raising blood pressure risk, and making meals harder to tolerate over time.",
+  energy: "Refined carbs and added sugars may spike blood glucose and insulin, followed by crashes that affect focus, mood, and sustained energy.",
 };
 
 type ImpactDetailsKey = "skin" | "bloating" | "digestion" | "energy";
@@ -42,12 +43,25 @@ export function ImpactDetailSheet({
   onClose,
 }: ImpactDetailSheetProps) {
   const insets = useSafeAreaInsets();
+  const slideAnim = useRef(new Animated.Value(320)).current;
+
+  useEffect(() => {
+    if (visible) {
+      slideAnim.setValue(320);
+      Animated.spring(slideAnim, {
+        toValue: 0,
+        useNativeDriver: true,
+        damping: 22,
+        stiffness: 220,
+      }).start();
+    }
+  }, [visible, slideAnim]);
 
   if (!chip) return null;
 
   const detailsKey = areaToDetailsKey(chip.id);
   const details = impactDetails?.[detailsKey];
-  const title = details?.learnMore?.title ?? `${chip.label} impact`;
+  const title = details?.learnMore?.title ?? `${chip.label} & health`;
   const body =
     details?.learnMore?.content ??
     details?.description ??
@@ -55,11 +69,23 @@ export function ImpactDetailSheet({
   const scoreColor = getScoreRiskColor(chip.score * 10);
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose}>
-        <Pressable
-          style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}
-          onPress={(e) => e.stopPropagation()}
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={onClose}
+    >
+      <View style={styles.overlay}>
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+        <Animated.View
+          style={[
+            styles.sheet,
+            {
+              paddingBottom: Math.max(insets.bottom, 16),
+              transform: [{ translateY: slideAnim }],
+            },
+          ]}
         >
           <View style={styles.handle} />
           <View style={styles.header}>
@@ -77,17 +103,24 @@ export function ImpactDetailSheet({
             <Text style={styles.scoreLabel}>{chip.label}</Text>
           </View>
           <Text style={styles.body}>{body}</Text>
-        </Pressable>
-      </Pressable>
+        </Animated.View>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
+  overlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
     justifyContent: "flex-end",
+  },
+  backdrop: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    bottom: 0,
+    backgroundColor: "rgba(0,0,0,0.4)",
   },
   sheet: {
     backgroundColor: ScanResultColors.background,
@@ -118,7 +151,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontSize: 16,
+    fontSize: 17,
     fontWeight: "600",
     color: ScanResultColors.textPrimary,
     flex: 1,
@@ -133,21 +166,21 @@ const styles = StyleSheet.create({
     marginBottom: 12,
   },
   scoreValue: {
-    fontSize: 32,
+    fontSize: 36,
     fontWeight: "700",
   },
   scoreOutOf: {
-    fontSize: 14,
+    fontSize: 15,
     color: ScanResultColors.textMuted,
     marginRight: 8,
   },
   scoreLabel: {
-    fontSize: 14,
+    fontSize: 15,
     color: ScanResultColors.textSecondary,
   },
   body: {
-    fontSize: 14,
-    lineHeight: 22,
+    fontSize: 15,
+    lineHeight: 23,
     color: ScanResultColors.textBody,
   },
 });

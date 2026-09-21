@@ -1,5 +1,8 @@
 import { FadeIn, HistorySkeleton } from "@/components/SkeletonCard";
 import { AnimatedListItem } from "@/components/SmoothUpdate";
+import { CachedImage } from "@/components/ui/CachedImage";
+import { DiscoverGutsyScoreBadge } from "@/components/discover/DiscoverGutsyScoreBadge";
+import { resolveProductImageUrl } from "@/lib/product-image-recovery";
 import {
     BorderRadius,
     Colors,
@@ -14,14 +17,13 @@ import { shouldRetryQuery } from "@/lib/network-errors";
 import { supabase } from "@/lib/supabase";
 import { capitalizeWords } from "@/lib/utils/text-formatting";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect } from "@react-navigation/native";
+import { useFocusEffect } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
     Alert,
-    Image,
     Pressable,
     RefreshControl,
     ScrollView,
@@ -39,6 +41,7 @@ interface ScanItem {
   food_name: string;
   product_name?: string | null;
   image_url: string | null;
+  barcode?: string | null;
   bloat_score: number | null;
   gut_score?: number | null;
   created_at: string;
@@ -51,7 +54,7 @@ async function fetchAllScans(userId: string): Promise<ScanItem[]> {
   try {
     const { data, error } = await supabase
       .from("meal_scans")
-      .select("id, food_name, product_name, image_url, bloat_score, gut_score, created_at, scan_type, analysis")
+      .select("id, food_name, product_name, image_url, barcode, bloat_score, gut_score, created_at, scan_type, analysis")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
       .limit(100); // Add reasonable limit for performance
@@ -74,6 +77,61 @@ async function fetchAllScans(userId: string): Promise<ScanItem[]> {
     console.error("[History] Failed to fetch scans:", error);
     throw error;
   }
+}
+
+function ScanItemCard({
+  item,
+  onPress,
+  formatTime,
+}: {
+  item: ScanItem;
+  onPress: () => void;
+  formatTime: (d: string) => string;
+}) {
+  const score = item.gut_score ?? item.bloat_score ?? null;
+  const [imageUri, setImageUri] = useState<string | null>(item.image_url);
+
+  useEffect(() => {
+    setImageUri(item.image_url);
+    if (item.image_url || !item.barcode) return;
+    let cancelled = false;
+    void resolveProductImageUrl({
+      barcode: item.barcode,
+      name: item.product_name ?? item.food_name,
+    }).then((url) => {
+      if (!cancelled && url) setImageUri(url);
+    });
+    return () => { cancelled = true; };
+  }, [item.id, item.image_url, item.barcode, item.product_name, item.food_name]);
+
+  return (
+    <TouchableOpacity style={styles.scanItem} onPress={onPress}>
+      {imageUri ? (
+        <CachedImage
+          source={{ uri: imageUri }}
+          style={styles.scanImage}
+          recyclingKey={item.id}
+          priority="low"
+        />
+      ) : (
+        <View style={styles.scanImagePlaceholder}>
+          <Ionicons name="camera" size={24} color={Colors.textMuted} />
+        </View>
+      )}
+      <View style={styles.scanContent}>
+        <Text style={styles.scanFoodName} numberOfLines={1}>
+          {capitalizeWords(item.product_name ?? item.food_name)}
+        </Text>
+        <View style={styles.scanMeta}>
+          <Text style={styles.scanTime}>{formatTime(item.created_at)}</Text>
+        </View>
+      </View>
+      {score !== null && (
+        <DiscoverGutsyScoreBadge score={Math.round(score)} />
+      )}
+      <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
+    </TouchableOpacity>
+  );
 }
 
 export default function HistoryScreen() {
@@ -214,48 +272,8 @@ export default function HistoryScreen() {
     });
   }
 
-  function getScoreColor(score: number | null): string {
-    if (score === null) return Colors.textMuted;
-    if (score >= 70) return Colors.success;
-    if (score >= 40) return Colors.warning;
-    return Colors.error;
-  }
-
   function renderScanItem(item: ScanItem) {
-    const score = item.gut_score ?? item.bloat_score ?? null;
-    const scoreColor = getScoreColor(score);
-
-    return (
-      <TouchableOpacity
-        key={item.id}
-        style={styles.scanItem}
-        onPress={() => router.push(`/scan-result?id=${item.id}`)}
-      >
-        {item.image_url ? (
-          <Image source={{ uri: item.image_url }} style={styles.scanImage} />
-        ) : (
-          <View style={styles.scanImagePlaceholder}>
-            <Ionicons name="camera" size={24} color={Colors.textMuted} />
-          </View>
-        )}
-        <View style={styles.scanContent}>
-          <Text style={styles.scanFoodName} numberOfLines={1}>
-            {capitalizeWords(item.product_name ?? item.food_name)}
-          </Text>
-          <View style={styles.scanMeta}>
-            <Text style={styles.scanTime}>{formatTime(item.created_at)}</Text>
-          </View>
-        </View>
-        {score !== null && (
-          <View style={[styles.scoreBadge, { backgroundColor: scoreColor + "20" }]}>
-            <Text style={[styles.scoreText, { color: scoreColor }]}>
-              {Math.round(score)}
-            </Text>
-          </View>
-        )}
-        <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
-      </TouchableOpacity>
-    );
+    return <ScanItemCard key={item.id} item={item} onPress={() => router.push(`/scan-result?id=${item.id}`)} formatTime={formatTime} />;
   }
 
   const showInitialLoading = isLoading && !isRefreshing;
@@ -267,7 +285,8 @@ export default function HistoryScreen() {
       {showInitialLoading ? (
         <View style={{ flex: 1 }}>
           <View style={styles.header}>
-            <Text style={styles.headerTitle}>Scan History</Text>
+            <Text style={styles.headerTitle}>Scan history</Text>
+            <Text style={styles.headerSubtitle}>Products you&apos;ve scanned</Text>
           </View>
           <HistorySkeleton />
         </View>
@@ -287,7 +306,8 @@ export default function HistoryScreen() {
         >
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.headerTitle}>Scan History</Text>
+            <Text style={styles.headerTitle}>Scan history</Text>
+            <Text style={styles.headerSubtitle}>Products you&apos;ve scanned</Text>
           </View>
 
           {/* Search and Filters */}
@@ -439,6 +459,13 @@ const styles = StyleSheet.create({
     fontSize: rf(28),
     color: Colors.text,
   },
+  headerSubtitle: {
+    fontFamily: Fonts.body,
+    fontSize: rf(14),
+    color: Colors.textSecondary,
+    marginTop: rs(4),
+    lineHeight: rf(20),
+  },
   searchContainer: {
     paddingHorizontal: Spacing.xxl,
     paddingBottom: Spacing.md,
@@ -564,16 +591,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.timestamp,
     fontSize: rf(12),
     color: Colors.textSecondary,
-  },
-  scoreBadge: {
-    paddingHorizontal: Spacing.md,
-    paddingVertical: Spacing.xs,
-    borderRadius: BorderRadius.sm,
-    marginRight: Spacing.sm,
-  },
-  scoreText: {
-    fontFamily: Fonts.scoreNumber,
-    fontSize: rf(16),
   },
   loadingContainer: {
     flex: 1,
