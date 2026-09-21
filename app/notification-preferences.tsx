@@ -34,7 +34,11 @@ type ToggleRowProps = {
 
 function ToggleRow({ title, description, icon, value, onToggle }: ToggleRowProps) {
   return (
-    <View style={styles.row}>
+    <TouchableOpacity
+      style={styles.row}
+      onPress={onToggle}
+      activeOpacity={0.7}
+    >
       <View style={styles.rowIcon}>
         <Ionicons name={icon} size={20} color={Colors.primary} />
       </View>
@@ -47,8 +51,9 @@ function ToggleRow({ title, description, icon, value, onToggle }: ToggleRowProps
         onValueChange={onToggle}
         trackColor={{ false: Colors.border, true: Colors.primaryLight }}
         thumbColor="#F4F3F4"
+        pointerEvents="none"
       />
-    </View>
+    </TouchableOpacity>
   );
 }
 
