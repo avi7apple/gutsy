@@ -5,6 +5,7 @@ import {
   type DiscoverNotableCase,
 } from "@/lib/discover-notable-cases";
 import { rf, rs } from "@/lib/hooks/use-responsive";
+import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -32,6 +33,7 @@ function statusLabel(status: DiscoverNotableCase["status"]): string {
 }
 
 export default function CaseDetailScreen() {
+  usePremiumAccessGuard();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { caseId } = useLocalSearchParams<{ caseId?: string }>();

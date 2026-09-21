@@ -5,6 +5,7 @@ import {
   type AdditiveRiskLevel,
 } from "@/lib/additive-profiles";
 import { rf, rs } from "@/lib/hooks/use-responsive";
+import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -63,6 +64,7 @@ function riskBadgeStyles(level: AdditiveRiskLevel) {
 }
 
 export default function AdditiveDetailScreen() {
+  usePremiumAccessGuard();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{

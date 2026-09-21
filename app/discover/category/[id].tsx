@@ -4,12 +4,14 @@ import { getCategoryById } from "@/lib/discover-content";
 import { buildDiscoverScanParams } from "@/lib/curated-product-resolve";
 import { prefetchBarcodeScan } from "@/lib/discover-scan-prefetch";
 import { useDiscoverCategoryProductsQuery } from "@/lib/hooks/use-discover-category-products-query";
+import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { warmUpConnections } from "@/lib/product-lookup";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect } from "react";
 
 export default function DiscoverCategoryScreen() {
+  usePremiumAccessGuard();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const category = getCategoryById(id ?? "");

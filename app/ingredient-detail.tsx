@@ -3,6 +3,7 @@ import { buildIngredientDetailView } from "@/lib/ingredient-detail-content";
 import { fetchConsumedGuidance } from "@/lib/ingredient-consumed-guidance";
 import { getIngredientCta } from "@/lib/ingredient-detail-trust";
 import { rf, rs } from "@/lib/hooks/use-responsive";
+import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
 import { getIngredientLevelStyles, getScoreRiskColor } from "@/lib/scan-result/risk-colors";
 import type { ProductIngredient } from "@/types/product-scan";
@@ -90,6 +91,7 @@ function BulletBlock({ items, emptyLabel }: { items: string[]; emptyLabel: strin
 }
 
 export default function IngredientDetailScreen() {
+  usePremiumAccessGuard();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{

@@ -4,6 +4,7 @@ import { getRetailerById } from "@/lib/discover-content";
 import { buildDiscoverScanParams } from "@/lib/curated-product-resolve";
 import { getNotableCasesForEntity, type DiscoverNotableCase } from "@/lib/discover-notable-cases";
 import { useDiscoverEntityRecallsQuery } from "@/lib/hooks/use-discover-entity-recalls-query";
+import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { useDiscoverRetailerProductsQuery } from "@/lib/hooks/use-discover-retailer-products-query";
 import type { DiscoverEntityRecallHistory } from "@/lib/discover-entity-safety";
 import type { BrandReport } from "@/lib/product-recalls";
@@ -20,6 +21,7 @@ const EMPTY_SAFETY: DiscoverEntityRecallHistory = {
 };
 
 export default function DiscoverRetailerScreen() {
+  usePremiumAccessGuard();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const retailer = getRetailerById(id ?? "");

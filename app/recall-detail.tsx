@@ -1,5 +1,6 @@
 import { BorderRadius, Colors, Fonts, ScanResultColors, Shadows, Spacing } from "@/constants/theme";
 import { rf, rs } from "@/lib/hooks/use-responsive";
+import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { HomeBrandReportCard } from "@/components/home/HomeBrandReportCard";
 import {
   FDA_RECALLS_PAGE,
@@ -47,6 +48,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 export default function RecallDetailScreen() {
+  usePremiumAccessGuard();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{

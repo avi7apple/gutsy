@@ -4,6 +4,7 @@ import { getChainById } from "@/lib/discover-content";
 import { getNotableCasesForEntity, type DiscoverNotableCase } from "@/lib/discover-notable-cases";
 import { prefetchChainMenuImages, prefetchMenuItemImage } from "@/lib/prefetch-discover-assets";
 import { useDiscoverChainMenuQuery } from "@/lib/hooks/use-discover-chain-menu-query";
+import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { useDiscoverEntityRecallsQuery } from "@/lib/hooks/use-discover-entity-recalls-query";
 import type { DiscoverEntityRecallHistory } from "@/lib/discover-entity-safety";
 import type { BrandReport } from "@/lib/product-recalls";
@@ -20,6 +21,7 @@ const EMPTY_SAFETY: DiscoverEntityRecallHistory = {
 };
 
 export default function DiscoverChainScreen() {
+  usePremiumAccessGuard();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const guide = getChainById(id ?? "");
