@@ -2,6 +2,7 @@ import { FadeIn } from "@/components/SkeletonCard";
 import { ScanResultSkeleton } from "@/components/scan-result/ScanResultSkeleton";
 import { Colors } from "@/constants/theme";
 import { rf, rs } from "@/lib/hooks/use-responsive";
+import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { analyzeScan } from "@/lib/analyze-scan";
 import { loadAlternativesForScanResult } from "@/lib/alternatives-loader";
 import { parseDiscoverScanRouteParams } from "@/lib/curated-product-resolve";
@@ -211,6 +212,9 @@ async function checkAchievementsAfterScan(
 }
 
 export default function ScanResultScreen() {
+  // Verify user has paid access before rendering
+  usePremiumAccessGuard();
+
   const router = useRouter();
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{

@@ -10,10 +10,10 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const STORAGE_KEY = "gutsy_paid_access_v1";
-// Subscription state is slow-moving and background verification corrects
-// within seconds of launch — a week-old seed is still a better first guess
-// than "locked".
-const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+// Cache expires after 1 day. Subscription cancellations must be caught within
+// 24 hours to prevent users from accessing premium features without paying.
+// Background verification always runs and corrects stale values immediately.
+const MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 type CachedPaidAccess = {
   userId: string;

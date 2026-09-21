@@ -32,8 +32,15 @@ export default function TabsLayout() {
   useEffect(() => {
     let cancelled = false;
 
-    // Block stale startup routing from leaving mid-onboarding users on the main app.
-    void (async () => {
+    // CRITICAL: Block any render until access is verified.
+    // Without this, users see tabs for 500ms-2s before redirect, enabling bypass attacks.
+    checkAccessAndRedirect();
+
+    return () => {
+      cancelled = true;
+    };
+
+    async function checkAccessAndRedirect() {
       try {
         const { user } = await resolveAuthenticatedUser();
         const questionnaireDone = await userHasCompletedQuestionnaire(user?.id);
@@ -62,62 +69,69 @@ export default function TabsLayout() {
         if (!access.hasPaidAccess && !cancelled) {
           const hasSeenPaywall = Boolean(access.profile?.has_seen_paywall);
           router.replace((hasSeenPaywall ? "/paywall" : "/try-free") as never);
+          return; // Exit early — don't proceed with tabs setup
         }
+
+        // Only set up foreground listener if user is actually verified as paid
+        if (cancelled) return;
+        setupForegroundListener();
       } catch (err) {
         console.warn("Tabs mount access guard failed:", err);
+        if (!cancelled) {
+          router.replace("/paywall" as any); // Fail closed on error
+        }
       }
-    })();
+    }
 
-    // Stamp last_active_at on cold start too — AppState only fires on
-    // foreground/background transitions, not initial mount.
-    void (async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (user) void touchLastActive(user.id);
-    })();
+    function setupForegroundListener() {
 
-    const subscription = AppState.addEventListener("change", (nextState) => {
-      const prevState = lastAppState.current;
-      lastAppState.current = nextState;
-
-      const cameToForeground =
-        (prevState === "background" || prevState === "inactive") &&
-        nextState === "active";
-      if (!cameToForeground) return;
-
-      void revalidateSubscription();
-    });
-
-    return () => {
-      cancelled = true;
-      subscription.remove();
-    };
-
-    async function revalidateSubscription() {
-      try {
+      // Stamp last_active_at on cold start too
+      void (async () => {
         const {
           data: { user },
         } = await supabase.auth.getUser();
-        if (!user) return;
+        if (user) void touchLastActive(user.id);
+      })();
 
-        // Cheap analytics ping on every foreground (separate from the
-        // throttled RC re-check below).
-        void touchLastActive(user.id);
+      const subscription = AppState.addEventListener("change", (nextState) => {
+        const prevState = lastAppState.current;
+        lastAppState.current = nextState;
 
-        const now = Date.now();
-        const sinceLast = now - lastRevalidatedAtRef.current;
-        if (sinceLast < SUBSCRIPTION_RECHECK_MIN_INTERVAL_MS) {
-          return;
+        const cameToForeground =
+          (prevState === "background" || prevState === "inactive") &&
+          nextState === "active";
+        if (!cameToForeground) return;
+
+        void revalidateSubscription();
+      });
+
+      return () => {
+        subscription.remove();
+      };
+
+      async function revalidateSubscription() {
+        try {
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (!user) return;
+
+          void touchLastActive(user.id);
+
+          const now = Date.now();
+          const sinceLast = now - lastRevalidatedAtRef.current;
+          if (sinceLast < SUBSCRIPTION_RECHECK_MIN_INTERVAL_MS) {
+            return;
+          }
+          lastRevalidatedAtRef.current = now;
+
+          const access = await revalidateSubscriptionAccess(user.id);
+          if (!access.hasPaidAccess) {
+            router.replace("/paywall" as any);
+          }
+        } catch (err) {
+          console.warn("Foreground subscription re-check failed:", err);
         }
-        lastRevalidatedAtRef.current = now;
-
-        const access = await revalidateSubscriptionAccess(user.id);
-        if (!access.hasPaidAccess) {
-          router.replace("/paywall" as any);
-        }
-      } catch (err) {
-        console.warn("Foreground subscription re-check failed:", err);
       }
     }
   }, [router]);
