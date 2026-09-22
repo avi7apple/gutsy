@@ -13,6 +13,7 @@ import { rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
 import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
 import { loadAlternativesForScanResult } from "@/lib/alternatives-loader";
 import { prefetchBarcodeScan } from "@/lib/discover-scan-prefetch";
+import { isNetworkRequestFailure } from "@/lib/network-errors";
 import { persistMealScan } from "@/lib/persist-meal-scan";
 import type { AlternativeProduct } from "@/lib/product-alternatives";
 import { warmUpConnections } from "@/lib/product-lookup";
@@ -852,6 +853,14 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         console.warn("[scan-auto] Barcode analysis failed:", err);
         if (err instanceof ProductNotFoundError) {
           showBarcodeNotFoundPrompt();
+        } else if (isNetworkRequestFailure(err)) {
+          setErrorType("network_error");
+          setScanState("error");
+          Alert.alert(
+            "Connection Issue",
+            "We couldn't reach the lookup service. Check your connection and try again.",
+            [{ text: "OK", onPress: () => resetScanState() }],
+          );
         } else {
           Alert.alert("Scan Error", "Unable to process this barcode. Please try again.");
         }
@@ -921,6 +930,15 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         setLookupPhase('notfound');
         if (error instanceof ProductNotFoundError) {
           showBarcodeNotFoundPrompt();
+        } else if (isNetworkRequestFailure(error)) {
+          setErrorType("network_error");
+          setScanState("error");
+          triggerHapticFeedback("error");
+          Alert.alert(
+            "Connection Issue",
+            "We couldn't reach the lookup service. Check your connection and try again.",
+            [{ text: "OK", onPress: () => resetScanState() }]
+          );
         } else {
           setErrorType("analysis_error");
           setScanState("error");

@@ -8,6 +8,7 @@
  *   Phase 2: Secondary variants + fallback sources — only if Phase 1 fails
  */
 
+import { isNetworkRequestFailure } from "@/lib/network-errors";
 import { filterUsMarketProducts, pickUsEnglishName } from "@/lib/discover-us-filter";
 import { getDiscoverCategoryCuratedByBarcode } from "@/lib/discover-category-seeds";
 import { extractOffIngredients, scoreIngredientListQuality } from "@/lib/off-ingredients";
@@ -431,6 +432,10 @@ async function fetchOpenFoodFactsByCode(
       return fetchOpenFoodFactsByCode(code, displayBarcode, true);
     }
     console.warn("[OFF] lookup failed for barcode", code, ":", msg);
+    // A real connectivity/timeout failure is not the same signal as "OFF has
+    // no record of this barcode" — rethrow so the caller can tell them apart
+    // instead of quietly treating a network outage as a confirmed miss.
+    if (isNetworkRequestFailure(e)) throw e;
     return null;
   }
 }
@@ -1017,6 +1022,7 @@ async function lookupUsdaFdc(barcode: string): Promise<ProductInfo | null> {
     return null;
   } catch (e) {
     diag("USDA error", { barcode, ms: Date.now() - usdaStart, err: String(e) });
+    if (isNetworkRequestFailure(e)) throw e;
     return null;
   }
 }
@@ -1144,7 +1150,8 @@ async function lookupUpcItemDb(barcode: string): Promise<ProductInfo | null> {
       nutrition: {},
       source: "upcitemdb",
     };
-  } catch {
+  } catch (e) {
+    if (isNetworkRequestFailure(e)) throw e;
     return null;
   }
 }
@@ -1208,7 +1215,8 @@ async function lookupBarcodeLookup(barcode: string): Promise<ProductInfo | null>
       nutrition,
       source: "barcodelookup",
     };
-  } catch {
+  } catch (e) {
+    if (isNetworkRequestFailure(e)) throw e;
     return null;
   }
 }
@@ -1255,19 +1263,30 @@ export async function lookupProduct(barcode: string): Promise<ProductInfo | null
     return { ...cached };
   }
 
+  // Track whether every attempted source failed due to a network/timeout
+  // error (as opposed to a clean "not found" response) so we can tell the
+  // caller "we couldn't check" instead of misreporting it as a confirmed
+  // absence from the database.
+  let lookupAttempts = 0;
+  let lookupNetworkFailures = 0;
+  const trackAttempt = (label: string, e: unknown): null => {
+    lookupAttempts++;
+    if (isNetworkRequestFailure(e)) lookupNetworkFailures++;
+    console.warn(`[lookup] ${label} error:`, e instanceof Error ? e.message : String(e));
+    return null;
+  };
+
   // ── Phase 1: Parallel lookup with aggressive timeout (4s total) ─
   const startTime = Date.now();
-  
+
   // Wait for both OFF and USDA so USDA can't win the race before OFF returns an image.
   const phase1: (ProductInfo | null)[] = await Promise.all([
-    withTimeout(lookupOpenFoodFacts(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) => {
-      console.warn("[lookup] OFF error for", variants[0], ":", e instanceof Error ? e.message : String(e));
-      return null;
-    }),
-    withTimeout(lookupUsdaFdc(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) => {
-      console.warn("[lookup] USDA error for", variants[0], ":", e instanceof Error ? e.message : String(e));
-      return null;
-    }),
+    withTimeout(lookupOpenFoodFacts(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) =>
+      trackAttempt(`OFF for ${variants[0]}`, e),
+    ),
+    withTimeout(lookupUsdaFdc(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) =>
+      trackAttempt(`USDA for ${variants[0]}`, e),
+    ),
   ]).catch(() => [null, null] as (ProductInfo | null)[]);
   
   const phase1Time = Date.now() - startTime;
@@ -1302,31 +1321,27 @@ export async function lookupProduct(barcode: string): Promise<ProductInfo | null
   // Try secondary variants with primary sources (shorter timeout)
   for (let v = 1; v < variants.length; v++) {
     phase2Tasks.push(
-      withTimeout(lookupOpenFoodFacts(variants[v]), LOOKUP_TIMEOUT_MS).catch((e) => {
-        console.warn("[lookup] OFF error for variant", variants[v], ":", e instanceof Error ? e.message : String(e));
-        return null;
-      })
+      withTimeout(lookupOpenFoodFacts(variants[v]), LOOKUP_TIMEOUT_MS).catch((e) =>
+        trackAttempt(`OFF for variant ${variants[v]}`, e),
+      )
     );
     phase2Tasks.push(
-      withTimeout(lookupUsdaFdc(variants[v]), LOOKUP_TIMEOUT_MS).catch((e) => {
-        console.warn("[lookup] USDA error for variant", variants[v], ":", e instanceof Error ? e.message : String(e));
-        return null;
-      })
+      withTimeout(lookupUsdaFdc(variants[v]), LOOKUP_TIMEOUT_MS).catch((e) =>
+        trackAttempt(`USDA for variant ${variants[v]}`, e),
+      )
     );
   }
 
   // Try fallback sources with primary variant only (conserve rate limits)
   phase2Tasks.push(
-    withTimeout(lookupUpcItemDb(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) => {
-      console.warn("[lookup] UPCItemDB error:", e instanceof Error ? e.message : String(e));
-      return null;
-    })
+    withTimeout(lookupUpcItemDb(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) =>
+      trackAttempt("UPCItemDB", e),
+    )
   );
   phase2Tasks.push(
-    withTimeout(lookupBarcodeLookup(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) => {
-      console.warn("[lookup] BarcodeLookup error:", e instanceof Error ? e.message : String(e));
-      return null;
-    })
+    withTimeout(lookupBarcodeLookup(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) =>
+      trackAttempt("BarcodeLookup", e),
+    )
   );
 
   if (phase2Tasks.length > 0) {
@@ -1385,6 +1400,18 @@ export async function lookupProduct(barcode: string): Promise<ProductInfo | null
     };
     setCache(canonicalBarcode, categoryProduct);
     return categoryProduct;
+  }
+
+  // If every single source we tried failed due to a network/timeout error
+  // (as opposed to at least one of them cleanly responding "not found"),
+  // this almost certainly means the device is offline or every API is down
+  // — not that we've confirmed the product isn't in any database. Surface
+  // that distinctly so the UI doesn't tell the user "product not found"
+  // when it should say "check your connection".
+  if (lookupAttempts > 0 && lookupNetworkFailures === lookupAttempts) {
+    throw new Error(
+      `Network request failed while looking up barcode ${canonicalBarcode} — all ${lookupAttempts} sources were unreachable`,
+    );
   }
 
   return null;
