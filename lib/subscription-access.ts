@@ -484,11 +484,50 @@ function snapshotEntitlement(
   };
 }
 
+/**
+ * Write subscription/entitlement fields via the sync-subscription Edge
+ * Function, which independently re-verifies the claimed entitlement against
+ * RevenueCat's servers before writing with the service role. See
+ * supabase/functions/sync-subscription/index.ts and supabase/migrations/
+ * 20260922000000_lock_subscription_columns.sql for the full design — this
+ * closes a critical hole where any signed-in client could otherwise write
+ * subscription_status: 'active' directly via its own anon-key session.
+ *
+ * Falls back to the legacy direct table write if the Edge Function call
+ * fails for any reason (e.g. not deployed yet on this project, transient
+ * network error). This fallback is intentionally kept: before the DB
+ * migration above is applied, it preserves today's behavior exactly (no
+ * regression); after the migration is applied, the DB trigger silently
+ * reverts a non-service-role write of these columns, so the fallback
+ * becomes a harmless no-op and the Edge Function is the only path that can
+ * actually grant access. Remove this fallback once the Edge Function has
+ * been verified in production for a while.
+ */
 async function updateSubscriptionProfile(
   userId: string,
   fields: Record<string, unknown>,
 ): Promise<void> {
   await ensureUserProfileRow(userId);
+
+  try {
+    // supabase-js automatically attaches the current session's access token
+    // as the Authorization header (same as the delete-account invoke call).
+    const { data, error } = await supabase.functions.invoke("sync-subscription", {
+      body: { fields },
+      method: "POST",
+    });
+
+    if (error) throw error;
+    if (!(data as { ok?: boolean } | null)?.ok) {
+      throw new Error((data as { error?: string } | null)?.error ?? "sync-subscription call failed");
+    }
+    return;
+  } catch (fnError) {
+    console.warn(
+      "[RC-SYNC] sync-subscription Edge Function call failed, falling back to direct write:",
+      fnError,
+    );
+  }
 
   const { data, error } = await supabase
     .from("user_profiles")

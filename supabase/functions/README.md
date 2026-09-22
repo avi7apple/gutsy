@@ -36,3 +36,32 @@ supabase functions deploy delete-account
 ### How the app calls it
 
 The Profile screen invokes it via `supabase.functions.invoke("delete-account", { method: "POST" })`, which automatically attaches the user's JWT in the `Authorization` header. The function resolves the caller from that JWT (never trusts a `user_id` in the body), then deletes the row. FK `on delete cascade` constraints on `user_profiles` and `meal_scans` clean up everything else.
+
+## sync-subscription
+
+**Security-critical — closes a paywall bypass.** Until this function existed, the app wrote `subscription_status`/`subscription_tier`/trial fields on `user_profiles` directly from the client (anon key + the user's own session). RLS there only checks row ownership, not which columns are touched, so any signed-in user could call the Supabase REST API themselves and set `subscription_status: 'active'` with no involvement from RevenueCat/Apple/Google billing — a complete paywall bypass requiring only a valid login, no jailbreak or exploit. See `supabase/migrations/20260922000000_lock_subscription_columns.sql` for the full writeup and `supabase/functions/sync-subscription/index.ts` for the function's design comments.
+
+This function is now the only legitimate way to set those columns: it resolves the caller from their own JWT, independently re-fetches their real entitlement from RevenueCat's REST API using a server-side secret key, and refuses to write `subscription_status: 'active' | 'trialing'` unless that verified data actually shows an active entitlement. It does **not** reimplement the app's full trial-detection business logic (intro offers, annual-trial windows, etc.) — that stays in `lib/subscription-access.ts`, unchanged. It only gatekeeps the one thing that matters for security: you cannot claim paid access without a real RevenueCat entitlement backing it.
+
+### Deploy — READ THE ORDERING NOTE FIRST
+
+Deploying the DB migration before this function is live (and verified working) will break the app's own ability to grant access to real paying users, because the migration's trigger reverts any subscription-column write that isn't made by the service role — including the app's *current* direct-write path. Deploy in this order:
+
+1. Set secrets (the RevenueCat key here is your **secret** API key from Dashboard → Project Settings → API Keys — different from the public SDK keys already in `.env`, and it must never be put in an `EXPO_PUBLIC_*` variable):
+   ```bash
+   supabase secrets set REVENUECAT_SECRET_KEY=sk_...
+   supabase secrets set REVENUECAT_ENTITLEMENT_ID=<same value as EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID in .env>
+   ```
+2. Deploy the function:
+   ```bash
+   supabase functions deploy sync-subscription
+   ```
+3. Ship the app update — `lib/subscription-access.ts`'s `updateSubscriptionProfile()` already calls this function first and only falls back to the old direct write if the call fails (so this is safe to ship even before step 4).
+4. **Test end to end before applying the migration**: a real sandbox purchase, a trial start, and a restore-purchases call. Confirm `subscription_status`/`trial_ends_at`/etc. land correctly on `user_profiles` via this function (check your Supabase logs for the function's invocations, and that no `[RC-SYNC] sync-subscription Edge Function call failed` warning appears in the app logs).
+5. Only once step 4 is verified, apply the migration:
+   ```bash
+   supabase db push
+   ```
+   (or run `supabase/migrations/20260922000000_lock_subscription_columns.sql` directly in the SQL editor). After this, the fallback direct-write path becomes a harmless no-op — the DB trigger silently reverts it — so this function is the only path that can actually grant access.
+
+`SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are auto-injected the same as for `delete-account` — no manual setup needed for those three.
