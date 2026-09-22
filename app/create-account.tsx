@@ -135,46 +135,6 @@ export default function CreateAccountScreen() {
     }
   };
 
-  // DEV-ONLY: lets us reach post-paywall screens (tabs) in the simulator
-  // without a real Apple/Google account or a real purchase. Never runs in a
-  // release build. Remove before shipping if you don't want it kept around.
-  const handleDevTestSignIn = async () => {
-    if (!__DEV__) return;
-    setError(null);
-    setLoading("apple");
-    try {
-      const email = "qa-dev-tester@gutsy-test.local";
-      const password = "GutsyQaTester!2026";
-
-      const signIn = await supabase.auth.signInWithPassword({ email, password });
-      let userId = signIn.data?.user?.id;
-      if (signIn.error || !userId) {
-        const signUp = await supabase.auth.signUp({ email, password });
-        if (signUp.error) throw signUp.error;
-        userId = signUp.data?.user?.id;
-      }
-
-      if (!userId) throw new Error("No user id after dev sign-in");
-
-      await supabase.from("user_profiles").upsert(
-        {
-          id: userId,
-          subscription_status: "active",
-          subscription_tier: "dev_test",
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: "id" },
-      );
-
-      await syncOnboardingToAccount();
-      setLoading(null);
-      await finalizePostAuth(router);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Dev sign-in failed");
-      setLoading(null);
-    }
-  };
-
   if (bootstrapping) {
     return (
       <SafeAreaView style={styles.container}>
@@ -263,17 +223,6 @@ export default function CreateAccountScreen() {
               )}
             </TouchableOpacity>
           </View>
-
-          {__DEV__ ? (
-            <TouchableOpacity
-              style={styles.devTestBtn}
-              onPress={() => void handleDevTestSignIn()}
-              disabled={!!loading}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.devTestBtnText}>DEV: Sign in as QA test user</Text>
-            </TouchableOpacity>
-          ) : null}
 
           <View style={styles.footerContainer}>
             <Text style={styles.footer}>By continuing, you agree to our </Text>
@@ -402,21 +351,6 @@ const styles = StyleSheet.create({
   },
   googleBtnText: {
     color: "#374151",
-  },
-  devTestBtn: {
-    alignSelf: "center",
-    marginTop: s(12),
-    paddingVertical: s(6),
-    paddingHorizontal: s(12),
-    borderRadius: BorderRadius.sm ?? 8,
-    borderWidth: 1,
-    borderColor: "#F59E0B",
-    backgroundColor: "#FFFBEB",
-  },
-  devTestBtnText: {
-    color: "#92400E",
-    fontSize: f(12),
-    fontWeight: "600",
   },
   footerContainer: {
     flexDirection: "row",

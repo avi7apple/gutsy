@@ -48,6 +48,19 @@ interface ScanItem {
   scan_type: "photo" | "barcode" | "manual";
 }
 
+const SCANS_PAGE_SIZE = 100;
+
+function mapScanRows(data: any[] | null): ScanItem[] {
+  return (data || []).map((scan) => {
+    const gutScore =
+      scan.gut_score ??
+      (scan.analysis && typeof scan.analysis === "object"
+        ? (scan.analysis as any).gut_score ?? scan.bloat_score ?? null
+        : scan.bloat_score ?? null);
+    return { ...scan, gut_score: gutScore } as ScanItem;
+  });
+}
+
 async function fetchAllScans(userId: string): Promise<ScanItem[]> {
   if (!userId) return [];
 
@@ -57,7 +70,7 @@ async function fetchAllScans(userId: string): Promise<ScanItem[]> {
       .select("id, food_name, product_name, image_url, barcode, bloat_score, gut_score, created_at, scan_type, analysis")
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
-      .limit(100); // Add reasonable limit for performance
+      .range(0, SCANS_PAGE_SIZE - 1);
 
     if (error) {
       console.error("[History] Error fetching scans:", error);
@@ -65,18 +78,27 @@ async function fetchAllScans(userId: string): Promise<ScanItem[]> {
     }
 
     console.log(`[History] Fetched ${data?.length || 0} scans for user ${userId}`);
-    return (data || []).map((scan) => {
-      const gutScore =
-        scan.gut_score ??
-        (scan.analysis && typeof scan.analysis === "object"
-          ? (scan.analysis as any).gut_score ?? scan.bloat_score ?? null
-          : scan.bloat_score ?? null);
-      return { ...scan, gut_score: gutScore } as ScanItem;
-    });
+    return mapScanRows(data);
   } catch (error) {
     console.error("[History] Failed to fetch scans:", error);
     throw error;
   }
+}
+
+/** Fetch the next page of scans, offset past what's already loaded. */
+async function fetchMoreScans(userId: string, offset: number): Promise<ScanItem[]> {
+  const { data, error } = await supabase
+    .from("meal_scans")
+    .select("id, food_name, product_name, image_url, barcode, bloat_score, gut_score, created_at, scan_type, analysis")
+    .eq("user_id", userId)
+    .order("created_at", { ascending: false })
+    .range(offset, offset + SCANS_PAGE_SIZE - 1);
+
+  if (error) {
+    console.error("[History] Error fetching more scans:", error);
+    throw error;
+  }
+  return mapScanRows(data);
 }
 
 function ScanItemCard({
@@ -176,8 +198,46 @@ export default function HistoryScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<"all" | "high" | "medium" | "low">("all");
 
+  // Older scans beyond the first page, loaded on demand via "Load more".
+  const [additionalScans, setAdditionalScans] = useState<ScanItem[]>([]);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  // Whether the last page fetched (beyond the first) was full — null means
+  // "haven't loaded a second page yet, go off the first page's size instead".
+  const [morePagesAvailable, setMorePagesAvailable] = useState<boolean | null>(null);
+  const [paginationUserId, setPaginationUserId] = useState<string | null>(null);
+
+  // Reset pagination when switching users — but NOT on every automatic
+  // refetch (focus, interval), so loading more doesn't get silently undone
+  // every time the user leaves and returns to this tab.
+  useEffect(() => {
+    if ((user?.id ?? null) !== paginationUserId) {
+      setAdditionalScans([]);
+      setMorePagesAvailable(null);
+      setPaginationUserId(user?.id ?? null);
+    }
+  }, [user?.id, paginationUserId]);
+
+  const allScans = useMemo(() => [...scans, ...additionalScans], [scans, additionalScans]);
+  const hasMoreScans =
+    additionalScans.length > 0 ? morePagesAvailable === true : scans.length === SCANS_PAGE_SIZE;
+
+  const handleLoadMoreScans = useCallback(async () => {
+    if (!user?.id || isLoadingMore || !hasMoreScans) return;
+    setIsLoadingMore(true);
+    try {
+      const next = await fetchMoreScans(user.id, scans.length + additionalScans.length);
+      setAdditionalScans((prev) => [...prev, ...next]);
+      setMorePagesAvailable(next.length === SCANS_PAGE_SIZE);
+    } catch (e) {
+      console.error("[History] Failed to load more scans:", e);
+      Alert.alert("Couldn't load more", "We weren't able to load older scans. Please try again.");
+    } finally {
+      setIsLoadingMore(false);
+    }
+  }, [user?.id, isLoadingMore, hasMoreScans, scans.length, additionalScans.length]);
+
   const filteredScans = useMemo(() => {
-    let filtered = [...scans];
+    let filtered = [...allScans];
 
     // Apply search filter
     if (searchQuery.trim()) {
@@ -199,7 +259,7 @@ export default function HistoryScreen() {
     }
 
     return filtered;
-  }, [scans, searchQuery, filter]);
+  }, [allScans, searchQuery, filter]);
 
   const handleDeleteScan = useCallback(async (scanId: string) => {
     if (!user?.id) return;
@@ -433,6 +493,17 @@ export default function HistoryScreen() {
                   ))}
                 </View>
               ))}
+              {hasMoreScans && (
+                <TouchableOpacity
+                  style={styles.loadMoreBtn}
+                  onPress={handleLoadMoreScans}
+                  disabled={isLoadingMore}
+                >
+                  <Text style={styles.loadMoreBtnText}>
+                    {isLoadingMore ? "Loading…" : "Load older scans"}
+                  </Text>
+                </TouchableOpacity>
+              )}
             </View>
           )}
         </ScrollView>
@@ -453,6 +524,22 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     paddingBottom: Spacing.massive,
+  },
+  loadMoreBtn: {
+    alignSelf: "center",
+    marginTop: Spacing.lg,
+    paddingVertical: rs(Spacing.md),
+    paddingHorizontal: rs(Spacing.xl),
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    borderColor: Colors.border,
+    backgroundColor: Colors.surface,
+  },
+  loadMoreBtnText: {
+    fontFamily: Fonts.smallLabel,
+    fontSize: rf(14),
+    fontWeight: "600",
+    color: Colors.primary,
   },
   header: {
     paddingHorizontal: rs(Spacing.xxl),

@@ -214,11 +214,19 @@ export async function userHasCompletedQuestionnaire(
     ) {
       return false;
     }
+    // All questionnaire fields are answered and the user has moved past
+    // profile-ready (e.g. resumed at gut-score/social-proof) without the
+    // completion flag being set — a lost/corrupted flag, or the flag write
+    // at profile-ready's Continue tap never landed. Self-heal instead of
+    // replaying the questionnaire resume loop forever.
+    await markOnboardingQuestionnaireComplete();
+    return true;
   }
 
   if (userId) {
     const cloud = await fetchCloudOnboarding(userId);
     if (hasAllQuestionnaireFields(cloud)) {
+      await markOnboardingQuestionnaireComplete();
       return true;
     }
   }
