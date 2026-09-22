@@ -4,7 +4,6 @@ import { BorderRadius, Colors, Fonts, OnboardingButtonBar, Shadows, Spacing } fr
 import { rf, rs } from "@/lib/hooks/use-responsive";
 import { getDeviceInstructions, getNotificationPermissionStatus, initializeNotificationChannels, requestNotificationPermissions } from "@/lib/notification-permissions";
 import { notificationService } from "@/lib/notification-service";
-import { resetReviewPromptFlag } from "@/lib/review-prompt";
 import { fetchProfileSettings, updateNotificationSettings } from "@/lib/profile-settings";
 import { NotificationPermissionStatus } from "@/types/notifications";
 import { DEFAULT_DAILY_SCAN_TIMES, NotificationSettings } from "@/types/profile";
@@ -141,42 +140,6 @@ export default function NotificationsScreen() {
     }
   }
 
-  async function triggerTestNotifications(): Promise<void> {
-    try {
-      // Test all notification types
-      await notificationService.triggerAchievementAlert(
-        "Test Achievement! 🎉", 
-        "This is a test achievement notification to verify everything is working."
-      );
-      
-      // Wait a bit before next notification
-      setTimeout(async () => {
-        await notificationService.triggerAchievementAlert(
-          "Daily Reminder Test ⏰", 
-          "This is what your daily scan reminder will look like."
-        );
-      }, 1000);
-      
-      // Wait a bit more for the last one
-      setTimeout(async () => {
-        await notificationService.triggerAchievementAlert(
-          "Health Tip Test 💡", 
-          "This is how your gut health tips will appear."
-        );
-      }, 2000);
-      
-      Alert.alert("Test Notifications Sent", "Check your notification panel to see if they arrived!");
-    } catch (error) {
-      console.error("Failed to trigger test notifications:", error);
-      Alert.alert("Error", "Couldn't send test notifications.");
-    }
-  }
-
-  async function resetReviewFlag(): Promise<void> {
-    await resetReviewPromptFlag();
-    Alert.alert("Reset", "Review prompt flag cleared. Next scan will show the modal again.");
-  }
-
   function toggleSetting(key: keyof NotificationSettings) {
     if (!settings) return;
     setSettings({
@@ -256,32 +219,6 @@ export default function NotificationsScreen() {
             </TouchableOpacity>
           </View>
         )}
-
-        {/* Test Section - Remove Later */}
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Testing</Text>
-          <TouchableOpacity
-            style={styles.testButton}
-            onPress={triggerTestNotifications}
-          >
-            <Ionicons name="bug-outline" size={20} color={Colors.primary} />
-            <Text style={styles.testButtonText}>Send Test Notifications</Text>
-          </TouchableOpacity>
-          <Text style={styles.testDescription}>
-            Tap to receive 3 test notifications immediately. This button will be removed in production.
-          </Text>
-
-          <TouchableOpacity
-            style={[styles.testButton, { marginTop: 12 }]}
-            onPress={resetReviewFlag}
-          >
-            <Ionicons name="refresh-outline" size={20} color={Colors.primary} />
-            <Text style={styles.testButtonText}>Reset Review Prompt Flag</Text>
-          </TouchableOpacity>
-          <Text style={styles.testDescription}>
-            Clears the &quot;already shown&quot; flag so the review modal appears again on the next scan.
-          </Text>
-        </View>
 
         {/* Notification Settings */}
         <View style={styles.card}>
@@ -473,33 +410,6 @@ const styles = StyleSheet.create({
     fontSize: rf(14),
     fontWeight: "500",
     color: Colors.primary,
-  },
-  // Test button styles
-  testButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    borderWidth: 2,
-    borderColor: Colors.primary,
-    gap: Spacing.sm,
-    marginBottom: Spacing.md,
-  },
-  testButtonText: {
-    fontFamily: Fonts.smallLabel,
-    fontSize: rf(15),
-    fontWeight: "600",
-    color: Colors.primary,
-  },
-  testDescription: {
-    fontFamily: Fonts.body,
-    fontSize: rf(13),
-    color: Colors.textSecondary,
-    lineHeight: rf(18),
-    textAlign: "center",
   },
   // Notification item styles
   itemRow: {

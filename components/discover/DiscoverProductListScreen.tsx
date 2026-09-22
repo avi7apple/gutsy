@@ -181,7 +181,7 @@ export function DiscoverProductListScreen({
       ) : (
         <FlatList
           data={visibleProducts}
-          keyExtractor={(item, index) => `${item.barcode}-${index}`}
+          keyExtractor={(item) => item.barcode}
           renderItem={renderItem}
           contentContainerStyle={[
             styles.list,

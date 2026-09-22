@@ -11,7 +11,9 @@ import { useAuthUserQuery } from "@/lib/hooks/use-auth-user-query";
 import { rf, rs } from "@/lib/hooks/use-responsive";
 import { useRestorePurchases } from "@/lib/hooks/use-restore-purchases";
 import { shouldRetryQuery } from "@/lib/network-errors";
-import { getOnboardingProfile } from "@/lib/onboarding-storage";
+import { clearOnboardingProfile, getOnboardingProfile } from "@/lib/onboarding-storage";
+import { clearOnboardingProgress } from "@/lib/onboarding-progress";
+import { clearOnboardingNotificationPreferences } from "@/lib/onboarding-notification-preferences";
 import {
   clearDeviceSignedInFlag,
   clearLocalPaywallFunnelStep,
@@ -211,6 +213,13 @@ export default function ProfileScreen() {
           onPress: async () => {
             await supabase.auth.signOut();
             await logOutRevenueCatUser();
+            // Deliberately keep the "has signed in before" / funnel-step flags —
+            // those exist so a returning user goes straight to sign-in instead of
+            // replaying the trial funnel. Only wipe per-user profile data so the
+            // next person on a shared device doesn't inherit this user's answers.
+            await clearOnboardingProfile();
+            await clearOnboardingProgress();
+            await clearOnboardingNotificationPreferences();
             router.replace("/onboarding/welcome");
           },
         },

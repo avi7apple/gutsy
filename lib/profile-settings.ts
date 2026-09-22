@@ -24,9 +24,16 @@ function parseNotificationSettings(value: unknown): NotificationSettings {
 
   let dailyScanTimes = DEFAULT_NOTIFICATION_SETTINGS.dailyScanTimes;
   if (Array.isArray(value.dailyScanTimes)) {
-    dailyScanTimes = value.dailyScanTimes.filter(
+    const valid = value.dailyScanTimes.filter(
       (t: any) => typeof t === 'object' && typeof t.hour === 'number' && typeof t.minute === 'number'
     );
+    const seen = new Set<string>();
+    dailyScanTimes = valid.filter((t: { hour: number; minute: number }) => {
+      const key = `${t.hour}:${t.minute}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
     if (dailyScanTimes.length === 0) {
       dailyScanTimes = DEFAULT_NOTIFICATION_SETTINGS.dailyScanTimes;
     }

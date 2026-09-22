@@ -83,6 +83,11 @@ export async function isOnboardingQuestionnaireComplete(): Promise<boolean> {
   return flag === "1";
 }
 
+/** Clear onboarding-progress flags (last route, questionnaire-complete) — call on sign-out. */
+export async function clearOnboardingProgress(): Promise<void> {
+  await AsyncStorage.multiRemove([LAST_ROUTE_KEY, QUESTIONNAIRE_COMPLETE_KEY]);
+}
+
 async function fetchCloudOnboarding(
   userId: string,
 ): Promise<Partial<OnboardingProfile> | null> {

@@ -28,3 +28,8 @@ export async function getOnboardingNotificationPreferences(): Promise<Notificati
     return null;
   }
 }
+
+/** Clear the pre-signup notification preference choice — call on sign-out. */
+export async function clearOnboardingNotificationPreferences(): Promise<void> {
+  await AsyncStorage.removeItem(KEY);
+}

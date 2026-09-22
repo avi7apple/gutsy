@@ -265,6 +265,13 @@ export function getActiveRevenueCatEntitlement(
   const activeKeys = Object.keys(active);
   if (activeKeys.length === 0) return null;
 
+  // Only fall back when there's exactly one active entitlement — that's almost
+  // certainly a dashboard/env ID typo, not a real ambiguity. If the customer has
+  // multiple active entitlements we can't safely guess which one is the paid
+  // product tier, so we fail closed rather than risk granting access off an
+  // unrelated/promotional entitlement.
+  if (activeKeys.length !== 1) return null;
+
   if (ENTITLEMENT_ID && !warnedEntitlementFallback) {
     warnedEntitlementFallback = true;
     console.warn(

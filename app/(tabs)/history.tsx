@@ -208,7 +208,12 @@ export default function HistoryScreen() {
       .delete()
       .eq("id", scanId)
       .eq("user_id", user.id);
-    if (!error) refetchScans();
+    if (!error) {
+      refetchScans();
+    } else {
+      console.error("Failed to delete scan:", error);
+      Alert.alert("Couldn't delete", "We weren't able to delete that scan. Please try again.");
+    }
   }, [refetchScans, user?.id]);
 
   const scansByDate = useMemo(() => {

@@ -128,6 +128,12 @@ export async function applyOnboardingProfileToLocal(
   await Promise.all(writes);
 }
 
+/** Wipe all locally-stored onboarding answers, e.g. on sign-out so the next
+ * user on this device doesn't inherit the previous user's answers/name. */
+export async function clearOnboardingProfile(): Promise<void> {
+  await AsyncStorage.multiRemove(Object.values(KEYS));
+}
+
 export async function getOnboardingProfile(): Promise<OnboardingProfile> {
   const [
     goal,

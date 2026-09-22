@@ -20,8 +20,7 @@ export async function markReviewPrompted(): Promise<void> {
 }
 
 export function shouldShowReview(totalScans: number, gutScore?: number): boolean {
-  // TODO: revert to >= 5 before shipping — lowered to 1 for testing
-  return totalScans >= 1 || (gutScore !== undefined && gutScore >= 70);
+  return totalScans >= 5 || (gutScore !== undefined && gutScore >= 70);
 }
 
 /**

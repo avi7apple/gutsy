@@ -3,6 +3,7 @@ import { rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import {
+  Alert,
   Modal,
   StyleSheet,
   Text,
@@ -21,6 +22,10 @@ type NotificationTimeEditorProps = {
   onTimesChange: (times: NotificationTime[]) => void;
   enabled: boolean;
 };
+
+function timesEqual(a: NotificationTime, b: NotificationTime): boolean {
+  return a.hour === b.hour && a.minute === b.minute;
+}
 
 function TimeDisplay({ hour, minute }: NotificationTime) {
   const displayHour = hour % 12 || 12;
@@ -141,6 +146,13 @@ export default function NotificationTimeEditor({
 
   const handleConfirmTime = (time: NotificationTime) => {
     if (editingIndex !== null) {
+      const isDuplicate = times.some(
+        (t, i) => i !== editingIndex && timesEqual(t, time),
+      );
+      if (isDuplicate) {
+        Alert.alert("Duplicate time", "You already have a reminder set for that time.");
+        return;
+      }
       const newTimes = [...times];
       newTimes[editingIndex] = time;
       onTimesChange(newTimes);
@@ -150,8 +162,17 @@ export default function NotificationTimeEditor({
   };
 
   const handleAddTime = () => {
-    const newTime = { hour: 10, minute: 0 };
-    onTimesChange([...times, newTime]);
+    let candidate = { hour: 10, minute: 0 };
+    let hour = candidate.hour;
+    while (times.some((t) => timesEqual(t, candidate)) && hour < 24) {
+      hour += 1;
+      candidate = { hour, minute: 0 };
+    }
+    if (times.some((t) => timesEqual(t, candidate))) {
+      Alert.alert("Can't add more", "You've already got a reminder at every available time.");
+      return;
+    }
+    onTimesChange([...times, candidate]);
   };
 
   const handleRemoveTime = (index: number) => {

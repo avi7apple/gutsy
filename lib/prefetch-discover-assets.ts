@@ -16,7 +16,7 @@ function prefetchSources(sources: Parameters<typeof RNImage.resolveAssetSource>[
   for (const source of sources) {
     const resolved = RNImage.resolveAssetSource(source);
     if (resolved?.uri) {
-      void Image.prefetch(resolved.uri);
+      void Image.prefetch(resolved.uri).catch(() => {});
     }
   }
 }
@@ -24,7 +24,7 @@ function prefetchSources(sources: Parameters<typeof RNImage.resolveAssetSource>[
 /** Fire small URL batches sequentially so we don't saturate the network pipeline. */
 async function batchPrefetchUrls(urls: string[], batchSize = 8, delayMs = 800): Promise<void> {
   for (let i = 0; i < urls.length; i += batchSize) {
-    void Image.prefetch(urls.slice(i, i + batchSize));
+    void Image.prefetch(urls.slice(i, i + batchSize)).catch(() => {});
     if (i + batchSize < urls.length) {
       await new Promise((r) => setTimeout(r, delayMs));
     }
