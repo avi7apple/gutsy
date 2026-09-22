@@ -1,4 +1,5 @@
 import { resolveAuthenticatedUser } from "@/lib/auth-session";
+import { retryPendingOnboardingSyncIfNeeded } from "@/lib/auth";
 import { Colors } from "@/constants/theme";
 import { isNetworkRequestFailure } from "@/lib/network-errors";
 import {
@@ -56,6 +57,9 @@ export default function Index() {
 
       if (user) {
         void markDeviceHasSignedIn();
+        // No-op unless a prior syncOnboardingToAccount() call failed and left
+        // answers/notification prefs stuck locally — retries in the background.
+        void retryPendingOnboardingSyncIfNeeded();
 
         const cachedProfile = await getSubscriptionProfile(user.id);
         const alreadyPaid = hasPaidAccess(cachedProfile);

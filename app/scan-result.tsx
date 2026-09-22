@@ -244,6 +244,10 @@ export default function ScanResultScreen() {
   const alternativesRequestIdRef = useRef(0);
   const savedScanIdRef = useRef<string | null>(null);
   const pendingResultConsumedRef = useRef(false);
+  // saveScanToHistory can run twice for the same scan (once immediately, once
+  // again when alternatives finish loading) — only check achievements once
+  // per scan id so milestone notifications don't fire twice.
+  const achievementsCheckedScanIdsRef = useRef<Set<string>>(new Set());
   const isMountedRef = useRef(true);
   useEffect(() => {
     return () => {
@@ -265,16 +269,19 @@ export default function ScanResultScreen() {
     });
     if (outcome.ok && outcome.scanId) {
       savedScanIdRef.current = outcome.scanId;
-      void resolveAuthUserForPersist().then((user) => {
-        if (!user) return;
-        void checkAchievementsAfterScan(
-          user.id,
-          scanResult.gut_score,
-          () => {
-            if (isMountedRef.current) setReviewPromptVisible(true);
-          },
-        );
-      });
+      if (!achievementsCheckedScanIdsRef.current.has(outcome.scanId)) {
+        achievementsCheckedScanIdsRef.current.add(outcome.scanId);
+        void resolveAuthUserForPersist().then((user) => {
+          if (!user) return;
+          void checkAchievementsAfterScan(
+            user.id,
+            scanResult.gut_score,
+            () => {
+              if (isMountedRef.current) setReviewPromptVisible(true);
+            },
+          );
+        });
+      }
       return outcome.scanId;
     }
     if (!outcome.ok) {

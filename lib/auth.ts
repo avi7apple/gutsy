@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
@@ -180,9 +181,17 @@ export async function signInWithOAuth(provider: "apple" | "google"): Promise<{ e
   return { error: null };
 }
 
+const ONBOARDING_SYNC_PENDING_KEY = "gutsy:onboarding_sync_pending";
+
 /**
  * After sign-in: sync local onboarding data to Supabase user_profiles.
  * Call this once the session is established.
+ *
+ * If the upsert fails (e.g. a network drop right after account creation),
+ * a "pending" flag is left in AsyncStorage so retryPendingOnboardingSync()
+ * can pick this up again later — without a retry mechanism, a failed sync
+ * here means the user's questionnaire answers and notification prefs never
+ * reach their account, silently, forever.
  */
 export async function syncOnboardingToAccount(): Promise<void> {
   const { data: { user } } = await supabase.auth.getUser();
@@ -240,12 +249,35 @@ export async function syncOnboardingToAccount(): Promise<void> {
     payload.notification_settings = localNotificationPrefs;
   }
 
-  await supabase.from("user_profiles").upsert(payload, { onConflict: "id" });
+  const { error: upsertError } = await supabase
+    .from("user_profiles")
+    .upsert(payload, { onConflict: "id" });
+
+  if (upsertError) {
+    await AsyncStorage.setItem(ONBOARDING_SYNC_PENDING_KEY, "1").catch(() => {});
+    throw upsertError;
+  }
+  await AsyncStorage.removeItem(ONBOARDING_SYNC_PENDING_KEY).catch(() => {});
 
   // Apply the choice immediately rather than waiting for the next cold
   // start's initializeNotificationSystem() call to pick it up.
   if (localNotificationPrefs) {
     await notificationService.updateNotificationSettings(localNotificationPrefs);
+  }
+}
+
+/**
+ * Best-effort retry of a previously-failed syncOnboardingToAccount() call.
+ * Safe to call on every cold start for an authenticated user — it's a no-op
+ * unless a prior sync attempt actually failed and left the pending flag set.
+ */
+export async function retryPendingOnboardingSyncIfNeeded(): Promise<void> {
+  try {
+    const pending = await AsyncStorage.getItem(ONBOARDING_SYNC_PENDING_KEY);
+    if (pending !== "1") return;
+    await syncOnboardingToAccount();
+  } catch (e) {
+    console.warn("[auth] Retry of pending onboarding sync failed:", e);
   }
 }
 

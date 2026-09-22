@@ -10,9 +10,9 @@ severity band so fixes land roughly in that order. Status legend: ⬜ not starte
 
 ## High
 
-- ⬜ **Duplicate achievement/milestone notifications fire twice per scan** — `app/scan-result.tsx` (`loadScanResult` + `loadAlternativesForResult` both call `checkAchievementsAfterScan`).
-- ⬜ **OAuth deep-link failure can strand an authenticated user with a stuck spinner** — `app/create-account.tsx:40` `handleOAuthRedirect` has no try/catch, no `setLoading(null)` on failure.
-- ⬜ **Onboarding answers/notification prefs can permanently fail to sync to account** — `lib/auth.ts:187` `syncOnboardingToAccount` has no retry after a failed push.
+- ✅ **Duplicate achievement/milestone notifications fire twice per scan** — `app/scan-result.tsx` (`loadScanResult` + `loadAlternativesForResult` both call `checkAchievementsAfterScan`). Fixed: `saveScanToHistory` now tracks which scan ids already had achievements checked and skips the redundant second check when alternatives finish loading right after the first save.
+- ✅ **OAuth deep-link failure can strand an authenticated user with a stuck spinner** — `app/create-account.tsx:40` `handleOAuthRedirect` has no try/catch, no `setLoading(null)` on failure. Fixed: wrapped in try/catch/finally so `setLoading(null)` always runs, and a `syncOnboardingToAccount()` failure no longer blocks `finalizePostAuth()` — the user is already authenticated at that point and shouldn't be stranded over a sync hiccup.
+- ✅ **Onboarding answers/notification prefs can permanently fail to sync to account** — `lib/auth.ts:187` `syncOnboardingToAccount` has no retry after a failed push. Fixed: a failed upsert now sets a local "sync pending" flag; `retryPendingOnboardingSyncIfNeeded()` (wired into `app/index.tsx`'s cold-start auth check) retries it in the background on the next app open — a no-op unless a previous attempt actually failed.
 - ✅ **Sign-out doesn't clear local onboarding/paywall-funnel data** — `app/(tabs)/profile.tsx:212` `handleSignOut`. Fixed: added `clearOnboardingProfile()`/`clearOnboardingProgress()`/`clearOnboardingNotificationPreferences()` and wired them into sign-out. Deliberately left the "has signed in before" / funnel-step flags alone — those exist so a returning user goes straight to sign-in rather than replaying the trial funnel; only per-user profile data (name, answers) is wiped.
 
 ## Medium

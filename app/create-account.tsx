@@ -47,17 +47,30 @@ export default function CreateAccountScreen() {
     const refresh_token = params.refresh_token;
     if (!access_token || !refresh_token) return;
 
-    const { error: sessionError } = await supabase.auth.setSession({
-      access_token,
-      refresh_token,
-    });
-    if (sessionError) {
-      setError(sessionError.message);
-      return;
+    try {
+      const { error: sessionError } = await supabase.auth.setSession({
+        access_token,
+        refresh_token,
+      });
+      if (sessionError) {
+        setError(sessionError.message);
+        return;
+      }
+
+      // The user is authenticated at this point — don't let a sync hiccup
+      // strand them signed-in-but-stuck on this screen. Best-effort sync,
+      // then always finish routing.
+      try {
+        await syncOnboardingToAccount();
+      } catch (syncError) {
+        console.warn("Failed to sync onboarding after OAuth sign-in:", syncError);
+      }
+      await finalizePostAuth(router);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Sign in failed");
+    } finally {
+      setLoading(null);
     }
-    setLoading(null);
-    await syncOnboardingToAccount();
-    await finalizePostAuth(router);
   }, [router]);
 
   useEffect(() => {
