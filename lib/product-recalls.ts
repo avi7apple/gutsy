@@ -447,28 +447,44 @@ export async function fetchBrandReportHistoryByFirmTerms(
   terms: string[],
   limit = ENTITY_RECALL_HISTORY_LIMIT,
 ): Promise<BrandReport[]> {
-  const cleaned = terms.map((t) => t.trim()).filter(Boolean);
-  if (cleaned.length === 0) return [];
-
-  if (!OPENFDA_KEY) return [];
-
   try {
-    const clauses = cleaned.map(
-      (term) => `recalling_firm:${encodeURIComponent(term)}`,
-    );
-    const records = await queryEnforcement(
-      `(${clauses.join("+OR+")})`,
-      Math.min(Math.max(limit * 2, 30), 100),
-      "recall_initiation_date:desc",
-    );
-    return dedupeByRecallNumber(
-      records
-        .map((record) => recordToBrandReport(record, { includeTerminated: true }))
-        .filter((r): r is BrandReport => r !== null),
-    ).slice(0, limit);
+    return await fetchBrandReportHistoryByFirmTermsOrThrow(terms, limit);
   } catch {
     return [];
   }
+}
+
+/**
+ * Same lookup as fetchBrandReportHistoryByFirmTerms, but rethrows instead of
+ * swallowing failures. Use this where the caller needs to distinguish
+ * "checked, found nothing" from "couldn't check" (e.g. a food-safety verdict)
+ * — silently treating a network/API failure as an empty, successful result
+ * is exactly the bug that produces a false "verified clean" status.
+ */
+export async function fetchBrandReportHistoryByFirmTermsOrThrow(
+  terms: string[],
+  limit = ENTITY_RECALL_HISTORY_LIMIT,
+): Promise<BrandReport[]> {
+  const cleaned = terms.map((t) => t.trim()).filter(Boolean);
+  if (cleaned.length === 0) return [];
+
+  if (!OPENFDA_KEY) {
+    throw new Error("openFDA API key is not configured — recall check unavailable");
+  }
+
+  const clauses = cleaned.map(
+    (term) => `recalling_firm:${encodeURIComponent(term)}`,
+  );
+  const records = await queryEnforcement(
+    `(${clauses.join("+OR+")})`,
+    Math.min(Math.max(limit * 2, 30), 100),
+    "recall_initiation_date:desc",
+  );
+  return dedupeByRecallNumber(
+    records
+      .map((record) => recordToBrandReport(record, { includeTerminated: true }))
+      .filter((r): r is BrandReport => r !== null),
+  ).slice(0, limit);
 }
 
 async function fetchFamousFirmRecalls(): Promise<BrandReport[]> {

@@ -18,6 +18,7 @@ const EMPTY_SAFETY: DiscoverEntityRecallHistory = {
   recallHistory: [],
   pastRecalls: [],
   isTracked: true,
+  checkFailed: false,
 };
 
 export default function DiscoverChainScreen() {

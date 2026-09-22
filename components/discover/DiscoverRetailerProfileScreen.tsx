@@ -71,7 +71,7 @@ export function DiscoverRetailerProfileScreen({
 
   const showPageSkeleton = isLoading && !isRefreshing && products.length === 0;
 
-  const { activeRecalls, pastRecalls, recallHistory, isTracked } = safetyData;
+  const { activeRecalls, pastRecalls, recallHistory, isTracked, checkFailed } = safetyData;
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -132,6 +132,7 @@ export function DiscoverRetailerProfileScreen({
               notableCases={notableCases}
               isRecallsLoading={isRecallsLoading}
               isTracked={isTracked}
+              checkFailed={checkFailed}
               entityId={retailer.id}
               entityLabel={retailer.title}
               loadMoreRef={safetyLoadMoreRef}

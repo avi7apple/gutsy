@@ -80,7 +80,7 @@ export function DiscoverChainProfileScreen({
   const logoSource = getRestaurantLogoSource(guide.id);
   const logoBackground = getRestaurantLogoBackgroundColor(guide.id);
 
-  const { activeRecalls, pastRecalls, recallHistory, isTracked } = safetyData;
+  const { activeRecalls, pastRecalls, recallHistory, isTracked, checkFailed } = safetyData;
 
   const safetyBadge =
     activeRecalls.length + pastRecalls.length + notableCases.length;
@@ -163,6 +163,7 @@ export function DiscoverChainProfileScreen({
                 notableCases={notableCases}
                 isRecallsLoading={isRecallsLoading}
                 isTracked={isTracked}
+                checkFailed={checkFailed}
                 entityId={guide.id}
                 entityLabel={guide.name}
                 loadMoreRef={safetyLoadMoreRef}

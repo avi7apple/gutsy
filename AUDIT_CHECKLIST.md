@@ -6,7 +6,7 @@ severity band so fixes land roughly in that order. Status legend: ⬜ not starte
 ## Critical
 
 - ⬜ **RLS policy lets any signed-in user self-grant `subscription_status: active`** — `supabase/migrations/20260215000000_user_profiles.sql:13`. Policy is `for all using (auth.uid() = id)` with no column protection; client can write subscription columns directly via anon key + own session.
-- ⬜ **Failed recall fetches render as "verified clean" safety status** — `lib/product-recalls.ts:455`, `lib/discover-entity-safety.ts:28`. Network/API errors are swallowed into an empty success result indistinguishable from a genuine clean check.
+- ✅ **Failed recall fetches render as "verified clean" safety status** — `lib/product-recalls.ts:455`, `lib/discover-entity-safety.ts:28`. Network/API errors were swallowed into an empty success result indistinguishable from a genuine clean check. Fixed: added `fetchBrandReportHistoryByFirmTermsOrThrow` (rethrows instead of swallowing; the existing `fetchBrandReportHistoryByFirmTerms` is now a thin catch wrapper around it, unchanged for its other caller in `recall-detail.tsx`). `fetchDiscoverEntityRecallHistory` now returns a new `checkFailed: boolean` field, threaded through `useDiscoverEntityRecallsQuery` → `DiscoverChainProfileScreen`/`DiscoverRetailerProfileScreen` → `DiscoverSafetyTabContent`, which now renders a distinct "Couldn't check for recalls" empty state (separate from both "not tracked" and "no active recalls") whenever the FDA check itself failed.
 
 ## High
 

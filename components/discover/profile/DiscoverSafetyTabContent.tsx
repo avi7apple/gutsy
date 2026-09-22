@@ -19,6 +19,8 @@ interface DiscoverSafetyTabContentProps {
   isRecallsLoading: boolean;
   /** False when this entity isn't in our FDA-tracking list — an empty result then means "not checked", not "verified clean". */
   isTracked?: boolean;
+  /** True when a tracked entity's FDA recall check failed (network/API error) — an empty result then means "couldn't check", not "verified clean". */
+  checkFailed?: boolean;
   entityId?: string;
   entityLabel?: string;
   loadMoreRef?: MutableRefObject<(() => void) | null>;
@@ -87,6 +89,7 @@ export function DiscoverSafetyTabContent({
   notableCases,
   isRecallsLoading,
   isTracked = true,
+  checkFailed = false,
   entityId,
   entityLabel = "this store",
   loadMoreRef,
@@ -145,6 +148,16 @@ export function DiscoverSafetyTabContent({
           <Text style={styles.emptyBody}>
             We don&apos;t have FDA recall tracking set up for {entityLabel} yet — this isn&apos;t a
             clean bill of health, just not checked.
+          </Text>
+        </View>
+      ) : activeTotal === 0 && checkFailed ? (
+        <View style={styles.empty}>
+          <Ionicons name="warning-outline" size={22} color={ScanResultColors.textMuted} />
+          <Text style={styles.emptyTitle}>Couldn&apos;t check for recalls</Text>
+          <Text style={styles.emptyBody}>
+            We weren&apos;t able to reach the FDA recall database for {entityLabel} right now —
+            this isn&apos;t a clean bill of health, just an unsuccessful check. Pull to refresh
+            to try again.
           </Text>
         </View>
       ) : activeTotal === 0 ? (
