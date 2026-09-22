@@ -517,7 +517,7 @@ export default function ScanResultScreen() {
       }
     } catch (err) {
       console.error("Error loading scan result:", err);
-      if (params.id && isNetworkRequestFailure(err)) {
+      if (isNetworkRequestFailure(err)) {
         setLoadError("We couldn't load this scan. Check your connection and try again.");
       }
     } finally {

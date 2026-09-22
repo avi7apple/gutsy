@@ -66,6 +66,7 @@ export class NotificationService {
       }
     } catch (error) {
       console.error("Error scheduling daily scan reminders:", error);
+      throw error;
     }
   }
 
@@ -93,6 +94,7 @@ export class NotificationService {
       });
     } catch (error) {
       console.error("Error scheduling weekly progress reports:", error);
+      throw error;
     }
   }
 
@@ -135,6 +137,7 @@ export class NotificationService {
       }
     } catch (error) {
       console.error("Error scheduling gut health tips:", error);
+      throw error;
     }
   }
 
@@ -160,15 +163,14 @@ export class NotificationService {
   }
 
   async updateNotificationSettings(settings: NotificationSettings): Promise<void> {
-    try {
-      await Promise.all([
-        this.scheduleDailyScanReminders(settings.dailyScanReminders, settings.dailyScanTimes),
-        this.scheduleWeeklyProgressReports(settings.weeklyProgressReports),
-        this.scheduleGutHealthTips(settings.gutHealthTips),
-      ]);
-    } catch (error) {
-      console.error("Error updating notification settings:", error);
-    }
+    // Rethrow (rather than swallow) so callers can tell the user their saved
+    // preferences didn't actually get scheduled on-device, instead of always
+    // reporting success.
+    await Promise.all([
+      this.scheduleDailyScanReminders(settings.dailyScanReminders, settings.dailyScanTimes),
+      this.scheduleWeeklyProgressReports(settings.weeklyProgressReports),
+      this.scheduleGutHealthTips(settings.gutHealthTips),
+    ]);
   }
 
   private   async cancelNotificationsByTag(tag: string): Promise<void> {

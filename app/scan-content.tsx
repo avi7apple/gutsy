@@ -101,6 +101,12 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   const isCompactScreen = breakpoint === "small" || breakpoint === "medium";
 
   const cameraRef = useRef<CameraView>(null);
+  const isMountedRef = useRef(true);
+  useEffect(() => {
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
   const isProcessingScanRef = useRef(false);
   const scanningTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const lastBarcodeCenterRef = useRef<{ x: number; y: number } | null>(null);
@@ -508,9 +514,11 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
 
         if (outcome.ok && outcome.scanId) {
           savedScanIdRef.current = outcome.scanId;
-          setSavedScanId(outcome.scanId);
-          setPersistError(null);
-          setPersistRetrying(false);
+          if (isMountedRef.current) {
+            setSavedScanId(outcome.scanId);
+            setPersistError(null);
+            setPersistRetrying(false);
+          }
           return outcome.scanId;
         }
 
@@ -519,11 +527,11 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           outcome.error?.includes("Could not find the")
             ? "Scan save failed (database update pending). Tap to retry."
             : outcome.error ?? "Scan couldn't be saved";
-        setPersistError(message);
+        if (isMountedRef.current) setPersistError(message);
         return savedScanIdRef.current;
       } finally {
         persistInFlightRef.current = false;
-        setPersistRetrying(false);
+        if (isMountedRef.current) setPersistRetrying(false);
         const pending = pendingPersistRef.current;
         pendingPersistRef.current = null;
         if (pending) {
@@ -574,6 +582,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       const filtered = await loadAlternativesForScanResult(result, profile, {
         maxCount: 6,
         onEarlyResults: (partial) => {
+          if (!isMountedRef.current) return;
           if (alternativesRequestIdRef.current !== requestId) return;
           if (sheetEntrySettledRef.current) {
             setSavedAlternatives(partial);
@@ -582,6 +591,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           }
         },
       });
+      if (!isMountedRef.current) return;
       if (alternativesRequestIdRef.current !== requestId) return;
 
       if (sheetEntrySettledRef.current) {
@@ -596,6 +606,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         }
       }
     } catch (error) {
+      if (!isMountedRef.current) return;
       if (alternativesRequestIdRef.current !== requestId) return;
       console.warn("[scan] Failed to load alternatives:", error);
       if (alternativesBarcodeRef.current !== resultBarcode) {
@@ -607,7 +618,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         }
       }
     } finally {
-      if (alternativesRequestIdRef.current === requestId) {
+      if (isMountedRef.current && alternativesRequestIdRef.current === requestId) {
         if (sheetEntrySettledRef.current) {
           setAlternativesLoading(false);
         } else {
@@ -823,18 +834,21 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           { scan_type: "barcode", barcode },
           profile,
           (quickResult) => {
+            if (!isMountedRef.current) return;
             setAnalysisProgress(100);
             setLookupPhase("searching");
             setCurrentScanResult(quickResult);
           },
         );
 
+        if (!isMountedRef.current) return;
         setAnalysisProgress(100);
         setScanState("complete");
         presentScanResult(result);
         void loadAlternativesForResult(result);
         await persistScanResult(result);
       } catch (err) {
+        if (!isMountedRef.current) return;
         console.warn("[scan-auto] Barcode analysis failed:", err);
         if (err instanceof ProductNotFoundError) {
           showBarcodeNotFoundPrompt();
@@ -842,7 +856,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           Alert.alert("Scan Error", "Unable to process this barcode. Please try again.");
         }
       } finally {
-        setIsAnalyzing(false);
+        if (isMountedRef.current) setIsAnalyzing(false);
       }
     };
 
@@ -887,13 +901,15 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           },
           profile,
           (quickResult) => {
+            if (!isMountedRef.current) return;
             setAnalysisProgress(100);
             setLookupPhase('searching');
             // Only update current result, don't present yet - wait for full analysis
             setCurrentScanResult(quickResult);
           }
         );
-        
+
+        if (!isMountedRef.current) return;
         setAnalysisProgress(100);
         setScanState("complete");
         triggerHapticFeedback("success");
@@ -901,6 +917,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         void loadAlternativesForResult(result);
         await persistScanResult(result);
       } catch (error) {
+        if (!isMountedRef.current) return;
         setLookupPhase('notfound');
         if (error instanceof ProductNotFoundError) {
           showBarcodeNotFoundPrompt();
@@ -909,7 +926,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           setScanState("error");
           triggerHapticFeedback("error");
           Alert.alert(
-            "Scan Error", 
+            "Scan Error",
             "Unable to process the scan. Please check the barcode and try again.",
             [{ text: "OK", onPress: () => resetScanState() }]
           );
@@ -917,7 +934,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         setScanned(false);
         setIsActivelyScanning(false);
       } finally {
-        setIsAnalyzing(false);
+        if (isMountedRef.current) setIsAnalyzing(false);
         isProcessingScanRef.current = false;
       }
     };
@@ -1073,6 +1090,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           profile,
           undefined,
           (update) => {
+            if (!isMountedRef.current) return;
             setAnalysisProgress(Math.max(10, Math.min(96, Math.round(update.progress))));
             setAnalysisStageMessage(update.message);
             setScanGuidance(update.message);
@@ -1080,6 +1098,8 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         ),
         uploadProductPhotoSet(captures),
       ]);
+
+      if (!isMountedRef.current) return;
 
       // For display: local file URIs work while the session is open.
       const displayResult: ScanResult = {

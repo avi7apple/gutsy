@@ -22,9 +22,9 @@ export default function DigestionScreen() {
 
   const handleSelect = (id: string, label: string) => {
     setSelectedId(id);
-    saveOnboardingDigestion(label).then(() => {
-      router.push("/onboarding/processed-food" as Href);
-    });
+    saveOnboardingDigestion(label)
+      .catch((err) => console.warn("[onboarding] Failed to save digestion answer:", err))
+      .finally(() => router.push("/onboarding/processed-food" as Href));
   };
 
   const handleBack = () => {

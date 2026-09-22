@@ -116,6 +116,7 @@ export default function CreateAccountScreen() {
   }, [handleOAuthRedirect]);
 
   const handleSignIn = async (provider: "apple" | "google") => {
+    if (loading) return; // guard against a double-tap firing this twice before re-render
     setError(null);
     setLoading(provider);
     try {

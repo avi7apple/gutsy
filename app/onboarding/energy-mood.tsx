@@ -22,9 +22,9 @@ export default function EnergyMoodScreen() {
 
   const handleSelect = (id: string, label: string) => {
     setSelectedId(id);
-    saveOnboardingEnergyMood(label).then(() => {
-      router.push("/onboarding/bloating" as Href);
-    });
+    saveOnboardingEnergyMood(label)
+      .catch((err) => console.warn("[onboarding] Failed to save energy/mood:", err))
+      .finally(() => router.push("/onboarding/bloating" as Href));
   };
 
   const handleBack = () => {

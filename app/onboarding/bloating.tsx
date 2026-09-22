@@ -26,9 +26,9 @@ export default function BloatingScreen() {
 
   const handleSelect = (id: string, label: string) => {
     setSelectedId(id);
-    saveOnboardingBloating(label).then(() => {
-      router.push("/onboarding/digestion" as Href);
-    });
+    saveOnboardingBloating(label)
+      .catch((err) => console.warn("[onboarding] Failed to save bloating answer:", err))
+      .finally(() => router.push("/onboarding/digestion" as Href));
   };
 
   return (

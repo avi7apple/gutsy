@@ -26,9 +26,9 @@ export default function ProcessedFoodScreen() {
 
   const handleSelect = (id: string, label: string) => {
     setSelectedId(id);
-    saveOnboardingProcessedFood(label).then(() => {
-      router.push("/onboarding/building-profile" as Href);
-    });
+    saveOnboardingProcessedFood(label)
+      .catch((err) => console.warn("[onboarding] Failed to save processed-food answer:", err))
+      .finally(() => router.push("/onboarding/building-profile" as Href));
   };
 
   return (

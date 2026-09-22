@@ -30,12 +30,12 @@ severity band so fixes land roughly in that order. Status legend: ⬜ not starte
 ## Low
 
 - ✅ **Review-prompt threshold left at `>=1` instead of `>=5`** — `lib/review-prompt.ts:22`. Fixed: threshold restored to 5 scans, TODO removed.
-- ⬜ **`scan-content.tsx` missing unmount guard during async product lookups** — no `isMountedRef` pattern (present elsewhere in `scan-result.tsx`).
+- ✅ **`scan-content.tsx` missing unmount guard during async product lookups** — no `isMountedRef` pattern (present elsewhere in `scan-result.tsx`). Fixed: added `isMountedRef`, guarded post-await `setState` calls in both barcode-analysis paths, `persistScanResult`, `loadAlternativesForResult`, and `runPhotoAnalysis`.
 - ✅ **Silent failure on history swipe-to-delete** — `app/(tabs)/history.tsx:204`. Fixed: now shows an alert on delete failure instead of failing silently.
-- ⬜ **Local notification-scheduling failures swallowed after successful Supabase save** — `lib/notification-service.ts:169`, UI always reports "Saved".
+- ✅ **Local notification-scheduling failures swallowed after successful Supabase save** — `lib/notification-service.ts:169`, UI always reports "Saved". Fixed: the three schedule* methods now rethrow instead of swallowing, and `handleSave` in `app/profile/notifications.tsx` reports a distinct "saved, but reminders may not fire" message when local scheduling fails after a successful Supabase write.
 - ✅ **FlatList keys include array index, causing unnecessary remounts** — `components/discover/DiscoverProductListScreen.tsx:184`. Fixed: key is now just the (already-unique) barcode.
 - ✅ **Unhandled promise rejections on fire-and-forget image prefetch** — `lib/prefetch-discover-assets.ts`. Fixed: added `.catch(() => {})` to both prefetch call sites.
 - ✅ **Misconfigured/missing RevenueCat entitlement ID silently falls back to "any active entitlement"** — `lib/revenuecat.ts:255`. Fixed: fallback now only applies when there's exactly one unambiguous active entitlement; otherwise fails closed instead of guessing among several.
-- ⬜ **Deep-link scan results lose retry button that direct scans get** — `app/scan-result.tsx:518` (barcode/chain_menu paths swallow error without enabling "Try Again").
-- ⬜ **Unawaited AsyncStorage write before navigation in onboarding question screens** — `app/onboarding/goal.tsx:28` and siblings.
-- ⬜ **Theoretical double-tap race on sign-in buttons** — `app/create-account.tsx:118`, `disabled` prop lags one render behind tap.
+- ✅ **Deep-link scan results lose retry button that direct scans get** — `app/scan-result.tsx:518` (barcode/chain_menu paths swallow error without enabling "Try Again"). Fixed: the `params.id` condition gating `loadError` was dropped, so network failures on any entry path (barcode, chain_menu, id) now enable the retry button.
+- ✅ **Unawaited AsyncStorage write before navigation in onboarding question screens** — `app/onboarding/goal.tsx:28` and siblings. Fixed: all six question screens now `.catch()` the write and always navigate forward via `.finally()`, so a rare storage error can't strand the user on the screen via an unhandled rejection.
+- ✅ **Theoretical double-tap race on sign-in buttons** — `app/create-account.tsx:118`, `disabled` prop lags one render behind tap. Fixed: added an explicit `if (loading) return;` guard at the top of `handleSignIn`.

@@ -27,9 +27,9 @@ export default function GoalScreen() {
 
   const handleSelectGoal = (id: string, label: string) => {
     setSelectedId(id);
-    saveOnboardingGoal(label).then(() => {
-      router.push("/onboarding/triggers" as Href);
-    });
+    saveOnboardingGoal(label)
+      .catch((err) => console.warn("[onboarding] Failed to save goal:", err))
+      .finally(() => router.push("/onboarding/triggers" as Href));
   };
 
   return (

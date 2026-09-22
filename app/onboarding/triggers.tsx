@@ -48,9 +48,9 @@ export default function TriggersScreen() {
     if (selectedIds.size === 0) return;
     const firstId = Array.from(selectedIds)[0];
     const label = TRIGGERS.find((t) => t.id === firstId)?.label ?? firstId;
-    saveOnboardingTrigger(label).then(() => {
-      router.push("/onboarding/energy-mood" as Href);
-    });
+    saveOnboardingTrigger(label)
+      .catch((err) => console.warn("[onboarding] Failed to save trigger:", err))
+      .finally(() => router.push("/onboarding/energy-mood" as Href));
   };
 
   return (

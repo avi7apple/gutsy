@@ -123,15 +123,25 @@ export default function NotificationsScreen() {
     try {
       setSaving(true);
 
-      // Save individual notification preferences
+      // Save individual notification preferences — this is the source of truth.
       await updateNotificationSettings(settings);
-      
-      // Update notification scheduling
-      await notificationService.updateNotificationSettings(settings);
-      
-      Alert.alert("Saved", "Notification preferences updated.", [
-        { text: "OK", onPress: () => router.back() },
-      ]);
+
+      // Schedule the local device notifications to match. This can fail
+      // independently of the save above (e.g. OS scheduling error), so report
+      // it separately instead of implying the whole save failed.
+      try {
+        await notificationService.updateNotificationSettings(settings);
+        Alert.alert("Saved", "Notification preferences updated.", [
+          { text: "OK", onPress: () => router.back() },
+        ]);
+      } catch (scheduleError) {
+        console.error("Failed to schedule local notifications:", scheduleError);
+        Alert.alert(
+          "Saved, but reminders may not fire",
+          "Your preferences were saved, but we couldn't schedule the reminders on this device. Try again, or check your notification permissions.",
+          [{ text: "OK", onPress: () => router.back() }],
+        );
+      }
     } catch (error) {
       console.error("Failed to save notification settings:", error);
       Alert.alert("Error", "We couldn't save your notification settings.");
