@@ -232,6 +232,14 @@ export async function restoreRevenueCatAccess(userId: string): Promise<boolean> 
   return linkRevenueCatSubscriptionForUser(userId, { allowDemotion: false });
 }
 
+// Only trust the locally-cached CustomerInfo blob as proof of entitlement
+// when it's very fresh — long enough to bridge "just purchased, completing
+// signup" but short enough that it can't be replayed as a standing bypass on
+// a device where this AsyncStorage value has been tampered with. Beyond this
+// window we still use it for purchase-context enrichment, but access is only
+// granted by a live RevenueCat verification.
+const PENDING_PURCHASE_TRUST_WINDOW_MS = 10 * 60 * 1000;
+
 /**
  * After sign-in, apply a purchase that happened while the user was anonymous
  * (trial-timeline funnel) and sync Supabase from RevenueCat.
@@ -252,7 +260,16 @@ export async function applyPendingPurchaseForUser(
     ? (await restoreRevenueCatPurchases()) ?? (await getRevenueCatCustomerInfo())
     : null;
   if (!getActiveRevenueCatEntitlement(customerInfo)) {
-    customerInfo = pending.customerInfo;
+    const savedAtMs = Date.parse(pending.savedAt);
+    const isFresh =
+      Number.isFinite(savedAtMs) &&
+      Date.now() - savedAtMs <= PENDING_PURCHASE_TRUST_WINDOW_MS;
+    // Beyond the trust window, don't fall back to the cached blob as proof of
+    // entitlement — leave customerInfo as the (unentitled) live result and
+    // let the refreshRevenueCatAccess live re-verification below decide.
+    if (isFresh) {
+      customerInfo = pending.customerInfo;
+    }
   }
 
   const purchaseContext = enrichPurchaseContext(
