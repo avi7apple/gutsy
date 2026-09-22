@@ -13,6 +13,7 @@ import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
 import {
     Alert,
+    AppState,
     ScrollView,
     StyleSheet,
     Switch,
@@ -64,6 +65,17 @@ export default function NotificationsScreen() {
     loadSettings();
     checkPermissionStatus();
     initializeNotificationChannels();
+
+    // Permission can be revoked in the OS Settings app while this screen is
+    // still mounted in the background — re-check whenever we come back to
+    // the foreground so a stale "granted" status doesn't suppress the
+    // "notifications are off" warning in handleSave.
+    const subscription = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") {
+        checkPermissionStatus();
+      }
+    });
+    return () => subscription.remove();
   }, []);
 
   async function loadSettings() {

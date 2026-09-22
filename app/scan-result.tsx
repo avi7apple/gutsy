@@ -213,7 +213,7 @@ async function checkAchievementsAfterScan(
 
 export default function ScanResultScreen() {
   // Verify user has paid access before rendering
-  usePremiumAccessGuard();
+  const hasPremiumAccess = usePremiumAccessGuard();
 
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -525,7 +525,7 @@ export default function ScanResultScreen() {
     }
   }
 
-  if (loading) {
+  if (!hasPremiumAccess || loading) {
     return <ScanResultSkeleton />;
   }
 

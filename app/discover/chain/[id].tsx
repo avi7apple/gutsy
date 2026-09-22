@@ -21,7 +21,7 @@ const EMPTY_SAFETY: DiscoverEntityRecallHistory = {
 };
 
 export default function DiscoverChainScreen() {
-  usePremiumAccessGuard();
+  const hasPremiumAccess = usePremiumAccessGuard();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const guide = getChainById(id ?? "");
@@ -76,6 +76,8 @@ export default function DiscoverChainScreen() {
     },
     [router],
   );
+
+  if (!hasPremiumAccess) return null;
 
   if (!guide) {
     return <DiscoverNotFound label="restaurant" />;

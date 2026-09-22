@@ -21,7 +21,7 @@ const EMPTY_SAFETY: DiscoverEntityRecallHistory = {
 };
 
 export default function DiscoverRetailerScreen() {
-  usePremiumAccessGuard();
+  const hasPremiumAccess = usePremiumAccessGuard();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const retailer = getRetailerById(id ?? "");
@@ -73,6 +73,8 @@ export default function DiscoverRetailerScreen() {
     },
     [router],
   );
+
+  if (!hasPremiumAccess) return null;
 
   if (!retailer) {
     return <DiscoverNotFound label="store" />;

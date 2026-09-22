@@ -48,7 +48,7 @@ function DetailRow({ label, value }: { label: string; value: string }) {
 }
 
 export default function RecallDetailScreen() {
-  usePremiumAccessGuard();
+  const hasPremiumAccess = usePremiumAccessGuard();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
@@ -132,6 +132,8 @@ export default function RecallDetailScreen() {
     }
     router.back();
   }, [params.fromOnboarding, params.fromScanSheet, params.scanId, router]);
+
+  if (!hasPremiumAccess) return null;
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>

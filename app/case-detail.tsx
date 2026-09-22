@@ -33,7 +33,7 @@ function statusLabel(status: DiscoverNotableCase["status"]): string {
 }
 
 export default function CaseDetailScreen() {
-  usePremiumAccessGuard();
+  const hasPremiumAccess = usePremiumAccessGuard();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { caseId } = useLocalSearchParams<{ caseId?: string }>();
@@ -53,6 +53,8 @@ export default function CaseDetailScreen() {
   const handleBack = useCallback(() => {
     router.back();
   }, [router]);
+
+  if (!hasPremiumAccess) return null;
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>

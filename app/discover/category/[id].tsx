@@ -11,7 +11,7 @@ import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect } from "react";
 
 export default function DiscoverCategoryScreen() {
-  usePremiumAccessGuard();
+  const hasPremiumAccess = usePremiumAccessGuard();
   const router = useRouter();
   const { id } = useLocalSearchParams<{ id: string }>();
   const category = getCategoryById(id ?? "");
@@ -47,6 +47,8 @@ export default function DiscoverCategoryScreen() {
     },
     [products, router],
   );
+
+  if (!hasPremiumAccess) return null;
 
   if (!category) {
     return <DiscoverNotFound label="category" />;

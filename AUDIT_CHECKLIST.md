@@ -21,11 +21,11 @@ severity band so fixes land roughly in that order. Status legend: ⬜ not starte
 - ⬜ **`__DEV__`-gated test account bypass directly upserts `subscription_status: active`** — `app/create-account.tsx:137`.
 - ⬜ **Questionnaire-completion flag can get permanently stuck "incomplete"** — `lib/onboarding-progress.ts:189`, only `profile-ready` sets the flag.
 - ✅ **Debug "Send Test Notifications" / "Reset Review Prompt Flag" UI still live in production** — `app/profile/notifications.tsx:260`. Fixed: removed the entire testing card and its now-dead handlers/styles.
-- ⬜ **Notification permission revocation mid-session goes undetected** — `app/profile/notifications.tsx:64`, no re-check on foreground.
+- ✅ **Notification permission revocation mid-session goes undetected** — `app/profile/notifications.tsx:64`. Fixed: added an `AppState` listener that re-checks permission status whenever the app returns to foreground.
 - ✅ **Duplicate daily reminder times can be added with no dedup** — `components/NotificationTimeEditor.tsx:152`, `lib/profile-settings.ts:22`. Fixed: add/edit now block duplicate times with an alert, and `parseNotificationSettings` de-dupes on load as defense-in-depth for already-saved duplicates.
 - ⬜ **History hard-caps at 100 scans, no pagination, no indicator** — `app/(tabs)/history.tsx:51`.
 - ⬜ **Anonymous-purchase linking trusts stale cached CustomerInfo without re-verifying** — `lib/subscription-access.ts:239`, `lib/pending-purchase-storage.ts` (48h TTL AsyncStorage blob).
-- ⬜ **Discover premium guard flashes gated content before redirecting** — `app/discover/category/[id].tsx`, `chain/[id].tsx`, `retailer/[id].tsx` (same pattern as scan-result, effect-driven redirect doesn't block first render).
+- ✅ **Discover premium guard flashes gated content before redirecting** — `app/discover/category/[id].tsx`, `chain/[id].tsx`, `retailer/[id].tsx` (same pattern as scan-result, effect-driven redirect doesn't block first render). Fixed app-wide: all 8 screens using `usePremiumAccessGuard()` (scan-result, ingredient-detail, additive-detail, recall-detail, case-detail, and the 3 discover detail screens) now capture its boolean return and render `null`/a skeleton until access is confirmed, instead of only redirecting via a `useEffect` after the first paint.
 
 ## Low
 

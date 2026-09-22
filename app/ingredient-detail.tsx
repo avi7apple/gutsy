@@ -91,7 +91,7 @@ function BulletBlock({ items, emptyLabel }: { items: string[]; emptyLabel: strin
 }
 
 export default function IngredientDetailScreen() {
-  usePremiumAccessGuard();
+  const hasPremiumAccess = usePremiumAccessGuard();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
@@ -194,6 +194,8 @@ export default function IngredientDetailScreen() {
       presentationStyle: WebBrowserPresentationStyle.AUTOMATIC,
     });
   };
+
+  if (!hasPremiumAccess) return null;
 
   if (!ingredient || !detail) {
     return (

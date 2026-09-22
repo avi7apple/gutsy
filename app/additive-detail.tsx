@@ -64,7 +64,7 @@ function riskBadgeStyles(level: AdditiveRiskLevel) {
 }
 
 export default function AdditiveDetailScreen() {
-  usePremiumAccessGuard();
+  const hasPremiumAccess = usePremiumAccessGuard();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
@@ -103,6 +103,8 @@ export default function AdditiveDetailScreen() {
       presentationStyle: WebBrowserPresentationStyle.AUTOMATIC,
     });
   };
+
+  if (!hasPremiumAccess) return null;
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
