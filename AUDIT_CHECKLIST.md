@@ -44,3 +44,29 @@ severity band so fixes land roughly in that order. Status legend: ⬜ not starte
 - ✅ **Deep-link scan results lose retry button that direct scans get** — `app/scan-result.tsx:518` (barcode/chain_menu paths swallow error without enabling "Try Again"). Fixed: the `params.id` condition gating `loadError` was dropped, so network failures on any entry path (barcode, chain_menu, id) now enable the retry button.
 - ✅ **Unawaited AsyncStorage write before navigation in onboarding question screens** — `app/onboarding/goal.tsx:28` and siblings. Fixed: all six question screens now `.catch()` the write and always navigate forward via `.finally()`, so a rare storage error can't strand the user on the screen via an unhandled rejection.
 - ✅ **Theoretical double-tap race on sign-in buttons** — `app/create-account.tsx:118`, `disabled` prop lags one render behind tap. Fixed: added an explicit `if (loading) return;` guard at the top of `handleSignIn`.
+
+---
+
+# Audit 2: purchase-before-account-creation edge cases (2026-09-23)
+
+Focused audit on the flow where a user can purchase (anonymous RevenueCat
+purchase) before creating a Supabase account — the "create account" screen
+sits at the end of the onboarding/paywall funnel, after the paywall itself.
+Triggered by: "does delaying account creation after paying cause issues?"
+Ordered easy → hard.
+
+**Confirmed not an issue:** the core mechanism is sound. `finalizePostAuth()`
+always tries to link a purchase via the local pending-purchase cache (only if
+fresh, ≤10 min), then a live RevenueCat login+sync, then
+`restoreRevenueCatPurchases()` — which reads the device's actual App
+Store/Play receipt directly, independent of any local cache or how long the
+user waited. Someone who pays anonymously and doesn't create an account for
+days or weeks still gets correctly linked the moment they do, as long as it's
+the same device or the same Apple/Google purchasing identity. Also confirmed:
+a stale/cancelled prior subscription can't leak into a brand-new account —
+there's no prior "paid" state to incorrectly preserve.
+
+- ✅ **A transient RevenueCat sync failure at account-creation time routed an already-paid user to `/try-free` — the one funnel screen with no "Restore Purchases" button.** `lib/onboarding-progress.ts:241` `resolvePostQuestionnaireFunnelRoute`. If `finalizePostAuth`'s RC link hit a network blip right after a fresh account was created, `hasPaidAccess` came back false and the local funnel-step fallback (`step === "create_account"`) landed on `/try-free`, which — unlike `/trial-timeline` and `/paywall` — has no restore option; self-healed on a full relaunch but stranded the user mid-session otherwise. Fixed: that specific fallback now routes to `/paywall` instead, which has Restore Purchases and doesn't replay the trial-timeline pitch to someone who already bought.
+- ✅ **Two more spots where a `syncOnboardingToAccount()` hiccup could skip `finalizePostAuth()` entirely, found while fixing the above.** `app/create-account.tsx` — the "already authenticated, skip sign-in UI" bootstrap effect showed no error and just silently left the user staring at sign-in buttons they'd already passed; `handleSignIn` reported a misleading "Sign in failed" even though sign-in had actually succeeded and only the onboarding-data sync failed. Fixed both the same way as the earlier OAuth-redirect fix: `syncOnboardingToAccount()` failures are now caught locally and logged, never blocking `finalizePostAuth()` — the account already exists at that point, so routing the user forward matters more than a best-effort data sync succeeding on the first try (the existing `retryPendingOnboardingSyncIfNeeded()` background retry covers the rest).
+- ✅ **Anonymous purchaser who never returns to finish creating an account had no reminder.** They're being charged by Apple/Google but can't use the app at all (the tabs guard requires a Supabase account before it even checks subscription status), with no nudge to come back and finish. Not a data-loss bug — restore still picks them up whenever they do return — but a real silent drop-off point. Fixed: `notificationService.scheduleCompleteAccountReminder()` schedules a one-time local reminder 2 hours after landing on create-account with a pending anonymous purchase and no account yet (only if notification permission is already granted — never prompts for it from this background flow); `finalizePostAuth()` cancels it as soon as the account actually exists.
+- ❌ **Device/account sharing during the anonymous purchase window.** RevenueCat's anonymous→identified transfer attributes a pending purchase to whichever Supabase account first signs in on that device. If a *different* person completes account creation on the same physical device before the actual purchaser does, they'd inherit the purchase. Won't fix: requires someone else physically using the same device within a narrow multi-minute window right after a purchase; addressing it would mean adding device-fingerprint/verification complexity that isn't proportionate to the risk, or breaking the legitimate anonymous-purchase-then-signup flow for everyone.

@@ -279,6 +279,44 @@ export class NotificationService {
     await this.cancelNotificationsByTag("trial-end-reminder");
   }
 
+  /**
+   * Reminds a user who purchased anonymously (before creating an account) to
+   * come back and finish account creation — otherwise they're being charged
+   * by Apple/Google but can't use the app at all, with no nudge to return.
+   * Only schedules if notification permission is already granted; never
+   * prompts for permission itself (this runs from a background flow, not a
+   * user-initiated action). Safe to call repeatedly — cancels any existing
+   * one first so re-visiting the screen doesn't stack duplicates.
+   */
+  async scheduleCompleteAccountReminder(): Promise<void> {
+    try {
+      await this.cancelCompleteAccountReminder();
+
+      const { getNotificationPermissionStatus } = await import("./notification-permissions");
+      const permission = await getNotificationPermissionStatus();
+      if (permission !== "granted") return;
+
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: "Finish setting up Gutsy",
+          body: "You're subscribed, but your account isn't set up yet — open Gutsy to finish and start scanning.",
+          data: { type: "complete-account-reminder" },
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+          seconds: 2 * 60 * 60,
+          repeats: false,
+        },
+      });
+    } catch (error) {
+      console.error("Error scheduling complete-account reminder:", error);
+    }
+  }
+
+  async cancelCompleteAccountReminder(): Promise<void> {
+    await this.cancelNotificationsByTag("complete-account-reminder");
+  }
+
   async cancelAllNotifications(): Promise<void> {
     try {
       await Notifications.cancelAllScheduledNotificationsAsync();

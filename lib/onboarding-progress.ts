@@ -259,6 +259,17 @@ export async function resolvePostQuestionnaireFunnelRoute(
     return routeForLocalPaywallFunnelStep(step);
   }
 
+  // The local step was "create_account" (or unset because this call reached
+  // us via the create-account screen) but the live paid-access check above
+  // this call still failed to confirm payment — most likely a transient
+  // RevenueCat sync hiccup right after a fresh signup. Route to /paywall,
+  // not /try-free: the user already completed the whole funnel including a
+  // purchase, and /paywall (unlike /try-free) has a "Restore Purchases"
+  // button so they can self-recover instead of being shown the pitch again.
+  if (step === "create_account") {
+    return "/paywall";
+  }
+
   return "/try-free";
 }
 

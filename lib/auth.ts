@@ -300,6 +300,11 @@ export async function finalizePostAuth(router: Router): Promise<void> {
     return;
   }
 
+  // The account now exists — cancel the "come finish your account" reminder
+  // scheduled when they first landed on create-account with a pending
+  // anonymous purchase (no-op if none was ever scheduled).
+  void notificationService.cancelCompleteAccountReminder();
+
   const returningDevice = await hasDeviceSignedInBefore();
   await markDeviceHasSignedIn();
 

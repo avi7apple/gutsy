@@ -1,6 +1,7 @@
 import { BorderRadius, Colors, Fonts, Shadows } from "@/constants/theme";
 import { finalizePostAuth, getRedirectUri, signInWithProvider, syncOnboardingToAccount } from "@/lib/auth";
 import { getPendingPurchase } from "@/lib/pending-purchase-storage";
+import { notificationService } from "@/lib/notification-service";
 import {
   hasDeviceSignedInBefore,
   saveLocalPaywallFunnelStep,
@@ -89,6 +90,13 @@ export default function CreateAccountScreen() {
       if (returning || user || pending) {
         await saveLocalPaywallFunnelStep("create_account");
       }
+
+      // Anonymous purchaser who hasn't created an account yet: they're
+      // already being charged but can't use the app at all until they finish
+      // this screen. Remind them if they wander off without a nudge.
+      if (!user && pending) {
+        void notificationService.scheduleCompleteAccountReminder();
+      }
     })();
   }, []);
 
@@ -105,7 +113,15 @@ export default function CreateAccountScreen() {
         } = await supabase.auth.getUser();
         if (cancelled) return;
         if (user) {
-          await syncOnboardingToAccount();
+          // Don't let a sync hiccup skip finalizePostAuth — the user is
+          // already authenticated, so failing to route them any further
+          // than "stuck on the sign-in screen" would be worse than a
+          // best-effort sync.
+          try {
+            await syncOnboardingToAccount();
+          } catch (syncError) {
+            console.warn("create-account bootstrap sync failed:", syncError);
+          }
           await finalizePostAuth(router);
           return;
         }
@@ -139,7 +155,14 @@ export default function CreateAccountScreen() {
         setLoading(null);
         return;
       }
-      await syncOnboardingToAccount();
+      // The account now exists — don't report "Sign in failed" over a sync
+      // hiccup that has nothing to do with whether sign-in worked. Same
+      // pattern as handleOAuthRedirect: best-effort sync, always finalize.
+      try {
+        await syncOnboardingToAccount();
+      } catch (syncError) {
+        console.warn("Failed to sync onboarding after sign-in:", syncError);
+      }
       setLoading(null);
       await finalizePostAuth(router);
     } catch (e) {
