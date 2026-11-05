@@ -1,6 +1,7 @@
 import LiveDemoScore from "@/components/onboarding/LiveDemoScore";
 import { Fonts, ScanResultColors, Shadows, Spacing } from "@/constants/theme";
 import { rf, rs } from "@/lib/hooks/use-responsive";
+import { quizPosition, type QuizQuestion } from "@/lib/onboarding-quiz";
 import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
@@ -19,13 +20,12 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const BG = ScanResultColors.background;
+const BG = "#FAF8F3";
 const PRIMARY = ScanResultColors.primary;
 
 interface OnboardingQuestionLayoutProps {
-  /** 1-based current question, out of 5. Omit to hide the segmented bar. */
-  step?: number;
-  totalSteps?: number;
+  /** Which question this is. The step count follows the user's own path. */
+  question?: QuizQuestion;
   title: string;
   subtitle?: string;
   /** Small pill above the title (e.g. the chosen goal, carried through later questions). */
@@ -39,10 +39,6 @@ interface OnboardingQuestionLayoutProps {
   liveDraft?: Partial<Pick<OnboardingProfile, "allergies" | "sensitivities">>;
 }
 
-/** Steps whose saved answer counts toward the live score once the user is past them. */
-const ALLERGIES_STEP = 3;
-const SENSITIVITIES_STEP = 4;
-
 /**
  * Shared scaffold for the 5-question onboarding flow: header (back circle +
  * segmented progress bar + "N of 5"), title/subtitle, scrollable body, and a
@@ -51,8 +47,7 @@ const SENSITIVITIES_STEP = 4;
  * look. Pure flexbox + rs()/rf(), so it holds up on any screen size.
  */
 export default function OnboardingQuestionLayout({
-  step,
-  totalSteps = 5,
+  question,
   title,
   subtitle,
   contextPill,
@@ -63,7 +58,7 @@ export default function OnboardingQuestionLayout({
   liveDraft,
 }: OnboardingQuestionLayoutProps) {
   const insets = useSafeAreaInsets();
-  const showProgress = typeof step === "number";
+  const showProgress = Boolean(question);
 
   const [saved, setSaved] = useState<OnboardingProfile | null>(null);
   useEffect(() => {
@@ -74,24 +69,26 @@ export default function OnboardingQuestionLayout({
     if (!saved || !showProgress) return null;
     return {
       ...saved,
-      allergies: (step as number) > ALLERGIES_STEP ? saved.allergies : [],
-      sensitivities: (step as number) > SENSITIVITIES_STEP ? saved.sensitivities : [],
+      allergies: question === "triggers" || question === "diet" ? saved.allergies : [],
+      sensitivities: question === "diet" ? saved.sensitivities : [],
       ...liveDraft,
     };
-  }, [saved, showProgress, step, liveDraft]);
+  }, [saved, showProgress, question, liveDraft]);
 
   // Progress fills from the previous step to this one on arrival.
-  const progress = useRef(new Animated.Value(showProgress ? ((step as number) - 1) / totalSteps : 0)).current;
+  const { step, total: totalSteps } = quizPosition(question ?? "goal", saved?.goal);
+  const progress = useRef(new Animated.Value(0)).current;
   useEffect(() => {
-    if (!showProgress) return;
+    if (!showProgress || !saved) return;
+    progress.setValue((step - 1) / totalSteps);
     Animated.timing(progress, {
-      toValue: (step as number) / totalSteps,
+      toValue: step / totalSteps,
       duration: 450,
       delay: 120,
       easing: Easing.out(Easing.cubic),
       useNativeDriver: false,
     }).start();
-  }, [progress, showProgress, step, totalSteps]);
+  }, [progress, saved, showProgress, step, totalSteps]);
   const progressWidth = progress.interpolate({ inputRange: [0, 1], outputRange: ["0%", "100%"] });
 
   return (
@@ -157,7 +154,7 @@ export default function OnboardingQuestionLayout({
 
         {footer ? (
           <LinearGradient
-            colors={["rgba(248,249,246,0)", BG]}
+            colors={["rgba(250,248,243,0)", BG]}
             locations={[0, 0.35]}
             style={[styles.stickyBar, { paddingBottom: rs(16) + insets.bottom }]}
             pointerEvents="box-none"
@@ -248,7 +245,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pageTitle,
     fontSize: rf(30),
     lineHeight: rf(36),
-    color: ScanResultColors.textPrimary,
+    color: "#2E2E2E",
     letterSpacing: -0.7,
   },
   subtitle: {

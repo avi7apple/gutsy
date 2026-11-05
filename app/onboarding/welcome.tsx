@@ -5,11 +5,7 @@ import {
   DEMO_SCAN_SCENE,
   prefetchDemoScanInsights,
 } from "@/lib/onboarding-demo-scan";
-import {
-  WelcomeCarousel,
-  type WelcomeCarouselHandle,
-} from "@/components/onboarding/welcome/WelcomeCarousel";
-import { WELCOME_SLIDES } from "@/components/onboarding/welcome/welcome-slides";
+import WelcomeHero from "@/components/onboarding/WelcomeHero";
 import {
   BorderRadius,
   Colors,
@@ -40,7 +36,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { Asset } from "expo-asset";
 import { useRouter, type Href } from "expo-router";
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Modal,
@@ -63,13 +59,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const SHEET_HEIGHT = rs(220);
 const NEW_ACCOUNT_SHEET_HEIGHT = rs(360);
-const LAST_SLIDE_INDEX = WELCOME_SLIDES.length - 1;
 
 export default function WelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const carouselRef = useRef<WelcomeCarouselHandle>(null);
-  const [activeIndex, setActiveIndex] = useState(0);
   const [showSignInSheet, setShowSignInSheet] = useState(false);
   const [sheetClosing, setSheetClosing] = useState(false);
   const [loading, setLoading] = useState<"apple" | "google" | null>(null);
@@ -82,23 +75,10 @@ export default function WelcomeScreen() {
   const ctaOpacity = useSharedValue(0);
   const ctaTranslateY = useSharedValue(16);
 
-  const isLastSlide = activeIndex >= LAST_SLIDE_INDEX;
 
-
-  // Warm the next screen's demo scan (the live AI insight) once a new user is about to start —
-  // not on mount, so people only signing in don't trigger it.
-  useEffect(() => {
-    if (isLastSlide) prefetchDemoScanInsights();
-  }, [isLastSlide]);
 
   useEffect(() => {
     void Asset.loadAsync([DEMO_SCAN_PHOTO, DEMO_SCAN_SCENE]);
-    const assetIds = WELCOME_SLIDES.map((s) => s.phoneImage).filter(
-      (src) => typeof src === "number",
-    ) as number[];
-    if (assetIds.length > 0) {
-      void Asset.loadAsync(assetIds);
-    }
   }, []);
 
   useEffect(() => {
@@ -172,13 +152,8 @@ export default function WelcomeScreen() {
   const handleGetStarted = () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     track("onboarding_get_started_clicked");
+    prefetchDemoScanInsights();
     router.push("/onboarding/problem-hook" as Href);
-  };
-
-  const handleBackPress = () => {
-    if (activeIndex <= 0) return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    carouselRef.current?.goToPrevious();
   };
 
   const openSignInSheet = () => {
@@ -300,33 +275,17 @@ export default function WelcomeScreen() {
       <StatusBar barStyle="dark-content" />
       <SafeAreaView style={styles.safeArea}>
         <View style={styles.main}>
-          {activeIndex > 0 ? (
-            <TouchableOpacity
-              onPress={handleBackPress}
-              style={styles.backButton}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              accessibilityRole="button"
-              accessibilityLabel="Previous slide"
-            >
-              <Ionicons name="chevron-back" size={20} color="#2E2E2E" />
-            </TouchableOpacity>
-          ) : null}
-
-          <WelcomeCarousel
-            ref={carouselRef}
-            activeIndex={activeIndex}
-            onIndexChange={setActiveIndex}
-          />
+          <WelcomeHero />
         </View>
 
         <Animated.View style={[styles.bottomSection, ctaAnimatedStyle]}>
           <OnboardingButton
-            title="Get Started"
+            title="See how it works"
             onPress={handleGetStarted}
             style={styles.getStartedButton}
           />
           <OnboardingButton
-            title="Already have an account? Sign in"
+            title="I already have an account"
             onPress={openSignInSheet}
             variant="text"
             style={styles.signInButton}
@@ -503,14 +462,16 @@ const styles = StyleSheet.create({
   },
   getStartedButton: {
     backgroundColor: "#325C3A",
+    height: rs(54),
+    borderRadius: rs(27),
     ...Shadows.md,
   },
   signInButton: {
     alignSelf: "center",
   },
   signInText: {
-    color: "#2E2E2E",
-    fontSize: rf(15),
+    color: "#6B7A6D",
+    fontSize: rf(14),
     fontWeight: "500",
   },
   sheetOverlay: {
@@ -569,7 +530,7 @@ const styles = StyleSheet.create({
     ...Shadows.md,
   },
   appleBtn: {
-    backgroundColor: Colors.primary,
+    backgroundColor: "#000000",
   },
   googleBtn: {
     backgroundColor: "#FFF",

@@ -16,7 +16,8 @@ export const ONBOARDING_DEV_ROUTE_ORDER = [
   "/onboarding/diet",
   "/onboarding/building-profile",
   "/onboarding/gut-score",
-  "/onboarding/social-proof",
+  "/onboarding/your-swap",
+  "/onboarding/scan",
 ] as const;
 
 export type OnboardingDevRoute = (typeof ONBOARDING_DEV_ROUTE_ORDER)[number];

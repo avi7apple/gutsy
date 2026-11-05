@@ -26,6 +26,8 @@ export type RecallRouteParams = {
 
 interface ProductInfoCardProps {
   insight: ProductInsight;
+  /** Hides the impact chips, for the short demo card where they'd raise questions it can't answer. */
+  hideImpact?: boolean;
   barcode?: string;
   bloatScore: number;
   skinScore: number;
@@ -40,6 +42,7 @@ interface ProductInfoCardProps {
 
 export function ProductInfoCard({
   insight,
+  hideImpact,
   barcode,
   bloatScore,
   skinScore,
@@ -274,7 +277,7 @@ export function ProductInfoCard({
         </View>
       )}
 
-      <ImpactRow chips={impactChips} onSelect={setSelectedImpact} />
+      {hideImpact ? null : <ImpactRow chips={impactChips} onSelect={setSelectedImpact} />}
 
       <ImpactDetailSheet
         visible={selectedImpact != null}

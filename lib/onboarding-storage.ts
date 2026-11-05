@@ -240,3 +240,31 @@ export async function getOnboardingProfile(): Promise<OnboardingProfile> {
     household,
   };
 }
+
+const FIRST_SCAN_KEY = "gutsy_onboarding_first_scan";
+const TRIAL_REMINDER_DECLINED_KEY = "gutsy_trial_reminder_declined";
+
+export type FirstScanSummary = { name: string; score: number; imageUrl: string | null };
+
+/** The user's own first scan, so the paywall can show their food rather than the sample bar. */
+export async function saveFirstScanSummary(summary: FirstScanSummary): Promise<void> {
+  await AsyncStorage.setItem(FIRST_SCAN_KEY, JSON.stringify(summary));
+}
+
+export async function getFirstScanSummary(): Promise<FirstScanSummary | null> {
+  try {
+    const raw = await AsyncStorage.getItem(FIRST_SCAN_KEY);
+    return raw ? (JSON.parse(raw) as FirstScanSummary) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Someone who said no to a reminder shouldn't get the permission prompt after buying anyway. */
+export async function saveTrialReminderDeclined(declined: boolean): Promise<void> {
+  await AsyncStorage.setItem(TRIAL_REMINDER_DECLINED_KEY, declined ? "1" : "0");
+}
+
+export async function wasTrialReminderDeclined(): Promise<boolean> {
+  return (await AsyncStorage.getItem(TRIAL_REMINDER_DECLINED_KEY)) === "1";
+}

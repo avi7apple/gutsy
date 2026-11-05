@@ -7,16 +7,8 @@ import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 const PRIMARY = ScanResultColors.primary;
 
-/** Soft icon-tile tints, cycled per row so the list reads at a glance. */
-const TINTS = [
-  { bg: "#E6F1FB", ink: "#1F5E99" },
-  { bg: "#EAF3DE", ink: "#3B6D11" },
-  { bg: "#FAEEDA", ink: "#8A5300" },
-  { bg: "#FBEAF0", ink: "#9B2C55" },
-  { bg: "#EEEDFE", ink: "#4B44A8" },
-  { bg: "#E1F5EE", ink: "#0F6E56" },
-  { bg: "#F1EFE8", ink: "#5F5E5A" },
-];
+/** One calm tile colour: rainbow tiles implied meanings the options don't have. */
+const TINT = { bg: "#F0F2E8", ink: "#325C3A" };
 
 export type OnboardingRowOption = {
   id: string;
@@ -37,13 +29,11 @@ interface OnboardingRowListProps {
 
 function OptionCard({
   option,
-  index,
   selected,
   multiSelect,
   onPress,
 }: {
   option: OnboardingRowOption;
-  index: number;
   selected: boolean;
   multiSelect: boolean;
   onPress: () => void;
@@ -51,7 +41,7 @@ function OptionCard({
   const scale = useRef(new Animated.Value(1)).current;
   const press = (to: number) =>
     Animated.spring(scale, { toValue: to, friction: 7, tension: 300, useNativeDriver: true }).start();
-  const tint = TINTS[index % TINTS.length];
+  const tint = TINT;
 
   return (
     <Animated.View style={{ transform: [{ scale }] }}>
@@ -98,11 +88,10 @@ export default function OnboardingRowList({
 
   return (
     <View style={styles.list}>
-      {options.map((opt, i) => (
+      {options.map((opt) => (
         <OptionCard
           key={opt.id}
           option={opt}
-          index={i}
           selected={selectedIds.includes(opt.id)}
           multiSelect={multiSelect}
           onPress={() => handlePress(opt.id)}

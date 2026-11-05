@@ -30,6 +30,20 @@ export default function ProblemHookScreen() {
 
   // insightsVersion re-reads the result once the live AI insight arrives.
   const result = useMemo(() => getDemoScanResult(null), [insightsVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  // What the collapsed sheet shows: a short name, and the reason to answer the questions.
+  const hookResult = useMemo(() => {
+    const hook = "That's for most people. Yours may differ.";
+    const insight = result.analysis.productInsight;
+    return {
+      ...result,
+      analysis: {
+        ...result.analysis,
+        productInsight: insight
+          ? { ...insight, productName: "Protein Bar", healthSummary: hook, gutReaction: hook }
+          : insight,
+      },
+    };
+  }, [result]);
   const swap = useMemo(() => getDemoSwap(null), []);
   const counts = useMemo(() => {
     const insight = getProductInsightFromScan(result, swap ? [swap] : [], null);
@@ -43,11 +57,12 @@ export default function ProblemHookScreen() {
 
   return (
     <DemoScanStage
-      result={result}
+      result={hookResult}
       profile={null}
       alternatives={swap ? [swap] : []}
-      eyebrow="Live demo · real product"
+      eyebrow="Sample scan · real product"
       title="Watch Gutsy scan a protein bar"
+      titleAfterScan={`A ${Math.round(result.gut_score ?? 0)} for most people. What about you?`}
       scanningLabel="Scanning…"
       foundLabel={`Found: ${DEMO_PRODUCT_SHORT_NAME}`}
       hideDetails
@@ -59,7 +74,7 @@ export default function ProblemHookScreen() {
         />
       }
       ctaTitle="Make it about me"
-      ctaCaption="5 quick questions · under a minute"
+      ctaCaption="Under a minute · no account needed"
       onContinue={() => {
         track("onboarding_problem_hook_continue", counts);
         router.push("/onboarding/goal" as Href);

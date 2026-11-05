@@ -399,7 +399,7 @@ const styles = StyleSheet.create({
     ...Shadows.md,
   },
   appleBtn: {
-    backgroundColor: Colors.primary,
+    backgroundColor: "#000000",
   },
   googleBtn: {
     backgroundColor: "#FFF",

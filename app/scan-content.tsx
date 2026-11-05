@@ -11,11 +11,13 @@ import {
   readInstantProductFrame,
 } from "@/lib/analyze-scan";
 import { rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
+import { track } from "@/lib/analytics";
 import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
 import { loadAlternativesForScanResult } from "@/lib/alternatives-loader";
 import { prefetchBarcodeScan } from "@/lib/discover-scan-prefetch";
 import { isNetworkRequestFailure } from "@/lib/network-errors";
 import { persistMealScan } from "@/lib/persist-meal-scan";
+import { saveFirstScanSummary } from "@/lib/onboarding-storage";
 import type { AlternativeProduct } from "@/lib/product-alternatives";
 import { nameMatchScore, warmUpConnections } from "@/lib/product-lookup";
 import { getPendingScanResult, setPendingScanResult } from "@/lib/scan-result-store";
@@ -630,7 +632,8 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
             outcome.code === "PGRST204" || outcome.error?.includes("Could not find the")
               ? "Scan save failed (database update pending). Tap to retry."
               : (outcome.error ?? "Scan couldn't be saved");
-          if (isMountedRef.current) setPersistError(message);
+          // No account exists yet during onboarding, so there's nothing to save to and nothing to report.
+          if (isMountedRef.current && variant !== "onboarding") setPersistError(message);
           return savedScanIdRef.current;
         } finally {
           persistInFlightRef.current = false;
@@ -652,7 +655,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         }
       }
     },
-    [queryClient],
+    [queryClient, variant],
   );
 
   const retryPersistScan = useCallback(() => {
@@ -743,8 +746,11 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       pendingAlternativesRef.current = null;
       pendingAlternativesLoadingRef.current = false;
       setCurrentScanResult(result);
-      sheetFullScreenRef.current = false;
-      sheetHeightAnim.setValue(collapsedSheetHeightRef.current);
+      // The first scan opens at full height: its pinned Continue would cover a collapsed sheet.
+      const openFull = variant === "onboarding";
+      sheetFullScreenRef.current = openFull;
+      sheetInitialFullScreenRef.current = openFull;
+      sheetHeightAnim.setValue(openFull ? fullScreenHeight : collapsedSheetHeightRef.current);
       setShowResult(false);
       requestAnimationFrame(() => {
         setShowResult(true);
@@ -753,7 +759,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         });
       });
     },
-    [animateResultSheetIn, sheetHeightAnim],
+    [animateResultSheetIn, fullScreenHeight, sheetHeightAnim, variant],
   );
 
   // Ref write only — a state update here re-renders the whole camera screen
@@ -1733,12 +1739,22 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   }, [animateResultSheetOut, resetScanAfterDismiss]);
 
   const navigateToPostScanOnboardingFlow = useCallback(() => {
-    router.push({ pathname: "/onboarding/result-preview", params: { scanned: "1" } });
+    track("first_scan_completed");
+    const scan = currentScanResultRef.current;
+    if (scan?.product_name && typeof scan.gut_score === "number") {
+      void saveFirstScanSummary({
+        name: scan.product_name,
+        score: Math.round(scan.gut_score),
+        imageUrl: scan.image_url ?? null,
+      });
+    }
+    router.push("/try-free");
   }, [router]);
 
   const handleSkipOnboardingScan = useCallback(() => {
     if (variant !== "onboarding") return;
-    router.push({ pathname: "/onboarding/result-preview", params: { scanned: "0" } });
+    track("first_scan_skipped", { from: "camera" });
+    router.push("/try-free");
   }, [router, variant]);
 
   const handleContinue = () => {

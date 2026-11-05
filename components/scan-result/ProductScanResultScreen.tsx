@@ -145,6 +145,8 @@ export function ProductScanResultScreen({
   const alternatives = insight.alternatives;
   // The main action stays pinned at the bottom, except in trips / onboarding where other footers own that space.
   const stickyScan = Boolean(onScanAgain) && !fromOnboarding && !demo && extraBottomPadding === 0;
+  // The first real scan has no back button, so its way forward can't sit at the end of a long page.
+  const stickyContinue = fromOnboarding && !demo && Boolean(onContinue);
   const { concerns, positives } = useMemo(() => splitFlags(insight.healthFlags), [insight.healthFlags]);
 
   // The scanned product's record for the "vs" facts: the same canonical record
@@ -168,7 +170,8 @@ export function ProductScanResultScreen({
   // A scanned product is saved by flagging its scan; a product only opened (from a swap, Discover…)
   // has no scan, so it goes in the separate saved-products list. Either way the bookmark works.
   const barcode = result.barcode || undefined;
-  const canSave = Boolean(savedScanId) || Boolean(barcode);
+  // Saving needs an account, which doesn't exist yet on the first onboarding scan.
+  const canSave = !fromOnboarding && (Boolean(savedScanId) || Boolean(barcode));
   const [isFavorite, setIsFavorite] = useState(false);
   const [favoritePending, setFavoritePending] = useState(false);
   const queryClient = useQueryClient();
@@ -267,7 +270,7 @@ export function ProductScanResultScreen({
         style={styles.scroll}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: (stickyScan ? 110 : 44) + insets.bottom + extraBottomPadding },
+          { paddingBottom: (stickyScan || stickyContinue ? 110 : 44) + insets.bottom + extraBottomPadding },
         ]}
         showsVerticalScrollIndicator={false}
         scrollEnabled={scrollEnabled}
@@ -285,6 +288,7 @@ export function ProductScanResultScreen({
           </>
         ) : null}
         <ProductInfoCard
+          hideImpact={hideDetails}
           insight={insight}
           barcode={result.barcode ?? undefined}
           hookIngredient={hookIngredient}
@@ -388,24 +392,24 @@ export function ProductScanResultScreen({
             }}
           />
         )}
-        {stickyScan || demo ? null : (
+        {stickyScan || stickyContinue || demo ? null : (
           <>
             <View style={styles.gap} />
-            <ScanResultCTAs
-              onContinue={fromOnboarding ? onContinue : undefined}
-              onScanAgain={fromOnboarding ? undefined : onScanAgain}
-            />
+            <ScanResultCTAs onScanAgain={onScanAgain} />
           </>
         )}
       </ScrollView>
-      {stickyScan ? (
+      {stickyScan || stickyContinue ? (
         <LinearGradient
           colors={["rgba(248,249,246,0)", ScanResultColors.background]}
           locations={[0, 0.35]}
           style={[styles.stickyBar, { paddingBottom: 14 + insets.bottom }]}
           pointerEvents="box-none"
         >
-          <ScanResultCTAs onScanAgain={onScanAgain} />
+          <ScanResultCTAs
+            onContinue={stickyContinue ? onContinue : undefined}
+            onScanAgain={stickyContinue ? undefined : onScanAgain}
+          />
         </LinearGradient>
       ) : null}
     </View>

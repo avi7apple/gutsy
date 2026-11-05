@@ -46,7 +46,7 @@ export default function DietScreen() {
 
   return (
     <OnboardingQuestionLayout
-      step={5}
+      question="diet"
       title="Do you follow a diet?"
       subtitle="Last one. It shapes the swaps we suggest."
       contextPill={goalPill ?? undefined}

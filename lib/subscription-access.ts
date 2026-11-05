@@ -879,7 +879,8 @@ export async function restorePurchasesForCurrentUser(): Promise<RestorePurchases
     error,
   } = await supabase.auth.getUser();
 
-  if (error) {
+  // A signed-out user comes back as an AuthSessionMissingError, not a null user.
+  if (error && error.name !== "AuthSessionMissingError") {
     throw error;
   }
 

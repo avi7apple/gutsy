@@ -1,4 +1,5 @@
 import DemoScanStage from "@/components/onboarding/DemoScanStage";
+import { HowScoresLink } from "@/components/onboarding/HowScoresSheet";
 import { splitFlags } from "@/components/scan-result/FlagListCard";
 import { track } from "@/lib/analytics";
 import {
@@ -108,12 +109,15 @@ export default function GutScoreScreen() {
         adjustments,
         genericConcernCount,
       }}
-      ctaTitle="See my plan"
+      foundPillNeutral
+      onBack={router.canGoBack() ? () => router.back() : undefined}
+      ctaTitle={swap ? "See my swap" : "See what's next"}
+      ctaAccessory={<HowScoresLink source="reveal" />}
       onContinue={() => {
         track("onboarding_gut_score_continue", {
           score_changed: scores.personal !== scores.generic,
         });
-        router.push("/onboarding/social-proof" as Href);
+        router.push("/onboarding/your-swap" as Href);
       }}
     />
   );

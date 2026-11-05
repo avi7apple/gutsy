@@ -1,6 +1,10 @@
 import { NOTIFICATION_TEMPLATES } from "@/types/notifications";
 import { NotificationSettings } from "@/types/profile";
-import { requestNotificationPermissions } from "@/lib/notification-permissions";
+import {
+  getNotificationPermissionStatus,
+  requestNotificationPermissions,
+} from "@/lib/notification-permissions";
+import { wasTrialReminderDeclined } from "@/lib/onboarding-storage";
 import * as Notifications from "expo-notifications";
 
 // Configure notification handler
@@ -202,7 +206,9 @@ export class NotificationService {
     try {
       await this.cancelTrialEndReminders();
 
-      const permission = await requestNotificationPermissions();
+      const permission = (await wasTrialReminderDeclined())
+        ? await getNotificationPermissionStatus()
+        : await requestNotificationPermissions();
       if (permission !== "granted") return;
 
       const now = Date.now();

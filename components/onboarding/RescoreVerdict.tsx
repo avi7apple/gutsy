@@ -14,6 +14,8 @@ interface RescoreVerdictTextProps {
   genericScore: number;
   personalScore: number;
   adjustmentCount: number;
+  /** Distinct label ingredients behind the adjustments: one ingredient can hit two answers. */
+  ingredientCount: number;
 }
 
 /**
@@ -24,14 +26,17 @@ export function RescoreVerdictText({
   genericScore,
   personalScore,
   adjustmentCount,
+  ingredientCount,
 }: RescoreVerdictTextProps) {
   const changed = personalScore !== genericScore;
   const detail =
     adjustmentCount === 0
-      ? "Nothing on your list showed up."
-      : adjustmentCount === 1
-        ? "One thing on the label hit your list."
-        : `${adjustmentCount} things on the label hit your list.`;
+      ? "It's still sugary and processed."
+      : ingredientCount === 1
+        ? adjustmentCount === 1
+          ? "One ingredient hit your list."
+          : `One ingredient hit ${adjustmentCount} things on your list.`
+        : `${ingredientCount} ingredients hit your list.`;
 
   return (
     <View style={styles.textBlock}>
@@ -41,13 +46,13 @@ export function RescoreVerdictText({
         </Text>
       ) : (
         <Text style={styles.generic} numberOfLines={1}>
-          Same as most people
+          Good news
         </Text>
       )}
       <Text style={styles.personal} numberOfLines={2}>
         {changed
           ? `For you, it's a ${personalScore}`
-          : `Still a ${personalScore} for you`}
+          : "Nothing here clashes with you"}
       </Text>
       <Text style={styles.detail} numberOfLines={2}>
         {detail}
@@ -58,6 +63,9 @@ export function RescoreVerdictText({
 
 interface RescoreVerdictReasonsProps {
   adjustments: UserAdjustment[];
+  score: number;
+  /** Whether a better pick really follows on the next screen. */
+  hasSwap?: boolean;
   /**
    * Real concern-flag count from the bar's generic (non-personal) scan —
    * independent of the user's answers. Shown only when nothing on the
@@ -70,6 +78,8 @@ interface RescoreVerdictReasonsProps {
 /** The exact label quotes that moved the score, as small translucent chips over the dark scene. */
 export function RescoreVerdictReasons({
   adjustments,
+  score,
+  hasSwap,
   genericConcernCount = 0,
 }: RescoreVerdictReasonsProps) {
   if (adjustments.length === 0) {
@@ -82,9 +92,9 @@ export function RescoreVerdictReasons({
         />
         <Text style={styles.okChipText}>
           {genericConcernCount > 0
-            ? `Nothing on your list. Still, ${genericConcernCount} ${
-                genericConcernCount === 1 ? "thing's" : "things are"
-              } flagged on this bar overall — see below.`
+            ? `It stays a ${score}, with ${genericConcernCount} ${
+                genericConcernCount === 1 ? "thing" : "things"
+              } flagged for anyone.${hasSwap ? " There's a better pick next." : ""}`
             : "Nothing in it clashes with your answers."}
         </Text>
       </View>

@@ -254,10 +254,6 @@ function RootLayout() {
                   options={{ gestureEnabled: false }}
                 />
                 <Stack.Screen
-                  name="reminder-promise"
-                  options={{ gestureEnabled: false }}
-                />
-                <Stack.Screen
                   name="trial-timeline"
                   options={{ gestureEnabled: false }}
                 />

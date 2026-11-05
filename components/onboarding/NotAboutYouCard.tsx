@@ -46,7 +46,7 @@ export default function NotAboutYouCard({ productNoun, flagCount, ingredientCoun
     <View style={[cardStyles.card, styles.card]}>
       <View style={styles.badge}>
         <Ionicons name="lock-closed" size={rf(11)} color={ScanResultColors.riskGreenText} />
-        <Text style={styles.badgeText}>Unlocks after 5 quick questions</Text>
+        <Text style={styles.badgeText}>Unlocks after a few quick questions</Text>
       </View>
       <Text style={styles.title}>This score isn&apos;t about you yet</Text>
       <Text style={styles.subtitle}>The same {productNoun} can be fine for one person and a bad pick for another.</Text>

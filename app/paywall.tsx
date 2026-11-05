@@ -12,6 +12,8 @@ import { syncOnboardingToAccount } from "@/lib/auth";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
 import { rf, rs } from "@/lib/hooks/use-responsive";
 import { useRestorePurchases } from "@/lib/hooks/use-restore-purchases";
+import { useSubscriptionOffer } from "@/lib/hooks/use-subscription-offer";
+import { getFreeTrialDays } from "@/lib/subscription-offer";
 import {
   getRevenueCatOfferings,
   isRevenueCatPurchaseCancelled,
@@ -33,8 +35,8 @@ import {
   recordPaywallFunnelStep,
 } from "@/lib/subscription-access";
 import { supabase } from "@/lib/supabase";
-import { useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter, type Href } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -50,9 +52,9 @@ const REVENUECAT_UNAVAILABLE_MESSAGE =
   "In-app purchases require a development build. Run `npx expo run:ios` or `npx expo run:android`.";
 
 const BENEFITS = [
-  "Unlimited scans — most users scan 12+ products per week",
-  "Personalized scores based on YOUR health goals",
-  "Better alternatives for every product you scan",
+  "Scores checked against your allergies and sensitivities",
+  "Flagged ingredients explained in plain language",
+  "Better picks side by side, whenever we find one",
 ];
 
 export default function PaywallScreen() {
@@ -64,6 +66,9 @@ export default function PaywallScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const { restoring, handleRestore } = useRestorePurchases(router);
+  // Who can still redeem a trial: a returning user often can't, so never assume it.
+  const { eligibility } = useSubscriptionOffer();
+  const purchaseLock = useRef(false);
 
   useBlockBack();
 
@@ -156,7 +161,8 @@ export default function PaywallScreen() {
         router.replace("/create-account");
         return;
       }
-      if (purchasingId) return;
+      if (purchaseLock.current) return;
+      purchaseLock.current = true;
       setPurchasingId(selectedPackage.identifier);
       track("purchase_started", {
         package_id: selectedPackage.identifier,
@@ -216,29 +222,32 @@ export default function PaywallScreen() {
           err instanceof Error ? err.message : "Please try again in a moment.",
         );
       } finally {
+        purchaseLock.current = false;
         setPurchasingId(null);
       }
     },
-    [purchasingId, router, userId],
+    [router, userId],
   );
 
-  const hasAnyIntroOffer = useMemo(
-    () => packages.some((pkg) => Boolean(pkg.product.introPrice)),
-    [packages],
+  const leadTrialDays = useMemo(
+    () =>
+      packages
+        .map((pkg) => getFreeTrialDays(pkg, eligibility))
+        .find((days) => days !== null) ?? null,
+    [packages, eligibility],
   );
 
   const renderPackages = useMemo(() => {
     return packages.map((pkg) => {
-      const introOffer = pkg.product.introPrice;
-      const hasIntroOffer = Boolean(introOffer);
+      const trialDays = getFreeTrialDays(pkg, eligibility);
       const interval = getSubscriptionInterval(pkg);
       const priceLabel = `${pkg.product.priceString} / ${interval}`;
       const isProcessing = purchasingId === pkg.identifier;
 
-      const subtitle = hasIntroOffer
-        ? `Start with ${introOffer?.priceString ?? "free trial"}`
+      const subtitle = trialDays
+        ? `${trialDays} days free, then billed ${priceLabel}`
         : `Billed ${priceLabel}`;
-      const buttonLabel = hasIntroOffer ? "Start free trial" : "Subscribe";
+      const buttonLabel = trialDays ? "Start free trial" : "Subscribe";
 
       return (
         <View key={pkg.identifier} style={styles.packageCard}>
@@ -262,7 +271,7 @@ export default function PaywallScreen() {
         </View>
       );
     });
-  }, [packages, purchasingId, handlePurchase, restoring]);
+  }, [packages, eligibility, purchasingId, handlePurchase, restoring]);
 
   if (loading) {
     return (
@@ -364,15 +373,12 @@ export default function PaywallScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {hasAnyIntroOffer ? (
-          <Text style={styles.kicker}>3-day free trial</Text>
+        {leadTrialDays ? (
+          <Text style={styles.kicker}>{leadTrialDays}-day free trial</Text>
         ) : null}
-        <Text style={styles.title}>
-          Know exactly what&apos;s hurting your gut.
-        </Text>
+        <Text style={styles.title}>Every food you buy, checked against you.</Text>
         <Text style={styles.subtitle}>
-          Scan any food in seconds. Get personalized insight, not generic
-          advice.
+          Scan what you buy and see how it scores with your answers.
         </Text>
 
         <View style={styles.benefitsList}>
@@ -382,14 +388,6 @@ export default function PaywallScreen() {
               <Text style={styles.benefitText}>{benefit}</Text>
             </View>
           ))}
-        </View>
-
-        <View style={styles.testimonialCard}>
-          <Text style={styles.testimonialText}>
-            {
-              "14,000+ additives analyzed and decoded. Every scan is personalized to your health goals — not a generic score."
-            }
-          </Text>
         </View>
 
         {renderPackages}
@@ -424,24 +422,27 @@ export default function PaywallScreen() {
           Payment will be charged to your Apple ID account at confirmation of
           purchase. Subscription automatically renews unless cancelled at least
           24 hours before the end of the current period. Manage or cancel
-          anytime in your Apple ID account settings. Prices shown are in USD and
-          may vary by region.
+          anytime in your Apple ID account settings.
         </Text>
+        <View style={styles.legalLinks}>
+          <TouchableOpacity onPress={() => router.push("/profile/terms-of-use" as Href)}>
+            <Text style={styles.legalLink}>Terms</Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => router.push("/profile/privacy" as Href)}>
+            <Text style={styles.legalLink}>Privacy</Text>
+          </TouchableOpacity>
+        </View>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 function getSubscriptionInterval(pkg: RevenueCatPackage): string {
-  const period = pkg.product.subscriptionPeriod;
-  if (!period) return "period";
-  if (typeof period === "string") {
-    return period.toLowerCase();
-  }
-
-  const unit = (period as { unit?: string | null }).unit;
-  if (!unit) return "period";
-  return unit.toLowerCase();
+  const period = String(pkg.product.subscriptionPeriod ?? "").toUpperCase();
+  if (period.endsWith("Y")) return "year";
+  if (period.endsWith("M")) return "month";
+  if (period.endsWith("W")) return "week";
+  return String(pkg.packageType ?? "").toUpperCase() === "WEEKLY" ? "week" : "year";
 }
 
 const styles = StyleSheet.create({
@@ -495,23 +496,6 @@ const styles = StyleSheet.create({
     fontSize: rf(15),
     color: Colors.text,
     flex: 1,
-  },
-  testimonialCard: {
-    marginTop: Spacing.xl,
-    borderRadius: rs(12),
-    backgroundColor: `${Colors.primary}08`,
-    borderWidth: 1,
-    borderColor: `${Colors.primary}18`,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-  },
-  testimonialText: {
-    fontFamily: Fonts.body,
-    fontSize: rf(13),
-    color: Colors.textSecondary,
-    lineHeight: rf(19),
-    textAlign: "center",
-    fontStyle: "italic",
   },
   packageCard: {
     marginTop: Spacing.xl,
@@ -580,6 +564,18 @@ const styles = StyleSheet.create({
     color: Colors.textMuted,
     textAlign: "center",
     lineHeight: rf(18),
+  },
+  legalLinks: {
+    marginTop: Spacing.md,
+    flexDirection: "row",
+    justifyContent: "center",
+    gap: Spacing.xl,
+  },
+  legalLink: {
+    fontFamily: Fonts.body,
+    fontSize: rf(13),
+    color: Colors.textSecondary,
+    textDecorationLine: "underline",
   },
   error: {
     marginTop: Spacing.lg,

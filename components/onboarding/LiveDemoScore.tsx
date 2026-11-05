@@ -52,7 +52,7 @@ export default function LiveDemoScore({ profile }: LiveDemoScoreProps) {
   const list = `${names.slice(0, 2).join(", ")}${names.length > 2 ? ` +${names.length - 2}` : ""}`;
   const detail =
     adjustments.length === 0
-      ? `${generic} for most people · updates as you answer`
+      ? `${generic} for most people. Yours next.`
       : `${list[0].toUpperCase()}${list.slice(1)} · −${generic - personal} for you`;
 
   return (
@@ -63,7 +63,7 @@ export default function LiveDemoScore({ profile }: LiveDemoScoreProps) {
     >
       <Image source={DEMO_SCAN_PHOTO} style={styles.thumb} resizeMode="cover" />
       <View style={styles.text}>
-        <Text style={styles.eyebrow}>THE BAR YOU SCANNED</Text>
+        <Text style={styles.eyebrow}>THE SAMPLE BAR</Text>
         <Text style={[styles.detail, changed && styles.detailChanged]} numberOfLines={1}>
           {detail}
         </Text>

@@ -76,6 +76,12 @@ interface DemoScanStageProps {
   };
   ctaTitle: string;
   ctaCaption?: string;
+  /** Title once the result is on screen, when the scanning title would no longer be true. */
+  titleAfterScan?: string;
+  /** Quiet pill instead of the green success pill, for results that aren't good news. */
+  foundPillNeutral?: boolean;
+  /** Small action under the CTA (e.g. "How your score is made"). */
+  ctaAccessory?: React.ReactNode;
   onContinue: () => void;
   onBack?: () => void;
 }
@@ -99,6 +105,9 @@ export default function DemoScanStage({
   verdict,
   ctaTitle,
   ctaCaption,
+  titleAfterScan,
+  foundPillNeutral,
+  ctaAccessory,
   onContinue,
   onBack,
 }: DemoScanStageProps) {
@@ -299,7 +308,7 @@ export default function DemoScanStage({
         <View style={styles.headerCenter}>
           <Animated.View style={[styles.headerText, { opacity: titleOpacity }]}>
             <Text style={styles.eyebrow}>{eyebrow}</Text>
-            <Text style={styles.title}>{title}</Text>
+            <Text style={styles.title}>{phase === "sheet" && titleAfterScan ? titleAfterScan : title}</Text>
           </Animated.View>
           {verdict ? (
             <Animated.View
@@ -382,7 +391,7 @@ export default function DemoScanStage({
           pointerEvents="none"
           style={[styles.pillRow, { top: frameTop + frameHeight + rs(16) }]}
         >
-          <View style={[styles.pill, phase === "found" && styles.pillFound]}>
+          <View style={[styles.pill, phase === "found" && !foundPillNeutral && styles.pillFound]}>
             {phase === "found" ? (
               <Ionicons name="checkmark-circle" size={rf(16)} color="#FFFFFF" />
             ) : (
@@ -436,6 +445,9 @@ export default function DemoScanStage({
               genericScore={verdict.genericScore}
               personalScore={verdict.personalScore}
               adjustmentCount={verdict.adjustments.length}
+              ingredientCount={
+                new Set(verdict.adjustments.map((a) => (a.matched ?? a.id).toLowerCase())).size
+              }
             />
           </Animated.View>
           <Animated.View
@@ -450,6 +462,8 @@ export default function DemoScanStage({
           >
             <RescoreVerdictReasons
               adjustments={verdict.adjustments}
+              score={verdict.personalScore}
+              hasSwap={alternatives.length > 0}
               genericConcernCount={verdict.genericConcernCount}
             />
           </Animated.View>
@@ -504,6 +518,7 @@ export default function DemoScanStage({
             caption={ctaCaption}
             onPress={onContinue}
           />
+          {ctaAccessory ? <View style={styles.ctaAccessory}>{ctaAccessory}</View> : null}
         </LinearGradient>
       </Animated.View>
     </View>
@@ -691,6 +706,7 @@ const styles = StyleSheet.create({
     borderRadius: rs(20),
     backgroundColor: "rgba(0,0,0,0.6)",
   },
+  ctaAccessory: { marginTop: rs(12) },
   pillFound: {
     backgroundColor: ScanResultColors.riskGreenDark,
   },

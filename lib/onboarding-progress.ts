@@ -19,8 +19,6 @@ const QUESTIONNAIRE_COMPLETE_KEY = "onboarding_questionnaire_complete";
 const PRE_GOAL_ROUTES = [
   "/onboarding/welcome",
   "/onboarding/problem-hook",
-  "/onboarding/scan",
-  "/onboarding/result-preview",
 ] as const;
 
 /** The current 5-question profile block, in order. */
@@ -146,7 +144,8 @@ export async function resolveOnboardingResumeRoute(userId?: string): Promise<str
   if (
     lastRoute === "/onboarding/building-profile" ||
     lastRoute === "/onboarding/gut-score" ||
-    lastRoute === "/onboarding/social-proof"
+    lastRoute === "/onboarding/your-swap" ||
+    lastRoute === "/onboarding/scan"
   ) {
     return lastRoute;
   }
@@ -181,7 +180,7 @@ export async function userHasCompletedQuestionnaire(userId?: string): Promise<bo
       return false;
     }
     // All questionnaire fields are answered and the user has moved past
-    // diet (e.g. resumed at gut-score/social-proof) without the
+    // diet (e.g. resumed at gut-score/your-swap) without the
     // completion flag being set — a lost/corrupted flag, or the flag write
     // at diet's Continue tap never landed. Self-heal instead of
     // replaying the questionnaire resume loop forever.

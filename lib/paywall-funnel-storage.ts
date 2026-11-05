@@ -12,7 +12,8 @@ export type LocalPaywallFunnelStep =
 
 const STEP_ROUTES: Record<LocalPaywallFunnelStep, string> = {
   try_free: "/try-free",
-  reminder_promise: "/reminder-promise",
+  // Merged into the trial screen; a step saved by an older build resumes there.
+  reminder_promise: "/try-free",
   trial_timeline: "/trial-timeline",
   create_account: "/create-account",
 };

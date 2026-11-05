@@ -37,8 +37,8 @@ const RING_STROKE = 7;
 
 const PERSONALIZATION_STEPS = [
   {
-    label: "Saving your goal and baseline",
-    detail: "Your plan starts from where you are",
+    label: "Saving your goal",
+    detail: "Used when we explain your scans",
     completeAt: 25,
   },
   {
@@ -212,11 +212,16 @@ export default function BuildingProfileScreen() {
   const activeStep = PERSONALIZATION_STEPS[activeStepIndex];
 
   const personalizedSubtitle = useMemo(() => {
-    if (profile?.goal) {
-      return `Setting Gutsy up around your goal: ${profile.goal.toLowerCase()}.`;
+    const list = [...(profile?.allergies ?? []), ...(profile?.sensitivities ?? [])]
+      .filter((item) => item && !["none", "unsure"].includes(item.toLowerCase()))
+      .map((item) => item.toLowerCase());
+    if (list.length > 0) {
+      const shown = list.slice(0, 3);
+      const named = shown.length > 1 ? `${shown.slice(0, -1).join(", ")} and ${shown[shown.length - 1]}` : shown[0];
+      return `Checking the bar against ${named}.`;
     }
-    return "Building a personalized experience from your answers.";
-  }, [profile?.goal]);
+    return "Checking the bar against your answers.";
+  }, [profile?.allergies, profile?.sensitivities]);
 
   useEffect(() => {
     getOnboardingProfile().then(setProfile);

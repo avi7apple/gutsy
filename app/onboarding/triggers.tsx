@@ -51,7 +51,7 @@ const SENSITIVITIES: OnboardingRowOption[] = [
   {
     id: "unsure",
     label: "Not sure yet",
-    sublabel: "Gutsy will help you spot patterns",
+    sublabel: "You can add these later",
     icon: "help-circle-outline",
   },
 ];
@@ -100,8 +100,8 @@ export default function SensitivitiesScreen() {
 
   return (
     <OnboardingQuestionLayout
-      step={4}
-      title="Anything that doesn't sit right?"
+      question="triggers"
+      title="What doesn't sit right?"
       subtitle="Not allergies, just foods that bother you."
       contextPill={goalPill ?? undefined}
       onBack={handleBack}

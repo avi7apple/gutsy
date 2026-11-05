@@ -3,13 +3,16 @@ import OnboardingChipGrid, {
   type OnboardingChipOption,
 } from "@/components/onboarding/OnboardingChipGrid";
 import OnboardingQuestionLayout from "@/components/onboarding/OnboardingQuestionLayout";
+import { Fonts, ScanResultColors } from "@/constants/theme";
 import { track } from "@/lib/analytics";
+import { rf } from "@/lib/hooks/use-responsive";
 import {
   getOnboardingProfile,
   saveOnboardingAllergies,
 } from "@/lib/onboarding-storage";
 import { useRouter, type Href } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
+import { StyleSheet, Text } from "react-native";
 
 const ALLERGIES: OnboardingChipOption[] = [
   { id: "milk", label: "Milk" },
@@ -49,7 +52,8 @@ export default function AllergiesScreen() {
   };
 
   const handleContinue = () => {
-    const ids = picked.length > 0 ? picked : ["none"];
+    if (picked.length === 0) return;
+    const ids = picked;
     track("onboarding_question_answered", {
       question: "allergies",
       answer_count: ids.filter((id) => id !== "none").length,
@@ -65,19 +69,32 @@ export default function AllergiesScreen() {
 
   return (
     <OnboardingQuestionLayout
-      step={3}
+      question="allergies"
       title="Any food allergies?"
-      subtitle="We check every label for these and warn you first. Watch your bar above."
+      subtitle="Tap one and watch the bar above change."
       contextPill={goalPill ?? undefined}
       onBack={handleBack}
       liveDraft={liveDraft}
-      footer={<OnboardingCTA title="Continue" onPress={handleContinue} />}
+      footer={<OnboardingCTA title="Continue" onPress={handleContinue} disabled={picked.length === 0} />}
     >
       <OnboardingChipGrid
         options={ALLERGIES}
         selectedIds={picked}
         onToggle={toggle}
       />
+      <Text style={styles.safety}>
+        Gutsy flags these on labels it can read. Product data can be incomplete, so always check the package if an
+        allergy is serious.
+      </Text>
     </OnboardingQuestionLayout>
   );
 }
+
+const styles = StyleSheet.create({
+  safety: {
+    fontFamily: Fonts.body,
+    fontSize: rf(13),
+    lineHeight: rf(19),
+    color: ScanResultColors.textSecondary,
+  },
+});

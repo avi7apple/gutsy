@@ -18,9 +18,9 @@ const FUNNEL_ROUTES = [
   "/onboarding/diet",
   "/onboarding/building-profile",
   "/onboarding/gut-score",
-  "/onboarding/social-proof",
+  "/onboarding/your-swap",
+  "/onboarding/scan",
   "/try-free",
-  "/reminder-promise",
   "/trial-timeline",
   "/paywall",
   "/create-account",
@@ -29,7 +29,6 @@ const FUNNEL_ROUTES = [
 /** Reaching either means the questions and reveal are done, including via a resume. */
 const POST_ONBOARDING_ROUTES = [
   "/try-free",
-  "/reminder-promise",
   "/trial-timeline",
 ];
 

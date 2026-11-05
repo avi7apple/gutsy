@@ -91,9 +91,9 @@ export default function BloatingScreen() {
 
   return (
     <OnboardingQuestionLayout
-      step={2}
+      question="bloating"
       title="How often do you feel bloated after eating?"
-      subtitle="This is your starting point."
+      subtitle="Helps us explain what matters in your scans."
       contextPill={goalPill ?? undefined}
       onBack={handleBack}
       footer={
@@ -119,8 +119,7 @@ const styles = StyleSheet.create({
     alignItems: "flex-end",
     justifyContent: "center",
     gap: rs(3),
-    width: "100%",
-    height: "100%",
+    height: rs(20),
   },
   tileBar: {
     width: rs(4),

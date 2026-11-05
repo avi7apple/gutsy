@@ -1,171 +1,147 @@
-import { BorderRadius, Colors, Fonts, Shadows } from "@/constants/theme";
+import { HowScoresLink } from "@/components/onboarding/HowScoresSheet";
+import { Fonts, ScanResultColors } from "@/constants/theme";
 import { finalizePostAuth, syncOnboardingToAccount } from "@/lib/auth";
 import { identify, track } from "@/lib/analytics";
 import { markFunnelPurchased } from "@/lib/hooks/use-funnel-analytics";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
 import { usePaywallFunnelAccessGuard } from "@/lib/hooks/use-paywall-funnel-access-guard";
+import { rf, rs } from "@/lib/hooks/use-responsive";
 import { useRestorePurchases } from "@/lib/hooks/use-restore-purchases";
+import { useSubscriptionOffer } from "@/lib/hooks/use-subscription-offer";
+import { getNotificationPermissionStatus } from "@/lib/notification-permissions";
 import {
-  getRevenueCatEntitlementId,
-  getRevenueCatOfferings,
-  isRevenueCatPurchaseCancelled,
-  isRevenueCatSupported,
-  logInRevenueCatUser,
-  purchaseRevenueCatPackage,
-  type RevenueCatPackage,
-} from "@/lib/revenuecat";
+  DEMO_SCAN_PHOTO,
+  getDemoScores,
+  getDemoSwap,
+} from "@/lib/onboarding-demo-scan";
+import {
+  getFirstScanSummary,
+  getOnboardingProfile,
+  type FirstScanSummary,
+  type OnboardingProfile,
+} from "@/lib/onboarding-storage";
+import { saveLocalPaywallFunnelStep } from "@/lib/paywall-funnel-storage";
 import {
   buildPurchaseContext,
   savePendingPurchase,
 } from "@/lib/pending-purchase-storage";
-import { saveLocalPaywallFunnelStep } from "@/lib/paywall-funnel-storage";
+import {
+  getRevenueCatEntitlementId,
+  isRevenueCatPurchaseCancelled,
+  isRevenueCatSupported,
+  logInRevenueCatUser,
+  purchaseRevenueCatPackage,
+} from "@/lib/revenuecat";
+import { getScoreTier } from "@/lib/scan-result/risk-colors";
 import {
   linkRevenueCatSubscriptionForUser,
   recordPaywallFunnelStep,
 } from "@/lib/subscription-access";
+import {
+  dateAfterDays,
+  getFreeTrialDays,
+  weeklyEquivalent,
+  yearlySavingsPercent,
+  zeroPrice,
+} from "@/lib/subscription-offer";
 import { supabase } from "@/lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
-import { useRouter } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import * as Haptics from "expo-haptics";
+import { useRouter, type Href } from "expo-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  Dimensions,
-  SafeAreaView,
+  Image,
+  Pressable,
+  ScrollView,
   StatusBar,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
-import Animated, {
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withSequence,
-  withTiming,
-} from "react-native-reanimated";
+import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-// ─── Scaling system ────────────────────────────────────────────────────────────
-// Design baseline: iPhone 14 Pro Max (430pt width).
-// All values scale linearly with screen width so the layout looks identical
-// on every device — just proportionally smaller on narrower screens.
-const { width: SCREEN_W } = Dimensions.get("window");
-const BASE_W = 430;
-const SCALE = Math.min(SCREEN_W / BASE_W, 1);
-
-/** Scale a spacing/size value */
-const s = (v: number) => Math.round(v * SCALE);
-/** Scale a font size */
-const f = (v: number) => Math.round(v * SCALE);
-
-// ─── Design tokens (at 430px baseline) ────────────────────────────────────────
-const NODE_ROW_HEIGHT = s(100);
-const NODE_CIRCLE_SIZE = s(50);
-const TRACK_HEIGHT = NODE_ROW_HEIGHT * 2;
-const FILL_DURATION = 400;
-const FILL_PAUSE = 400;
-
-const TIMELINE_NODES = [
-  {
-    icon: "lock-open-outline",
-    label: "Today",
-    description:
-      "Scan your first product. Discover what's really in the foods you eat every day.",
-    isAccentWhenActive: true,
-  },
-  {
-    icon: "notifications-outline",
-    label: "In 2 Days — Reminder",
-    description:
-      "We'll remind you before your trial ends. Most users find 2–3 ingredients to cut by now.",
-    isAccentWhenActive: true,
-  },
-  {
-    icon: "star-outline",
-    label: "In 3 Days — Billing Starts",
-    description: "", // filled with dynamic date below
-    isAccentWhenActive: false,
-  },
-] as const;
-
-function getBillingDate(days: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + days);
-  return d.toLocaleDateString("en-US", {
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-  });
-}
+const BG = "#FAF8F3";
+const PRIMARY = "#325C3A";
 
 type PlanId = "weekly" | "yearly";
 
-/** Fallback trial length shown only before RevenueCat's real offering has loaded — never what's charged. */
-const DEFAULT_TRIAL_DAYS = 3;
+const BENEFITS = [
+  "Scores checked against your allergies and sensitivities",
+  "Flagged ingredients explained in plain language",
+  "Better picks side by side, whenever we find one",
+];
 
-function formatMoney(amount: number, currencyCode?: string | null): string {
-  try {
-    return new Intl.NumberFormat(undefined, {
-      style: "currency",
-      currency: currencyCode || "USD",
-      maximumFractionDigits: 2,
-    }).format(amount);
-  } catch {
-    return `$${amount.toFixed(2)}`;
-  }
+/** "November 8, 2026" → "Nov 8", for the narrow trial strip. */
+function shortDate(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
 }
 
-/** Weekly-equivalent of an annual package's real price — math on the real number, never a hardcoded figure. */
-function weeklyEquivalentLabel(pkg: RevenueCatPackage | null): string | null {
-  if (!pkg) return null;
-  return formatMoney(pkg.product.price / 52, pkg.product.currencyCode);
+function PlanCard({
+  selected,
+  title,
+  price,
+  detail,
+  badge,
+  onPress,
+}: {
+  selected: boolean;
+  title: string;
+  price: string;
+  detail: string;
+  badge?: string | null;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[styles.plan, selected && styles.planSelected]}
+      accessibilityRole="radio"
+      accessibilityState={{ selected }}
+    >
+      <View style={[styles.radio, selected && styles.radioSelected]}>
+        {selected ? <Ionicons name="checkmark" size={rf(14)} color="#FFFFFF" /> : null}
+      </View>
+      <View style={styles.planText}>
+        <View style={styles.planTitleRow}>
+          <Text style={styles.planTitle}>{title}</Text>
+          {badge ? (
+            <View style={styles.badge}>
+              <Text style={styles.badgeText}>{badge}</Text>
+            </View>
+          ) : null}
+        </View>
+        <Text style={styles.planDetail}>{detail}</Text>
+      </View>
+      <Text style={styles.planPrice}>{price}</Text>
+    </Pressable>
+  );
 }
 
-/** Trial length in days, only when RevenueCat's own intro offer is actually in whole days. */
-function introOfferDays(pkg: RevenueCatPackage | null): number | null {
-  const intro = pkg?.product.introPrice;
-  if (!intro || intro.periodUnit?.toUpperCase() !== "DAY") return null;
-  return intro.periodNumberOfUnits * intro.cycles;
-}
-
-/** Whether the package's intro offer is free (vs. a discounted paid intro price). */
-function isFreeTrialOffer(pkg: RevenueCatPackage | null): boolean {
-  return Boolean(pkg?.product.introPrice && pkg.product.introPrice.price === 0);
-}
-
-const WEEKLY_FEATURES = [
-  {
-    title: "Unlimited product scans",
-    description:
-      "Get instant ingredient analysis on any packaged food, drink, or snack.",
-  },
-  {
-    title: "Personalized health scores",
-    description:
-      "Tuned to your gut profile so you know exactly what to eat and avoid.",
-  },
-  {
-    title: "Better alternatives, instantly",
-    description:
-      "Every scan shows you a healthier swap that works for your goals.",
-  },
-] as const;
-
+/**
+ * The paywall. It leads with what the user just saw for themselves, puts the
+ * amount actually billed first, and takes every price and trial from the live
+ * offer, so what's on screen is what the App Store charges.
+ */
 export default function TrialTimelineScreen() {
   const router = useRouter();
-  const [selectedPlan, setSelectedPlan] = useState<PlanId>("yearly");
+  const insets = useSafeAreaInsets();
   const checkingAccess = usePaywallFunnelAccessGuard();
   const { restoring, handleRestore } = useRestorePurchases(router);
+  const { loading, weekly, yearly, eligibility, reload } = useSubscriptionOffer();
   useBlockBack();
 
-  const [packages, setPackages] = useState<RevenueCatPackage[]>([]);
-  const [packagesLoading, setPackagesLoading] = useState(true);
+  const [chosenPlan, setChosenPlan] = useState<PlanId>("yearly");
   const [purchasing, setPurchasing] = useState(false);
-
-  const fillProgress = useSharedValue(0);
+  const [profile, setProfile] = useState<OnboardingProfile | null>(null);
+  const [remindersOn, setRemindersOn] = useState(false);
+  const [firstScan, setFirstScan] = useState<FirstScanSummary | null>(null);
+  // State updates land a render late; a second tap in that gap must not reach StoreKit.
+  const purchaseLock = useRef(false);
 
   useEffect(() => {
     void saveLocalPaywallFunnelStep("trial_timeline");
@@ -173,134 +149,43 @@ export default function TrialTimelineScreen() {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      if (user) {
-        await recordPaywallFunnelStep(user.id, "trial_timeline");
-      }
+      if (user) await recordPaywallFunnelStep(user.id, "trial_timeline");
     })();
+    getOnboardingProfile().then(setProfile);
+    getFirstScanSummary().then(setFirstScan);
+    getNotificationPermissionStatus().then((status) => setRemindersOn(status === "granted"));
   }, []);
+
+  // Never show a plan the store didn't return, and never buy a different one than is selected.
+  const plan: PlanId =
+    chosenPlan === "yearly" ? (yearly || !weekly ? "yearly" : "weekly") : weekly || !yearly ? "weekly" : "yearly";
+  const selectedPackage = plan === "yearly" ? yearly : weekly;
+  const trialDays = getFreeTrialDays(selectedPackage, eligibility);
+  const yearlyTrialDays = getFreeTrialDays(yearly, eligibility);
+  const savings = yearlySavingsPercent(weekly, yearly);
+  const offerFailed = !loading && isRevenueCatSupported() && !yearly && !weekly;
 
   useEffect(() => {
-    fillProgress.value = withSequence(
-      withTiming(1 / 3, { duration: FILL_DURATION }),
-      withDelay(FILL_PAUSE, withTiming(2 / 3, { duration: FILL_DURATION })),
-      withDelay(FILL_PAUSE, withTiming(1, { duration: FILL_DURATION })),
-    );
-  }, []);
+    if (offerFailed) track("paywall_offer_failed");
+  }, [offerFailed]);
 
-  useEffect(() => {
-    let cancelled = false;
-    void (async () => {
-      if (!isRevenueCatSupported()) {
-        if (!cancelled) setPackagesLoading(false);
-        return;
-      }
-      try {
-        const offerings = await getRevenueCatOfferings();
-        const available = offerings?.current?.availablePackages ?? [];
-        if (!cancelled) setPackages(available);
-      } catch (err) {
-        console.warn("Failed to load RevenueCat offerings:", err);
-      } finally {
-        if (!cancelled) setPackagesLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const scores = useMemo(() => getDemoScores(profile), [profile]);
+  const swap = useMemo(() => (profile ? getDemoSwap(profile) : null), [profile]);
+  const swapScore = swap ? Math.round(swap.scores.gut_score) : null;
 
-  const selectedPackage = useMemo<RevenueCatPackage | null>(() => {
-    if (packages.length === 0) return null;
-    const wantsAnnual = selectedPlan === "yearly";
-    const match = packages.find((pkg) => {
-      const type = String(pkg.packageType ?? "").toUpperCase();
-      return wantsAnnual ? type === "ANNUAL" : type === "WEEKLY";
-    });
-    return match ?? packages[0];
-  }, [packages, selectedPlan]);
-
-  // Both plan cards show their real price regardless of which is selected,
-  // so each is looked up directly rather than reused from `selectedPackage`.
-  const weeklyPackage = useMemo(
-    () =>
-      packages.find(
-        (pkg) => String(pkg.packageType ?? "").toUpperCase() === "WEEKLY",
-      ) ?? null,
-    [packages],
-  );
-  const yearlyPackage = useMemo(
-    () =>
-      packages.find(
-        (pkg) => String(pkg.packageType ?? "").toUpperCase() === "ANNUAL",
-      ) ?? null,
-    [packages],
-  );
-
-  // Every trial-length and price figure below is derived from these — once
-  // packages load, the UI always matches exactly what the user will be
-  // charged, instead of a hardcoded figure that can drift from the real
-  // RevenueCat offering.
-  const yearlyHasFreeTrial = isFreeTrialOffer(yearlyPackage);
-  const trialDays =
-    introOfferDays(yearlyPackage) ??
-    (packagesLoading ? DEFAULT_TRIAL_DAYS : null);
-  const billingDateStr = useMemo(
-    () => getBillingDate(trialDays ?? DEFAULT_TRIAL_DAYS),
-    [trialDays],
-  );
-
-  const fillHeightStyle = useAnimatedStyle(() => ({
-    height: interpolate(fillProgress.value, [0, 1], [0, TRACK_HEIGHT]),
-  }));
-
-  const node1Style = useAnimatedStyle(() => ({
-    opacity: interpolate(fillProgress.value, [0, 0.2], [0.5, 1], "clamp"),
-    transform: [
-      {
-        translateX: interpolate(fillProgress.value, [0, 0.2], [-6, 0], "clamp"),
-      },
-    ],
-  }));
-  const node2Style = useAnimatedStyle(() => ({
-    opacity: interpolate(fillProgress.value, [0.3, 0.55], [0.5, 1], "clamp"),
-    transform: [
-      {
-        translateX: interpolate(
-          fillProgress.value,
-          [0.3, 0.55],
-          [-6, 0],
-          "clamp",
-        ),
-      },
-    ],
-  }));
-  const node3Style = useAnimatedStyle(() => ({
-    opacity: interpolate(fillProgress.value, [0.65, 0.9], [0.5, 1], "clamp"),
-    transform: [
-      {
-        translateX: interpolate(
-          fillProgress.value,
-          [0.65, 0.9],
-          [-6, 0],
-          "clamp",
-        ),
-      },
-    ],
-  }));
+  const handleSelect = (next: PlanId) => {
+    if (next === plan) return;
+    if (process.env.EXPO_OS === "ios") void Haptics.selectionAsync();
+    track("subscription_option_selected", { plan: next });
+    setChosenPlan(next);
+  };
 
   const handleBack = () => {
-    if (router.canGoBack()) router.back();
+    if (!purchasing && router.canGoBack()) router.back();
   };
 
   const handleStartTrial = useCallback(async () => {
-    if (purchasing) return;
-
-    track("purchase_started", {
-      plan: selectedPlan,
-      package_id: selectedPackage?.identifier ?? null,
-      price: selectedPackage?.product.price ?? null,
-      currency: selectedPackage?.product.currencyCode ?? null,
-    });
+    if (purchaseLock.current) return;
 
     if (!isRevenueCatSupported()) {
       Alert.alert(
@@ -311,17 +196,18 @@ export default function TrialTimelineScreen() {
       return;
     }
 
-    if (!selectedPackage) {
-      Alert.alert(
-        "Plan unavailable",
-        packagesLoading
-          ? "Still loading plans. Please try again in a moment."
-          : "We couldn't find an active plan. Check your RevenueCat offering setup.",
-      );
-      return;
-    }
+    if (!selectedPackage) return;
 
+    purchaseLock.current = true;
     setPurchasing(true);
+    const selectedPlan = plan;
+    track("purchase_started", {
+      plan: selectedPlan,
+      package_id: selectedPackage.identifier,
+      price: selectedPackage.product.price,
+      currency: selectedPackage.product.currencyCode,
+      trial_days: trialDays,
+    });
     try {
       const {
         data: { user: authUser },
@@ -408,606 +294,352 @@ export default function TrialTimelineScreen() {
         err instanceof Error ? err.message : "Please try again in a moment.",
       );
     } finally {
+      purchaseLock.current = false;
       setPurchasing(false);
     }
-  }, [purchasing, packagesLoading, selectedPackage, selectedPlan, router]);
-
-  const selectedCaption = useMemo(() => {
-    if (selectedPlan === "weekly") {
-      return weeklyPackage ? `Then ${weeklyPackage.product.priceString}.` : "";
-    }
-    if (!yearlyPackage) return "";
-    const weekly = weeklyEquivalentLabel(yearlyPackage);
-    const perYear = `${yearlyPackage.product.priceString} per year${weekly ? ` (${weekly}/week)` : ""}`;
-    if (yearlyHasFreeTrial && trialDays) {
-      return `${trialDays} day${trialDays === 1 ? "" : "s"} free, then ${perYear}`;
-    }
-    return perYear;
-  }, [
-    selectedPlan,
-    weeklyPackage,
-    yearlyPackage,
-    yearlyHasFreeTrial,
-    trialDays,
-  ]);
+  }, [plan, selectedPackage, trialDays, router]);
 
   if (checkingAccess) {
-    return <View style={styles.accessCheck} />;
+    return <View style={styles.container} />;
   }
 
-  return (
-    <SafeAreaView style={styles.container}>
-      <StatusBar barStyle="dark-content" />
+  const price = selectedPackage?.product.priceString ?? "";
+  const period = plan === "yearly" ? "year" : "week";
+  const ctaTitle = trialDays
+    ? `Start My ${trialDays}-Day Free Trial`
+    : plan === "yearly"
+      ? "Start Yearly Plan"
+      : "Start Weekly Plan";
+  const ctaCaption = !selectedPackage
+    ? ""
+    : trialDays
+      ? `${zeroPrice(selectedPackage)} today, then ${price} a ${period} from ${shortDate(trialDays)}`
+      : `${price} today, then every ${period} until you cancel`;
+  const legal = !selectedPackage
+    ? ""
+    : trialDays
+      ? `Your free trial ends on ${dateAfterDays(trialDays)}. ${price} is then charged to your Apple ID unless you cancel at least 24 hours before. It renews every ${period} at ${price} unless cancelled at least 24 hours before the period ends. Manage or cancel in your Apple ID settings.`
+      : `${price} is charged to your Apple ID when you confirm. It renews every ${period} at ${price} unless cancelled at least 24 hours before the period ends. Manage or cancel in your Apple ID settings.`;
 
-      <View style={styles.content}>
-        {/* Nav */}
+  const enter = (delay: number) =>
+    FadeInDown.delay(delay).duration(400).reduceMotion(ReduceMotion.System);
+
+  return (
+    <View style={styles.container}>
+      <StatusBar barStyle="dark-content" />
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + rs(6) }]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.nav}>
-          <TouchableOpacity
-            onPress={handleBack}
-            style={styles.navBtn}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-          >
-            <Ionicons name="arrow-back" size={s(24)} color={Colors.text} />
-          </TouchableOpacity>
-          <View style={styles.navSpacer} />
-          <TouchableOpacity
+          {router.canGoBack() ? (
+            <Pressable
+              onPress={handleBack}
+              disabled={purchasing}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+            >
+              <Ionicons name="chevron-back" size={rf(24)} color="#2E2E2E" />
+            </Pressable>
+          ) : (
+            <View />
+          )}
+          <Pressable
             onPress={() => void handleRestore()}
             disabled={restoring || purchasing}
-            style={styles.navBtn}
-            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
+            hitSlop={12}
+            accessibilityRole="button"
           >
             {restoring ? (
-              <ActivityIndicator size="small" color={Colors.textMuted} />
+              <ActivityIndicator size="small" color={PRIMARY} />
             ) : (
-              <Text style={styles.restoreText}>Restore</Text>
+              <Text style={styles.restore}>Restore</Text>
             )}
-          </TouchableOpacity>
+          </Pressable>
         </View>
 
-        {/* Headline (shown only when Yearly is selected) */}
-        {selectedPlan === "yearly" && (
-          <View style={styles.headlineWrap}>
-            {packagesLoading || (yearlyHasFreeTrial && trialDays) ? (
-              <Text style={styles.headline}>
-                {"You're"} starting a {trialDays ?? DEFAULT_TRIAL_DAYS}-day{" "}
-                <Text style={styles.headlineAccent}>FREE</Text>
-                {"\n"}
-                trial to continue.
-              </Text>
-            ) : (
-              <Text style={styles.headline}>
-                {"You're"} subscribing to the{"\n"}yearly plan to continue.
-              </Text>
-            )}
-          </View>
-        )}
+        <Animated.View entering={enter(0)}>
+          <Text style={styles.title}>Every food you buy, checked against you.</Text>
+        </Animated.View>
 
-        {/* Timeline (shown only when Yearly is selected) */}
-        {selectedPlan === "yearly" && (
-          <View style={styles.timelineSection}>
-            <View style={styles.nodesColumn}>
-              <View
-                style={[
-                  styles.timelineTrackBg,
-                  {
-                    left: NODE_CIRCLE_SIZE / 2 - s(2),
-                    top: NODE_ROW_HEIGHT / 2,
-                    height: TRACK_HEIGHT,
-                  },
-                ]}
-              />
-              <Animated.View
-                style={[
-                  styles.timelineFillWrap,
-                  {
-                    left: NODE_CIRCLE_SIZE / 2 - s(2),
-                    top: NODE_ROW_HEIGHT / 2,
-                    height: TRACK_HEIGHT,
-                  },
-                  fillHeightStyle,
-                ]}
-              >
-                <LinearGradient
-                  colors={[
-                    Colors.primary,
-                    `${Colors.primary}40`,
-                    `${Colors.primary}15`,
-                  ]}
-                  style={StyleSheet.absoluteFill}
-                />
-              </Animated.View>
-              {[0, 1, 2].map((i) => (
-                <View key={i} style={styles.nodeRow}>
-                  <Animated.View
-                    style={[
-                      styles.nodeCircleWrap,
-                      i === 0 && node1Style,
-                      i === 1 && node2Style,
-                      i === 2 && node3Style,
-                    ]}
-                  >
-                    <View
-                      style={[
-                        styles.nodeCircle,
-                        TIMELINE_NODES[i].isAccentWhenActive
-                          ? styles.nodeCircleAccent
-                          : styles.nodeCircleNeutral,
-                      ]}
-                    >
-                      <Ionicons
-                        name={TIMELINE_NODES[i].icon}
-                        size={f(22)}
-                        color={
-                          TIMELINE_NODES[i].isAccentWhenActive
-                            ? Colors.primary
-                            : Colors.textSecondary
-                        }
-                      />
-                    </View>
-                  </Animated.View>
-                  <View style={styles.nodeTextBlock}>
-                    <Text style={styles.nodeLabel}>
-                      {TIMELINE_NODES[i].label}
-                    </Text>
-                    <Text style={styles.nodeDescription}>
-                      {i === 2
-                        ? `You'll be billed${yearlyPackage ? ` ${yearlyPackage.product.priceString}` : ""} on ${billingDateStr} unless you cancel first.`
-                        : TIMELINE_NODES[i].description}
-                    </Text>
-                  </View>
-                </View>
-              ))}
+        {firstScan ? (
+          <Animated.View entering={enter(80)} style={styles.proof}>
+            {firstScan.imageUrl ? (
+              <Image source={{ uri: firstScan.imageUrl }} style={styles.proofPhoto} resizeMode="cover" />
+            ) : null}
+            <View style={styles.proofText}>
+              <Text style={styles.proofTitle}>Your first scan</Text>
+              <Text style={styles.proofBody} numberOfLines={1}>
+                {firstScan.name}
+              </Text>
             </View>
-          </View>
-        )}
-
-        {/* Feature list (shown when Weekly is selected) */}
-        {selectedPlan === "weekly" && (
-          <View style={styles.featureListSection}>
-            <Text style={styles.featureListHeading}>
-              Start scanning today. Upgrade anytime.
+            <Text style={[styles.proofScore, { color: getScoreTier(firstScan.score).text }]}>
+              {firstScan.score}
             </Text>
-            <View style={styles.featureItemsContainer}>
-              {WEEKLY_FEATURES.map((feature, index) => (
-                <View key={index} style={styles.featureItem}>
-                  <Ionicons
-                    name="checkmark"
-                    size={f(16)}
-                    color={Colors.primary}
-                    style={styles.featureCheck}
-                  />
-                  <View style={styles.featureTextBlock}>
-                    <Text style={styles.featureTitle}>{feature.title}</Text>
-                    <Text style={styles.featureDescription}>
-                      {feature.description}
-                    </Text>
-                  </View>
-                </View>
-              ))}
+          </Animated.View>
+        ) : swapScore !== null ? (
+          <Animated.View entering={enter(80)} style={styles.proof}>
+            <Image source={DEMO_SCAN_PHOTO} style={styles.proofPhoto} resizeMode="cover" />
+            <View style={styles.proofText}>
+              <Text style={styles.proofTitle}>Your protein bar</Text>
+              <Text style={styles.proofBody} numberOfLines={1}>
+                Your swap: {swap?.product.name}
+              </Text>
             </View>
-          </View>
-        )}
+            <View style={styles.proofScores}>
+              <Text style={[styles.proofScore, { color: getScoreTier(scores.personal).text }]}>
+                {scores.personal}
+              </Text>
+              <Ionicons name="arrow-forward" size={rf(14)} color={ScanResultColors.textSecondary} />
+              <Text style={[styles.proofScore, { color: getScoreTier(swapScore).text }]}>
+                {swapScore}
+              </Text>
+            </View>
+          </Animated.View>
+        ) : null}
 
-        {/* Plan selector */}
-        <View style={styles.planRow}>
-          <View style={styles.planCardContainer}>
-            <TouchableOpacity
-              style={[
-                styles.planCard,
-                selectedPlan === "weekly" && styles.planCardSelected,
-              ]}
-              onPress={() => {
-                track("subscription_option_selected", { plan: "weekly" });
-                setSelectedPlan("weekly");
-              }}
-              activeOpacity={0.8}
-            >
-              <View style={styles.planCardContent}>
-                <Text style={styles.planName}>Weekly</Text>
-                <Text style={styles.planPrice}>
-                  {weeklyPackage
-                    ? `${weeklyPackage.product.priceString}/week`
-                    : packagesLoading
-                      ? "…"
-                      : "—"}
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.radio,
-                  selectedPlan === "weekly" && styles.radioSelected,
-                ]}
+        <Animated.View entering={enter(160)} style={styles.benefits}>
+          {BENEFITS.map((benefit) => (
+            <View key={benefit} style={styles.benefit}>
+              <Ionicons name="checkmark-circle" size={rf(19)} color={PRIMARY} />
+              <Text style={styles.benefitText}>{benefit}</Text>
+            </View>
+          ))}
+        </Animated.View>
+
+        <Animated.View entering={enter(240)} style={styles.plans}>
+          {loading ? (
+            <View style={styles.planState}>
+              <ActivityIndicator color={PRIMARY} />
+            </View>
+          ) : offerFailed ? (
+            <View style={styles.planState}>
+              <Text style={styles.planStateTitle}>We couldn&apos;t load the plans</Text>
+              <Text style={styles.planStateBody}>Check your connection and try again.</Text>
+              <Pressable
+                onPress={() => {
+                  track("paywall_offer_retry");
+                  reload();
+                }}
+                hitSlop={8}
+                style={styles.retry}
+                accessibilityRole="button"
               >
-                {selectedPlan === "weekly" && (
-                  <Ionicons name="checkmark" size={s(14)} color="#FFF" />
-                )}
-              </View>
-            </TouchableOpacity>
-          </View>
+                <Text style={styles.retryText}>Try again</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <>
+              {yearly ? (
+                <PlanCard
+                  selected={plan === "yearly"}
+                  title="Yearly"
+                  price={`${yearly.product.priceString}/year`}
+                  detail={`${weeklyEquivalent(yearly)}/week${savings ? ` · Save ${savings}%` : ""}`}
+                  badge={yearlyTrialDays ? `${yearlyTrialDays} days free` : null}
+                  onPress={() => handleSelect("yearly")}
+                />
+              ) : null}
+              {weekly ? (
+                <PlanCard
+                  selected={plan === "weekly"}
+                  title="Weekly"
+                  price={`${weekly.product.priceString}/week`}
+                  detail={getFreeTrialDays(weekly, eligibility) ? "Billed weekly after your trial" : "Billed weekly, no free trial"}
+                  onPress={() => handleSelect("weekly")}
+                />
+              ) : null}
+            </>
+          )}
+        </Animated.View>
 
-          <View style={styles.planCardContainer}>
-            {packagesLoading || (yearlyHasFreeTrial && trialDays) ? (
-              <View style={styles.yearlyBadge}>
-                <Text style={styles.yearlyBadgeText}>
-                  {trialDays ?? DEFAULT_TRIAL_DAYS} DAY
-                  {(trialDays ?? DEFAULT_TRIAL_DAYS) === 1 ? "" : "S"} FREE
-                </Text>
+        {trialDays && selectedPackage ? (
+          <Animated.View entering={enter(320)} style={styles.strip}>
+            <View style={styles.stripItem}>
+              <Text style={styles.stripValue}>{zeroPrice(selectedPackage)}</Text>
+              <Text style={styles.stripLabel}>Today</Text>
+            </View>
+            {remindersOn ? (
+              <View style={styles.stripItem}>
+                <Ionicons name="notifications-outline" size={rf(17)} color={PRIMARY} />
+                <Text style={styles.stripLabel}>Reminder {shortDate(trialDays - 1)}</Text>
               </View>
             ) : null}
-            <TouchableOpacity
-              style={[
-                styles.planCard,
-                selectedPlan === "yearly" && styles.planCardSelected,
-              ]}
-              onPress={() => {
-                track("subscription_option_selected", { plan: "yearly" });
-                setSelectedPlan("yearly");
-              }}
-              activeOpacity={0.8}
-            >
-              <View style={styles.planCardContent}>
-                <Text style={styles.planName}>Yearly</Text>
-                <Text style={styles.planPrice}>
-                  {yearlyPackage
-                    ? `${weeklyEquivalentLabel(yearlyPackage)}/week`
-                    : packagesLoading
-                      ? "…"
-                      : "—"}
-                </Text>
-              </View>
-              <View
-                style={[
-                  styles.radio,
-                  selectedPlan === "yearly" && styles.radioSelected,
-                ]}
-              >
-                {selectedPlan === "yearly" && (
-                  <Ionicons name="checkmark" size={s(14)} color="#FFF" />
-                )}
-              </View>
-            </TouchableOpacity>
-          </View>
+            <View style={styles.stripItem}>
+              <Text style={styles.stripValue}>{price}</Text>
+              <Text style={styles.stripLabel}>{shortDate(trialDays)}</Text>
+            </View>
+          </Animated.View>
+        ) : null}
+
+        <Text style={styles.legal}>{legal}</Text>
+        <View style={styles.links}>
+          <HowScoresLink source="paywall" />
+          <Pressable onPress={() => router.push("/profile/terms-of-use" as Href)} hitSlop={8}>
+            <Text style={styles.link}>Terms</Text>
+          </Pressable>
+          <Pressable onPress={() => router.push("/profile/privacy" as Href)} hitSlop={8}>
+            <Text style={styles.link}>Privacy</Text>
+          </Pressable>
         </View>
-      </View>
+      </ScrollView>
 
-      {/* Product stat */}
-      <View style={styles.testimonialWrap}>
-        <Text style={styles.testimonialText}>
-          {
-            'Most "healthy" packaged foods contain 4–8 additives your body may not recognize. Gutsy decodes all of them.'
-          }
-        </Text>
-      </View>
-
-      {/* Bottom button bar */}
-      <View style={styles.bottomZone}>
-        <Text style={styles.noPayment}>
-          {selectedPlan === "yearly"
-            ? packagesLoading || (yearlyHasFreeTrial && trialDays)
-              ? "No Payment Due Now."
-              : yearlyPackage
-                ? `Charged today: ${yearlyPackage.product.priceString}`
-                : ""
-            : weeklyPackage
-              ? `Charged today: ${weeklyPackage.product.priceString}`
-              : packagesLoading
-                ? "Charged today: …"
-                : ""}
-        </Text>
-        <TouchableOpacity
-          style={[styles.primaryBtn, purchasing && styles.primaryBtnDisabled]}
-          onPress={() => {
-            void handleStartTrial();
-          }}
-          disabled={purchasing || packagesLoading}
-          activeOpacity={0.85}
+      <View style={[styles.footer, { paddingBottom: rs(10) + insets.bottom }]}>
+        <Pressable
+          onPress={() => void handleStartTrial()}
+          disabled={purchasing || restoring || loading || offerFailed}
+          style={({ pressed }) => [
+            styles.cta,
+            (loading || offerFailed) && styles.ctaDisabled,
+            pressed && styles.ctaPressed,
+          ]}
+          accessibilityRole="button"
         >
           {purchasing ? (
             <ActivityIndicator color="#FFFFFF" />
           ) : (
-            <Text style={styles.primaryBtnText}>
-              {selectedPlan === "yearly"
-                ? packagesLoading || (yearlyHasFreeTrial && trialDays)
-                  ? `Start My ${trialDays ?? DEFAULT_TRIAL_DAYS}-Day Free Trial`
-                  : "Start My Yearly Plan"
-                : "Start My Journey"}
-            </Text>
+            <Text style={styles.ctaText}>{ctaTitle}</Text>
           )}
-        </TouchableOpacity>
-        <Text style={styles.pricing}>{selectedCaption}</Text>
-        <Text style={styles.legalDisclosure}>
-          Payment charged to your Apple ID at confirmation. Subscription renews
-          automatically unless cancelled at least 24 hours before the end of the
-          current period. Manage or cancel anytime in your Apple ID account
-          settings.
-        </Text>
+        </Pressable>
+        {ctaCaption ? <Text style={styles.ctaCaption}>{ctaCaption}</Text> : null}
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
-// ─── Styles ─────────────────────────────────────────────────────────────────────
-// Every value uses s() or f() so it scales proportionally with screen width.
-// No breakpoints, no conditional styles — identical visual at every size.
 const styles = StyleSheet.create({
-  accessCheck: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  content: {
-    flex: 1,
-    paddingHorizontal: s(24),
-    paddingTop: s(8),
-  },
+  container: { flex: 1, backgroundColor: BG },
+  content: { paddingHorizontal: rs(20), paddingBottom: rs(16), gap: rs(14) },
   nav: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: s(16),
-  },
-  navSpacer: {
-    flex: 1,
-  },
-  navBtn: {
-    padding: s(8),
-  },
-  restoreText: {
-    fontFamily: Fonts.body,
-    fontSize: f(14),
-    color: Colors.textMuted,
-  },
-  headlineWrap: {
-    alignItems: "center",
-    marginBottom: s(20),
-  },
-  headline: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: f(22),
-    lineHeight: f(30),
-    color: Colors.text,
-    textAlign: "center",
-  },
-  headlineAccent: {
-    color: Colors.primary,
-    fontStyle: "italic",
-  },
-  timelineSection: {
-    position: "relative",
-    flex: 1,
-    justifyContent: "center",
-    marginBottom: s(16),
-  },
-  featureListSection: {
-    flex: 1,
-    marginBottom: s(16),
-  },
-  featureListHeading: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: f(22),
-    lineHeight: f(30),
-    color: Colors.text,
-    marginBottom: s(24),
-    textAlign: "center",
-  },
-  featureItemsContainer: {
-    marginTop: 0,
-  },
-  featureItem: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    marginBottom: s(18),
-  },
-  featureCheck: {
-    marginRight: s(12),
-    marginTop: s(4),
-  },
-  featureTextBlock: {
-    flex: 1,
-  },
-  featureTitle: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: f(16),
-    color: Colors.text,
-    marginBottom: s(2),
-  },
-  featureDescription: {
-    fontFamily: Fonts.body,
-    fontSize: f(14),
-    color: Colors.textSecondary,
-    lineHeight: f(20),
-  },
-  timelineTrackBg: {
-    position: "absolute",
-    width: s(4),
-    borderRadius: s(2),
-    backgroundColor: `${Colors.text}12`,
-  },
-  timelineFillWrap: {
-    position: "absolute",
-    width: s(4),
-    borderRadius: s(2),
-    overflow: "hidden",
-    justifyContent: "flex-end",
-  },
-  nodesColumn: {
-    marginTop: 0,
-  },
-  nodeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    height: NODE_ROW_HEIGHT,
-  },
-  nodeCircleWrap: {
-    width: NODE_CIRCLE_SIZE,
-    height: NODE_CIRCLE_SIZE,
-    borderRadius: NODE_CIRCLE_SIZE / 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  nodeCircle: {
-    width: NODE_CIRCLE_SIZE,
-    height: NODE_CIRCLE_SIZE,
-    borderRadius: NODE_CIRCLE_SIZE / 2,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  nodeCircleAccent: {
-    backgroundColor: `${Colors.primary}30`,
-    borderWidth: 2,
-    borderColor: Colors.primary,
-  },
-  nodeCircleNeutral: {
-    backgroundColor: `${Colors.text}18`,
-    borderWidth: 2,
-    borderColor: Colors.border,
-  },
-  nodeTextBlock: {
-    flex: 1,
-    marginLeft: s(14),
-    justifyContent: "center",
-  },
-  nodeLabel: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: f(16),
-    color: Colors.text,
-    marginBottom: s(2),
-  },
-  nodeDescription: {
-    fontFamily: Fonts.body,
-    fontSize: f(13),
-    color: Colors.textMuted,
-    lineHeight: f(18),
-  },
-  planRow: {
-    flexDirection: "row",
-    gap: s(12),
-    marginTop: "auto",
-    paddingTop: s(12),
-    alignItems: "flex-start",
-  },
-  planCardContainer: {
-    flex: 1,
-    position: "relative",
-    minWidth: 0,
-  },
-  yearlyBadge: {
-    position: "absolute",
-    top: s(-10),
-    alignSelf: "center",
-    left: "50%",
-    marginLeft: s(-46),
-    backgroundColor: Colors.primary,
-    paddingHorizontal: s(8),
-    paddingVertical: s(3),
-    borderRadius: BorderRadius.sm,
-    zIndex: 1,
-  },
-  yearlyBadgeText: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: f(9),
-    color: "#FFFFFF",
-    letterSpacing: 0.5,
-  },
-  planCard: {
-    width: "100%",
+    minHeight: rs(32),
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingVertical: s(14),
-    paddingHorizontal: s(14),
-    borderRadius: BorderRadius.lg,
-    backgroundColor: Colors.backgroundWhite,
+  },
+  restore: { fontFamily: Fonts.cardTitle, fontSize: rf(14), color: PRIMARY },
+  title: {
+    fontFamily: Fonts.pageTitle,
+    fontSize: rf(31),
+    lineHeight: rf(37),
+    letterSpacing: -0.8,
+    color: "#2E2E2E",
+  },
+  proof: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: rs(10),
+    padding: rs(10),
+    borderRadius: rs(16),
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: ScanResultColors.border,
+  },
+  proofPhoto: { width: rs(40), height: rs(50), borderRadius: rs(8) },
+  proofText: { flex: 1, minWidth: 0, gap: rs(1) },
+  proofTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(14.5), color: "#2E2E2E" },
+  proofBody: { fontFamily: Fonts.body, fontSize: rf(12.5), color: ScanResultColors.textSecondary },
+  proofScores: { flexDirection: "row", alignItems: "center", gap: rs(5) },
+  proofScore: { fontFamily: Fonts.pageTitle, fontSize: rf(21) },
+  benefits: { gap: rs(8) },
+  benefit: { flexDirection: "row", alignItems: "flex-start", gap: rs(9) },
+  benefitText: {
+    flex: 1,
+    fontFamily: Fonts.body,
+    fontSize: rf(15),
+    lineHeight: rf(20),
+    color: "#2E2E2E",
+  },
+  plans: { gap: rs(10) },
+  plan: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: rs(10),
+    paddingVertical: rs(13),
+    paddingHorizontal: rs(13),
+    borderRadius: rs(16),
+    backgroundColor: "#FFFFFF",
     borderWidth: 1.5,
-    borderColor: Colors.border,
+    borderColor: ScanResultColors.border,
   },
-  planCardSelected: {
-    borderColor: Colors.primary,
-    backgroundColor: `${Colors.primary}08`,
-  },
-  planCardContent: {},
-  planName: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: f(14),
-    color: Colors.text,
-    marginBottom: s(2),
-  },
-  planPrice: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: f(15),
-    color: Colors.text,
-  },
+  planSelected: { borderColor: PRIMARY, backgroundColor: "#F4F6EC" },
   radio: {
-    width: s(20),
-    height: s(20),
-    borderRadius: s(10),
+    width: rs(22),
+    height: rs(22),
+    borderRadius: rs(11),
     borderWidth: 2,
-    borderColor: Colors.border,
+    borderColor: "#CBD2C6",
     alignItems: "center",
     justifyContent: "center",
   },
-  radioSelected: {
-    borderColor: Colors.primary,
-    backgroundColor: Colors.primary,
+  radioSelected: { borderColor: PRIMARY, backgroundColor: PRIMARY },
+  planText: { flex: 1, minWidth: 0, gap: rs(2) },
+  planTitleRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: rs(6) },
+  planTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(16), color: "#2E2E2E" },
+  badge: {
+    paddingHorizontal: rs(7),
+    paddingVertical: rs(2),
+    borderRadius: rs(8),
+    backgroundColor: PRIMARY,
   },
-  testimonialWrap: {
-    paddingHorizontal: s(24),
-    paddingVertical: s(10),
+  badgeText: { fontFamily: Fonts.cardTitle, fontSize: rf(11), color: "#FFFFFF" },
+  planDetail: { fontFamily: Fonts.body, fontSize: rf(12.5), color: ScanResultColors.textSecondary },
+  planPrice: { fontFamily: Fonts.cardTitle, fontSize: rf(16.5), color: "#2E2E2E" },
+  planState: {
+    minHeight: rs(120),
     alignItems: "center",
+    justifyContent: "center",
+    gap: rs(4),
+    padding: rs(16),
+    borderRadius: rs(16),
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: ScanResultColors.border,
   },
-  testimonialText: {
+  planStateTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(16), color: "#2E2E2E" },
+  planStateBody: { fontFamily: Fonts.body, fontSize: rf(14), color: ScanResultColors.textSecondary },
+  retry: { marginTop: rs(8) },
+  retryText: { fontFamily: Fonts.cardTitle, fontSize: rf(15), color: PRIMARY },
+  strip: { flexDirection: "row", justifyContent: "space-between", paddingHorizontal: rs(8) },
+  stripItem: { flex: 1, alignItems: "center", gap: rs(2) },
+  stripValue: { fontFamily: Fonts.cardTitle, fontSize: rf(15), color: "#2E2E2E" },
+  stripLabel: { fontFamily: Fonts.body, fontSize: rf(12.5), color: ScanResultColors.textSecondary },
+  legal: {
     fontFamily: Fonts.body,
-    fontSize: f(13),
-    color: Colors.textMuted,
+    fontSize: rf(11.5),
+    lineHeight: rf(16),
     textAlign: "center",
-    fontStyle: "italic",
-    lineHeight: f(18),
+    color: ScanResultColors.textSecondary,
   },
-  bottomZone: {
-    paddingHorizontal: s(24),
-    paddingBottom: s(24),
-    alignItems: "center",
-  },
-  noPayment: {
-    fontFamily: Fonts.body,
-    fontSize: f(15),
-    color: Colors.textMuted,
-    marginTop: s(12),
-    marginBottom: s(12),
-  },
-  primaryBtn: {
-    backgroundColor: Colors.primary,
-    paddingVertical: s(16),
-    paddingHorizontal: s(32),
-    borderRadius: BorderRadius.lg,
-    width: "100%",
-    alignItems: "center",
-    ...Shadows.md,
-  },
-  primaryBtnDisabled: {
-    opacity: 0.6,
-  },
-  primaryBtnText: {
+  links: { flexDirection: "row", justifyContent: "center", gap: rs(18) },
+  link: {
     fontFamily: Fonts.cardTitle,
-    fontSize: f(18),
-    color: "#FFFFFF",
+    fontSize: rf(13),
+    color: ScanResultColors.textSecondary,
+    textDecorationLine: "underline",
   },
-  pricing: {
-    fontFamily: Fonts.body,
-    fontSize: f(12),
-    color: Colors.textMuted,
-    marginTop: s(12),
+  footer: {
+    paddingHorizontal: rs(20),
+    paddingTop: rs(10),
+    backgroundColor: BG,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: ScanResultColors.border,
   },
-  legalDisclosure: {
-    fontFamily: Fonts.body,
-    fontSize: f(10),
-    color: Colors.textMuted,
-    opacity: 0.7,
+  cta: {
+    height: rs(54),
+    borderRadius: rs(27),
+    backgroundColor: PRIMARY,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ctaDisabled: { backgroundColor: "#A8B8AD" },
+  ctaPressed: { opacity: 0.85 },
+  ctaText: { fontFamily: Fonts.cardTitle, fontSize: rf(17), color: "#FFFFFF" },
+  ctaCaption: {
+    marginTop: rs(8),
     textAlign: "center",
-    marginTop: s(8),
-    lineHeight: f(14),
-    paddingHorizontal: s(8),
+    fontFamily: Fonts.body,
+    fontSize: rf(12.5),
+    color: ScanResultColors.textSecondary,
   },
 });
