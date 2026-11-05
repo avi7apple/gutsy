@@ -40,6 +40,9 @@ type CandidateFlag = HealthFlag & { priority: number };
 
 const MAX_FLAGS = 5;
 
+/** Nitrite/nitrate curing agents (processed meat). Exported for tests. */
+export const NITRITE_CURING_PATTERNS: RegExp[] = [/\b(?:sodium|potassium)\s+nitr[ai]tes?\b/, /\bnitrites?\b/];
+
 function combinedText(input: BuildHealthFlagsInput): string {
   return `${input.ingredientsText} ${input.summaryText ?? ""}`.toLowerCase();
 }
@@ -53,6 +56,8 @@ function profileCaresAbout(profile: OnboardingProfile | null | undefined, keywor
   const blob = [
     profile.goal,
     profile.trigger,
+    ...(profile.sensitivities ?? []),
+    ...(profile.allergies ?? []),
     profile.bloating,
     profile.digestion,
     profile.energyMood,
@@ -67,11 +72,28 @@ function profileCaresAbout(profile: OnboardingProfile | null | undefined, keywor
 }
 
 function matchesUserTrigger(profile: OnboardingProfile | null | undefined, allergens: string[]): string | null {
-  if (!profile?.trigger || allergens.length === 0) return null;
-  const trigger = profile.trigger.toLowerCase();
+  if (!profile || allergens.length === 0) return null;
+  // `trigger` is the old single-select field; `sensitivities`/`allergies`
+  // (minus the explicit "none"/"unsure" placeholders) are the current ones.
+  const triggers = [
+    profile.trigger,
+    ...(profile.sensitivities ?? []).filter((s) => s !== "unsure"),
+    ...(profile.allergies ?? []).filter((a) => a !== "none"),
+  ]
+    .filter(Boolean)
+    .map((t) => (t as string).toLowerCase());
+  if (triggers.length === 0) return null;
+
   const hit = allergens.find((a) => {
     const al = a.toLowerCase();
-    return trigger.includes(al.toLowerCase()) || al.includes(trigger) || trigger.includes("gluten") && al.includes("wheat");
+    return triggers.some(
+      (trigger) =>
+        trigger.includes(al) ||
+        al.includes(trigger) ||
+        (trigger.includes("gluten") && al.includes("wheat")) ||
+        (trigger === "treenuts" && al.includes("tree nut")) ||
+        (trigger === "milk" && al.includes("dairy")),
+    );
   });
   return hit ?? null;
 }
@@ -137,7 +159,8 @@ function buildCandidates(input: BuildHealthFlagsInput): CandidateFlag[] {
     priority: 4,
     detail:
       "Refined omega-6 dominant seed oils may promote low-grade inflammation — a concern for skin, cardiovascular, and gut sensitivity with frequent intake.",
-    isRelevant: Boolean(atAGlance.seedOils) || hasAny(text, [/soybean oil|canola oil|corn oil|sunflower oil|vegetable oil/]),
+    isRelevant:
+      Boolean(atAGlance.seedOils) || hasAny(text, [/soybean oil|canola oil|corn oil|sunflower oil|vegetable oil/]),
   });
 
   add({
@@ -167,7 +190,9 @@ function buildCandidates(input: BuildHealthFlagsInput): CandidateFlag[] {
     sodium >= 350 ||
     hasAny(text, [/sorbitol|xylitol|mannitol|maltitol|inulin|chicory root|carbon dioxide|carbonated/]);
   add({
-    name: profileCaresAbout(profile, ["bloat", "bloated", "gas"]) ? "May worsen bloating (for you)" : "May worsen bloating",
+    name: profileCaresAbout(profile, ["bloat", "bloated", "gas"])
+      ? "May worsen bloating (for you)"
+      : "May worsen bloating",
     severity: "Medium",
     dotColor: "amber",
     priority: profileCaresAbout(profile, ["bloat", "bloated", "gas"]) ? 7 : 10,
@@ -198,9 +223,7 @@ function buildCandidates(input: BuildHealthFlagsInput): CandidateFlag[] {
     detail:
       "Ultra-processed carbs and added sugars can spike energy short-term but often lead to a rebound crash — paired with low fiber this pattern is harder on metabolic stability.",
     isRelevant:
-      (typeof scores?.energy_score === "number" && scores.energy_score < 4) ||
-      sugar >= 8 ||
-      (carbs >= 35 && fiber < 3),
+      (typeof scores?.energy_score === "number" && scores.energy_score < 4) || sugar >= 8 || (carbs >= 35 && fiber < 3),
   });
 
   add({
@@ -231,7 +254,9 @@ function buildCandidates(input: BuildHealthFlagsInput): CandidateFlag[] {
     priority: 15,
     detail:
       "Sugar alcohols, inulin, and some gums ferment in the colon — helpful for some, but a common bloating trigger for IBS-prone digestion.",
-    isRelevant: hasAny(text, [/sorbitol|xylitol|mannitol|maltitol|erythritol|inulin|chicory|fos\b|fructooligosaccharide/]),
+    isRelevant: hasAny(text, [
+      /sorbitol|xylitol|mannitol|maltitol|erythritol|inulin|chicory|fos\b|fructooligosaccharide/,
+    ]),
   });
 
   add({
@@ -241,7 +266,9 @@ function buildCandidates(input: BuildHealthFlagsInput): CandidateFlag[] {
     priority: 16,
     detail:
       "Nitrite-cured meats can form nitrosamines during digestion — a pattern linked to colon cancer risk when eaten frequently.",
-    isRelevant: hasAny(text, [/sodium nitrite|potassium nitrite|sodium nitrate|potassium nitrate|nitrite|nitrate/]),
+    // Curing agents only. A bare "nitrate" match fired on vitamin B1
+    // (thiamine mononitrate / thiamine nitrate) in cereals and pasta.
+    isRelevant: hasAny(text, NITRITE_CURING_PATTERNS),
   });
 
   add({
@@ -269,8 +296,7 @@ function buildCandidates(input: BuildHealthFlagsInput): CandidateFlag[] {
     severity: "Medium",
     dotColor: "amber",
     priority: 19,
-    detail:
-      "Low fiber limits prebiotic support for beneficial bacteria and makes blood sugar swings more likely.",
+    detail: "Low fiber limits prebiotic support for beneficial bacteria and makes blood sugar swings more likely.",
     isRelevant: fiber > 0 && fiber < 2 && carbs >= 15,
   });
 
@@ -291,7 +317,9 @@ function buildCandidates(input: BuildHealthFlagsInput): CandidateFlag[] {
     priority: 21,
     detail:
       "Citric or phosphoric acid plus sugar is tough on tooth enamel and can aggravate reflux — common in sodas and energy drinks.",
-    isRelevant: hasAny(text, [/phosphoric acid|citric acid|carbonated|carbon dioxide/]) && (sugar >= 5 || atAGlance.sugarAliasCount >= 1),
+    isRelevant:
+      hasAny(text, [/phosphoric acid|citric acid|carbonated|carbon dioxide/]) &&
+      (sugar >= 5 || atAGlance.sugarAliasCount >= 1),
   });
 
   add({
@@ -301,9 +329,7 @@ function buildCandidates(input: BuildHealthFlagsInput): CandidateFlag[] {
     priority: 24,
     detail:
       "Some packaging and additive compounds may interfere with hormone signaling when consumed regularly from ultra-processed sources.",
-    isRelevant:
-      atAGlance.additivesCount >= 1 ||
-      hasAny(text, [/bpa|phthalate|artificial color|preservative/]),
+    isRelevant: atAGlance.additivesCount >= 1 || hasAny(text, [/bpa|phthalate|artificial color|preservative/]),
   });
 
   add({
@@ -352,8 +378,7 @@ function buildCandidates(input: BuildHealthFlagsInput): CandidateFlag[] {
     severity: "Benefit",
     dotColor: "green",
     priority: 31,
-    detail:
-      "Higher fiber feeds beneficial bacteria, steadies blood sugar, and supports regular digestion.",
+    detail: "Higher fiber feeds beneficial bacteria, steadies blood sugar, and supports regular digestion.",
     isRelevant: fiber >= 5,
   });
 
@@ -362,8 +387,7 @@ function buildCandidates(input: BuildHealthFlagsInput): CandidateFlag[] {
     severity: "Benefit",
     dotColor: "green",
     priority: 32,
-    detail:
-      "A meaningful fiber amount helps nourish the microbiome and smooth out post-meal glucose response.",
+    detail: "A meaningful fiber amount helps nourish the microbiome and smooth out post-meal glucose response.",
     isRelevant: fiber >= 3 && fiber < 5,
   });
 
@@ -395,9 +419,7 @@ function buildCandidates(input: BuildHealthFlagsInput): CandidateFlag[] {
     detail:
       "Scoring patterns suggest this product is unlikely to aggravate bloating or digestive discomfort for most people.",
     isRelevant:
-      typeof scores?.digestion_score === "number" &&
-      scores.digestion_score >= 7 &&
-      atAGlance.additivesCount <= 2,
+      typeof scores?.digestion_score === "number" && scores.digestion_score >= 7 && atAGlance.additivesCount <= 2,
   });
 
   return flags;

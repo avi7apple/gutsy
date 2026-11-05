@@ -1,4 +1,11 @@
-import { BorderRadius, Colors, Fonts, Shadows, Spacing } from "@/constants/theme";
+import {
+  BorderRadius,
+  Colors,
+  Fonts,
+  Shadows,
+  Spacing,
+} from "@/constants/theme";
+import { track, useTrackScreen } from "@/lib/analytics";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
 import { usePaywallFunnelAccessGuard } from "@/lib/hooks/use-paywall-funnel-access-guard";
 import { saveLocalPaywallFunnelStep } from "@/lib/paywall-funnel-storage";
@@ -11,23 +18,23 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-    SafeAreaView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  SafeAreaView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 import Animated, {
-    Easing,
-    interpolate,
-    useAnimatedStyle,
-    useSharedValue,
-    withDelay,
-    withRepeat,
-    withSequence,
-    withSpring,
-    withTiming,
+  Easing,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withRepeat,
+  withSequence,
+  withSpring,
+  withTiming,
 } from "react-native-reanimated";
 
 const BELL_SIZE = 120;
@@ -38,13 +45,17 @@ const BADGE_SIZE = 28;
 const CARD_CONTENT = [
   {
     icon: "notifications-outline",
-    text: "We'll remind you 24 hours before your trial ends — so you're never surprised. Use the 3 days to scan everything you eat.",
+    text: "We'll remind you 24 hours before your trial ends — so you're never surprised. Use the trial to scan everything you eat.",
   },
   {
     icon: "close-circle-outline",
     text: "Cancel anytime from your device settings — no hassle.",
   },
-  { icon: "card-outline", text: "Full refund within 7 days if you're not satisfied." },
+  {
+    icon: "card-outline",
+    // Refunds are issued by Apple, not Gutsy — never promise a guaranteed outcome or timeline here.
+    text: "Not satisfied? Request a refund any time through Apple.",
+  },
 ] as const;
 
 export default function ReminderPromiseScreen() {
@@ -55,6 +66,7 @@ export default function ReminderPromiseScreen() {
   const checkingAccess = usePaywallFunnelAccessGuard();
   const [goal, setGoal] = useState<string | null>(null);
   useBlockBack();
+  useTrackScreen("reminder_promise");
 
   useEffect(() => {
     getOnboardingProfile().then((p) => {
@@ -187,8 +199,9 @@ export default function ReminderPromiseScreen() {
     if (router.canGoBack()) router.back();
   };
   const handleContinue = async () => {
+    track("reminder_promise_continue");
     await requestNotificationPermissions().catch(() => {});
-    router.push("/notification-preferences");
+    router.push("/trial-timeline");
   };
 
   if (checkingAccess) {
@@ -198,7 +211,6 @@ export default function ReminderPromiseScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" />
-
 
       <View style={[styles.content, isCompactScreen && styles.contentCompact]}>
         {/* Nav */}
@@ -214,12 +226,17 @@ export default function ReminderPromiseScreen() {
 
         {/* Headline */}
         <Text style={[styles.headline, isSmallScreen && styles.headlineTight]}>
-          {"We'll"} send you a reminder{"\n"}before your {" "}
+          {"We'll"} send you a reminder{"\n"}before your{" "}
           <Text style={styles.headlineHighlight}>free trial ends</Text>.
         </Text>
 
         {/* Bell hero + cards (flex to fill) */}
-        <View style={[styles.middleSection, isSmallScreen && styles.middleSectionTight]}>
+        <View
+          style={[
+            styles.middleSection,
+            isSmallScreen && styles.middleSectionTight,
+          ]}
+        >
           <View
             style={[
               styles.bellWrap,
@@ -277,41 +294,119 @@ export default function ReminderPromiseScreen() {
           </View>
 
           {goal ? (
-            <View style={[styles.goalBanner, isSmallScreen && styles.goalBannerTight]}>
-              <Text style={[styles.goalBannerText, isSmallScreen && styles.goalBannerTextTight]}>
-                {"During your trial, you'll see exactly how foods affect your goal: "}
-                <Text style={styles.goalBannerAccent}>{goal.toLowerCase()}</Text>
+            <View
+              style={[
+                styles.goalBanner,
+                isSmallScreen && styles.goalBannerTight,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.goalBannerText,
+                  isSmallScreen && styles.goalBannerTextTight,
+                ]}
+              >
+                {
+                  "During your trial, you'll see exactly how foods affect your goal: "
+                }
+                <Text style={styles.goalBannerAccent}>
+                  {goal.toLowerCase()}
+                </Text>
                 {"."}
               </Text>
             </View>
           ) : null}
           <View style={[styles.cards, isSmallScreen && styles.cardsTight]}>
-            <Animated.View style={[styles.card, isSmallScreen && styles.cardTight, card1Style]}>
-              <Ionicons name={CARD_CONTENT[0].icon} size={isSmallScreen ? rf(18) : rf(20)} color={Colors.primary} style={styles.cardIcon} />
-              <Text style={[styles.cardText, isSmallScreen && styles.cardTextTight]}>{CARD_CONTENT[0].text}</Text>
+            <Animated.View
+              style={[
+                styles.card,
+                isSmallScreen && styles.cardTight,
+                card1Style,
+              ]}
+            >
+              <Ionicons
+                name={CARD_CONTENT[0].icon}
+                size={isSmallScreen ? rf(18) : rf(20)}
+                color={Colors.primary}
+                style={styles.cardIcon}
+              />
+              <Text
+                style={[styles.cardText, isSmallScreen && styles.cardTextTight]}
+              >
+                {CARD_CONTENT[0].text}
+              </Text>
             </Animated.View>
-            <Animated.View style={[styles.card, isSmallScreen && styles.cardTight, card2Style]}>
-              <Ionicons name={CARD_CONTENT[1].icon} size={isSmallScreen ? rf(18) : rf(20)} color={Colors.primary} style={styles.cardIcon} />
-              <Text style={[styles.cardText, isSmallScreen && styles.cardTextTight]}>{CARD_CONTENT[1].text}</Text>
+            <Animated.View
+              style={[
+                styles.card,
+                isSmallScreen && styles.cardTight,
+                card2Style,
+              ]}
+            >
+              <Ionicons
+                name={CARD_CONTENT[1].icon}
+                size={isSmallScreen ? rf(18) : rf(20)}
+                color={Colors.primary}
+                style={styles.cardIcon}
+              />
+              <Text
+                style={[styles.cardText, isSmallScreen && styles.cardTextTight]}
+              >
+                {CARD_CONTENT[1].text}
+              </Text>
             </Animated.View>
-            <Animated.View style={[styles.card, isSmallScreen && styles.cardTight, card3Style]}>
-              <Ionicons name={CARD_CONTENT[2].icon} size={isSmallScreen ? rf(18) : rf(20)} color={Colors.primary} style={styles.cardIcon} />
-              <Text style={[styles.cardText, isSmallScreen && styles.cardTextTight]}>{CARD_CONTENT[2].text}</Text>
+            <Animated.View
+              style={[
+                styles.card,
+                isSmallScreen && styles.cardTight,
+                card3Style,
+              ]}
+            >
+              <Ionicons
+                name={CARD_CONTENT[2].icon}
+                size={isSmallScreen ? rf(18) : rf(20)}
+                color={Colors.primary}
+                style={styles.cardIcon}
+              />
+              <Text
+                style={[styles.cardText, isSmallScreen && styles.cardTextTight]}
+              >
+                {CARD_CONTENT[2].text}
+              </Text>
             </Animated.View>
           </View>
         </View>
 
         {/* Bottom zone */}
-        <View style={[styles.bottomZone, isCompactScreen && styles.bottomZoneCompact]}>
-          <Text style={[styles.noPayment, isSmallScreen && styles.noPaymentTight]}>No Payment Due Now.</Text>
+        <View
+          style={[
+            styles.bottomZone,
+            isCompactScreen && styles.bottomZoneCompact,
+          ]}
+        >
+          <Text
+            style={[styles.noPayment, isSmallScreen && styles.noPaymentTight]}
+          >
+            No Payment Due Now.
+          </Text>
           <TouchableOpacity
             style={[styles.primaryBtn, isSmallScreen && styles.primaryBtnTight]}
             onPress={handleContinue}
             activeOpacity={0.85}
           >
-            <Text style={[styles.primaryBtnText, isSmallScreen && styles.primaryBtnTextTight]}>Continue for FREE.</Text>
+            <Text
+              style={[
+                styles.primaryBtnText,
+                isSmallScreen && styles.primaryBtnTextTight,
+              ]}
+            >
+              Continue for FREE.
+            </Text>
           </TouchableOpacity>
-          <Text style={[styles.pricing, isSmallScreen && styles.pricingTight]}>Just $49.99 per year ($0.96/week)</Text>
+          <Text style={[styles.pricing, isSmallScreen && styles.pricingTight]}>
+            {/* The real, final price is shown on the next screen — never hardcoded here. */}
+            You&apos;ll see the exact price next, before you&apos;re charged.
+          </Text>
         </View>
       </View>
     </SafeAreaView>
@@ -336,7 +431,7 @@ const styles = StyleSheet.create({
   },
   contentCompact: {
     paddingHorizontal: Spacing.xl,
-     paddingBottom: Spacing.xl,
+    paddingBottom: Spacing.xl,
   },
   nav: {
     flexDirection: "row",

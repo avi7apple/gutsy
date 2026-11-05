@@ -1,19 +1,20 @@
 import { Shimmer } from "@/components/SkeletonCard";
-import { ScanResultColors } from "@/constants/theme";
+import { Fonts, ScanResultColors } from "@/constants/theme";
 import { CachedImage } from "@/components/ui/CachedImage";
 import { isHeuristicOffImageUrl, normalizeOffImageUrl } from "@/lib/off-image";
 import { resolveProductImageUrl } from "@/lib/product-image-recovery";
 import { getHookHighlight } from "@/lib/scan-hook-highlight";
-import { getHealthGradeStyles } from "@/lib/scan-result/risk-colors";
+import { getMeterPosition, getScoreTier } from "@/lib/scan-result/risk-colors";
 import type { ProductInsight } from "@/types/product-scan";
 import type { ScanAnalysis, ScanResult } from "@/types/scan";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
-import { GutsyScoreRing } from "./GutsyScoreRing";
 import { ImpactDetailSheet } from "./ImpactDetailSheet";
 import { ImpactRow, type ImpactAreaId, type ImpactChip } from "./ImpactRow";
+import { DesignIcon } from "./DesignIcons";
 import { cardStyles } from "./scan-result-styles";
+import { rf, rs } from "@/lib/hooks/use-responsive";
 
 export type RecallRouteParams = {
   recallNumber: string;
@@ -50,17 +51,11 @@ export function ProductInfoCard({
   captureMethod,
   scanConfidence,
 }: ProductInfoCardProps) {
-  const gradeStyles = getHealthGradeStyles(insight.healthGrade);
   const [selectedImpact, setSelectedImpact] = useState<ImpactAreaId | null>(null);
 
-  const hookHighlight = useMemo(
-    () => getHookHighlight(hookIngredient, insight),
-    [hookIngredient, insight],
-  );
+  const hookHighlight = useMemo(() => getHookHighlight(hookIngredient, insight), [hookIngredient, insight]);
 
-  const showParent =
-    insight.parentCompany &&
-    insight.parentCompany.toLowerCase() !== insight.brandName.toLowerCase();
+  const showParent = insight.parentCompany && insight.parentCompany.toLowerCase() !== insight.brandName.toLowerCase();
 
   const impactChips: ImpactChip[] = useMemo(
     () => [
@@ -87,9 +82,12 @@ export function ProductInfoCard({
 
   const [imageUri, setImageUri] = useState(initialImageUri);
   const [imageFailed, setImageFailed] = useState(false);
-  const [imageRecovering, setImageRecovering] = useState(
-    () => insight.productImageSource == null && !initialImageUri,
-  );
+  const [imageLoaded, setImageLoaded] = useState(false);
+  const [imageRecovering, setImageRecovering] = useState(() => insight.productImageSource == null && !initialImageUri);
+
+  useEffect(() => {
+    setImageLoaded(false);
+  }, [imageUri]);
 
   useEffect(() => {
     setImageFailed(false);
@@ -122,108 +120,122 @@ export function ProductInfoCard({
   }, [barcode, initialImageUri, insight.brandName, insight.productImageSource, insight.productName]);
 
   const imageSource: ImageSourcePropType | null =
-    insight.productImageSource ??
-    (imageUri && !imageFailed ? { uri: imageUri } : null);
+    insight.productImageSource ?? (imageUri && !imageFailed ? { uri: imageUri } : null);
+
+  const tier = getScoreTier(insight.gutsyScore);
+  const markerLeft = `${Math.min(Math.max(getMeterPosition(insight.gutsyScore), 3), 97)}%` as const;
 
   return (
-    <View style={cardStyles.card}>
+    <View style={[cardStyles.card, styles.card]}>
       <View style={styles.topRow}>
         <View style={styles.imageWrap}>
           {imageSource ? (
-            <CachedImage
-              source={imageSource}
-              style={styles.image}
-              contentFit={insight.productImageContentFit ?? "cover"}
-              recyclingKey={
-                imageUri ??
-                (typeof insight.productImageSource === "number"
-                  ? String(insight.productImageSource)
-                  : "menu-item")
-              }
-              priority="high"
-              onError={() => {
-                if (imageFailed) return;
-                setImageRecovering(true);
-                void resolveProductImageUrl(
-                  {
+            <>
+              {imageUri && !imageLoaded ? (
+                <View style={StyleSheet.absoluteFill}>
+                  <Shimmer width={rs(104)} height={rs(104)} borderRadius={rs(18)} />
+                </View>
+              ) : null}
+              <CachedImage
+                source={imageSource}
+                style={styles.image}
+                contentFit={insight.productImageContentFit ?? "cover"}
+                recyclingKey={
+                  imageUri ??
+                  (typeof insight.productImageSource === "number" ? String(insight.productImageSource) : "menu-item")
+                }
+                priority="high"
+                onLoad={() => setImageLoaded(true)}
+                onError={() => {
+                  if (imageFailed) return;
+                  setImageRecovering(true);
+                  void resolveProductImageUrl({
                     barcode: barcode ?? "",
                     name: insight.productName,
                     brand: insight.brandName,
                     existingUrl: imageUri,
                     forceRefresh: true,
-                  },
-                ).then((recovered) => {
-                  setImageRecovering(false);
-                  if (recovered && recovered !== imageUri) {
-                    setImageUri(recovered);
-                    return;
-                  }
-                  setImageFailed(true);
-                });
-              }}
-            />
+                  }).then((recovered) => {
+                    setImageRecovering(false);
+                    if (recovered && recovered !== imageUri) {
+                      setImageUri(recovered);
+                      return;
+                    }
+                    setImageFailed(true);
+                  });
+                }}
+              />
+            </>
           ) : imageRecovering ? (
-            <Shimmer width={88} height={88} borderRadius={14} />
+            <Shimmer width={rs(104)} height={rs(104)} borderRadius={rs(18)} />
           ) : (
-            <Ionicons name="nutrition-outline" size={32} color={ScanResultColors.riskGreen} />
+            <Ionicons name="nutrition-outline" size={36} color={ScanResultColors.riskGreen} />
           )}
         </View>
         <View style={styles.meta}>
           <Text style={styles.productName} numberOfLines={3}>
             {insight.productName}
           </Text>
-          <Text style={styles.brand}>{insight.brandName}</Text>
+          <Text style={styles.brand} numberOfLines={1}>
+            {insight.brandName}
+          </Text>
           {showParent ? (
-            <Text style={styles.parent}>Owned by {insight.parentCompany}</Text>
+            <Text style={styles.parent} numberOfLines={1}>
+              Owned by {insight.parentCompany}
+            </Text>
           ) : null}
-          <View style={[styles.gradePill, { backgroundColor: gradeStyles.bg }]}>
-            <Ionicons name="warning-outline" size={12} color={gradeStyles.text} />
-            <Text style={[styles.gradeText, { color: gradeStyles.text }]}>{insight.healthGrade}</Text>
+          <View style={styles.scoreRow}>
+            <Text
+              style={[styles.scoreNumber, { color: tier.color }]}
+              accessibilityLabel={`Gut score ${insight.gutsyScore} out of 100`}
+            >
+              {insight.gutsyScore}
+            </Text>
+            <View>
+              <View style={[styles.gradePill, { backgroundColor: tier.bg }]}>
+                <Text style={[styles.gradeText, { color: tier.text }]}>{tier.label}</Text>
+              </View>
+              <Text style={styles.scoreCaption}>Gut score</Text>
+            </View>
           </View>
         </View>
-        <GutsyScoreRing score={insight.gutsyScore} />
       </View>
 
-      <View style={styles.divider} />
-      {captureMethod === "multi_step_product" ? (
+      <View style={styles.barWrap} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <View style={styles.bar}>
+          <View style={[styles.seg, { backgroundColor: "#E24B4A" }]} />
+          <View style={[styles.seg, { backgroundColor: "#EF9F27" }]} />
+          <View style={[styles.seg, { backgroundColor: "#97C459" }]} />
+          <View style={[styles.seg, { backgroundColor: "#3B6D11" }]} />
+          <View style={[styles.marker, { left: markerLeft }]} />
+        </View>
+        <View style={styles.barLabels}>
+          <Text style={styles.barLabel}>Poor</Text>
+          <Text style={styles.barLabel}>Okay</Text>
+          <Text style={styles.barLabel}>Good</Text>
+          <Text style={styles.barLabel}>Great</Text>
+        </View>
+      </View>
+
+      {captureMethod === "multi_step_product" || captureMethod === "instant_photo" ? (
         <View style={styles.sourceBadgeRow}>
           <Ionicons name="camera-outline" size={14} color={ScanResultColors.textMuted} />
           <Text style={styles.sourceBadgeText}>
-            Scanned from label photos
+            {captureMethod === "instant_photo" ? "Scanned from a photo" : "Scanned from label photos"}
             {scanConfidence ? ` · ${scanConfidence} confidence` : ""}
           </Text>
         </View>
       ) : null}
       {hookHighlight ? (
         <View style={styles.hookCallout}>
-          <Ionicons name="alert-circle" size={16} color={ScanResultColors.riskRedText} />
+          <DesignIcon name="alert" size={16} color={ScanResultColors.riskRedText} />
           <Text style={styles.hookCalloutText}>{hookHighlight.sentence}</Text>
         </View>
       ) : null}
-      <Text style={styles.healthSummaryLabel}>Health summary</Text>
+
       <Text style={styles.healthSummary}>{insight.healthSummary ?? insight.gutReaction}</Text>
 
-      <ImpactRow chips={impactChips} onSelect={setSelectedImpact} />
-
-      {recallStatus === "found" && insight.recallDetails ? (
-        <Pressable
-          style={[styles.recallRow, styles.recallDanger]}
-          onPress={() =>
-            onRecallPress({
-              recallNumber: insight.recallDetails!.recallNumber,
-              productName: insight.productName,
-              brandName: insight.brandName,
-              productImageUrl: insight.productImageUrl ?? "",
-              details: JSON.stringify(insight.recallDetails),
-            })
-          }
-        >
-          <Ionicons name="alert-circle" size={18} color={ScanResultColors.riskRed} />
-          <Text style={styles.recallDangerText}>
-            Active FDA recall on record — tap to learn more
-          </Text>
-        </Pressable>
-      ) : recallStatus === "clear" && insight.recallHistory ? (
+      {recallStatus === "found" ? null : recallStatus === "clear" && insight.recallHistory ? (
         <Pressable
           style={[styles.recallRow, styles.recallSafe]}
           onPress={() =>
@@ -236,22 +248,33 @@ export function ProductInfoCard({
             })
           }
         >
-          <Ionicons name="shield-checkmark" size={18} color={ScanResultColors.riskGreenDark} />
-          <Text style={styles.recallSafeText}>
-            No active recall — past recall in {insight.recallHistory.date.slice(0, 4) || "the past"}, since resolved. Tap for details.
-          </Text>
+          <DesignIcon name="shield" size={20} color={ScanResultColors.riskGreenText} />
+          <View style={styles.recallText}>
+            <Text style={styles.recallTitle}>No active recall</Text>
+            <Text style={styles.recallSub}>
+              Past recall in {insight.recallHistory.date.slice(0, 4) || "the past"}, since resolved. Tap for details.
+            </Text>
+          </View>
+          <DesignIcon name="chevron" size={16} color={ScanResultColors.riskGreenText} />
         </Pressable>
       ) : recallStatus === "clear" ? (
         <View style={[styles.recallRow, styles.recallSafe]}>
-          <Ionicons name="shield-checkmark" size={18} color={ScanResultColors.riskGreenDark} />
-          <Text style={styles.recallSafeText}>No active FDA recalls found</Text>
+          <DesignIcon name="shield" size={20} color={ScanResultColors.riskGreenText} />
+          <View style={styles.recallText}>
+            <Text style={styles.recallTitle}>No active recall</Text>
+            <Text style={styles.recallSub}>Checked against the FDA recall list.</Text>
+          </View>
         </View>
       ) : (
         <View style={[styles.recallRow, styles.recallUnknown]}>
-          <Ionicons name="help-circle-outline" size={18} color={ScanResultColors.textMuted} />
-          <Text style={styles.recallUnknownText}>Recall status unavailable</Text>
+          <Ionicons name="help-circle-outline" size={20} color={ScanResultColors.textMuted} />
+          <View style={styles.recallText}>
+            <Text style={styles.recallUnknownTitle}>Recall status unavailable</Text>
+          </View>
         </View>
       )}
+
+      <ImpactRow chips={impactChips} onSelect={setSelectedImpact} />
 
       <ImpactDetailSheet
         visible={selectedImpact != null}
@@ -264,110 +287,103 @@ export function ProductInfoCard({
 }
 
 const styles = StyleSheet.create({
-  topRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-  },
+  card: { borderRadius: rs(20), borderColor: "#E8EDEA", gap: rs(16) },
+  topRow: { flexDirection: "row", alignItems: "center", gap: rs(14) },
   imageWrap: {
-    width: 88,
-    height: 88,
-    borderRadius: 14,
-    backgroundColor: ScanResultColors.imageBg,
-    borderWidth: 1,
-    borderColor: ScanResultColors.imageBorder,
+    width: rs(104),
+    height: rs(104),
+    borderRadius: rs(18),
+    backgroundColor: ScanResultColors.neutralBg,
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
-  image: { width: 88, height: 88 },
-  meta: { flex: 1, minWidth: 0, flexShrink: 1 },
+  image: { width: rs(104), height: rs(104) },
+  meta: { flex: 1, minWidth: rs(0), flexShrink: 1 },
   productName: {
-    fontSize: 17,
-    fontWeight: "600",
+    fontFamily: Fonts.pageTitle,
+    fontSize: rf(24),
+    lineHeight: rf(29),
+    letterSpacing: -0.4,
     color: ScanResultColors.textPrimary,
-    lineHeight: 22,
   },
-  brand: { fontSize: 13, color: ScanResultColors.textSecondary, marginTop: 2 },
+  brand: { fontFamily: "Manrope_400Regular", fontSize: rf(14), color: "#5F6E62", marginTop: rs(2) },
   parent: {
-    fontSize: 12,
-    fontStyle: "italic",
-    color: ScanResultColors.textItalic,
-    marginTop: 2,
+    fontFamily: "Manrope_400Regular",
+    fontSize: rf(12),
+    color: ScanResultColors.textMuted,
+    marginTop: rs(1),
   },
+  scoreRow: { flexDirection: "row", alignItems: "center", gap: rs(8), marginTop: rs(8) },
+  scoreNumber: { fontFamily: Fonts.scoreNumber, fontSize: rf(40), lineHeight: rf(42), letterSpacing: -1.5 },
   gradePill: {
-    flexDirection: "row",
-    alignItems: "center",
     alignSelf: "flex-start",
-    gap: 4,
-    marginTop: 6,
-    paddingVertical: 5,
-    paddingHorizontal: 11,
-    borderRadius: 20,
+    height: rs(26),
+    paddingHorizontal: rs(11),
+    borderRadius: rs(13),
+    alignItems: "center",
+    justifyContent: "center",
   },
-  gradeText: { fontSize: 12, fontWeight: "600" },
-  divider: {
-    height: 1,
-    backgroundColor: ScanResultColors.divider,
-    marginTop: 12,
+  gradeText: { fontFamily: Fonts.scoreNumber, fontSize: rf(13) },
+  scoreCaption: { fontFamily: "Manrope_400Regular", fontSize: rf(11), color: "#5F6E62", marginTop: rs(3) },
+  barWrap: { gap: rs(6) },
+  bar: { flexDirection: "row", gap: rs(4), height: rs(8) },
+  seg: { flex: 1, borderRadius: rs(4) },
+  marker: {
+    position: "absolute",
+    top: rs(-5),
+    width: rs(18),
+    height: rs(18),
+    marginLeft: rs(-9),
+    borderRadius: rs(9),
+    backgroundColor: "#FFFFFF",
+    borderWidth: 3,
+    borderColor: ScanResultColors.textPrimary,
   },
+  barLabels: { flexDirection: "row" },
+  barLabel: { flex: 1, textAlign: "center", fontFamily: Fonts.button, fontSize: rf(11), color: "#5F6E62" },
   hookCallout: {
     flexDirection: "row",
     alignItems: "flex-start",
-    gap: 8,
-    marginTop: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    borderRadius: 10,
+    gap: rs(8),
+    paddingVertical: rs(10),
+    paddingHorizontal: rs(12),
+    borderRadius: rs(12),
     backgroundColor: ScanResultColors.riskRedBg,
   },
-  sourceBadgeRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 10,
-  },
-  sourceBadgeText: {
-    fontSize: 12,
-    color: ScanResultColors.textMuted,
-    fontWeight: "500",
-  },
+  sourceBadgeRow: { flexDirection: "row", alignItems: "center", gap: rs(6) },
+  sourceBadgeText: { fontSize: rf(12), color: ScanResultColors.textMuted, fontWeight: "500" },
   hookCalloutText: {
     flex: 1,
-    fontSize: 13,
+    fontSize: rf(13),
     fontWeight: "600",
-    lineHeight: 18,
+    lineHeight: rf(18),
     color: ScanResultColors.riskRedText,
   },
-  healthSummaryLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    letterSpacing: 0.6,
-    textTransform: "uppercase",
-    color: ScanResultColors.textMuted,
-    marginTop: 12,
-    marginBottom: 4,
-  },
   healthSummary: {
-    fontSize: 13,
-    fontStyle: "italic",
-    color: ScanResultColors.textSecondary,
-    lineHeight: 20.8,
+    fontFamily: "Manrope_400Regular",
+    fontSize: rf(15),
+    lineHeight: rf(22),
+    color: "#2B2B2B",
   },
   recallRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    marginTop: 10,
-    paddingVertical: 8,
-    paddingHorizontal: 10,
-    borderRadius: 10,
-    minHeight: 44,
+    gap: rs(10),
+    padding: rs(12),
+    borderRadius: rs(14),
+    minHeight: rs(48),
   },
   recallSafe: { backgroundColor: ScanResultColors.riskGreenBg },
-  recallDanger: { backgroundColor: ScanResultColors.riskRedBg },
   recallUnknown: { backgroundColor: ScanResultColors.neutralBg },
-  recallSafeText: { fontSize: 13, fontWeight: "700", color: ScanResultColors.riskGreenText, flex: 1 },
-  recallDangerText: { fontSize: 13, fontWeight: "700", color: ScanResultColors.riskRedText, flex: 1 },
-  recallUnknownText: { fontSize: 13, fontWeight: "600", color: ScanResultColors.textMuted, flex: 1 },
+  recallText: { flex: 1, minWidth: rs(0) },
+  recallTitle: { fontFamily: Fonts.pageTitle, fontSize: rf(14), color: ScanResultColors.riskGreenText },
+  recallSub: {
+    fontFamily: "Manrope_600SemiBold",
+    fontSize: rf(12),
+    lineHeight: rf(16),
+    color: ScanResultColors.riskGreenDark,
+    marginTop: rs(1),
+  },
+  recallUnknownTitle: { fontFamily: Fonts.button, fontSize: rf(14), color: ScanResultColors.textMuted },
 });

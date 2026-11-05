@@ -1,4 +1,12 @@
-import { BorderRadius, Colors, Fonts, Shadows, Spacing } from "@/constants/theme";
+import { Shimmer } from "@/components/SkeletonCard";
+import {
+  BorderRadius,
+  Colors,
+  Fonts,
+  Shadows,
+  Spacing,
+} from "@/constants/theme";
+import { track, useTrackScreen } from "@/lib/analytics";
 import { syncOnboardingToAccount } from "@/lib/auth";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
 import { rf, rs } from "@/lib/hooks/use-responsive";
@@ -57,6 +65,7 @@ export default function PaywallScreen() {
   const { restoring, handleRestore } = useRestorePurchases(router);
 
   useBlockBack();
+  useTrackScreen("returning_user_paywall");
 
   const loadOfferings = useCallback(async () => {
     if (!isRevenueCatSupported()) {
@@ -108,18 +117,24 @@ export default function PaywallScreen() {
       const availablePackages = offerings?.current?.availablePackages ?? [];
 
       if (availablePackages.length === 0) {
-        throw new Error("No active products found. Configure an offering in RevenueCat.");
+        throw new Error(
+          "No active products found. Configure an offering in RevenueCat.",
+        );
       }
 
       const yearlyPackages = availablePackages.filter((pkg) => {
         if ((pkg.packageType as string) === "$rc_annual") return true;
         const period = pkg.product.subscriptionPeriod;
         if (typeof period === "string") return /P\d+Y/i.test(period);
-        const unit = (period as unknown as { unit?: string | null })?.unit?.toLowerCase();
+        const unit = (
+          period as unknown as { unit?: string | null }
+        )?.unit?.toLowerCase();
         return unit === "year" || unit === "annual";
       });
 
-      setPackages(yearlyPackages.length > 0 ? yearlyPackages : availablePackages);
+      setPackages(
+        yearlyPackages.length > 0 ? yearlyPackages : availablePackages,
+      );
     } catch (err) {
       setError(
         err instanceof Error
@@ -143,6 +158,12 @@ export default function PaywallScreen() {
       }
       if (purchasingId) return;
       setPurchasingId(selectedPackage.identifier);
+      track("paywall_start_trial_clicked", {
+        package_id: selectedPackage.identifier,
+        price: selectedPackage.product.price,
+        currency: selectedPackage.product.currencyCode,
+        paywall: "returning_user",
+      });
       try {
         await syncOnboardingToAccount();
 
@@ -152,10 +173,15 @@ export default function PaywallScreen() {
 
         const purchaseInfo = await purchaseRevenueCatPackage(selectedPackage);
         if (!purchaseInfo) {
-          throw new Error("We couldn't complete the purchase. Please try again.");
+          throw new Error(
+            "We couldn't complete the purchase. Please try again.",
+          );
         }
 
-        const purchaseContext = buildPurchaseContext(selectedPackage, purchaseInfo);
+        const purchaseContext = buildPurchaseContext(
+          selectedPackage,
+          purchaseInfo,
+        );
 
         await savePendingPurchase(purchaseInfo, purchaseContext);
 
@@ -167,12 +193,23 @@ export default function PaywallScreen() {
             "We couldn't verify your subscription yet. Please try again or contact support.",
           );
         }
+        track("paywall_purchase_succeeded", {
+          package_id: selectedPackage.identifier,
+          price: selectedPackage.product.price,
+          currency: selectedPackage.product.currencyCode,
+          paywall: "returning_user",
+        });
         await recordPaywallFunnelStep(userId, "purchase_completed");
         router.replace("/(tabs)");
       } catch (err) {
         if (isRevenueCatPurchaseCancelled(err)) {
+          track("paywall_purchase_cancelled", { paywall: "returning_user" });
           return;
         }
+        track("paywall_purchase_failed", {
+          paywall: "returning_user",
+          reason: err instanceof Error ? err.message : String(err),
+        });
         Alert.alert(
           "Purchase failed",
           err instanceof Error ? err.message : "Please try again in a moment.",
@@ -229,11 +266,93 @@ export default function PaywallScreen() {
   if (loading) {
     return (
       <SafeAreaView style={styles.container}>
-        <View style={styles.loadingState}>
-          <ActivityIndicator size="large" color={Colors.primary} />
-          <Text style={styles.loadingText}>Loading your plan options…</Text>
+        <ScrollView
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+          scrollEnabled={false}
+        >
+          <Shimmer
+            width={120}
+            height={14}
+            borderRadius={4}
+            style={{ marginTop: Spacing.xxl }}
+          />
+          <Shimmer
+            width="90%"
+            height={28}
+            borderRadius={6}
+            style={{ marginTop: Spacing.sm }}
+          />
+          <Shimmer
+            width="70%"
+            height={28}
+            borderRadius={6}
+            style={{ marginTop: 6 }}
+          />
+          <Shimmer
+            width="100%"
+            height={16}
+            borderRadius={4}
+            style={{ marginTop: Spacing.md }}
+          />
+          <Shimmer
+            width="80%"
+            height={16}
+            borderRadius={4}
+            style={{ marginTop: 6 }}
+          />
+
+          <View style={styles.benefitsList}>
+            {[1, 2, 3].map((i) => (
+              <View key={i} style={styles.benefitRow}>
+                <Shimmer width={rs(10)} height={rs(10)} borderRadius={rs(5)} />
+                <Shimmer
+                  width={i === 2 ? "70%" : "85%"}
+                  height={15}
+                  borderRadius={4}
+                  style={{ flex: 1 }}
+                />
+              </View>
+            ))}
+          </View>
+
+          <Shimmer
+            width="100%"
+            height={64}
+            borderRadius={rs(12)}
+            style={{ marginTop: Spacing.xl }}
+          />
+
+          <View style={styles.packageCard}>
+            <Shimmer width="50%" height={20} borderRadius={4} />
+            <Shimmer
+              width="40%"
+              height={16}
+              borderRadius={4}
+              style={{ marginTop: Spacing.xs }}
+            />
+            <Shimmer
+              width="60%"
+              height={14}
+              borderRadius={4}
+              style={{ marginTop: Spacing.sm }}
+            />
+            <Shimmer
+              width="100%"
+              height={rf(48)}
+              borderRadius={BorderRadius.lg}
+              style={{ marginTop: Spacing.lg }}
+            />
+          </View>
+
+          <Shimmer
+            width={140}
+            height={14}
+            borderRadius={4}
+            style={{ marginTop: Spacing.xl, alignSelf: "center" }}
+          />
           {error ? <Text style={styles.error}>{error}</Text> : null}
-        </View>
+        </ScrollView>
       </SafeAreaView>
     );
   }
@@ -247,9 +366,12 @@ export default function PaywallScreen() {
         {hasAnyIntroOffer ? (
           <Text style={styles.kicker}>3-day free trial</Text>
         ) : null}
-        <Text style={styles.title}>Know exactly what&apos;s hurting your gut.</Text>
+        <Text style={styles.title}>
+          Know exactly what&apos;s hurting your gut.
+        </Text>
         <Text style={styles.subtitle}>
-          Scan any food in seconds. Get personalized insight, not generic advice.
+          Scan any food in seconds. Get personalized insight, not generic
+          advice.
         </Text>
 
         <View style={styles.benefitsList}>
@@ -263,7 +385,9 @@ export default function PaywallScreen() {
 
         <View style={styles.testimonialCard}>
           <Text style={styles.testimonialText}>
-            {"14,000+ additives analyzed and decoded. Every scan is personalized to your health goals — not a generic score."}
+            {
+              "14,000+ additives analyzed and decoded. Every scan is personalized to your health goals — not a generic score."
+            }
           </Text>
         </View>
 
@@ -272,7 +396,10 @@ export default function PaywallScreen() {
         {error ? (
           <>
             <Text style={styles.error}>{error}</Text>
-            <TouchableOpacity style={styles.secondaryButton} onPress={() => void loadOfferings()}>
+            <TouchableOpacity
+              style={styles.secondaryButton}
+              onPress={() => void loadOfferings()}
+            >
               <Text style={styles.secondaryButtonText}>Refresh options</Text>
             </TouchableOpacity>
           </>
@@ -293,10 +420,11 @@ export default function PaywallScreen() {
         </TouchableOpacity>
 
         <Text style={styles.legalCopy}>
-          Payment will be charged to your Apple ID account at confirmation of purchase.
-          Subscription automatically renews unless cancelled at least 24 hours before the end
-          of the current period. Manage or cancel anytime in your Apple ID account settings.
-          Prices shown are in USD and may vary by region.
+          Payment will be charged to your Apple ID account at confirmation of
+          purchase. Subscription automatically renews unless cancelled at least
+          24 hours before the end of the current period. Manage or cancel
+          anytime in your Apple ID account settings. Prices shown are in USD and
+          may vary by region.
         </Text>
       </ScrollView>
     </SafeAreaView>
@@ -319,18 +447,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
-  },
-  loadingState: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: Spacing.xl,
-  },
-  loadingText: {
-    marginTop: Spacing.lg,
-    fontFamily: Fonts.cardTitle,
-    fontSize: rf(18),
-    color: Colors.text,
   },
   scrollContent: {
     paddingHorizontal: Spacing.xl,

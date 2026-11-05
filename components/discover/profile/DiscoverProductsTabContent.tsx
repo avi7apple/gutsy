@@ -2,6 +2,7 @@ import { CachedImage } from "@/components/ui/CachedImage";
 import { DiscoverGutsyScoreBadge } from "@/components/discover/DiscoverGutsyScoreBadge";
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import type { DiscoverProductPreview } from "@/lib/discover-product-preview";
+import { useCanonicalScores } from "@/lib/hooks/use-canonical-scores";
 import { rf, rs } from "@/lib/hooks/use-responsive";
 import { capitalizeWords } from "@/lib/utils/text-formatting";
 import { Ionicons } from "@expo/vector-icons";
@@ -35,6 +36,10 @@ export function DiscoverProductsTabContent({
   const validProducts = products.filter(
     (product): product is DiscoverProductPreview =>
       Boolean(product && typeof product.lookupFailed === "boolean"),
+  );
+  // Same canonical record the scan result page scores.
+  const canonicalScores = useCanonicalScores(
+    showGutScores ? validProducts.map((p) => p.barcode) : [],
   );
 
   return (
@@ -84,8 +89,11 @@ export function DiscoverProductsTabContent({
                     <Text style={styles.brand}>Not in product database</Text>
                   ) : null}
                 </View>
-                {showGutScores && typeof product.gutScore === "number" ? (
-                  <DiscoverGutsyScoreBadge score={product.gutScore} size="sm" />
+                {showGutScores && canonicalScores[product.barcode] ? (
+                  <DiscoverGutsyScoreBadge
+                    score={Math.round(canonicalScores[product.barcode].gut_score ?? 0)}
+                    size="sm"
+                  />
                 ) : (
                   <Ionicons name="chevron-forward" size={16} color="#C4C4C4" />
                 )}

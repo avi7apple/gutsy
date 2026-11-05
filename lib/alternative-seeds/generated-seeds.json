@@ -1,0 +1,2060 @@
+{
+ "babyFood": [
+  {
+   "barcode": "0197870000206",
+   "name": "Organic probiotics baby food",
+   "brand": "Higher Harvest by HEB",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/019/787/000/0206/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0052200075739",
+   "name": "Organic just sweet potatoes stage baby food",
+   "brand": "Beech-Nut",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/005/220/007/5739/front_en.4.400.jpg"
+  }
+ ],
+ "bacon": [
+  {
+   "barcode": "0025317367967",
+   "name": "NO SUGAR UNCURED TURKEY BACON",
+   "brand": "Applegate",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/002/531/736/7967/front_en.23.400.jpg"
+  },
+  {
+   "barcode": "0791241501523",
+   "name": "Organic Uncured Turkey Bacon",
+   "brand": "Godshall's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/079/124/150/1523/front_en.20.400.jpg"
+  },
+  {
+   "barcode": "0063100004903",
+   "name": "No Sugar Thick Cut Smoked Uncured Bacon",
+   "brand": "Greenfield Natural Meat Co.",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/006/310/000/4903/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0043454101046",
+   "name": "SMART BACON Plant-Based Bacon",
+   "brand": "LightLife",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/345/410/1046/front_en.17.400.jpg"
+  },
+  {
+   "barcode": "0033900100808",
+   "name": "Uncured Turkey Bacon",
+   "brand": "Jones Dairy Farm",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/390/010/0808/front_en.14.400.jpg"
+  },
+  {
+   "barcode": "0791241501769",
+   "name": "Maple Uncured Turkey Bacon",
+   "brand": "Godshalls",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/079/124/150/1769/front_en.3.400.jpg"
+  }
+ ],
+ "bakingMix": [
+  {
+   "barcode": "0644209419005",
+   "name": "Angel cake mix",
+   "brand": "Duncan Hines",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/064/420/941/9005/front_en.8.400.jpg"
+  }
+ ],
+ "bars": [
+  {
+   "barcode": "0190912100780",
+   "name": "Strawberry Banana Layered Fruit Bars",
+   "brand": "Pure Organic",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/019/091/210/0780/front_en.9.400.jpg"
+  }
+ ],
+ "bbqSauce": [
+  {
+   "barcode": "0850006883271",
+   "name": "Japanese Barbecue Sauce",
+   "brand": "Muse",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/000/688/3271/front_en.26.400.jpg"
+  },
+  {
+   "barcode": "0850006883059",
+   "name": "Japanese Barbecue Sauce",
+   "brand": "Bachan's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/000/688/3059/front_en.83.400.jpg"
+  },
+  {
+   "barcode": "0850006883707",
+   "name": "Roasted Garlic Japanese Barbecue Sauce",
+   "brand": "Bachan's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/000/688/3707/front_en.46.400.jpg"
+  }
+ ],
+ "bread": [
+  {
+   "barcode": "0013764027282",
+   "name": "Powerseed Organic Bread",
+   "brand": "Dave's Killer Bread",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/001/376/402/7282/front_en.84.400.jpg"
+  },
+  {
+   "barcode": "0614074001629",
+   "name": "Organic multi grain with omega-3 bread",
+   "brand": "Valley Bread",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/061/407/400/1629/front_en.4.400.jpg"
+  },
+  {
+   "barcode": "0857197008643",
+   "name": "Power Grains Organic Bread",
+   "brand": "One Mighty Mill",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/719/700/8643/front_en.18.400.jpg"
+  },
+  {
+   "barcode": "0857197008636",
+   "name": "Mighty Wheat Organic Bread",
+   "brand": "One Degree Organic Foods",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/719/700/8636/front_en.30.400.jpg"
+  },
+  {
+   "barcode": "0074117882026",
+   "name": "Joseph's, Flax, Oat Bran & Whole Wheat Lavash Bread",
+   "brand": "Middle East Bakery Inc",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/411/788/2026/front_en.5.400.jpg"
+  },
+  {
+   "barcode": "00347662",
+   "name": "Organic Soft Wheat Bread",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/034/7662/front_en.3.400.jpg"
+  }
+ ],
+ "butter": [
+  {
+   "barcode": "0077890491607",
+   "name": "Grass fed butter",
+   "brand": "Wegmans",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/789/049/1607/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0043192810019",
+   "name": "Organic Butter",
+   "brand": "Nancy's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/319/281/0019/front_en.6.400.jpg"
+  },
+  {
+   "barcode": "0860758000291",
+   "name": "Ghee Clarified Butter Original Recipe Grass-fed & Pasture-raised",
+   "brand": "4th & Heart",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/086/075/800/0291/front_en.7.400.jpg"
+  },
+  {
+   "barcode": "0093966008326",
+   "name": "Unsalted Butter",
+   "brand": "Organic Valley",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/396/600/8326/front_en.20.400.jpg"
+  },
+  {
+   "barcode": "0742365416200",
+   "name": "Organic Unsalted Butter",
+   "brand": "Horizon",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/074/236/541/6200/front_en.18.400.jpg"
+  },
+  {
+   "barcode": "00560825",
+   "name": "Organic Butter, Unsalted",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/056/0825/front_en.28.400.jpg"
+  }
+ ],
+ "candy": [
+  {
+   "barcode": "0856261006967",
+   "name": "Organic Mango & Orange Whole Fruit Gummies",
+   "brand": "Solely",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/626/100/6967/front_en.22.400.jpg"
+  },
+  {
+   "barcode": "0075172079420",
+   "name": "Strawberry Licorice",
+   "brand": "Panda",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/517/207/9420/front_en.68.400.jpg"
+  },
+  {
+   "barcode": "0075172076597",
+   "name": "Red Licorice Classics",
+   "brand": "Heritage Candy Co",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/517/207/6597/front_en.16.400.jpg"
+  },
+  {
+   "barcode": "0860009210806",
+   "name": "Pomegranate Apricot Gummy Stars",
+   "brand": "Better Sour",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/086/000/921/0806/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0669809203403",
+   "name": "Sour gummy worms",
+   "brand": "Smart sweets",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/066/980/920/3403/front_en.6.400.jpg"
+  },
+  {
+   "barcode": "0810124751241",
+   "name": "Crunchy Lil Ones Candy Bars",
+   "brand": "Harken Sweets",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/012/475/1241/front_en.21.400.jpg"
+  }
+ ],
+ "cannedBeans": [
+  {
+   "barcode": "0099482499167",
+   "name": "Organic Black Beans",
+   "brand": "Whole Foods Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/249/9167/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0011110896209",
+   "name": "Light Red Kidney Beans",
+   "brand": "Kroger",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/001/111/089/6209/front_en.9.400.jpg"
+  },
+  {
+   "barcode": "0099482438432",
+   "name": "365 everyday value, red kidney beans",
+   "brand": "365 Everyday Value",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/243/8432/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0099482441630",
+   "name": "Organic Black Beans",
+   "brand": "365 Whole Foods Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/244/1630/front_en.9.400.jpg"
+  },
+  {
+   "barcode": "0099482441654",
+   "name": "Organic Kidney Beans",
+   "brand": "365 Whole Foods Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/244/1654/front_en.4.400.jpg"
+  },
+  {
+   "barcode": "0077890536704",
+   "name": "Organic Black Beans - No Salt Added",
+   "brand": "Wegmans",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/789/053/6704/front_en.6.400.jpg"
+  }
+ ],
+ "cannedSoup": [
+  {
+   "barcode": "0042272005826",
+   "name": "Lentil Vegetable Soup",
+   "brand": "Amy's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/227/200/5826/front_en.48.400.jpg"
+  },
+  {
+   "barcode": "0042272005840",
+   "name": "Split Pea Soup",
+   "brand": "Amy's Organic Soups",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/227/200/5840/front_en.19.400.jpg"
+  },
+  {
+   "barcode": "00723060",
+   "name": "Organic Lentil Vegetable Soup",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/072/3060/front_en.13.400.jpg"
+  },
+  {
+   "barcode": "0042272005833",
+   "name": "Lentil Soup",
+   "brand": "Amy's Organic Soups",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/227/200/5833/front_en.48.400.jpg"
+  },
+  {
+   "barcode": "0042272005055",
+   "name": "Split Pea Soup",
+   "brand": "Amy's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/227/200/5055/front_en.17.400.jpg"
+  }
+ ],
+ "cannedTuna": [
+  {
+   "barcode": "0080000505279",
+   "name": "Wild Caught Light Tuna",
+   "brand": "StarKist",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/008/000/050/5279/front_en.84.400.jpg"
+  },
+  {
+   "barcode": "0041220537679",
+   "name": "Cuban Style Citrus & Garlic Seasoned Chunk Light Tuna",
+   "brand": "H-E-B",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/122/053/7679/front_en.20.400.jpg"
+  },
+  {
+   "barcode": "08067308",
+   "name": "Chunk Light Tuna",
+   "brand": "StarKist",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/806/7308/front_en.110.400.jpg"
+  },
+  {
+   "barcode": "0860011175056",
+   "name": "YELLOWFIN TUNA FILETS",
+   "brand": "NATURAL CATCH",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/086/001/117/5056/front_en.20.400.jpg"
+  },
+  {
+   "barcode": "0074027240053",
+   "name": "Chunk Light Tuna",
+   "brand": "Clover Valley",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/402/724/0053/front_en.16.400.jpg"
+  },
+  {
+   "barcode": "0036800281264",
+   "name": "Chunk light tuna",
+   "brand": "Food Club",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/680/028/1264/front_en.7.400.jpg"
+  }
+ ],
+ "cheese": [
+  {
+   "barcode": "0093966010145",
+   "name": "Spicy Cheddar",
+   "brand": "Organic Valley",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/396/601/0145/front_en.9.400.jpg"
+  },
+  {
+   "barcode": "0857554005704",
+   "name": "Cream Cheese",
+   "brand": "MIYOKO'S",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/755/400/5704/front_en.15.400.jpg"
+  },
+  {
+   "barcode": "0081312610002",
+   "name": "Lactose Free Cream Cheese",
+   "brand": "Green Valley",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/008/131/261/0002/front_en.20.400.jpg"
+  },
+  {
+   "barcode": "0031142105223",
+   "name": "SHAVED BLEND Asiago Parmesan Romano Natural Cheese",
+   "brand": "BelGioioso",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/114/210/5223/front_en.23.400.jpg"
+  },
+  {
+   "barcode": "0078354716526",
+   "name": "PEPPER JACK NATURAL CHEESE",
+   "brand": "Cabot Creamery",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/835/471/6526/front_en.19.400.jpg"
+  },
+  {
+   "barcode": "0085239293522",
+   "name": "Light String Cheese",
+   "brand": "Good Gather",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/008/523/929/3522/front_en.14.400.jpg"
+  }
+ ],
+ "chocolate": [
+  {
+   "barcode": "0850180006428",
+   "name": "Cashew Butter & Orange Dark Chocolate Bar",
+   "brand": "Hu",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/018/000/6428/front_en.4.400.jpg"
+  },
+  {
+   "barcode": "0850180006008",
+   "name": "Almond Butter + Puffed Quinoa Dark Chocolate",
+   "brand": "Hu",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/018/000/6008/front_en.26.400.jpg"
+  },
+  {
+   "barcode": "0850033354027",
+   "name": "WICKED DARK CHOCOLATE COVERED ALMONDS",
+   "brand": "Taza",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/003/335/4027/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0850045964566",
+   "name": "Organic Dark Chocolate 80%",
+   "brand": "Mast",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/004/596/4566/front_en.7.400.jpg"
+  },
+  {
+   "barcode": "0817670011898",
+   "name": "Raspberry Blackout Organic Dark Chocolate",
+   "brand": "Alter Eco",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/767/001/1898/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0783583454032",
+   "name": "Raw dark chocolate",
+   "brand": "Roundbook Publishing Group",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/078/358/345/4032/front_fr.4.400.jpg"
+  }
+ ],
+ "coffee": [
+  {
+   "barcode": "0850031261624",
+   "name": "Mushroom Coffee+",
+   "brand": "Ryze",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/003/126/1624/front_en.5.400.jpg"
+  },
+  {
+   "barcode": "0096619008094",
+   "name": "PACIFIC BOLD ORGANIC DARK ROAST COFFEE EXTRA BOLD",
+   "brand": "KIRKLAND Signature",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/661/900/8094/front_en.13.400.jpg"
+  },
+  {
+   "barcode": "0011110157072",
+   "name": "Instant decaf protein coffee",
+   "brand": "Simple Truth",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/001/111/015/7072/front_en.21.400.jpg"
+  },
+  {
+   "barcode": "0011110103437",
+   "name": "Mushroom instant coffee",
+   "brand": "Simple truth",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/001/111/010/3437/front_en.15.400.jpg"
+  },
+  {
+   "barcode": "0048500022382",
+   "name": "ICED COFFEE MEDIUM ROAST UNSWEETENED BLACK",
+   "brand": "STARBUCKS",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/850/002/2382/front_en.62.400.jpg"
+  },
+  {
+   "barcode": "0041271027730",
+   "name": "COLD BREW COFFEE",
+   "brand": "STŌK",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/127/102/7730/front_en.151.400.jpg"
+  }
+ ],
+ "crackers": [
+  {
+   "barcode": "0853665005091",
+   "name": "Super Seed Everything Crackers",
+   "brand": "Mary's Organic",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/366/500/5091/front_en.50.400.jpg"
+  },
+  {
+   "barcode": "0862413000226",
+   "name": "The Organic Pantry Co, Flaxseed Crackers, Turmeric",
+   "brand": "The Organic Co",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/086/241/300/0226/front_en.6.400.jpg"
+  },
+  {
+   "barcode": "0850064476040",
+   "name": "Super Seed Everything Crackers",
+   "brand": "Mary's Gone Crackers",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/006/447/6040/front_en.25.400.jpg"
+  },
+  {
+   "barcode": "0893615002008",
+   "name": "Flackers Organic Flax Seed Crackers - Savory",
+   "brand": "Doctor In The Kitchen",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/089/361/500/2008/front_en.17.400.jpg"
+  },
+  {
+   "barcode": "0893615002091",
+   "name": "Flackers Organic Flax Seed Crackers - Sea Salt",
+   "brand": "Doctor In The Kitchen",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/089/361/500/2091/front_en.37.400.jpg"
+  },
+  {
+   "barcode": "0022929429908",
+   "name": "Suzie's, Thin Cakes Puffed Crackers, Buckwheat, Quinoa & Flax",
+   "brand": "Good Groceries Company Inc.",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/002/292/942/9908/front_en.7.400.jpg"
+  }
+ ],
+ "deli": [
+  {
+   "barcode": "0707330377467",
+   "name": "Fresh Roasted Organic Turkey Breast Slices",
+   "brand": "Diestel",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/070/733/037/7467/front_en.7.400.jpg"
+  },
+  {
+   "barcode": "0089991626505",
+   "name": "Turkey Breast",
+   "brand": "Plainville Farms",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/008/999/162/6505/front_en.6.400.jpg"
+  },
+  {
+   "barcode": "0089991626567",
+   "name": "Organic Turkey Breast",
+   "brand": "Plainville Farms",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/008/999/162/6567/front_en.21.400.jpg"
+  },
+  {
+   "barcode": "0031506627187",
+   "name": "Roasted Turkey Breast",
+   "brand": "ORIGINALS Organic",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/150/662/7187/front_en.38.400.jpg"
+  },
+  {
+   "barcode": "00601856",
+   "name": "Organic Oven Roasted Turkey Breast",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/060/1856/front_en.48.400.jpg"
+  },
+  {
+   "barcode": "00626675",
+   "name": "Organic Hickory Smoked Turkey Breast",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/062/6675/front_en.34.400.jpg"
+  }
+ ],
+ "driedFruit": [
+  {
+   "barcode": "0196633821102",
+   "name": "Unsweetened Dried Mangoes",
+   "brand": "Kirkland Signature",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/019/663/382/1102/front_en.21.400.jpg"
+  },
+  {
+   "barcode": "0856261006615",
+   "name": "organic DRIED FRUIT MANGO halves",
+   "brand": "Solely",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/626/100/6615/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0196633846181",
+   "name": "Organic Dried Mangoes",
+   "brand": "Kirkland",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/019/663/384/6181/front_en.30.400.jpg"
+  },
+  {
+   "barcode": "00517539",
+   "name": "Organic Dried Mango",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/051/7539/front_en.18.400.jpg"
+  },
+  {
+   "barcode": "0185889000126",
+   "name": "Gently Dried Fruit Mango",
+   "brand": "Peeled Snacks",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/018/588/900/0126/front_en.15.400.jpg"
+  },
+  {
+   "barcode": "0852078006114",
+   "name": "Organic dates",
+   "brand": "Date Lady",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/207/800/6114/front_en.4.400.jpg"
+  }
+ ],
+ "eggs": [
+  {
+   "barcode": "0096619106813",
+   "name": "Organic Eggs",
+   "brand": "Kirkland Signature",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/661/910/6813/front_en.71.400.jpg"
+  },
+  {
+   "barcode": "0099482465032",
+   "name": "Egg Whites",
+   "brand": "365 Whole Foods Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/246/5032/front_en.26.400.jpg"
+  },
+  {
+   "barcode": "0861745000010",
+   "name": "PASTURE RAISED EGGS",
+   "brand": "Vital Farms",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/086/174/500/0010/front_en.95.400.jpg"
+  },
+  {
+   "barcode": "00722704",
+   "name": "Organic Pasture Raised Large Brown Eggs",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/072/2704/front_en.72.400.jpg"
+  },
+  {
+   "barcode": "0887422000081",
+   "name": "organic free range eggs",
+   "brand": "HAPPY egg co.",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/088/742/200/0081/front_en.70.400.jpg"
+  },
+  {
+   "barcode": "0681131122801",
+   "name": "Cage Free 18 Large Brown Eggs",
+   "brand": "Marketside Organic",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/068/113/112/2801/front_en.67.400.jpg"
+  }
+ ],
+ "flour": [
+  {
+   "barcode": "0074333684282",
+   "name": "1 to 1 Organic All-Purpose Flour",
+   "brand": "Arrowhead Mills",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/433/368/4282/front_en.26.400.jpg"
+  },
+  {
+   "barcode": "0039978533012",
+   "name": "UNBLEACHED WHITE ALL-PURPOSE FLOUR",
+   "brand": "Bob's Red Mill",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/997/853/3012/front_en.6.400.jpg"
+  },
+  {
+   "barcode": "0043182005289",
+   "name": "Organic Tapioca Starch Flour",
+   "brand": "Let's Do Organic",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/318/200/5289/front_en.16.400.jpg"
+  },
+  {
+   "barcode": "0074333684244",
+   "name": "Organic Stone Ground Whole Wheat Flour",
+   "brand": "Arrowhead Mills",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/433/368/4244/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0039978533005",
+   "name": "Whole Wheat Flour",
+   "brand": "Bob's Red Mill",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/997/853/3005/front_en.21.400.jpg"
+  },
+  {
+   "barcode": "0096619060221",
+   "name": "all-purpose FLOUR",
+   "brand": "Kirkland Signature",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/661/906/0221/front_en.22.400.jpg"
+  }
+ ],
+ "fruitSnacks": [
+  {
+   "barcode": "0034856008187",
+   "name": "Fruit Snacks",
+   "brand": "Welch's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/485/600/8187/front_en.96.400.jpg"
+  }
+ ],
+ "honey": [
+  {
+   "barcode": "0085239044803",
+   "name": "raw & unfiltered honey",
+   "brand": "Good & Gather organic",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/008/523/904/4803/front_en.21.400.jpg"
+  },
+  {
+   "barcode": "0049022947917",
+   "name": "Nice! Organic Honey",
+   "brand": "Nice",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/902/294/7917/front_fr.3.400.jpg"
+  },
+  {
+   "barcode": "0099482523664",
+   "name": "Organic Light Amber Wildflower Honey",
+   "brand": "365 WHOLE FOODS MARKET",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/252/3664/front_en.16.400.jpg"
+  },
+  {
+   "barcode": "0099482429911",
+   "name": "Organic Light Agave Nectar",
+   "brand": "365 Everyday Value",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/242/9911/front_en.6.400.jpg"
+  },
+  {
+   "barcode": "0096619032938",
+   "name": "Organic Raw & Unfiltered Honey",
+   "brand": "Kirkland Signature",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/661/903/2938/front_en.50.400.jpg"
+  },
+  {
+   "barcode": "0038778610169",
+   "name": "100% Pure Organic Raw & Unfiltered Honey",
+   "brand": "NATE'S",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/877/861/0169/front_en.6.400.jpg"
+  }
+ ],
+ "hotSauce": [
+  {
+   "barcode": "0197644330164",
+   "name": "Hot Habanero Hot Sauce",
+   "brand": "Cloud 23",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/019/764/433/0164/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0856262005372",
+   "name": "SRIRACHA HOT SAUCE",
+   "brand": "Yellow Bird",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/626/200/5372/front_en.14.400.jpg"
+  },
+  {
+   "barcode": "0049733123228",
+   "name": "Original hot sauce",
+   "brand": "Cholula",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/973/312/3228/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0860000468503",
+   "name": "Hot Sauce",
+   "brand": "TRUFF",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/086/000/046/8503/front_en.48.400.jpg"
+  },
+  {
+   "barcode": "0049733123457",
+   "name": "Hot Sauce",
+   "brand": "Cholula",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/973/312/3457/front_en.49.400.jpg"
+  },
+  {
+   "barcode": "0646670317989",
+   "name": "Organic Sriracha red sauce",
+   "brand": "Sprouts Farmers Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/064/667/031/7989/front_en.18.400.jpg"
+  }
+ ],
+ "hummus": [
+  {
+   "barcode": "0860011975649",
+   "name": "Classic Hummus",
+   "brand": "Little Sesame",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/086/001/197/5649/front_en.8.400.jpg"
+  },
+  {
+   "barcode": "0898328002246",
+   "name": "Traditional Hummus",
+   "brand": "CAVA",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/089/832/800/2246/front_en.10.400.jpg"
+  },
+  {
+   "barcode": "00592482",
+   "name": "Classic Hummus",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/059/2482/front_en.35.400.jpg"
+  },
+  {
+   "barcode": "0647671606522",
+   "name": "Premium Hummus",
+   "brand": "Organic Humm",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/064/767/160/6522/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0860011975625",
+   "name": "Little Sesame Tomato Basil Hummus",
+   "brand": "Bianco DiNapoli",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/086/001/197/5625/front_en.20.400.jpg"
+  },
+  {
+   "barcode": "0096619233892",
+   "name": "Organic Hummus",
+   "brand": "Kirkland Signature",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/661/923/3892/front_en.43.400.jpg"
+  }
+ ],
+ "jam": [
+  {
+   "barcode": "0860013321819",
+   "name": "JAM PACKD Blueberries",
+   "brand": "Jam packd",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/086/001/332/1819/front_en.8.400.jpg"
+  },
+  {
+   "barcode": "0711381326329",
+   "name": "Organic Wild Maine Blueberry Jam",
+   "brand": "Stonewall Kitchen",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/071/138/132/6329/front_en.14.400.jpg"
+  },
+  {
+   "barcode": "0021130462636",
+   "name": "Raspberry preserves",
+   "brand": "Signature Select",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/002/113/046/2636/front_fr.3.400.jpg"
+  },
+  {
+   "barcode": "0021130462650",
+   "name": "Apricot preserves",
+   "brand": "Signature Select",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/002/113/046/2650/front_en.4.400.jpg"
+  },
+  {
+   "barcode": "0067275007578",
+   "name": "Berry Harvest Jam, Organic",
+   "brand": "Crofter’s Premium Spread",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/006/727/500/7578/front_en.11.400.jpg"
+  },
+  {
+   "barcode": "0197870009483",
+   "name": "Strawberry Preserves",
+   "brand": "HEB Organics",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/019/787/000/9483/front_en.19.400.jpg"
+  }
+ ],
+ "juice": [
+  {
+   "barcode": "0052548613136",
+   "name": "Organic Cold Pressed Juice",
+   "brand": "Seven Select",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/005/254/861/3136/front_en.29.400.jpg"
+  },
+  {
+   "barcode": "00628419",
+   "name": "Cold Pressed Juice Beverage Green",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/062/8419/front_en.12.400.jpg"
+  },
+  {
+   "barcode": "0697068520436",
+   "name": "Uncle Matt’s Organic Orange Juice",
+   "brand": "Uncle Matt's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/069/706/852/0436/front_en.5.400.jpg"
+  },
+  {
+   "barcode": "0071464200404",
+   "name": "100% vegetable juice",
+   "brand": "Bolthouse Farms",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/146/420/0404/front_en.17.400.jpg"
+  },
+  {
+   "barcode": "00595223",
+   "name": "Organic Juice Beverage",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/059/5223/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0042608459408",
+   "name": "Beet Carrot Orange Juice",
+   "brand": "Lakewood Organic",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/260/845/9408/front_en.12.400.jpg"
+  }
+ ],
+ "ketchup": [
+  {
+   "barcode": "0854349008001",
+   "name": "Curry ketchup",
+   "brand": "Brooklyn Delhi",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/434/900/8001/front_en.4.400.jpg"
+  }
+ ],
+ "kombucha": [
+  {
+   "barcode": "0722430220161",
+   "name": "Raspberry Chia Kombucha",
+   "brand": "Millennium Products",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/072/243/022/0161/front_en.7.400.jpg"
+  },
+  {
+   "barcode": "0851861006713",
+   "name": "kombucha Tropical pineapple",
+   "brand": "Health Ade",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/186/100/6713/front_en.21.400.jpg"
+  },
+  {
+   "barcode": "0722430340166",
+   "name": "Watermelon Wonder Kombucha",
+   "brand": "GT's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/072/243/034/0166/front_en.10.400.jpg"
+  },
+  {
+   "barcode": "0722430110486",
+   "name": "SYNERGY TRILOGY THE REAL KOMBUCHA",
+   "brand": "GT'S",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/072/243/011/0486/front_en.21.400.jpg"
+  },
+  {
+   "barcode": "0722430420165",
+   "name": "Golden Pineapple Kombucha",
+   "brand": "Synergy",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/072/243/042/0165/front_en.17.400.jpg"
+  },
+  {
+   "barcode": "0811184031441",
+   "name": "Glow Up Health-Ade Kombucha Citrus Immune Boost",
+   "brand": "Health-Ade",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/118/403/1441/front_en.19.400.jpg"
+  }
+ ],
+ "mayonnaise": [
+  {
+   "barcode": "0840224600934",
+   "name": "Chipotle Lime Real Mayonnaise Made With Avocado Oil",
+   "brand": "Primal Kitchen",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/084/022/460/0934/front_en.10.400.jpg"
+  },
+  {
+   "barcode": "0850004639856",
+   "name": "Mayo Real Mayonnaise made with Avocado Oil",
+   "brand": "Primal Kitchen",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/000/463/9856/front_en.36.400.jpg"
+  },
+  {
+   "barcode": "0815074023820",
+   "name": "Mayo w/ Avocado Oil",
+   "brand": "Chosen Foods",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/507/402/3820/front_en.19.400.jpg"
+  },
+  {
+   "barcode": "0099482477332",
+   "name": "Organic spicy harissa mayonnaise",
+   "brand": "Whole Foods",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/247/7332/front_en.4.400.jpg"
+  },
+  {
+   "barcode": "0815074020003",
+   "name": "Chosen classic Mayo",
+   "brand": "Chosen Foods",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/507/402/0003/front_en.34.400.jpg"
+  },
+  {
+   "barcode": "0042563015848",
+   "name": "Organic Mayonnaise With Soybean Oil",
+   "brand": "Woodstock",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/256/301/5848/front_en.17.400.jpg"
+  }
+ ],
+ "meltDrinks": [
+  {
+   "barcode": "0810167392180",
+   "name": "Dairy free protein shake",
+   "brand": "Or gain",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/016/739/2180/front_en.55.400.jpg"
+  },
+  {
+   "barcode": "0850043711551",
+   "name": "Vanilla protein shake",
+   "brand": "OWYN",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/004/371/1551/front_en.7.400.jpg"
+  },
+  {
+   "barcode": "0810158940154",
+   "name": "Cinnamon Horchata Protein Shake",
+   "brand": "FACTOR",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/015/894/0154/front_en.20.400.jpg"
+  },
+  {
+   "barcode": "0052000054927",
+   "name": "Plant-Based Protein Shake",
+   "brand": "Muscle Milk",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/005/200/005/4927/front_en.7.400.jpg"
+  },
+  {
+   "barcode": "0036632002211",
+   "name": "Protein Shake 30g Protein",
+   "brand": "Oikos",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/663/200/2211/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0036632024206",
+   "name": "protein shake",
+   "brand": "Oikos",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/663/202/4206/front_en.36.400.jpg"
+  }
+ ],
+ "milk": [
+  {
+   "barcode": "0017077072328",
+   "name": "KEFIR cultured whole milk",
+   "brand": "Lifeway",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/001/707/707/2328/front_en.41.400.jpg"
+  },
+  {
+   "barcode": "0011110428615",
+   "name": "Omega-3 Reduced Fat Milk",
+   "brand": "Simple Truth Organic",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/001/111/042/8615/front_en.6.400.jpg"
+  },
+  {
+   "barcode": "0093966010008",
+   "name": "DHA Omega 3 Whole Milk",
+   "brand": "Organic Valley",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/396/601/0008/front_en.16.400.jpg"
+  },
+  {
+   "barcode": "0093966514001",
+   "name": "1% Milk",
+   "brand": "Organic Valley",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/396/651/4001/front_en.35.400.jpg"
+  },
+  {
+   "barcode": "0656600017605",
+   "name": "1% low fat milk",
+   "brand": "Alpura Light",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/065/660/001/7605/front_en.10.400.jpg"
+  },
+  {
+   "barcode": "0688267036132",
+   "name": "Reduced Fat Milk 2% Milkfat",
+   "brand": "Nature's Promise",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/068/826/703/6132/front_en.3.400.jpg"
+  }
+ ],
+ "muffins": [
+  {
+   "barcode": "0073472001158",
+   "name": "Food for life, genesis 1:29, sprouted whole grain english muffins",
+   "brand": "Food For Life",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/347/200/1158/front_en.4.400.jpg"
+  },
+  {
+   "barcode": "0073472001196",
+   "name": "English Muffins",
+   "brand": "Ezekiel 4:9",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/347/200/1196/front_en.123.400.jpg"
+  },
+  {
+   "barcode": "0039217065120",
+   "name": "English Muffins Sourdough",
+   "brand": "Bubba's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/921/706/5120/front_en.5.400.jpg"
+  },
+  {
+   "barcode": "0842379195488",
+   "name": "Whole Wheat English Muffins",
+   "brand": "Happy Belly",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/084/237/919/5488/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0071314049795",
+   "name": "English Muffins",
+   "brand": "Aunt Millie's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/131/404/9795/front_en.22.400.jpg"
+  },
+  {
+   "barcode": "0073472001165",
+   "name": "English Muffins 7 Sprouted Grains",
+   "brand": "Food For Life",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/347/200/1165/front_en.7.400.jpg"
+  }
+ ],
+ "mustard": [
+  {
+   "barcode": "0099482447588",
+   "name": "Yellow Mustard",
+   "brand": "365 Whole Foods Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/244/7588/front_en.7.400.jpg"
+  },
+  {
+   "barcode": "0079893404141",
+   "name": "Organic Yellow Mustard",
+   "brand": "O Organic",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/989/340/4141/front_en.5.400.jpg"
+  },
+  {
+   "barcode": "0011110849427",
+   "name": "YELLOW MUSTARD",
+   "brand": "Organic",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/001/111/084/9427/front_en.9.400.jpg"
+  },
+  {
+   "barcode": "0011110887399",
+   "name": "DIJON MUSTARD",
+   "brand": "Simple Truth",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/001/111/088/7399/front_en.36.400.jpg"
+  },
+  {
+   "barcode": "0850068174034",
+   "name": "Organic Yellow Mustard",
+   "brand": "Smash Kitchen",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/006/817/4034/front_en.8.400.jpg"
+  },
+  {
+   "barcode": "0711535501626",
+   "name": "Organic Yellow Mustard",
+   "brand": "Wild Harvest",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/071/153/550/1626/front_en.3.400.jpg"
+  }
+ ],
+ "nuts": [
+  {
+   "barcode": "0041570054420",
+   "name": "Whole Natural Almonds",
+   "brand": "Blue Diamond",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/157/005/4420/front_en.22.400.jpg"
+  },
+  {
+   "barcode": "0194346197453",
+   "name": "Whole Natural Almonds",
+   "brand": "Great Value",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/019/434/619/7453/front_en.27.400.jpg"
+  },
+  {
+   "barcode": "0850034592015",
+   "name": "Organic Raw Almonds",
+   "brand": "Odds & Ends",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/003/459/2015/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0096619928927",
+   "name": "Organic Whole Cashews Unsalted Unroasted",
+   "brand": "Kirkland Signature",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/661/992/8927/front_en.37.400.jpg"
+  },
+  {
+   "barcode": "0096619329625",
+   "name": "Organic Walnuts",
+   "brand": "Kirkland Signature",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/661/932/9625/front_en.25.400.jpg"
+  },
+  {
+   "barcode": "00586627",
+   "name": "WALNUT HALVES & PIECES UNROASTED & UNSALTED",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/058/6627/front_en.22.400.jpg"
+  }
+ ],
+ "oatmeal": [
+  {
+   "barcode": "0072463000200",
+   "name": "Irish Oatmeal",
+   "brand": "McCann's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/246/300/0200/front_en.25.400.jpg"
+  }
+ ],
+ "oils": [
+  {
+   "barcode": "0815074020133",
+   "name": "Organic avocado oil",
+   "brand": "Choosen",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/507/402/0133/front_en.31.400.jpg"
+  },
+  {
+   "barcode": "0011110137913",
+   "name": "Refined Pure Liquid Coconut Oil",
+   "brand": "Simple Truth",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/001/111/013/7913/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0742392701546",
+   "name": "Coconut Oil - Organic",
+   "brand": "Carrington Farms",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/074/239/270/1546/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0011110137890",
+   "name": "REFINED COCONUT OIL",
+   "brand": "Simple Truth Organic",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/001/111/013/7890/front_en.7.400.jpg"
+  },
+  {
+   "barcode": "0811497001476",
+   "name": "Avocado Oil Infused with Garlic",
+   "brand": "Avocado Squeeze",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/149/700/1476/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "00960700",
+   "name": "Organic Virgin Coconut Oil",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/096/0700/front_en.15.400.jpg"
+  }
+ ],
+ "olives": [
+  {
+   "barcode": "0053800631073",
+   "name": "Organic Large California Black Ripe Pitted Olives",
+   "brand": "Lindsay",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/005/380/063/1073/front_en.4.400.jpg"
+  },
+  {
+   "barcode": "0020038006973",
+   "name": "Greek Olives",
+   "brand": "Flora",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/002/003/800/6973/front_en.8.400.jpg"
+  }
+ ],
+ "pancakeMix": [
+  {
+   "barcode": "0859077003175",
+   "name": "High-protein pancake & waffle mix",
+   "brand": "Wholesome Chow",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/907/700/3175/front_en.3.400.jpg"
+  }
+ ],
+ "pasta": [
+  {
+   "barcode": "0089125210303",
+   "name": "Green Lentil & Quinoa Penne",
+   "brand": "Ancient Harvest",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/008/912/521/0303/front_en.19.400.jpg"
+  },
+  {
+   "barcode": "0815421011203",
+   "name": "organic brown rice pasta gluten free spaghetti",
+   "brand": "Jovial",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/542/101/1203/front_en.27.400.jpg"
+  },
+  {
+   "barcode": "0815421011227",
+   "name": "organic brown rice pasta gluten free penne",
+   "brand": "Jovial",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/542/101/1227/front_en.26.400.jpg"
+  },
+  {
+   "barcode": "0099482493370",
+   "name": "farm shapes gluten free pasta",
+   "brand": "Whole Foods Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/249/3370/front_en.13.400.jpg"
+  },
+  {
+   "barcode": "0099482547936",
+   "name": "Pasta",
+   "brand": "Whole Foods organic gluten free fusilli",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/254/7936/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0076808008463",
+   "name": "RED LENTIL PENNE",
+   "brand": "Barilla",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/680/800/8463/front_en.66.400.jpg"
+  }
+ ],
+ "pastaSauce": [
+  {
+   "barcode": "0086341608167",
+   "name": "San Marzano Blend Low Sodium Marinara Pasta Sauce",
+   "brand": "The Silver Palate",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/008/634/160/8167/front_en.8.400.jpg"
+  },
+  {
+   "barcode": "0855019004163",
+   "name": "Low Sodium Marinara",
+   "brand": "Michaels Of Brooklyn",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/501/900/4163/front_en.4.400.jpg"
+  },
+  {
+   "barcode": "0099482455705",
+   "name": "Marinara Pasta Sauce",
+   "brand": "365 Everyday Value",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/245/5705/front_en.10.400.jpg"
+  },
+  {
+   "barcode": "0011110150080",
+   "name": "Spicy Marinara Pasta Sauce",
+   "brand": "Simple Truth",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/001/111/015/0080/front_en.8.400.jpg"
+  },
+  {
+   "barcode": "0863996000238",
+   "name": "low sodium marinara",
+   "brand": "Hoboken Farms",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/086/399/600/0238/front_en.4.400.jpg"
+  },
+  {
+   "barcode": "0096619451012",
+   "name": "MARINARA SAUCE",
+   "brand": "KIRKLAND Signature",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/661/945/1012/front_en.27.400.jpg"
+  }
+ ],
+ "pastries": [
+  {
+   "barcode": "0856564006121",
+   "name": "Croissant Toast",
+   "brand": "La Boulangerie",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/656/400/6121/front_en.28.400.jpg"
+  },
+  {
+   "barcode": "0077890342213",
+   "name": "Large Plain Croissants 4pk",
+   "brand": "Wegmans",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/789/034/2213/front_en.5.400.jpg"
+  },
+  {
+   "barcode": "00654678",
+   "name": "8 Mini Croissants",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/065/4678/front_en.45.400.jpg"
+  }
+ ],
+ "peanutButter": [
+  {
+   "barcode": "0036800140554",
+   "name": "Organic Creamy Almond Butter",
+   "brand": "Full Circle",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/680/014/0554/front_en.15.400.jpg"
+  },
+  {
+   "barcode": "0044082032214",
+   "name": "Crunchy Peanut Butter",
+   "brand": "Once Again",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/408/203/2214/front_en.40.400.jpg"
+  },
+  {
+   "barcode": "0099482465773",
+   "name": "Almond Butter",
+   "brand": "365 Everyday Value",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/246/5773/front_en.30.400.jpg"
+  },
+  {
+   "barcode": "0646670310959",
+   "name": "Organic Creamy Almond Butter Unsalted",
+   "brand": "Sprouts Farmers Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/064/667/031/0959/front_en.22.400.jpg"
+  },
+  {
+   "barcode": "00534420",
+   "name": "Organic Creamy Peanut Butter No Salt Valencia",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/053/4420/front_en.45.400.jpg"
+  },
+  {
+   "barcode": "0074822706594",
+   "name": "Natural Peanut Butter",
+   "brand": "Crazy Richard's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/482/270/6594/front_en.47.400.jpg"
+  }
+ ],
+ "pickles": [
+  {
+   "barcode": "0038261857361",
+   "name": "Kosher Dill Pickles",
+   "brand": "Bubbies",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/826/185/7361/front_en.37.400.jpg"
+  },
+  {
+   "barcode": "0193968072674",
+   "name": "Petite dill pickles",
+   "brand": "Member's Mark",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/019/396/807/2674/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0052851830404",
+   "name": "Mini Cucumber Pickles",
+   "brand": "Sadaf",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/005/285/183/0404/front_en.14.400.jpg"
+  },
+  {
+   "barcode": "0859774007513",
+   "name": "HOT-N-SPICY PICKLES PICKLE BITES",
+   "brand": "Cleveland Kitchen",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/977/400/7513/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0635617000015",
+   "name": "Original Pickles",
+   "brand": "Wickles",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/063/561/700/0015/front_en.12.400.jpg"
+  },
+  {
+   "barcode": "0076762330228",
+   "name": "sweet pickled beets",
+   "brand": "Paisley Farms",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/676/233/0228/front_en.3.400.jpg"
+  }
+ ],
+ "popcorn": [
+  {
+   "barcode": "0760236150718",
+   "name": "Popcorn",
+   "brand": "Jelly Time",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/076/023/615/0718/front_en.18.400.jpg"
+  },
+  {
+   "barcode": "0011110036711",
+   "name": "100% WHOLE GRAIN PURPLE POPCORN",
+   "brand": "Simple Truth",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/001/111/003/6711/front_en.4.400.jpg"
+  },
+  {
+   "barcode": "00921138",
+   "name": "Organic Popcorn with Organic Extra Virgin Olive Oil",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/092/1138/front_en.162.400.jpg"
+  },
+  {
+   "barcode": "0099482510329",
+   "name": "Organic Extra Virgin Olive Oil Popcorn",
+   "brand": "365 Whole Foods Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/251/0329/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0079893115740",
+   "name": "Organic Sea Salt & Olive Oil Popcorn",
+   "brand": "Glencourt Inc.",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/989/311/5740/front_en.4.400.jpg"
+  },
+  {
+   "barcode": "0085239115268",
+   "name": "olive oil & Himalayan salt popcorn",
+   "brand": "Good & Gather organic",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/008/523/911/5268/front_en.32.400.jpg"
+  }
+ ],
+ "pretzels": [
+  {
+   "barcode": "0854946007315",
+   "name": "Pizzeria Cheezy Filled Pretzel Nuggets",
+   "brand": "Quinn",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/494/600/7315/front_en.25.400.jpg"
+  }
+ ],
+ "proteinBars": [
+  {
+   "barcode": "0085239121283",
+   "name": "Protein Bars Blueberry",
+   "brand": "Good Gather",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/008/523/912/1283/front_en.7.400.jpg"
+  },
+  {
+   "barcode": "0810025670979",
+   "name": "JumpstartBAR Nuts and Seeds Nutrition Bar",
+   "brand": "JumpstartMD",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/002/567/0979/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0857777004195",
+   "name": "Blueberry RXBAR",
+   "brand": "RXBAR",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/777/700/4195/front_en.225.400.jpg"
+  },
+  {
+   "barcode": "0041220710508",
+   "name": "Opti-Meal Protein Bars strawberry",
+   "brand": "H-E-B",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/122/071/0508/front_en.14.400.jpg"
+  },
+  {
+   "barcode": "0855569110543",
+   "name": "Perfect Bar mini PB&J",
+   "brand": "Perfect Bar",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/556/911/0543/front_en.10.400.jpg"
+  },
+  {
+   "barcode": "0842096160615",
+   "name": "Blueberry Organic Protein Bars",
+   "brand": "Aloha",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/084/209/616/0615/front_en.3.400.jpg"
+  }
+ ],
+ "proteinPowder": [
+  {
+   "barcode": "0039978003485",
+   "name": "Chai protein powder",
+   "brand": "Bob's Red Mill",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/997/800/3485/front_fr.11.400.jpg"
+  },
+  {
+   "barcode": "0099482536985",
+   "name": "Organic Pea Protein Powder",
+   "brand": "365 Whole Foods Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/253/6985/front_en.4.400.jpg"
+  },
+  {
+   "barcode": "0697658690044",
+   "name": "Max Protein Hemp Protein Powder, Unsweetened",
+   "brand": "Manitoba Harvest",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/069/765/869/0044/front_en.16.400.jpg"
+  },
+  {
+   "barcode": "0851770007481",
+   "name": "simple PLANT PROTEIN POWDER CREAMY VANILLA FLAVORED",
+   "brand": "Orgain",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/177/000/7481/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0646670681578",
+   "name": "Vegan Protein",
+   "brand": "Sprouts Farmers Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/064/667/068/1578/front_en.19.400.jpg"
+  },
+  {
+   "barcode": "0851770007610",
+   "name": "Plant Protein Complete Protein Powder",
+   "brand": "Orgain",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/177/000/7610/front_en.40.400.jpg"
+  }
+ ],
+ "quinoa": [
+  {
+   "barcode": "0724500367714",
+   "name": "Organic white quinoa",
+   "brand": "Superfoods",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/072/450/036/7714/front_en.10.400.jpg"
+  }
+ ],
+ "rice": [
+  {
+   "barcode": "0054800425242",
+   "name": "Ben's Original Whole Grain Brown Rice",
+   "brand": "Ben's Original",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/005/480/042/5242/front_en.17.400.jpg"
+  },
+  {
+   "barcode": "0073176115151",
+   "name": "Organic Brown Rice",
+   "brand": "Homai",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/317/611/5151/front_en.15.400.jpg"
+  },
+  {
+   "barcode": "0688267593550",
+   "name": "Organic Ancient Grains And Rice",
+   "brand": "Nature's Promise",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/068/826/759/3550/front_en.9.400.jpg"
+  },
+  {
+   "barcode": "0017400100780",
+   "name": "Brown Rice",
+   "brand": "Success",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/001/740/010/0780/front_en.28.400.jpg"
+  },
+  {
+   "barcode": "0054800423590",
+   "name": "Whole Grain Brown Rice",
+   "brand": "Ben's Original",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/005/480/042/3590/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0011110138712",
+   "name": "JASMINE RICE",
+   "brand": "Simple Truth Organic",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/001/111/013/8712/front_en.3.400.jpg"
+  }
+ ],
+ "saladDressing": [
+  {
+   "barcode": "0863699000153",
+   "name": "Greek Dressing & Marinade",
+   "brand": "Primal Kitchen",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/086/369/900/0153/front_en.36.400.jpg"
+  },
+  {
+   "barcode": "0840224600088",
+   "name": "Buffalo Ranch Dressing & Marinade",
+   "brand": "Primal Kitchen",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/084/022/460/0088/front_en.18.400.jpg"
+  },
+  {
+   "barcode": "00681742",
+   "name": "Vegan Caesar Dressing",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/068/1742/front_en.27.400.jpg"
+  },
+  {
+   "barcode": "0046015178167",
+   "name": "Balsamic Vinaigrette and Marinade",
+   "brand": "Organic Ville",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/601/517/8167/front_en.4.400.jpg"
+  },
+  {
+   "barcode": "0815074022496",
+   "name": "Steakhouse Caesar Dressing & Marinade",
+   "brand": "Chosen Foods",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/507/402/2496/front_en.38.400.jpg"
+  },
+  {
+   "barcode": "0085762020015",
+   "name": "Ranch Dressing & Dip",
+   "brand": "Toby's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/008/576/202/0015/front_en.3.400.jpg"
+  }
+ ],
+ "salsa": [
+  {
+   "barcode": "0099482531720",
+   "name": "Restaurant Style Medium Salsa",
+   "brand": "365 Whole Foods Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/253/1720/front_en.12.400.jpg"
+  },
+  {
+   "barcode": "0049733090162",
+   "name": "Cholula Salsa Original Medium",
+   "brand": "Cholula",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/973/309/0162/front_en.11.400.jpg"
+  },
+  {
+   "barcode": "0810159832397",
+   "name": "Medium Chunky Salsa",
+   "brand": "Simply GO",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/015/983/2397/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0671635706607",
+   "name": "Organic Salsa Medium",
+   "brand": "Thrive Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/067/163/570/6607/front_en.41.400.jpg"
+  },
+  {
+   "barcode": "0020113002883",
+   "name": "Mango Salsa",
+   "brand": "La Mexicana",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/002/011/300/2883/front_en.14.400.jpg"
+  },
+  {
+   "barcode": "0671635706591",
+   "name": "Organic Salsa Mild",
+   "brand": "Thrive Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/067/163/570/6591/front_en.9.400.jpg"
+  }
+ ],
+ "sausage": [
+  {
+   "barcode": "00603355",
+   "name": "Organic Sweet Italian Chicken Sausage",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/060/3355/front_en.18.400.jpg"
+  },
+  {
+   "barcode": "0099482476816",
+   "name": "Organic Spicy Italian Chicken Sausage",
+   "brand": "Whole Foods Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/247/6816/front_en.31.400.jpg"
+  },
+  {
+   "barcode": "0071728071207",
+   "name": "Organic Chicken Sausage Wild Mushroom with Italian Herbs",
+   "brand": "Bilinski's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/172/807/1207/front_en.6.400.jpg"
+  },
+  {
+   "barcode": "0079893110028",
+   "name": "Roasted Red Pepper & Garlic Chicken Sausage",
+   "brand": "Open Nature",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/989/311/0028/front_en.7.400.jpg"
+  },
+  {
+   "barcode": "0688267147647",
+   "name": "Sweet Italian Chicken Sausage",
+   "brand": "Nature's Promise Organic",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/068/826/714/7647/front_en.6.400.jpg"
+  },
+  {
+   "barcode": "0828686006860",
+   "name": "Organic Basil & Cracked Black Pepper Smoked Chicken Sausage",
+   "brand": "Sabatino's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/082/868/600/6860/front_en.56.400.jpg"
+  }
+ ],
+ "seasoning": [
+  {
+   "barcode": "0036800108714",
+   "name": "Taco Seasoning Mix, Organic",
+   "brand": "Full Circle Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/680/010/8714/front_en.8.400.jpg"
+  },
+  {
+   "barcode": "0851769007751",
+   "name": "Mild Taco Seasoning",
+   "brand": "Siete",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/176/900/7751/front_en.82.400.jpg"
+  },
+  {
+   "barcode": "0851769007768",
+   "name": "Spicy Taco Seasoning",
+   "brand": "Siete",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/176/900/7768/front_en.16.400.jpg"
+  },
+  {
+   "barcode": "0071524159703",
+   "name": "Organic Taco Seasoning",
+   "brand": "La Preferida",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/152/415/9703/front_en.4.400.jpg"
+  },
+  {
+   "barcode": "0688267185960",
+   "name": "Taco seasoning",
+   "brand": "Nature's Promise Organic",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/068/826/718/5960/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0633148100624",
+   "name": "Tajin Classic Seasoning Reduced Sodium",
+   "brand": "Tajin",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/063/314/810/0624/front_en.54.400.jpg"
+  }
+ ],
+ "soySauce": [
+  {
+   "barcode": "0855232007408",
+   "name": "NO SOY TERIYAKI SAUCE & MARINADE",
+   "brand": "PRIMAL KITCHEN",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/523/200/7408/front_en.5.400.jpg"
+  },
+  {
+   "barcode": "0075810001257",
+   "name": "Organic Tamari Brewed Soy Sauce",
+   "brand": "San J",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/581/000/1257/front_fr.11.400.jpg"
+  },
+  {
+   "barcode": "0041390003479",
+   "name": "Organic soy sauce",
+   "brand": "Kikkoman",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/004/139/000/3479/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0850004639603",
+   "name": "Island Teriyaki Sauce & Marinade",
+   "brand": "Primal Kitchen",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/000/463/9603/front_en.5.400.jpg"
+  },
+  {
+   "barcode": "0722337819048",
+   "name": "Superior light soy sauce",
+   "brand": "Guangdong Foodstuff Import & Export Corp",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/072/233/781/9048/front_en.14.400.jpg"
+  },
+  {
+   "barcode": "0075810004357",
+   "name": "Organic Tamari Gluten Free Soy Sauce Reduced Sodium",
+   "brand": "San-J",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/581/000/4357/front_en.7.400.jpg"
+  }
+ ],
+ "sportsDrinks": [
+  {
+   "barcode": "0858176002843",
+   "name": "LYTE PEACH MANGO SPORTS DRINK",
+   "brand": "BODYARMOR",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/817/600/2843/front_en.11.400.jpg"
+  },
+  {
+   "barcode": "0810143512861",
+   "name": "BLUE HAWAIIAN ELECTROLYTES",
+   "brand": "JUST INGREDIENTS",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/014/351/2861/front_en.7.400.jpg"
+  },
+  {
+   "barcode": "0018788106210",
+   "name": "Relyte Electrolyte Mix",
+   "brand": "Re Lyte Hydration",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/001/878/810/6210/front_en.27.400.jpg"
+  },
+  {
+   "barcode": "0850042519493",
+   "name": "Electrolyte",
+   "brand": "Flavcity",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/004/251/9493/front_en.9.400.jpg"
+  },
+  {
+   "barcode": "0810143511222",
+   "name": "Lemon Lime Electrolytes",
+   "brand": "Just Ingredients",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/014/351/1222/front_en.7.400.jpg"
+  },
+  {
+   "barcode": "0850039286599",
+   "name": "ELECTROLYTE DRINK MIX",
+   "brand": "LIQUID I.V.",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/003/928/6599/front_en.19.400.jpg"
+  }
+ ],
+ "sweeteners": [
+  {
+   "barcode": "0850196003336",
+   "name": "Organic Stevia Extract Powdered Sweetener",
+   "brand": "Poured",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/019/600/3336/front_en.91.400.jpg"
+  },
+  {
+   "barcode": "0716123125949",
+   "name": "Stevia Sweetener Jar",
+   "brand": "SweetLeaf",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/071/612/312/5949/front_en.5.400.jpg"
+  },
+  {
+   "barcode": "0843076000037",
+   "name": "Monk Fruit Sweetener Golden",
+   "brand": "Lakanto",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/084/307/600/0037/front_fr.15.400.jpg"
+  },
+  {
+   "barcode": "0716123124614",
+   "name": "Natural Stevia Sweetener Packets",
+   "brand": "SweetLeaf",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/071/612/312/4614/front_en.4.400.jpg"
+  }
+ ],
+ "tea": [
+  {
+   "barcode": "0072310063570",
+   "name": "Green tea",
+   "brand": "Bigelow",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/231/006/3570/front_en.13.400.jpg"
+  },
+  {
+   "barcode": "0646670317385",
+   "name": "Green tea",
+   "brand": "Sprouts",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/064/667/031/7385/front_en.8.400.jpg"
+  },
+  {
+   "barcode": "0076950450424",
+   "name": "Green Tea Pure Green",
+   "brand": "Yogi",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/695/045/0424/front_en.16.400.jpg"
+  },
+  {
+   "barcode": "0835143001047",
+   "name": "Oi Ocha Unsweetened Green Tea",
+   "brand": "ITO EN",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/083/514/300/1047/front_en.45.400.jpg"
+  },
+  {
+   "barcode": "0076950450110",
+   "name": "Ginger Tea",
+   "brand": "Yogi",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/695/045/0110/front_en.15.400.jpg"
+  },
+  {
+   "barcode": "0851861006089",
+   "name": "Kombucha Probiotic Tea",
+   "brand": "Health-Ade LLC.",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/186/100/6089/front_en.15.400.jpg"
+  }
+ ],
+ "tofu": [
+  {
+   "barcode": "0850565007156",
+   "name": "Organic Extra Firm Tofu",
+   "brand": "Hodo",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/056/500/7156/front_en.20.400.jpg"
+  },
+  {
+   "barcode": "0076371012645",
+   "name": "Organic Tofu",
+   "brand": "House Foods",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/637/101/2645/front_en.25.400.jpg"
+  },
+  {
+   "barcode": "0011110913425",
+   "name": "EXTRA FIRM TOFU",
+   "brand": "Simple Truth",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/001/111/091/3425/front_en.5.400.jpg"
+  },
+  {
+   "barcode": "0099482409241",
+   "name": "Extra Firm Tofu",
+   "brand": "365 Whole Foods Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/240/9241/front_en.18.400.jpg"
+  },
+  {
+   "barcode": "0079893401867",
+   "name": "Organic Tofu Extra Firm",
+   "brand": "O Organics",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/989/340/1867/front_en.7.400.jpg"
+  },
+  {
+   "barcode": "0025484000124",
+   "name": "Organic Tofu Extra Firm",
+   "brand": "Nasoya",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/002/548/400/0124/front_en.51.400.jpg"
+  }
+ ],
+ "tortillas": [
+  {
+   "barcode": "0031683020344",
+   "name": "Whole Wheat Pita",
+   "brand": "Middle East Bakery",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/168/302/0344/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0071628105064",
+   "name": "Plain Pitas",
+   "brand": "Damascus Bakeries",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/162/810/5064/front_en.4.400.jpg"
+  },
+  {
+   "barcode": "0035305101022",
+   "name": "Original White Corn Gluten Free Tortillas",
+   "brand": "Maria & Ricardo's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/530/510/1022/front_en.18.400.jpg"
+  },
+  {
+   "barcode": "0073124013164",
+   "name": "Toufayan keto pita",
+   "brand": "Toufayan",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/312/401/3164/front_en.10.400.jpg"
+  },
+  {
+   "barcode": "0027331000493",
+   "name": "White Corn Tortillas",
+   "brand": "La Banderita",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/002/733/100/0493/front_en.6.400.jpg"
+  },
+  {
+   "barcode": "0707415035510",
+   "name": "Pita Traditional",
+   "brand": "Atoria's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/070/741/503/5510/front_en.4.400.jpg"
+  }
+ ],
+ "water": [
+  {
+   "barcode": "00652568",
+   "name": "Organic coconut water",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/065/2568/front_en.17.400.jpg"
+  },
+  {
+   "barcode": "0889568000246",
+   "name": "Organic Coconut Water",
+   "brand": "Real Coco",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/088/956/800/0246/front_en.39.400.jpg"
+  },
+  {
+   "barcode": "0075669115082",
+   "name": "All Natural Coconut Water",
+   "brand": "Iberia",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/566/911/5082/front_en.8.400.jpg"
+  },
+  {
+   "barcode": "0096619036981",
+   "name": "Organic Coconut Water",
+   "brand": "Kirkland Signature",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/661/903/6981/front_en.42.400.jpg"
+  },
+  {
+   "barcode": "0096619055531",
+   "name": "Organic Coconut Water",
+   "brand": "Kirkland",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/661/905/5531/front_en.3.400.jpg"
+  },
+  {
+   "barcode": "0099482522261",
+   "name": "Organic Coconut Water",
+   "brand": "365 Whole Foods Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/252/2261/front_en.8.400.jpg"
+  }
+ ],
+ "cereals": [
+  {
+   "barcode": "0819562021688",
+   "name": "nut granola blueberry cinnamon",
+   "brand": "Nutrail",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/956/202/1688/front_en.31.400.jpg",
+   "archetype": "sweet_cereal"
+  },
+  {
+   "barcode": "0818541000096",
+   "name": "Granola Stone Age",
+   "brand": "Stoked Oats",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/854/100/0096/front_en.9.400.jpg",
+   "archetype": "plain_cereal"
+  },
+  {
+   "barcode": "80464105",
+   "name": "Granola Pistachio Mulberry Organic",
+   "brand": "Natural Grocers",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/008/046/4105/front_en.3.400.jpg",
+   "archetype": "sweet_cereal"
+  },
+  {
+   "barcode": "0628504873120",
+   "name": "Blueberry With Acai Grain Free Granola",
+   "brand": "Rawcology",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/062/850/487/3120/front_en.3.400.jpg",
+   "archetype": "sweet_cereal"
+  },
+  {
+   "barcode": "0039978501035",
+   "name": "Old Country Style Muesli",
+   "brand": "Bob's Red Mill",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/997/850/1035/front_en.122.400.jpg",
+   "archetype": "plain_cereal"
+  },
+  {
+   "barcode": "0055712025728",
+   "name": "Muesli",
+   "brand": "Alpen",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/005/571/202/5728/front_en.29.400.jpg",
+   "archetype": "sweet_cereal"
+  },
+  {
+   "barcode": "0094922356796",
+   "name": "Granola Barely Sweet",
+   "brand": "Bola",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/492/235/6796/front_en.4.400.jpg",
+   "archetype": "sweet_cereal"
+  },
+  {
+   "barcode": "0855140002687",
+   "name": "Chocolate Sea Salt Ancient Grain Granola",
+   "brand": "Purely Elizabeth.",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/514/000/2687/front_en.47.400.jpg",
+   "archetype": "sweet_cereal"
+  },
+  {
+   "barcode": "0198715314922",
+   "name": "Organic Corn Flakes",
+   "brand": "The Real Cereal Co.",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/019/871/531/4922/front_en.26.400.jpg",
+   "archetype": "plain_cereal"
+  },
+  {
+   "barcode": "0074333474302",
+   "name": "Puffed Corn Cereal",
+   "brand": "Arrowhead Mills",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/433/347/4302/front_en.23.400.jpg",
+   "archetype": "plain_cereal"
+  },
+  {
+   "barcode": "0850015140181",
+   "name": "Oat Cereal",
+   "brand": "Sunrise Flour Mill",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/001/514/0181/front_en.3.400.jpg",
+   "archetype": "plain_cereal"
+  },
+  {
+   "barcode": "0810104461429",
+   "name": "Peanut butter granola",
+   "brand": "Magic Spoon",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/081/010/446/1429/front_en.159.400.jpg",
+   "archetype": "plain_cereal"
+  }
+ ],
+ "chips": [
+  {
+   "barcode": "00827799",
+   "name": "Sweet Chili Black-eyed Pea Tempeh Chips",
+   "brand": "Trader Joe's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/000/000/082/7799/front_en.8.400.jpg",
+   "archetype": "fried_chips"
+  },
+  {
+   "barcode": "0850074575528",
+   "name": "Salt Kissed Potato Crisps",
+   "brand": "Snackish",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/007/457/5528/front_en.3.400.jpg",
+   "archetype": "fried_chips"
+  },
+  {
+   "barcode": "0099482464073",
+   "name": "Pea Crisps",
+   "brand": "365 Whole Foods Market",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/009/948/246/4073/front_en.3.400.jpg",
+   "archetype": "fried_chips"
+  },
+  {
+   "barcode": "0071146002524",
+   "name": "Original green pea crisps",
+   "brand": "Calbee",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/114/600/2524/front_fr.4.400.jpg",
+   "archetype": "fried_chips"
+  },
+  {
+   "barcode": "0084114904058",
+   "name": "Spicy Kimchi Chips",
+   "brand": "Kettle Brand",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/008/411/490/4058/front_en.6.400.jpg",
+   "archetype": "fried_chips"
+  },
+  {
+   "barcode": "0036800009974",
+   "name": "Potato Crisps",
+   "brand": "Crav'n",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/003/680/000/9974/front_en.4.400.jpg",
+   "archetype": "fried_chips"
+  },
+  {
+   "barcode": "0028400744508",
+   "name": "chips",
+   "brand": "Miss Vickie's",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/002/840/074/4508/front_en.16.400.jpg",
+   "archetype": "fried_chips"
+  },
+  {
+   "barcode": "0850019305050",
+   "name": "Pea Protein Crisps",
+   "brand": "Puris Pantry",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/085/001/930/5050/front_en.3.400.jpg",
+   "archetype": "fried_chips"
+  },
+  {
+   "barcode": "0077975028049",
+   "name": "VEGGIE CRISPS SEA SALT",
+   "brand": "Eatsmart Snacks",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/007/797/502/8049/front_en.34.400.jpg",
+   "archetype": "fried_chips"
+  },
+  {
+   "barcode": "0860009649545",
+   "name": "PEA POP White Cheddar Veggie Crisps",
+   "brand": "Pea Pop",
+   "imageUrl": "https://images.openfoodfacts.org/images/products/086/000/964/9545/front_en.5.400.jpg",
+   "archetype": "fried_chips"
+  }
+ ]
+}

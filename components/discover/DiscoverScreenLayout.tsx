@@ -22,7 +22,7 @@ interface DiscoverScreenLayoutProps {
 export function DiscoverScreenLayout({
   children,
   title = "Discover",
-  subtitle = "Find cleaner products in stores and restaurants",
+  subtitle,
   headerRight,
 }: DiscoverScreenLayoutProps) {
   const insets = useSafeAreaInsets();
@@ -44,7 +44,7 @@ export function DiscoverScreenLayout({
       <Animated.View style={[styles.header, headerStyle]}>
         <View style={styles.headerText}>
           <Text style={styles.title}>{title}</Text>
-          <Text style={styles.subtitle}>{subtitle}</Text>
+          {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
         </View>
         {headerRight}
       </Animated.View>
@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: rs(24),
     paddingTop: rs(12),

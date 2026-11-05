@@ -11,9 +11,11 @@ const BASE_RADIUS = 29;
 interface GutsyScoreRingProps {
   score: number;
   size?: number;
+  /** Label under the ring. Defaults to "Overall health". */
+  caption?: string;
 }
 
-export function GutsyScoreRing({ score, size = BASE_SIZE }: GutsyScoreRingProps) {
+export function GutsyScoreRing({ score, size = BASE_SIZE, caption = "Overall health" }: GutsyScoreRingProps) {
   const color = getScoreRiskColor(score);
   const progress = Math.min(100, Math.max(0, score)) / 100;
   const scale = size / BASE_SIZE;
@@ -74,7 +76,7 @@ export function GutsyScoreRing({ score, size = BASE_SIZE }: GutsyScoreRingProps)
           </Text>
         </View>
       </View>
-      <Text style={[styles.subtitle, { fontSize: 9 * scale }]}>Overall health</Text>
+      <Text style={[styles.subtitle, { fontSize: 9 * scale }]}>{caption}</Text>
     </View>
   );
 }

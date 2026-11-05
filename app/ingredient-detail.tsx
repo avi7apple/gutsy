@@ -5,7 +5,7 @@ import { getIngredientCta } from "@/lib/ingredient-detail-trust";
 import { rf, rs } from "@/lib/hooks/use-responsive";
 import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
-import { getIngredientLevelStyles, getScoreRiskColor } from "@/lib/scan-result/risk-colors";
+import { getScoreRiskColor } from "@/lib/scan-result/risk-colors";
 import type { ProductIngredient } from "@/types/product-scan";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -27,6 +27,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 const DISCLAIMER_TEXT =
   "Gutsy does not individually test products or ingredients. Scores and ingredient information are generated from publicly available databases, regulatory sources, and published research — then summarized for you.\n\nThis is general educational information, not medical advice. Always check the physical label and talk to a healthcare professional for personal dietary or allergy decisions.";
 
+// ─── helpers ────────────────────────────────────────────────────────────────
+
 function parseIngredientParam(raw: string | string[] | undefined): ProductIngredient | null {
   const value = Array.isArray(raw) ? raw[0] : raw;
   if (!value) return null;
@@ -42,53 +44,117 @@ function paramString(raw: string | string[] | undefined): string {
   return Array.isArray(raw) ? (raw[0] ?? "") : (raw ?? "");
 }
 
-function riskMeterSegments(level: string): number {
-  if (level === "hi") return 3;
-  if (level === "med") return 2;
-  if (level === "ben") return 2;
-  if (level === "lo") return 1;
-  return 1;
-}
+type VerdictConfig = {
+  label: string;
+  activeIdx: number;
+  filledCount: number;
+  color: string;
+  lightColor: string;
+  badgeBg: string;
+  badgeText: string;
+};
 
-function riskMeterColor(level: string, filled: boolean): string {
-  if (!filled) return ScanResultColors.divider;
-  if (level === "hi") return ScanResultColors.riskRed;
-  if (level === "med") return ScanResultColors.riskAmber;
-  if (level === "lo") return ScanResultColors.riskGreen;
-  if (level === "ben") return ScanResultColors.riskGreen;
-  return ScanResultColors.chevron;
-}
-
-function SectionCard({
-  title,
-  children,
-}: {
-  title: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <View style={styles.card}>
-      <Text style={styles.sectionTitle}>{title}</Text>
-      {children}
-    </View>
-  );
-}
-
-function BulletBlock({ items, emptyLabel }: { items: string[]; emptyLabel: string }) {
-  if (items.length === 0) {
-    return <Text style={styles.sectionEmpty}>{emptyLabel}</Text>;
+function getVerdictConfig(level: string): VerdictConfig {
+  switch (level) {
+    case "hi":
+      return {
+        label: "Avoid it", activeIdx: 4, filledCount: 5,
+        color: ScanResultColors.riskRed, lightColor: ScanResultColors.riskRed + "70",
+        badgeBg: ScanResultColors.riskRedBg, badgeText: ScanResultColors.riskRedText,
+      };
+    case "med":
+      return {
+        label: "Limit it", activeIdx: 2, filledCount: 3,
+        color: ScanResultColors.riskAmber, lightColor: ScanResultColors.riskAmber + "70",
+        badgeBg: ScanResultColors.riskAmberBg, badgeText: ScanResultColors.riskAmberText,
+      };
+    case "lo":
+      return {
+        label: "Generally safe", activeIdx: 1, filledCount: 2,
+        color: ScanResultColors.riskGreen, lightColor: ScanResultColors.riskGreen + "70",
+        badgeBg: ScanResultColors.riskGreenBg, badgeText: ScanResultColors.riskGreenText,
+      };
+    case "ben":
+      return {
+        label: "Beneficial", activeIdx: 0, filledCount: 1,
+        color: ScanResultColors.riskGreen, lightColor: ScanResultColors.riskGreen + "70",
+        badgeBg: ScanResultColors.riskGreenBg, badgeText: ScanResultColors.riskGreenText,
+      };
+    default:
+      return {
+        label: "Moderate", activeIdx: 2, filledCount: 2,
+        color: ScanResultColors.chevron, lightColor: ScanResultColors.chevron + "70",
+        badgeBg: ScanResultColors.neutralBg, badgeText: ScanResultColors.textSecondary,
+      };
   }
+}
+
+/** Derive up to 3 impact tiles from concerns + positives. */
+function buildImpactTiles(ingredient: ProductIngredient): Array<{ text: string; isWarning: boolean }> {
+  const tiles: Array<{ text: string; isWarning: boolean }> = [];
+  for (const c of ingredient.concerns.slice(0, 2)) {
+    const short = c.replace(/^[\s•\-–]+/, "").split(/[.!]/)[0].trim();
+    tiles.push({ text: short.length > 32 ? short.slice(0, 30) + "…" : short, isWarning: true });
+  }
+  for (const p of ingredient.positives.slice(0, Math.max(0, 3 - tiles.length))) {
+    const short = p.replace(/^[\s•\-–]+/, "").split(/[.!]/)[0].trim();
+    tiles.push({ text: short.length > 32 ? short.slice(0, 30) + "…" : short, isWarning: false });
+  }
+  return tiles.slice(0, 3);
+}
+
+// ─── sub-components ─────────────────────────────────────────────────────────
+
+function Divider() {
+  return <View style={cStyles.divider} />;
+}
+
+function SectionCard({ children }: { children: React.ReactNode }) {
+  return <View style={cStyles.card}>{children}</View>;
+}
+
+function CardTitle({ children }: { children: React.ReactNode }) {
+  return <Text style={cStyles.cardTitle}>{children}</Text>;
+}
+
+function EvidenceBar({ filled }: { filled: 1 | 2 | 3 }) {
   return (
-    <View style={styles.bulletList}>
-      {items.map((item) => (
-        <View key={item} style={styles.bulletRow}>
-          <Text style={styles.bulletDot}>•</Text>
-          <Text style={styles.bulletText}>{item}</Text>
-        </View>
+    <View style={cStyles.evidenceBarRow}>
+      {[1, 2, 3].map((i) => (
+        <View
+          key={i}
+          style={[cStyles.evidenceSeg, i <= filled ? cStyles.evidenceSegFilled : cStyles.evidenceSegEmpty]}
+        />
       ))}
     </View>
   );
 }
+
+const EVIDENCE_LABEL: Record<1 | 2 | 3, string> = { 1: "Early", 2: "Moderate", 3: "Strong" };
+
+const cStyles = StyleSheet.create({
+  divider: { height: 1, backgroundColor: "#EDF1EE" },
+  card: {
+    backgroundColor: Colors.surface,
+    borderRadius: rs(20),
+    padding: rs(18),
+    borderWidth: 1,
+    borderColor: ScanResultColors.border,
+    gap: rs(14),
+    ...Shadows.sm,
+  },
+  cardTitle: {
+    fontFamily: Fonts.pageTitle,
+    fontSize: rf(17),
+    color: ScanResultColors.textPrimary,
+  },
+  evidenceBarRow: { flexDirection: "row", gap: 3 },
+  evidenceSeg: { width: rs(14), height: rs(6), borderRadius: rs(3) },
+  evidenceSegFilled: { backgroundColor: ScanResultColors.primary },
+  evidenceSegEmpty: { backgroundColor: "#DCE3DD" },
+});
+
+// ─── main screen ────────────────────────────────────────────────────────────
 
 export default function IngredientDetailScreen() {
   const hasPremiumAccess = usePremiumAccessGuard();
@@ -109,6 +175,7 @@ export default function IngredientDetailScreen() {
   const [consumedGuidance, setConsumedGuidance] = useState<string | null>(null);
   const [guidanceLoading, setGuidanceLoading] = useState(false);
   const [showDisclaimer, setShowDisclaimer] = useState(false);
+  const [gutExpanded, setGutExpanded] = useState(false);
 
   useEffect(() => {
     getOnboardingProfile().then(setProfile).catch(() => setProfile(null));
@@ -118,15 +185,9 @@ export default function IngredientDetailScreen() {
   const hasAlternatives = params.hasAlternatives === "1";
 
   const detail = useMemo(
-    () =>
-      ingredient
-        ? buildIngredientDetailView(ingredient, { profile, hasAlternatives })
-        : null,
+    () => (ingredient ? buildIngredientDetailView(ingredient, { profile, hasAlternatives }) : null),
     [ingredient, profile, hasAlternatives],
   );
-
-  const levelStyles = getIngredientLevelStyles(ingredient?.level ?? "neutral");
-  const filled = riskMeterSegments(ingredient?.level ?? "neutral");
 
   const productName = paramString(params.productName);
   const brandName = paramString(params.brandName);
@@ -141,40 +202,20 @@ export default function IngredientDetailScreen() {
 
   useEffect(() => {
     if (!ingredient || !detail) return;
-
     let cancelled = false;
     setGuidanceLoading(true);
     setConsumedGuidance(null);
-
-    fetchConsumedGuidance(ingredient, {
-      productName,
-      brandName,
-      profile,
-      risks: detail.risks,
-    })
-      .then((text) => {
-        if (!cancelled) setConsumedGuidance(text);
-      })
-      .finally(() => {
-        if (!cancelled) setGuidanceLoading(false);
-      });
-
-    return () => {
-      cancelled = true;
-    };
+    fetchConsumedGuidance(ingredient, { productName, brandName, profile, risks: detail.risks })
+      .then((text) => { if (!cancelled) setConsumedGuidance(text); })
+      .finally(() => { if (!cancelled) setGuidanceLoading(false); });
+    return () => { cancelled = true; };
   }, [ingredient, detail, productName, brandName, profile]);
 
   const handleBack = useCallback(() => {
-    if (params.fromOnboarding === "1") {
-      router.back();
-      return;
-    }
+    if (params.fromOnboarding === "1") { router.back(); return; }
     if (params.fromScanSheet === "1") {
-      if (params.scanId) {
-        router.replace(`/scan-result?id=${params.scanId}`);
-      } else {
-        router.replace("/scan-result");
-      }
+      if (params.scanId) { router.replace(`/scan-result?id=${params.scanId}`); }
+      else { router.replace("/scan-result"); }
       return;
     }
     router.back();
@@ -182,17 +223,12 @@ export default function IngredientDetailScreen() {
 
   const handleCtaPress = useCallback(() => {
     if (!cta) return;
-    if (cta.action === "scan") {
-      router.push("/(tabs)/scan");
-      return;
-    }
+    if (cta.action === "scan") { router.push("/(tabs)/scan"); return; }
     handleBack();
   }, [cta, handleBack, router]);
 
   const openSource = async (url: string) => {
-    await openBrowserAsync(url, {
-      presentationStyle: WebBrowserPresentationStyle.AUTOMATIC,
-    });
+    await openBrowserAsync(url, { presentationStyle: WebBrowserPresentationStyle.AUTOMATIC });
   };
 
   if (!hasPremiumAccess) return null;
@@ -202,11 +238,10 @@ export default function IngredientDetailScreen() {
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <StatusBar style="dark" />
         <View style={styles.header}>
-          <TouchableOpacity onPress={handleBack} style={styles.headerIconBtn}>
-            <Ionicons name="chevron-back" size={22} color={Colors.text} />
+          <TouchableOpacity onPress={handleBack} style={styles.iconBtn}>
+            <Ionicons name="chevron-back" size={rs(22)} color={ScanResultColors.textPrimary} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Ingredient Info</Text>
-          <View style={styles.headerIconSpacer} />
+          <View style={styles.headerRight} />
         </View>
         <View style={styles.fallback}>
           <Text style={styles.fallbackText}>Ingredient details are unavailable.</Text>
@@ -215,197 +250,291 @@ export default function IngredientDetailScreen() {
     );
   }
 
+  const verdict = getVerdictConfig(ingredient.level);
+  const tiles = buildImpactTiles(ingredient);
+  const gutBody = ingredient.healthImpact || ingredient.gutImpact || "";
+  const gutShort = gutBody.split(/(?<=[.!?])\s+/).slice(0, 2).join(" ");
+
+  // Evidence items: first 2 concerns as "Moderate"/"Early", then a safety item if approved
+  const evidenceItems: Array<{ label: string; strength: 1 | 2 | 3 }> = [];
+  if (ingredient.concerns.length > 0) {
+    evidenceItems.push({ label: ingredient.concerns[0].split(/[.!]/)[0].trim(), strength: 2 });
+  }
+  if (ingredient.concerns.length > 1) {
+    evidenceItems.push({ label: ingredient.concerns[1].split(/[.!]/)[0].trim(), strength: 1 });
+  }
+  const hasApproval = detail.regulatoryStatus.some(
+    (r) => r.status.toLowerCase().includes("approved") || r.status.toLowerCase().includes("gras"),
+  );
+  if (hasApproval) {
+    evidenceItems.push({ label: "Safe at approved daily amounts", strength: 3 });
+  }
+
+  // Sticky bar bottom padding
+  const stickyBarHeight = rs(52) + rs(14) + rs(14) + Math.max(insets.bottom, rs(20));
+
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
 
+      {/* ── Header ── */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleBack} style={styles.headerIconBtn}>
-          <Ionicons name="chevron-back" size={22} color={Colors.text} />
+        <TouchableOpacity onPress={handleBack} style={styles.iconBtn} accessibilityLabel="Back">
+          <Ionicons name="chevron-back" size={rs(22)} color={ScanResultColors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>
-          Ingredient Info
-        </Text>
-        <TouchableOpacity
-          onPress={() => setShowDisclaimer(true)}
-          style={styles.headerIconBtn}
-          accessibilityLabel="About this information"
-        >
-          <Ionicons name="information-circle-outline" size={22} color={Colors.textSecondary} />
-        </TouchableOpacity>
+        <View style={styles.headerRight}>
+          <TouchableOpacity
+            onPress={() => setShowDisclaimer(true)}
+            style={styles.iconBtn}
+            accessibilityLabel="About this information"
+          >
+            <Ionicons name="information-circle-outline" size={rs(22)} color={ScanResultColors.textSecondary} />
+          </TouchableOpacity>
+        </View>
       </View>
 
       <ScrollView
-        contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xxxl }]}
+        contentContainerStyle={[styles.content, { paddingBottom: stickyBarHeight + rs(12) }]}
         showsVerticalScrollIndicator={false}
       >
+        {/* ── Found in ── */}
         {productLabel ? (
-          <Pressable style={styles.contextCard} onPress={handleBack}>
-            <View style={styles.contextRow}>
-              <Ionicons name="cube-outline" size={16} color={ScanResultColors.primary} />
-              <View style={styles.contextTextWrap}>
-                <Text style={styles.contextLabel}>Found in</Text>
-                <Text style={styles.contextProduct} numberOfLines={2}>
-                  {productLabel}
-                </Text>
-              </View>
-              {gutsyScore != null && !Number.isNaN(gutsyScore) ? (
-                <View style={styles.contextScoreWrap}>
-                  <Text style={[styles.contextScore, { color: getScoreRiskColor(gutsyScore) }]}>
-                    {gutsyScore}
-                  </Text>
-                  <Text style={styles.contextScoreLabel}>health</Text>
-                </View>
-              ) : null}
+          <Pressable style={styles.foundInCard} onPress={handleBack}>
+            <View style={styles.foundInIcon}>
+              <Ionicons name="cube-outline" size={rs(20)} color={ScanResultColors.primary} />
             </View>
+            <View style={styles.foundInText}>
+              <Text style={styles.foundInLabel}>Found in</Text>
+              <Text style={styles.foundInProduct} numberOfLines={1}>{productLabel}</Text>
+            </View>
+            {gutsyScore != null && !Number.isNaN(gutsyScore) ? (
+              <View style={[styles.scoreBadge, { backgroundColor: getScoreRiskColor(gutsyScore) + "22" }]}>
+                <View style={[styles.scoreDot, { backgroundColor: getScoreRiskColor(gutsyScore) }]} />
+                <Text style={[styles.scoreNum, { color: getScoreRiskColor(gutsyScore) }]}>{gutsyScore}</Text>
+              </View>
+            ) : null}
           </Pressable>
         ) : null}
 
-        <View style={styles.titleBlock}>
-          <Text style={styles.ingredientName}>{detail.name}</Text>
-          {detail.quantityContext?.trim() || detail.role ? (
-            <Text style={styles.roleText}>
-              {detail.quantityContext?.trim() || detail.role}
-            </Text>
-          ) : null}
-          <View style={[styles.badge, { backgroundColor: levelStyles.badgeBg }]}>
-            <View style={[styles.badgeDot, { backgroundColor: levelStyles.dot }]} />
-            <Text style={[styles.badgeText, { color: levelStyles.badgeText }]}>
-              {detail.badge || levelStyles.badgeLabel}
-            </Text>
-          </View>
-        </View>
-
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Risk level</Text>
-          <View style={styles.meter}>
-            {[0, 1, 2].map((i) => (
-              <View
-                key={i}
-                style={[
-                  styles.meterSeg,
-                  { backgroundColor: riskMeterColor(ingredient.level, i < filled) },
-                ]}
-              />
-            ))}
-          </View>
-          {detail.riskLevelNote ? (
-            <Text style={styles.sectionBody}>{detail.riskLevelNote}</Text>
-          ) : null}
-        </View>
-
-        {detail.whatItIs ? (
-          <SectionCard title="What it is">
-            <Text style={styles.sectionBody}>{detail.whatItIs}</Text>
-          </SectionCard>
-        ) : null}
-
-        {detail.healthImpact ? (
-          <SectionCard title="Health impact">
-            <Text style={styles.sectionBody}>{detail.healthImpact}</Text>
-          </SectionCard>
-        ) : null}
-
-        <SectionCard title="Risks">
-          <BulletBlock
-            items={detail.risks}
-            emptyLabel="No major risks identified at typical food levels."
-          />
-        </SectionCard>
-
-        <SectionCard title="Benefits">
-          <BulletBlock
-            items={detail.benefits}
-            emptyLabel="Functional and nutritional upsides are limited for this ingredient at typical portions."
-          />
-        </SectionCard>
-
-        {detail.commonIn ? (
-          <SectionCard title="Where you'll see it">
-            <Text style={styles.sectionBody}>{detail.commonIn}</Text>
-          </SectionCard>
-        ) : null}
-
-        {detail.forYou ? (
-          <View style={styles.forYouCard}>
-            <View style={styles.forYouHeader}>
-              <Ionicons name="person-outline" size={18} color={ScanResultColors.primary} />
-              <Text style={styles.forYouTitle}>For you</Text>
-            </View>
-            <Text style={styles.forYouBody}>{detail.forYou}</Text>
-          </View>
-        ) : null}
-
-        {detail.practicalTip ? (
-          <View style={styles.tipCard}>
-            <Ionicons name="bulb-outline" size={20} color={ScanResultColors.riskAmber} />
-            <View style={styles.tipTextWrap}>
-              <Text style={styles.tipTitle}>Practical tip</Text>
-              <Text style={styles.tipBody}>{detail.practicalTip}</Text>
-            </View>
-          </View>
-        ) : null}
-
-        <View style={styles.ctaCard}>
-          <Text style={styles.ctaTitle}>What to do next</Text>
-          <Text style={styles.ctaLead}>If you already ate this ingredient</Text>
-          {guidanceLoading ? (
-            <View style={styles.guidanceLoading}>
-              <ActivityIndicator size="small" color={ScanResultColors.primary} />
-              <Text style={styles.guidanceLoadingText}>Personalizing guidance…</Text>
-            </View>
-          ) : (
-            <Text style={styles.ctaBody}>{consumedGuidance}</Text>
-          )}
-          {cta && cta.action !== "back" ? (
-            <Pressable style={styles.ctaButton} onPress={handleCtaPress}>
-              <Ionicons name={cta.icon} size={18} color="#FFFFFF" />
-              <Text style={styles.ctaButtonText}>{cta.label}</Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        {detail.safetyNote || detail.regulatoryStatus.length > 0 ? (
-          <SectionCard title="Safety & regulation">
-            {detail.safetyNote ? (
-              <Text style={styles.sectionBody}>{detail.safetyNote}</Text>
+        {/* ── Hero ── */}
+        <View style={styles.hero}>
+          <View style={styles.heroPills}>
+            {ingredient.role ? (
+              <View style={styles.rolePill}>
+                <Text style={styles.rolePillText}>{ingredient.role}</Text>
+              </View>
             ) : null}
-            {detail.regulatoryStatus.length > 0 ? (
-              <View style={[styles.pillRow, detail.safetyNote ? styles.pillRowSpaced : undefined]}>
-                {detail.regulatoryStatus.map((r) => (
-                  <View key={`${r.body}-${r.status}`} style={styles.regPill}>
-                    <Text style={styles.regText}>
-                      {r.flag} {r.body}: {r.status}
-                    </Text>
-                  </View>
-                ))}
+          </View>
+          <Text style={styles.ingredientName}>{detail.name}</Text>
+          {detail.whatItIs ? (
+            <Text style={styles.ingredientSummary}>{detail.whatItIs}</Text>
+          ) : ingredient.riskContext ? (
+            <Text style={styles.ingredientSummary}>{ingredient.riskContext}</Text>
+          ) : null}
+        </View>
+
+        {/* ── Gut verdict ── */}
+        <SectionCard>
+          <View style={styles.verdictHeader}>
+            <Text style={styles.verdictLabel}>Gut verdict</Text>
+            <View style={[styles.verdictBadge, { backgroundColor: verdict.badgeBg }]}>
+              <View style={[styles.verdictDot, { backgroundColor: verdict.color }]} />
+              <Text style={[styles.verdictBadgeText, { color: verdict.badgeText }]}>{verdict.label}</Text>
+            </View>
+          </View>
+          {/* 5-segment scale */}
+          <View style={styles.scaleWrap}>
+            <View style={styles.scaleTrack}>
+              {[0, 1, 2, 3, 4].map((i) => {
+                const isActive = i === verdict.activeIdx;
+                const isFilled = i < verdict.filledCount;
+                let bg = "#EDEFEC";
+                if (isFilled) bg = i === verdict.activeIdx ? verdict.color : verdict.lightColor;
+                return (
+                  <View
+                    key={i}
+                    style={[
+                      styles.scaleSeg,
+                      { backgroundColor: bg },
+                      isActive && { shadowColor: verdict.color, shadowOpacity: 0.5, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
+                    ]}
+                  />
+                );
+              })}
+            </View>
+            <View style={styles.scaleLabels}>
+              <Text style={styles.scaleLabel}>Gut-friendly</Text>
+              <Text style={styles.scaleLabel}>Avoid</Text>
+            </View>
+          </View>
+          {/* Impact tiles */}
+          {tiles.length > 0 ? (
+            <View style={[styles.tilesRow, tiles.length === 1 && styles.tilesRowSingle]}>
+              {tiles.map((tile, idx) => (
+                <View key={idx} style={[styles.tile, tiles.length === 1 && styles.tileFull]}>
+                  <Ionicons
+                    name={tile.isWarning ? "warning-outline" : "checkmark-circle-outline"}
+                    size={rs(18)}
+                    color={tile.isWarning ? ScanResultColors.riskAmber : ScanResultColors.riskGreen}
+                  />
+                  <Text style={styles.tileText} numberOfLines={3}>{tile.text}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </SectionCard>
+
+        {/* ── What it means for you ── */}
+        {detail.forYou ? (
+          <SectionCard>
+            <View style={styles.forYouHeader}>
+              <View style={styles.forYouIcon}>
+                <Ionicons name="person-outline" size={rs(18)} color={ScanResultColors.riskAmber} />
+              </View>
+              <CardTitle>What it means for you</CardTitle>
+            </View>
+            <Text style={styles.bodyText}>{detail.forYou}</Text>
+            {profile?.goal ? (
+              <View style={styles.pillsRow}>
+                <View style={styles.neutralPill}>
+                  <Text style={styles.neutralPillText}>{profile.goal}</Text>
+                </View>
               </View>
             ) : null}
           </SectionCard>
         ) : null}
 
-        {detail.sources.length > 0 ? (
-          <View style={styles.sourcesRow}>
-            {detail.sources.map((source) => (
-              <Pressable key={source.url} onPress={() => openSource(source.url)}>
-                <Text style={styles.sourceLink}>{source.label}</Text>
+        {/* ── How it affects your gut ── */}
+        {gutBody ? (
+          <SectionCard>
+            <CardTitle>How it affects your gut</CardTitle>
+            <Text style={styles.bodyText}>{gutExpanded ? gutBody : gutShort}</Text>
+            {gutBody.length > gutShort.length ? (
+              <Pressable onPress={() => setGutExpanded((v) => !v)} hitSlop={8}>
+                <Text style={styles.readMore}>{gutExpanded ? "Show less" : "Read more"}</Text>
               </Pressable>
+            ) : null}
+          </SectionCard>
+        ) : null}
+
+        {/* ── What the research says ── */}
+        {evidenceItems.length > 0 ? (
+          <SectionCard>
+            <View style={styles.researchHeader}>
+              <CardTitle>What the research says</CardTitle>
+              <Text style={styles.evidenceHint}>Evidence strength</Text>
+            </View>
+            {evidenceItems.map((item, idx) => (
+              <React.Fragment key={idx}>
+                {idx > 0 ? <Divider /> : null}
+                <View style={styles.evidenceRow}>
+                  <Text style={styles.evidenceText} numberOfLines={3}>{item.label}</Text>
+                  <View style={styles.evidenceRight}>
+                    <EvidenceBar filled={item.strength} />
+                    <Text style={styles.evidenceStrengthLabel}>{EVIDENCE_LABEL[item.strength]}</Text>
+                  </View>
+                </View>
+              </React.Fragment>
             ))}
+          </SectionCard>
+        ) : null}
+
+        {/* ── Spot it on labels ── */}
+        {(detail.commonIn || detail.practicalTip) ? (
+          <SectionCard>
+            <View style={styles.spotHeader}>
+              <CardTitle>Spot it on labels</CardTitle>
+              <Text style={styles.bodyTextMuted}>It can appear under these names.</Text>
+            </View>
+            {detail.commonIn ? (
+              <View style={styles.pillsRow}>
+                <View style={styles.aliasPill}><Text style={styles.aliasPillText}>{detail.name}</Text></View>
+              </View>
+            ) : null}
+            {detail.practicalTip ? (
+              <View style={styles.tipRow}>
+                <Ionicons name="bulb-outline" size={rs(17)} color={ScanResultColors.primary} style={{ flexShrink: 0, marginTop: rs(1) }} />
+                <Text style={styles.tipText}>{detail.practicalTip}</Text>
+              </View>
+            ) : null}
+            {detail.commonIn ? (
+              <Text style={styles.bodyText}>{detail.commonIn}</Text>
+            ) : null}
+          </SectionCard>
+        ) : null}
+
+        {/* ── Already had some? ── */}
+        <SectionCard>
+          <CardTitle>Already had some?</CardTitle>
+          {guidanceLoading ? (
+            <View style={styles.loadingRow}>
+              <ActivityIndicator size="small" color={ScanResultColors.primary} />
+              <Text style={styles.bodyTextMuted}>Personalizing guidance…</Text>
+            </View>
+          ) : (
+            <Text style={styles.bodyText}>{consumedGuidance}</Text>
+          )}
+        </SectionCard>
+
+        {/* ── Regulation + sources ── */}
+        {(detail.regulatoryStatus.length > 0 || detail.sources.length > 0) ? (
+          <View style={styles.footerBlock}>
+            {detail.regulatoryStatus.length > 0 ? (
+              <>
+                <Text style={styles.footerLabel}>Regulation</Text>
+                <View style={styles.pillsRow}>
+                  {detail.regulatoryStatus.map((r) => (
+                    <View key={`${r.body}-${r.status}`} style={styles.regPill}>
+                      <Text style={styles.regPillText}>{r.flag} {r.body} · {r.status}</Text>
+                    </View>
+                  ))}
+                </View>
+              </>
+            ) : null}
+            {detail.sources.length > 0 ? (
+              <Text style={styles.sourcesLine}>
+                Sources:{" "}
+                {detail.sources.map((s, i) => (
+                  <React.Fragment key={s.url}>
+                    {i > 0 ? <Text style={styles.sourcesSep}> · </Text> : null}
+                    <Text style={styles.sourceLink} onPress={() => openSource(s.url)}>{s.label}</Text>
+                  </React.Fragment>
+                ))}
+              </Text>
+            ) : null}
+            <Text style={styles.disclaimer}>This is general information, not medical advice.</Text>
           </View>
         ) : null}
       </ScrollView>
 
-      <Modal
-        visible={showDisclaimer}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowDisclaimer(false)}
-      >
+      {/* ── Sticky bottom bar ── */}
+      <View style={[styles.stickyBar, { paddingBottom: Math.max(insets.bottom, rs(20)) }]}>
+        <Pressable
+          style={[styles.ctaBtn, styles.ctaBtnSecondary]}
+          onPress={handleBack}
+          accessibilityRole="button"
+        >
+          <Text style={styles.ctaBtnSecondaryText}>Go back</Text>
+        </Pressable>
+        {cta ? (
+          <Pressable
+            style={[styles.ctaBtn, styles.ctaBtnPrimary]}
+            onPress={handleCtaPress}
+            accessibilityRole="button"
+          >
+            <Ionicons name={cta.icon} size={rs(17)} color="#FFFFFF" />
+            <Text style={styles.ctaBtnPrimaryText}>{cta.label}</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      {/* ── Disclaimer modal ── */}
+      <Modal visible={showDisclaimer} transparent animationType="fade" onRequestClose={() => setShowDisclaimer(false)}>
         <Pressable style={styles.modalOverlay} onPress={() => setShowDisclaimer(false)}>
           <Pressable style={styles.modalCard} onPress={(e) => e.stopPropagation()}>
             <View style={styles.modalHeader}>
               <View style={styles.modalIconWrap}>
-                <Ionicons name="information" size={22} color={ScanResultColors.primary} />
+                <Ionicons name="information" size={rs(22)} color={ScanResultColors.primary} />
               </View>
               <Text style={styles.modalTitle}>About this information</Text>
             </View>
@@ -428,40 +557,31 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.md,
-    paddingHorizontal: Spacing.xxl,
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing.xl,
+    justifyContent: "space-between",
+    paddingHorizontal: rs(20),
+    paddingTop: rs(8),
+    paddingBottom: rs(4),
+    minHeight: rs(52),
   },
-  headerIconBtn: {
-    width: rs(36),
-    height: rs(36),
-    borderRadius: rs(18),
+  headerRight: {
+    flexDirection: "row",
+    gap: rs(8),
+  },
+  iconBtn: {
+    width: rs(44),
+    height: rs(44),
+    borderRadius: rs(22),
     backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: "#E3E8E4",
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  headerIconSpacer: {
-    width: rs(36),
-  },
-  headerTitle: {
-    flex: 1,
-    fontFamily: Fonts.pageTitle,
-    fontSize: rf(28),
-    color: Colors.text,
-    textAlign: "center",
-  },
-  content: {
-    paddingHorizontal: Spacing.xxl,
-    gap: Spacing.lg,
   },
   fallback: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    padding: Spacing.xxl,
+    padding: rs(32),
   },
   fallbackText: {
     fontFamily: Fonts.body,
@@ -469,309 +589,440 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: "center",
   },
-  contextCard: {
-    backgroundColor: ScanResultColors.neutralBg,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.md,
+  content: {
+    paddingHorizontal: rs(20),
+    paddingTop: rs(4),
+    gap: rs(14),
+    width: "100%",
+    maxWidth: 640,
+    alignSelf: "center",
+  },
+
+  // Found in
+  foundInCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: rs(10),
+    backgroundColor: Colors.surface,
+    borderRadius: rs(16),
+    padding: rs(10),
+    paddingRight: rs(12),
     borderWidth: 1,
     borderColor: ScanResultColors.border,
   },
-  contextRow: {
+  foundInIcon: {
+    width: rs(40),
+    height: rs(40),
+    borderRadius: rs(10),
+    backgroundColor: ScanResultColors.neutralBg,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  foundInText: {
+    flex: 1,
+    gap: rs(2),
+  },
+  foundInLabel: {
+    fontFamily: Fonts.smallLabel,
+    fontSize: rf(11),
+    fontWeight: "700",
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+    color: ScanResultColors.textMuted,
+  },
+  foundInProduct: {
+    fontFamily: Fonts.cardTitle,
+    fontSize: rf(14),
+    color: ScanResultColors.textPrimary,
+  },
+  scoreBadge: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
+    gap: rs(5),
+    borderRadius: rs(999),
+    paddingVertical: rs(4),
+    paddingHorizontal: rs(10),
   },
-  contextTextWrap: {
+  scoreDot: {
+    width: rs(7),
+    height: rs(7),
+    borderRadius: rs(4),
+  },
+  scoreNum: {
+    fontFamily: Fonts.pageTitle,
+    fontSize: rf(14),
+  },
+
+  // Hero
+  hero: {
+    gap: rs(10),
+    paddingHorizontal: rs(2),
+    paddingTop: rs(6),
+  },
+  heroPills: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: rs(6),
+  },
+  rolePill: {
+    backgroundColor: ScanResultColors.riskGreenBg,
+    borderRadius: rs(999),
+    paddingVertical: rs(4),
+    paddingHorizontal: rs(10),
+  },
+  rolePillText: {
+    fontFamily: Fonts.smallLabel,
+    fontSize: rf(12),
+    fontWeight: "700",
+    color: ScanResultColors.primary,
+  },
+  ingredientName: {
+    fontFamily: Fonts.pageTitle,
+    fontSize: rf(34),
+    lineHeight: rf(40),
+    letterSpacing: -0.5,
+    color: ScanResultColors.textPrimary,
+  },
+  ingredientSummary: {
+    fontFamily: Fonts.sectionHeader,
+    fontSize: rf(16),
+    lineHeight: rf(24),
+    fontWeight: "600",
+    color: "#2E3A30",
+  },
+
+  // Verdict card internals
+  verdictHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  verdictLabel: {
+    fontFamily: Fonts.smallLabel,
+    fontSize: rf(13),
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    color: ScanResultColors.textMuted,
+  },
+  verdictBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: rs(6),
+    borderRadius: rs(999),
+    paddingVertical: rs(5),
+    paddingHorizontal: rs(12),
+  },
+  verdictDot: {
+    width: rs(8),
+    height: rs(8),
+    borderRadius: rs(4),
+  },
+  verdictBadgeText: {
+    fontFamily: Fonts.pageTitle,
+    fontSize: rf(13),
+  },
+  scaleWrap: {
+    gap: rs(6),
+  },
+  scaleTrack: {
+    flexDirection: "row",
+    gap: rs(4),
+  },
+  scaleSeg: {
     flex: 1,
-    gap: 2,
+    height: rs(8),
+    borderRadius: rs(4),
   },
-  contextLabel: {
+  scaleLabels: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  scaleLabel: {
     fontFamily: Fonts.smallLabel,
     fontSize: rf(11),
     fontWeight: "600",
     color: ScanResultColors.textMuted,
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
   },
-  contextProduct: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: rf(14),
-    color: Colors.text,
-    lineHeight: rf(19),
-  },
-  contextScoreWrap: {
-    alignItems: "center",
-    minWidth: rs(44),
-  },
-  contextScore: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: rf(20),
-    fontWeight: "700",
-  },
-  contextScoreLabel: {
-    fontFamily: Fonts.smallLabel,
-    fontSize: rf(10),
-    color: ScanResultColors.textMuted,
-    textTransform: "uppercase",
-  },
-  titleBlock: {
-    gap: Spacing.sm,
-  },
-  ingredientName: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: rf(22),
-    color: Colors.text,
-    lineHeight: rf(28),
-  },
-  roleText: {
-    fontFamily: Fonts.body,
-    fontSize: rf(13),
-    color: Colors.textSecondary,
-  },
-  badge: {
+  tilesRow: {
     flexDirection: "row",
-    alignItems: "center",
-    alignSelf: "flex-start",
-    gap: 6,
-    borderRadius: 20,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
+    gap: rs(8),
   },
-  badgeDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+  tilesRowSingle: {},
+  tile: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    borderRadius: rs(14),
+    padding: rs(12),
+    gap: rs(6),
   },
-  badgeText: {
-    fontFamily: Fonts.smallLabel,
-    fontSize: rf(12),
-    fontWeight: "600",
-  },
-  card: {
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.lg,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    ...Shadows.sm,
-  },
-  sectionTitle: {
-    fontFamily: Fonts.sectionHeader,
-    fontSize: rf(16),
-    color: Colors.text,
-    marginBottom: Spacing.sm,
-  },
-  sectionBody: {
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: Colors.textSecondary,
-    lineHeight: rf(22),
-  },
-  phraseText: {
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: Colors.textSecondary,
-    lineHeight: rf(22),
-  },
-  bulletList: {
-    gap: Spacing.sm,
-  },
-  bulletRow: {
+  tileFull: {
+    flex: 0,
     flexDirection: "row",
-    gap: Spacing.sm,
     alignItems: "flex-start",
+    gap: rs(8),
   },
-  bulletDot: {
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: Colors.textSecondary,
-    lineHeight: rf(21),
+  tileText: {
+    fontFamily: Fonts.cardTitle,
+    fontSize: rf(13),
+    lineHeight: rf(18),
+    color: ScanResultColors.textSecondary,
+    flexShrink: 1,
   },
-  bulletText: {
-    flex: 1,
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: Colors.textSecondary,
-    lineHeight: rf(21),
-  },
-  sectionEmpty: {
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: ScanResultColors.textMuted,
-    fontStyle: "italic",
-    lineHeight: rf(22),
-  },
-  meter: {
-    flexDirection: "row",
-    gap: 4,
-    marginBottom: Spacing.sm,
-  },
-  meterSeg: {
-    flex: 1,
-    height: 5,
-    borderRadius: 3,
-  },
-  forYouCard: {
-    backgroundColor: ScanResultColors.neutralBg,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    borderWidth: 1,
-    borderColor: ScanResultColors.primary + "33",
-    gap: Spacing.sm,
-  },
+
+  // For you card
   forYouHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
+    gap: rs(10),
   },
-  forYouTitle: {
-    fontFamily: Fonts.sectionHeader,
-    fontSize: rf(15),
-    color: ScanResultColors.primary,
-  },
-  forYouBody: {
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: Colors.textSecondary,
-    lineHeight: rf(21),
-  },
-  tipCard: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: Spacing.md,
+  forYouIcon: {
+    width: rs(36),
+    height: rs(36),
+    borderRadius: rs(18),
     backgroundColor: ScanResultColors.riskAmberBg,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
+    alignItems: "center",
+    justifyContent: "center",
+    flexShrink: 0,
+  },
+  pillsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: rs(6),
+  },
+  neutralPill: {
+    backgroundColor: ScanResultColors.neutralBg,
     borderWidth: 1,
-    borderColor: "#F5DEB3",
+    borderColor: ScanResultColors.border,
+    borderRadius: rs(999),
+    paddingVertical: rs(4),
+    paddingHorizontal: rs(10),
   },
-  tipTextWrap: { flex: 1 },
-  tipTitle: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: rf(14),
-    color: ScanResultColors.riskAmberText,
-    marginBottom: 4,
+  neutralPillText: {
+    fontFamily: Fonts.smallLabel,
+    fontSize: rf(12),
+    fontWeight: "700",
+    color: "#3D4A3F",
   },
-  tipBody: {
-    fontFamily: Fonts.body,
-    fontSize: rf(13),
-    color: ScanResultColors.riskAmberText,
-    lineHeight: rf(20),
-    opacity: 0.9,
+
+  // Research
+  researchHeader: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    justifyContent: "space-between",
   },
-  ctaCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    ...Shadows.sm,
-    gap: Spacing.sm,
-  },
-  ctaTitle: {
-    fontFamily: Fonts.sectionHeader,
-    fontSize: rf(16),
-    color: Colors.text,
-  },
-  ctaLead: {
+  evidenceHint: {
     fontFamily: Fonts.smallLabel,
     fontSize: rf(12),
     fontWeight: "600",
     color: ScanResultColors.textMuted,
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
   },
-  ctaBody: {
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: Colors.textSecondary,
-    lineHeight: rf(22),
-  },
-  guidanceLoading: {
+  evidenceRow: {
     flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.sm,
-    paddingVertical: Spacing.sm,
+    alignItems: "flex-start",
+    gap: rs(12),
   },
-  guidanceLoadingText: {
-    fontFamily: Fonts.body,
-    fontSize: rf(13),
+  evidenceText: {
+    flex: 1,
+    fontFamily: Fonts.cardTitle,
+    fontSize: rf(14),
+    lineHeight: rf(20),
+    color: ScanResultColors.textPrimary,
+  },
+  evidenceRight: {
+    alignItems: "flex-end",
+    gap: rs(4),
+    minWidth: rs(84),
+  },
+  evidenceStrengthLabel: {
+    fontFamily: Fonts.smallLabel,
+    fontSize: rf(11),
+    fontWeight: "700",
     color: ScanResultColors.textMuted,
   },
-  ctaButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.sm,
-    backgroundColor: ScanResultColors.primary,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: BorderRadius.md,
-    marginTop: Spacing.xs,
+
+  // Spot on labels
+  spotHeader: {
+    gap: rs(4),
   },
-  ctaButtonText: {
-    fontFamily: Fonts.button,
-    fontSize: rf(15),
-    color: "#FFFFFF",
-  },
-  pillRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-  },
-  pillRowSpaced: {
-    marginTop: Spacing.md,
-  },
-  regPill: {
+  aliasPill: {
     backgroundColor: ScanResultColors.neutralBg,
     borderWidth: 1,
     borderColor: ScanResultColors.border,
-    borderRadius: 20,
-    paddingVertical: 3,
-    paddingHorizontal: 9,
+    borderRadius: rs(10),
+    paddingVertical: rs(7),
+    paddingHorizontal: rs(11),
   },
-  regText: {
-    fontFamily: Fonts.body,
-    fontSize: rf(12),
-    color: ScanResultColors.textSecondary,
+  aliasPillText: {
+    fontFamily: Fonts.cardTitle,
+    fontSize: rf(13),
+    fontWeight: "700",
+    color: ScanResultColors.textPrimary,
   },
-  sourcesRow: {
+  tipRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.md,
+    alignItems: "flex-start",
+    gap: rs(10),
+    backgroundColor: Colors.background,
+    borderRadius: rs(14),
+    padding: rs(12),
   },
-  sourceLink: {
+  tipText: {
+    flex: 1,
+    fontFamily: Fonts.cardTitle,
+    fontSize: rf(13),
+    lineHeight: rf(19),
+    fontWeight: "600",
+    color: "#3D4A3F",
+  },
+
+  // Body text
+  bodyText: {
+    fontFamily: Fonts.body,
+    fontSize: rf(15),
+    lineHeight: rf(23),
+    fontWeight: "500",
+    color: "#3D4A3F",
+  },
+  bodyTextMuted: {
     fontFamily: Fonts.body,
     fontSize: rf(13),
+    lineHeight: rf(18),
+    fontWeight: "500",
+    color: ScanResultColors.textMuted,
+  },
+  readMore: {
+    fontFamily: Fonts.pageTitle,
+    fontSize: rf(14),
+    color: ScanResultColors.primary,
+    paddingVertical: rs(4),
+  },
+  loadingRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: rs(8),
+    paddingVertical: rs(4),
+  },
+
+  // Footer
+  footerBlock: {
+    gap: rs(10),
+    paddingHorizontal: rs(2),
+    paddingBottom: rs(4),
+  },
+  footerLabel: {
+    fontFamily: Fonts.smallLabel,
+    fontSize: rf(13),
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    color: ScanResultColors.textMuted,
+  },
+  regPill: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: ScanResultColors.border,
+    borderRadius: rs(999),
+    paddingVertical: rs(6),
+    paddingHorizontal: rs(12),
+  },
+  regPillText: {
+    fontFamily: Fonts.cardTitle,
+    fontSize: rf(13),
+    fontWeight: "700",
+    color: ScanResultColors.textSecondary,
+  },
+  sourcesLine: {
+    fontFamily: Fonts.body,
+    fontSize: rf(13),
+    lineHeight: rf(20),
+    color: ScanResultColors.textMuted,
+  },
+  sourcesSep: {
+    color: ScanResultColors.textMuted,
+  },
+  sourceLink: {
     color: ScanResultColors.primary,
     textDecorationLine: "underline",
   },
+  disclaimer: {
+    fontFamily: Fonts.body,
+    fontSize: rf(12),
+    lineHeight: rf(18),
+    color: ScanResultColors.textMuted,
+  },
+
+  // Sticky bar
+  stickyBar: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    flexDirection: "row",
+    gap: rs(10),
+    paddingTop: rs(14),
+    paddingHorizontal: rs(20),
+    backgroundColor: Colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: ScanResultColors.border,
+  },
+  ctaBtn: {
+    flex: 1,
+    height: rs(52),
+    borderRadius: rs(14),
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: rs(6),
+  },
+  ctaBtnSecondary: {
+    backgroundColor: Colors.surface,
+    borderWidth: 1.5,
+    borderColor: ScanResultColors.primary,
+    flex: 1,
+  },
+  ctaBtnSecondaryText: {
+    fontFamily: Fonts.pageTitle,
+    fontSize: rf(15),
+    color: ScanResultColors.primary,
+  },
+  ctaBtnPrimary: {
+    backgroundColor: ScanResultColors.primary,
+    flex: 2,
+  },
+  ctaBtnPrimaryText: {
+    fontFamily: Fonts.pageTitle,
+    fontSize: rf(15),
+    color: "#FFFFFF",
+  },
+
+  // Modal
   modalOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.45)",
     justifyContent: "center",
     alignItems: "center",
-    padding: Spacing.xxl,
+    padding: rs(32),
   },
   modalCard: {
     width: "100%",
     maxWidth: 400,
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
+    borderRadius: rs(20),
+    padding: rs(20),
     ...Shadows.sm,
   },
   modalHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: Spacing.sm,
-    marginBottom: Spacing.md,
+    gap: rs(10),
+    marginBottom: rs(14),
   },
   modalIconWrap: {
-    width: rs(36),
-    height: rs(36),
-    borderRadius: rs(18),
+    width: rs(40),
+    height: rs(40),
+    borderRadius: rs(20),
     backgroundColor: ScanResultColors.neutralBg,
     alignItems: "center",
     justifyContent: "center",
@@ -787,12 +1038,12 @@ const styles = StyleSheet.create({
     fontSize: rf(14),
     color: Colors.textSecondary,
     lineHeight: rf(22),
-    marginBottom: Spacing.lg,
+    marginBottom: rs(18),
   },
   modalButton: {
     backgroundColor: ScanResultColors.primary,
-    borderRadius: BorderRadius.md,
-    paddingVertical: Spacing.md,
+    borderRadius: rs(12),
+    paddingVertical: rs(14),
     alignItems: "center",
   },
   modalButtonText: {

@@ -1,42 +1,79 @@
-import OnboardingOptionCard from "@/components/onboarding/OnboardingOptionCard";
-import OnboardingScreenLayout from "@/components/onboarding/OnboardingScreenLayout";
-import { ONBOARDING_TOTAL_STEPS, Spacing } from "@/constants/theme";
-import { rs } from "@/lib/hooks/use-responsive";
-import { saveOnboardingTrigger } from "@/lib/onboarding-storage";
+import OnboardingCTA from "@/components/onboarding/OnboardingCTA";
+import OnboardingQuestionLayout from "@/components/onboarding/OnboardingQuestionLayout";
+import OnboardingRowList, {
+  type OnboardingRowOption,
+} from "@/components/onboarding/OnboardingRowList";
+import { track, useTrackScreen } from "@/lib/analytics";
+import {
+  getOnboardingProfile,
+  saveOnboardingSensitivities,
+} from "@/lib/onboarding-storage";
 import { useRouter, type Href } from "expo-router";
-import React, { useState } from "react";
-import { StyleSheet, View } from "react-native";
+import React, { useEffect, useMemo, useState } from "react";
 
-const TRIGGERS = [
-  { id: "dairy", label: "Dairy products" },
-  { id: "gluten", label: "Gluten / wheat" },
-  { id: "beans", label: "Beans & legumes" },
-  { id: "spicy", label: "Spicy food" },
-  { id: "carbonated", label: "Carbonated drinks" },
-  { id: "sweeteners", label: "Artificial sweeteners" },
-  { id: "notsure", label: "Not sure yet" },
-] as const;
+const SENSITIVITIES: OnboardingRowOption[] = [
+  {
+    id: "lactose",
+    label: "Lactose",
+    sublabel: "Milk, cream, soft cheese",
+    icon: "ice-cream-outline",
+  },
+  {
+    id: "gluten",
+    label: "Gluten",
+    sublabel: "Celiac or sensitive",
+    icon: "pizza-outline",
+  },
+  {
+    id: "fodmap",
+    label: "High-FODMAP foods",
+    sublabel: "Onion, garlic, beans · common with IBS",
+    icon: "nutrition-outline",
+  },
+  {
+    id: "sweeteners",
+    label: "Sweeteners",
+    sublabel: "Sucralose, sorbitol, erythritol",
+    icon: "cube-outline",
+  },
+  {
+    id: "gums",
+    label: "Gums and emulsifiers",
+    sublabel: "Carrageenan, guar gum, polysorbate 80",
+    icon: "flask-outline",
+  },
+  {
+    id: "caffeine",
+    label: "Caffeine",
+    sublabel: "Coffee, energy drinks, some sodas",
+    icon: "cafe-outline",
+  },
+  {
+    id: "unsure",
+    label: "Not sure yet",
+    sublabel: "Gutsy will help you spot patterns",
+    icon: "help-circle-outline",
+  },
+];
 
-const CURRENT_STEP = 2;
-
-export default function TriggersScreen() {
+export default function SensitivitiesScreen() {
   const router = useRouter();
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [picked, setPicked] = useState<string[]>([]);
+  const [goalPill, setGoalPill] = useState<string | null>(null);
 
-  const toggleTrigger = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (id === "notsure") {
-        if (next.has("notsure")) next.delete("notsure");
-        else return new Set(["notsure"]);
-        return next;
-      }
-      if (next.has(id)) next.delete(id);
-      else {
-        next.delete("notsure");
-        next.add(id);
-      }
-      return next;
+  useTrackScreen("onboarding_sensitivities");
+
+  useEffect(() => {
+    getOnboardingProfile().then((p) => setGoalPill(p.goal));
+  }, []);
+
+  const toggle = (id: string) => {
+    setPicked((prev) => {
+      if (id === "unsure") return prev.includes("unsure") ? [] : ["unsure"];
+      const withoutUnsure = prev.filter((p) => p !== "unsure");
+      return withoutUnsure.includes(id)
+        ? withoutUnsure.filter((p) => p !== id)
+        : [...withoutUnsure, id];
     });
   };
 
@@ -45,43 +82,46 @@ export default function TriggersScreen() {
   };
 
   const handleContinue = () => {
-    if (selectedIds.size === 0) return;
-    const firstId = Array.from(selectedIds)[0];
-    const label = TRIGGERS.find((t) => t.id === firstId)?.label ?? firstId;
-    saveOnboardingTrigger(label)
-      .catch((err) => console.warn("[onboarding] Failed to save trigger:", err))
-      .finally(() => router.push("/onboarding/energy-mood" as Href));
+    if (picked.length === 0) return;
+    track("onboarding_sensitivities_selected", { sensitivities: picked });
+    // Save every selected sensitivity — fixes the earlier bug where only the
+    // first tap was persisted even though this screen is multi-select.
+    saveOnboardingSensitivities(picked)
+      .catch((err) =>
+        console.warn("[onboarding] Failed to save sensitivities:", err),
+      )
+      .finally(() => router.push("/onboarding/diet" as Href));
   };
 
+  const liveDraft = useMemo(() => ({ sensitivities: picked }), [picked]);
+  const answeredCount = picked.filter((p) => p !== "unsure").length;
+
   return (
-    <OnboardingScreenLayout
-      step={CURRENT_STEP}
-      totalSteps={ONBOARDING_TOTAL_STEPS}
-      eyebrow="Personalize"
-      title="What makes you feel worse after eating?"
-      subtitle="We'll highlight these in every scan — automatically."
+    <OnboardingQuestionLayout
+      step={4}
+      title="Anything that doesn't sit right?"
+      subtitle="Not allergies, just foods that bother you."
+      contextPill={goalPill ?? undefined}
       onBack={handleBack}
-      primaryLabel="Continue"
-      onPrimaryPress={handleContinue}
-      primaryDisabled={selectedIds.size === 0}
+      liveDraft={liveDraft}
+      footer={
+        <OnboardingCTA
+          title={
+            answeredCount > 0
+              ? `Continue · ${answeredCount} selected`
+              : "Continue"
+          }
+          onPress={handleContinue}
+          disabled={picked.length === 0}
+        />
+      }
     >
-      <View style={styles.cards}>
-        {TRIGGERS.map((trigger) => (
-          <OnboardingOptionCard
-            key={trigger.id}
-            label={trigger.label}
-            selected={selectedIds.has(trigger.id)}
-            onPress={() => toggleTrigger(trigger.id)}
-            multiSelect
-          />
-        ))}
-      </View>
-    </OnboardingScreenLayout>
+      <OnboardingRowList
+        options={SENSITIVITIES}
+        selectedIds={picked}
+        onToggle={toggle}
+        multiSelect
+      />
+    </OnboardingQuestionLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  cards: {
-    gap: rs(Spacing.md + 2),
-  },
-});

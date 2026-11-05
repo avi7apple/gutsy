@@ -9,9 +9,10 @@ import { buildHealthFlags } from "@/lib/health-flags";
 import { stripIngredientMarkup } from "@/lib/ingredient-normalize";
 import { enrichIngredientCopy } from "@/lib/ingredient-staple-copy";
 import type { ProductInfo } from "@/lib/product-lookup";
-import { checkProductRecall, type RecallCheckResult } from "@/lib/product-recalls";
+import { checkProductRecall, RECALL_MATCH_VERSION, type RecallCheckResult } from "@/lib/product-recalls";
 import type { ComputedScores } from "@/lib/scoring-engine";
 import type { OnboardingProfile } from "@/lib/onboarding-storage";
+import { SCORE_TIER_BREAKS } from "@/lib/scan-result/score-tiers";
 import type {
   HealthFlag,
   IngredientLevel,
@@ -326,7 +327,7 @@ export async function buildProductInsight(
   const healthSummary =
     summaryLlm?.healthSummary?.trim() ||
     summaryLlm?.gutReaction?.trim() ||
-    `A Gutsy score of ${gutsyScore} suggests this product has ${gutsyScore >= 70 ? "solid" : gutsyScore >= 40 ? "mixed" : "concerning"} effects on your overall health profile.`;
+    `A Gutsy score of ${gutsyScore} suggests this product has ${gutsyScore >= SCORE_TIER_BREAKS.good ? "solid" : gutsyScore >= SCORE_TIER_BREAKS.okay ? "mixed" : "concerning"} effects on your overall health profile.`;
 
   return {
     productName,
@@ -340,6 +341,8 @@ export async function buildProductInsight(
     recallStatus: recall.status,
     recallDetails: 'details' in recall ? recall.details : undefined,
     recallHistory: 'history' in recall ? recall.history : undefined,
+    recallMatchKind: 'matchKind' in recall ? recall.matchKind : undefined,
+    recallMatchVersion: RECALL_MATCH_VERSION,
     atAGlance,
     ingredients,
     healthFlags,

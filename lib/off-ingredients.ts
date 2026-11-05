@@ -2,6 +2,7 @@
  * Extract the best available ingredient list from an Open Food Facts product payload.
  */
 
+import { englishRank, languageOf, type TextLanguage } from "@/lib/english-text";
 import { stripIngredientMarkup } from "@/lib/ingredient-normalize";
 
 type OffIngredientNode = {
@@ -112,28 +113,47 @@ function collectOffIngredientTextFields(product: Record<string, unknown>): strin
   return out;
 }
 
-/** Pick the best ingredient string from an OFF product object. */
-export function extractOffIngredients(product: Record<string, unknown>): string | undefined {
+export type OffIngredients = { text: string; language: TextLanguage };
+
+/**
+ * Pick the best ingredient list from an OFF product object, English first.
+ *
+ * A record can carry the list in several languages, and its `_en` field is not
+ * always English (we have seen Italian filed there). So each candidate is
+ * checked, and a verified-English list wins even over a longer foreign one;
+ * only when no list is English do we fall back to the best of what exists.
+ */
+export function extractOffIngredientsWithLanguage(
+  product: Record<string, unknown>,
+): OffIngredients | undefined {
   const fromArray = flattenOffIngredientsArray(
     product.ingredients as OffIngredientNode[] | undefined,
   );
 
-  const textCandidates = collectOffIngredientTextFields(product);
-  const candidates = [...textCandidates, fromArray].filter(Boolean);
-
+  const candidates = [...collectOffIngredientTextFields(product), fromArray]
+    .map((text) => stripIngredientMarkup((text ?? "").trim()))
+    .filter(Boolean);
   if (candidates.length === 0) return undefined;
 
-  let best = candidates[0];
-  let bestScore = scoreIngredientText(best);
-  for (let i = 1; i < candidates.length; i++) {
-    const score = scoreIngredientText(candidates[i]);
-    if (score > bestScore) {
-      best = candidates[i];
+  let best: OffIngredients | undefined;
+  let bestRank = -1;
+  let bestScore = -Infinity;
+  for (const text of candidates) {
+    const language = languageOf(text);
+    const rank = englishRank(language);
+    const score = scoreIngredientText(text);
+    if (rank > bestRank || (rank === bestRank && score > bestScore)) {
+      best = { text, language };
+      bestRank = rank;
       bestScore = score;
     }
   }
+  return best;
+}
 
-  return stripIngredientMarkup(best.trim()) || undefined;
+/** Pick the best ingredient string from an OFF product object. */
+export function extractOffIngredients(product: Record<string, unknown>): string | undefined {
+  return extractOffIngredientsWithLanguage(product)?.text || undefined;
 }
 
 export function scoreIngredientListQuality(raw?: string): number {

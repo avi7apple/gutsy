@@ -1,4 +1,4 @@
-import { RecentScansSkeleton } from "@/components/SkeletonCard";
+import { FadeIn, RecentScansSkeleton } from "@/components/SkeletonCard";
 import { RecentProductCard, type RecentProductScan } from "@/components/home/RecentProductCard";
 import { Colors, Fonts, Shadows, Spacing } from "@/constants/theme";
 import { rf, rs } from "@/lib/hooks/use-responsive";
@@ -25,10 +25,10 @@ export function HomeRecentProductsSection({
   return (
     <View style={styles.section}>
       <View style={styles.headerRow}>
-        <Text style={styles.title}>Recent scans</Text>
+        <Text style={styles.title}>Recently scanned</Text>
         {scans.length > 0 ? (
           <TouchableOpacity onPress={onSeeAll} hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}>
-            <Text style={styles.seeAll}>See all →</Text>
+            <Text style={styles.seeAll}>History</Text>
           </TouchableOpacity>
         ) : null}
       </View>
@@ -36,36 +36,41 @@ export function HomeRecentProductsSection({
       {loading ? (
         <RecentScansSkeleton />
       ) : scans.length === 0 ? (
-        <View style={styles.empty}>
-          <View style={styles.emptyIconWrap}>
-            <Ionicons name="barcode-outline" size={40} color={Colors.primary} />
+        <FadeIn visible={true}>
+          <View style={styles.empty}>
+            <View style={styles.emptyIconWrap}>
+              <Ionicons name="barcode-outline" size={40} color={Colors.primary} />
+            </View>
+            <Text style={styles.emptyTitle}>No products yet</Text>
+            <Text style={styles.emptySubtitle}>
+              Scan your first product to see what&apos;s inside
+            </Text>
+            <TouchableOpacity style={styles.emptyCtaWrap} onPress={onScanPress} activeOpacity={0.9}>
+              <LinearGradient
+                colors={[Colors.primaryLight, Colors.primary]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 0 }}
+                style={styles.emptyCta}
+              >
+                <Text style={styles.emptyCtaText}>Scan a product</Text>
+              </LinearGradient>
+            </TouchableOpacity>
           </View>
-          <Text style={styles.emptyTitle}>No products yet</Text>
-          <Text style={styles.emptySubtitle}>
-            Scan your first product to see what&apos;s inside
-          </Text>
-          <TouchableOpacity style={styles.emptyCtaWrap} onPress={onScanPress} activeOpacity={0.9}>
-            <LinearGradient
-              colors={[Colors.primaryLight, Colors.primary]}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={styles.emptyCta}
-            >
-              <Text style={styles.emptyCtaText}>Scan a product</Text>
-            </LinearGradient>
-          </TouchableOpacity>
-        </View>
+        </FadeIn>
       ) : (
-        <View style={styles.list}>
-          {scans.map((scan, index) => (
-            <RecentProductCard
-              key={scan.id}
-              scan={scan}
-              onPress={() => onPressScan(scan.id)}
-              delayMs={index * 50}
-            />
-          ))}
-        </View>
+        <FadeIn visible={true}>
+          <View style={styles.list}>
+            {scans.map((scan, index) => (
+              <RecentProductCard
+                key={scan.id}
+                scan={scan}
+                onPress={() => onPressScan(scan.id)}
+                delayMs={index * 50}
+                last={index === scans.length - 1}
+              />
+            ))}
+          </View>
+        </FadeIn>
       )}
     </View>
   );
@@ -75,24 +80,17 @@ const styles = StyleSheet.create({
   section: {
     marginBottom: rs(24),
   },
-  headerRow: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: rs(16),
-  },
-  title: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: rf(18),
-    color: "#1A1A1A",
-  },
-  seeAll: {
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: Colors.primary,
-  },
+  // Same header as the other Home sections (Latest recalls, Swap these next time).
+  headerRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12 },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rf(18), color: Colors.text, letterSpacing: -0.3 },
+  seeAll: { fontFamily: Fonts.button, fontSize: rf(14), color: Colors.primary },
   list: {
-    gap: rs(12),
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E8EDEA",
+    borderRadius: 20,
+    paddingVertical: 4,
+    paddingHorizontal: 14,
   },
   empty: {
     alignItems: "center",

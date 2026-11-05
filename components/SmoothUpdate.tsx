@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import { SCORE_TIER_BREAKS, SCORE_TIER_INK } from "@/lib/scan-result/score-tiers";
 import Animated, {
     Easing,
     interpolate,
@@ -169,8 +170,14 @@ export function AnimatedScore({
     );
     
     return {
-      color: animatedValue.value >= 70 ? "#10B981" : 
-             animatedValue.value >= 40 ? "#F59E0B" : "#EF4444",
+      color:
+        animatedValue.value >= SCORE_TIER_BREAKS.great
+          ? SCORE_TIER_INK.great
+          : animatedValue.value >= SCORE_TIER_BREAKS.good
+            ? SCORE_TIER_INK.good
+            : animatedValue.value >= SCORE_TIER_BREAKS.okay
+              ? SCORE_TIER_INK.okay
+              : SCORE_TIER_INK.poor,
     };
   });
 

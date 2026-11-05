@@ -87,7 +87,9 @@ export function DiscoverChainMenuTabContent({
     return (
       <View style={styles.wrap}>
         {disclaimer ? <Text style={styles.disclaimer}>{disclaimer}</Text> : null}
-        <DiscoverProfileContentSkeleton variant="products" rows={6} />
+        <View style={[styles.list, { paddingHorizontal: rs(14) }]}>
+          <DiscoverProfileContentSkeleton variant="products" rows={6} />
+        </View>
       </View>
     );
   }

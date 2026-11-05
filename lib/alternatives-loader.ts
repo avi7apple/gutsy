@@ -3,6 +3,8 @@
  * Timeout, single retry on empty, and display filter applied consistently.
  */
 
+import { reconcileAlternativesFromCache } from "@/lib/canonical-alternatives";
+import { hydrateCanonicalProducts } from "@/lib/canonical-product";
 import {
   enrichAlternativeProductsWithImages,
   getAlternatives,
@@ -62,9 +64,21 @@ export async function loadAlternativesForScanResult(
 ): Promise<AlternativeProduct[]> {
   const maxCount = Math.min(options?.maxCount ?? 6, 6);
 
-  // Emit instant curated results immediately — no network calls, <20ms.
+  // Emit instant curated results immediately — no network calls. Only ones
+  // whose canonical product record is already known are shown, scored from
+  // that record, so the card always matches the scan page when tapped.
   if (options?.onEarlyResults) {
-    const instant = getInstantCuratedAlternatives(scanResult, profile, maxCount);
+    await hydrateCanonicalProducts();
+    // Same display rules as the final list, so nothing flashes and then vanishes.
+    const instant = finalizeAlternativesForDisplay(
+      scanResult,
+      reconcileAlternativesFromCache(
+        getInstantCuratedAlternatives(scanResult, profile, maxCount),
+        profile,
+        scanResult,
+      ),
+      maxCount,
+    );
     if (instant.length > 0) options.onEarlyResults(instant);
   }
 

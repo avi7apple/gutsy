@@ -36,9 +36,7 @@ import {
   isUltraProcessedCategory,
   type ProductCategory,
 } from "@/lib/product-taxonomy";
-import {
-  type AdditiveCategory,
-} from "@/lib/scan-result/additive-detection";
+import { type AdditiveCategory } from "@/lib/scan-result/additive-detection";
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  PUBLIC TYPES
@@ -55,11 +53,11 @@ export interface ScoreBreakdown {
 }
 
 export interface ComputedScores {
-  bloat_score: number;   // 0-10
-  skin_score: number;    // 0-10
-  energy_score: number;  // 0-10
+  bloat_score: number; // 0-10
+  skin_score: number; // 0-10
+  energy_score: number; // 0-10
   digestion_score: number; // 0-10
-  gut_score: number;     // 0-100
+  gut_score: number; // 0-100
   confidence: "high" | "medium" | "low";
 }
 
@@ -79,62 +77,156 @@ export type FoodCategory =
   | "general";
 
 /** Sub-types within ultra_processed for differentiated scoring (name-based). */
-export type UltraProcessedSubtype =
-  | "sugar_sweetened_beverage"
-  | "instant_noodle"
-  | "salty_snack"
-  | "fast_food"
-  | null;
+export type UltraProcessedSubtype = "sugar_sweetened_beverage" | "instant_noodle" | "salty_snack" | "fast_food" | null;
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  KEYWORD DICTIONARIES
 // ═══════════════════════════════════════════════════════════════════════════
 
 const PROBIOTIC_KEYWORDS = [
-  "kefir", "yogurt", "yoghurt", "live cultures", "active cultures",
-  "lactobacillus", "bifidobacterium", "kimchi", "sauerkraut",
-  "kombucha", "miso", "tempeh", "fermented", "probiotic",
+  "kefir",
+  "yogurt",
+  "yoghurt",
+  "live cultures",
+  "active cultures",
+  "lactobacillus",
+  "bifidobacterium",
+  "kimchi",
+  "sauerkraut",
+  "kombucha",
+  "miso",
+  "tempeh",
+  "fermented",
+  "probiotic",
 ];
 
 const PREBIOTIC_KEYWORDS = [
-  "prebiotic", "inulin", "fos", "fructooligosaccharide",
-  "galactooligosaccharide", "chicory root fiber",
+  "prebiotic",
+  "inulin",
+  "fos",
+  "fructooligosaccharide",
+  "galactooligosaccharide",
+  "chicory root fiber",
 ];
 
 const HIGH_FIBER_KEYWORDS = [
-  "whole grain", "whole wheat", "oat", "oats", "barley", "quinoa",
-  "legume", "lentil", "chickpea", "bean", "pea", "bran",
-  "vegetable", "broccoli", "spinach", "kale", "sweet potato",
-  "avocado", "chia", "flaxseed", "psyllium",
+  "whole grain",
+  "whole wheat",
+  "oat",
+  "oats",
+  "barley",
+  "quinoa",
+  "legume",
+  "lentil",
+  "chickpea",
+  "bean",
+  "pea",
+  "bran",
+  "vegetable",
+  "broccoli",
+  "spinach",
+  "kale",
+  "sweet potato",
+  "avocado",
+  "chia",
+  "flaxseed",
+  "psyllium",
 ];
 
 const ULTRA_PROCESSED_KEYWORDS = [
-  "chip", "chips", "doritos", "cheetos", "fritos", "pringles",
-  "cookie", "cookies", "oreo", "biscuit",
-  "candy", "candy bar", "gummy", "gummies", "skittles", "m&m", "milk chocolate",
-  "soda", "cola", "coke", "pepsi", "sprite", "fanta", "mountain dew", "7up", "dr pepper",
-  "carbonated", "soft drink", "lemonade", "fruit punch",
-  "energy drink", "red bull", "monster",
-  "instant noodle", "ramen", "cup noodle", "buldak", "shin ramen", "shin ramyun", "maruchan", "nissin", "top ramen",
-  "fast food", "burger", "big mac", "whopper", "mcnugget",
-  "hot dog", "corn dog",
-  "sugary cereal", "froot loops", "cocoa puffs", "cheerios", "cheerio",
-  "honey nut", "frosted flakes", "lucky charms", "cinnamon toast", "cap'n crunch",
-  "trix", "wheaties", "corn pops", "apple jacks", "cereal",
-  "frozen pizza", "pizza roll",
+  "chip",
+  "chips",
+  "doritos",
+  "cheetos",
+  "fritos",
+  "pringles",
+  "cookie",
+  "cookies",
+  "oreo",
+  "biscuit",
+  "candy",
+  "candy bar",
+  "gummy",
+  "gummies",
+  "skittles",
+  "m&m",
+  "milk chocolate",
+  "soda",
+  "cola",
+  "coke",
+  "pepsi",
+  "sprite",
+  "fanta",
+  "mountain dew",
+  "7up",
+  "dr pepper",
+  "carbonated",
+  "soft drink",
+  "lemonade",
+  "fruit punch",
+  "energy drink",
+  "red bull",
+  "monster",
+  "instant noodle",
+  "ramen",
+  "cup noodle",
+  "buldak",
+  "shin ramen",
+  "shin ramyun",
+  "maruchan",
+  "nissin",
+  "top ramen",
+  "fast food",
+  "burger",
+  "big mac",
+  "whopper",
+  "mcnugget",
+  "hot dog",
+  "corn dog",
+  "sugary cereal",
+  "froot loops",
+  "cocoa puffs",
+  "cheerios",
+  "cheerio",
+  "honey nut",
+  "frosted flakes",
+  "lucky charms",
+  "cinnamon toast",
+  "cap'n crunch",
+  "trix",
+  "wheaties",
+  "corn pops",
+  "apple jacks",
+  "cereal",
+  "frozen pizza",
+  "pizza roll",
 ];
 
 const SUGAR_SWEETENED_BEVERAGE_KEYWORDS = [
-  "cola", "coke", "pepsi", "sprite", "fanta", "7up", "mountain dew", "dr pepper",
-  "soda", "carbonated", "soft drink", "lemonade", "fruit punch",
-  "energy drink", "red bull", "monster",
+  "cola",
+  "coke",
+  "pepsi",
+  "sprite",
+  "fanta",
+  "7up",
+  "mountain dew",
+  "dr pepper",
+  "soda",
+  "carbonated",
+  "soft drink",
+  "lemonade",
+  "fruit punch",
+  "energy drink",
+  "red bull",
+  "monster",
 ];
 
 /** Separates conventional, diet/zero, and functional sodas for scoring spread. */
 type BeverageQualityTier = "conventional_ssb" | "diet_zero" | "functional";
 
 function detectBeverageQualityTier(product: ProductInfo): BeverageQualityTier | null {
-  const text = `${product.name} ${product.brand ?? ""} ${product.ingredients ?? ""} ${product.categories ?? ""}`.toLowerCase();
+  const text =
+    `${product.name} ${product.brand ?? ""} ${product.ingredients ?? ""} ${product.categories ?? ""}`.toLowerCase();
   const sugar = product.nutrition?.sugar_g;
   const fiber = product.nutrition?.fiber_g ?? 0;
 
@@ -164,100 +256,223 @@ const BETTER_FOR_YOU_COOKIE_PATTERNS =
   /\b(simple mills|partake|highkey|lenny|l[e']?onard|back to nature|nana's|madegood)\b/i;
 
 function detectCookieQualityTier(product: ProductInfo): CookieQualityTier | null {
-  const text = `${product.name} ${product.brand ?? ""} ${product.ingredients ?? ""} ${product.categories ?? ""}`.toLowerCase();
+  const text =
+    `${product.name} ${product.brand ?? ""} ${product.ingredients ?? ""} ${product.categories ?? ""}`.toLowerCase();
   if (!/\b(cookie|cookies|biscuit|oreo|chips\s*ahoy)\b/i.test(text)) return null;
   if (BETTER_FOR_YOU_COOKIE_PATTERNS.test(text)) return "better_for_you_cookie";
   return "conventional_cookie";
 }
 
 const INSTANT_NOODLE_KEYWORDS = [
-  "ramen", "buldak", "shin ramen", "shin ramyun", "cup noodle", "instant noodle",
-  "maruchan", "nissin", "top ramen",
+  "ramen",
+  "buldak",
+  "shin ramen",
+  "shin ramyun",
+  "cup noodle",
+  "instant noodle",
+  "maruchan",
+  "nissin",
+  "top ramen",
 ];
 
-const SALTY_SNACK_KEYWORDS = [
-  "cheetos", "doritos", "fritos", "pringles", "chips", "crisps",
-];
+const SALTY_SNACK_KEYWORDS = ["cheetos", "doritos", "fritos", "pringles", "chips", "crisps"];
 
 const FAST_FOOD_KEYWORDS = [
-  "fast food", "burger", "big mac", "whopper", "mcnugget", "mcnuggets",
-  "hot dog", "corn dog", "french fries", "fried chicken",
+  "fast food",
+  "burger",
+  "big mac",
+  "whopper",
+  "mcnugget",
+  "mcnuggets",
+  "hot dog",
+  "corn dog",
+  "french fries",
+  "fried chicken",
 ];
 
 const ANTI_INFLAMMATORY_KEYWORDS = [
-  "omega-3", "omega 3", "fish oil", "salmon", "sardine", "mackerel",
-  "flaxseed", "chia", "walnut", "walnuts",
-  "turmeric", "ginger", "green tea", "matcha",
-  "blueberry", "blueberries", "acai", "pomegranate",
-  "olive oil", "extra virgin",
-  "dark chocolate", "cacao", "cocoa powder",
+  "omega-3",
+  "omega 3",
+  "fish oil",
+  "salmon",
+  "sardine",
+  "mackerel",
+  "flaxseed",
+  "chia",
+  "walnut",
+  "walnuts",
+  "turmeric",
+  "ginger",
+  "green tea",
+  "matcha",
+  "blueberry",
+  "blueberries",
+  "acai",
+  "pomegranate",
+  "olive oil",
+  "extra virgin",
+  "dark chocolate",
+  "cacao",
+  "cocoa powder",
 ];
 
 const WHOLE_FOOD_KEYWORDS = [
-  "banana", "apple", "orange", "grape", "strawberry", "mango",
-  "carrot", "tomato", "cucumber", "lettuce", "celery",
-  "brown rice", "quinoa", "sweet potato", "potato",
-  "egg", "eggs", "chicken breast", "turkey",
-  "almond", "almonds", "cashew", "cashews", "pistachio",
+  "banana",
+  "apple",
+  "orange",
+  "grape",
+  "strawberry",
+  "mango",
+  "carrot",
+  "tomato",
+  "cucumber",
+  "lettuce",
+  "celery",
+  "brown rice",
+  "quinoa",
+  "sweet potato",
+  "potato",
+  "egg",
+  "eggs",
+  "chicken breast",
+  "turkey",
+  "almond",
+  "almonds",
+  "cashew",
+  "cashews",
+  "pistachio",
   "bone broth",
 ];
 
 const REFINED_GRAIN_KEYWORDS = [
-  "white rice", "white bread", "white flour", "enriched flour", "enriched wheat flour",
-  "white pasta", "macaroni", "spaghetti", "all-purpose flour",
+  "white rice",
+  "white bread",
+  "white flour",
+  "enriched flour",
+  "enriched wheat flour",
+  "white pasta",
+  "macaroni",
+  "spaghetti",
+  "all-purpose flour",
   "bleached flour",
 ];
 
 // Negative ingredient signals
 const ARTIFICIAL_SWEETENERS = [
-  "sorbitol", "mannitol", "xylitol", "maltitol", "erythritol",
-  "aspartame", "sucralose", "saccharin", "acesulfame",
-  "neotame", "advantame",
+  "sorbitol",
+  "mannitol",
+  "xylitol",
+  "maltitol",
+  "erythritol",
+  "aspartame",
+  "sucralose",
+  "saccharin",
+  "acesulfame",
+  "neotame",
+  "advantame",
 ];
 
 const ARTIFICIAL_COLORS = [
-  "red 40", "red 3", "yellow 5", "yellow 6", "blue 1", "blue 2",
-  "green 3", "caramel color",
-  "e102", "e110", "e122", "e124", "e129", "e131", "e132", "e133",
-  "e150", "e151", "e155", "e171",
+  "red 40",
+  "red 3",
+  "yellow 5",
+  "yellow 6",
+  "blue 1",
+  "blue 2",
+  "green 3",
+  "caramel color",
+  "e102",
+  "e110",
+  "e122",
+  "e124",
+  "e129",
+  "e131",
+  "e132",
+  "e133",
+  "e150",
+  "e151",
+  "e155",
+  "e171",
 ];
 
 const PROCESSED_ADDITIVES = [
-  "monosodium glutamate", "msg", "carrageenan", "polysorbate",
-  "sodium benzoate", "potassium sorbate", "bha", "bht",
-  "tbhq", "tertiary butylhydroquinone",
-  "sodium nitrate", "sodium nitrite",
-  "artificial flavor", "artificial flavour",
-  "artificial color", "artificial colour",
-  "modified starch", "modified food starch",
+  "monosodium glutamate",
+  "msg",
+  "carrageenan",
+  "polysorbate",
+  "sodium benzoate",
+  "potassium sorbate",
+  "bha",
+  "bht",
+  "tbhq",
+  "tertiary butylhydroquinone",
+  "sodium nitrate",
+  "sodium nitrite",
+  "artificial flavor",
+  "artificial flavour",
+  "artificial color",
+  "artificial colour",
+  "modified starch",
+  "modified food starch",
   "partially hydrogenated",
-  "e211", "e220", "e250", "e251", "e252", "e320", "e321",
+  "e211",
+  "e220",
+  "e250",
+  "e251",
+  "e252",
+  "e320",
+  "e321",
 ];
 
 const INFLAMMATORY_INGREDIENTS = [
-  "partially hydrogenated", "trans fat",
-  "palm oil", "soybean oil", "corn oil", "cottonseed oil",
-  "hydrogenated", "margarine", "shortening",
-  "high fructose corn syrup", "hfcs",
+  "partially hydrogenated",
+  "trans fat",
+  "palm oil",
+  "soybean oil",
+  "corn oil",
+  "cottonseed oil",
+  "hydrogenated",
+  "margarine",
+  "shortening",
+  "high fructose corn syrup",
+  "hfcs",
   ...ARTIFICIAL_COLORS,
 ];
 
 const SKIN_POSITIVE_KEYWORDS = [
-  "omega-3", "omega 3", "fish oil", "flaxseed", "chia",
-  "vitamin e", "vitamin c", "vitamin a", "zinc", "selenium",
-  "green tea", "turmeric", "collagen", "aloe vera",
-  "avocado", "blueberry", "blueberries", "sweet potato",
+  "omega-3",
+  "omega 3",
+  "fish oil",
+  "flaxseed",
+  "chia",
+  "vitamin e",
+  "vitamin c",
+  "vitamin a",
+  "zinc",
+  "selenium",
+  "green tea",
+  "turmeric",
+  "collagen",
+  "aloe vera",
+  "avocado",
+  "blueberry",
+  "blueberries",
+  "sweet potato",
 ];
 
-const GUT_IRRITANTS = [
-  "carrageenan", "polysorbate",
-  ...ARTIFICIAL_SWEETENERS,
-  "xanthan gum", "cellulose gum",
-];
+const GUT_IRRITANTS = ["carrageenan", "polysorbate", ...ARTIFICIAL_SWEETENERS, "xanthan gum", "cellulose gum"];
 
 const FRIED_REFINED_SIGNALS = [
-  "fried", "deep fried", "fried tortilla", "tortilla chips", "white flour", "maida", "refined flour",
-  "shortening", "hydrogenated", "palm oil",
+  "fried",
+  "deep fried",
+  "fried tortilla",
+  "tortilla chips",
+  "white flour",
+  "maida",
+  "refined flour",
+  "shortening",
+  "hydrogenated",
+  "palm oil",
 ];
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -322,7 +537,9 @@ function ingredientsLower(ing?: string): string {
 
 function splitOrdered(ing?: string): string[] {
   if (!ing?.trim()) return [];
-  return ing.replace(/\r\n?/g, "\n").trim()
+  return ing
+    .replace(/\r\n?/g, "\n")
+    .trim()
     .split(/[,;]|\s+and\s+|\n/)
     .map((s) => s.trim())
     .filter(Boolean)
@@ -359,11 +576,27 @@ function weightedCount(ordered: string[], kws: string[], direction: "bad" | "goo
   let sum = 0;
   for (let i = 0; i < ordered.length; i++) {
     const ing = ordered[i].toLowerCase();
-    const w = direction === "bad"
-      ? (i <= 2 ? 1.0 : i <= 5 ? 0.7 : i <= 9 ? 0.4 : 0.2)
-      : (i <= 2 ? 1.2 : i <= 5 ? 1.0 : i <= 9 ? 0.7 : 0.4);
+    const w =
+      direction === "bad"
+        ? i <= 2
+          ? 1.0
+          : i <= 5
+            ? 0.7
+            : i <= 9
+              ? 0.4
+              : 0.2
+        : i <= 2
+          ? 1.2
+          : i <= 5
+            ? 1.0
+            : i <= 9
+              ? 0.7
+              : 0.4;
     for (const k of kws) {
-      if (textHasKw(ing, k)) { sum += w; break; }
+      if (textHasKw(ing, k)) {
+        sum += w;
+        break;
+      }
     }
   }
   return sum;
@@ -571,7 +804,8 @@ function analyzeIngredients(product: ProductInfo): IngredientSignals {
   const ing = ingredientsLower(product.ingredients);
   const ordered = splitOrdered(product.ingredients);
 
-  const liveCultures = /live cultures|active cultures|live and active/.test(ing) ||
+  const liveCultures =
+    /live cultures|active cultures|live and active/.test(ing) ||
     PROBIOTIC_KEYWORDS.some((k) => k !== "fermented" && textHasKw(ing, k));
   const wholeGrain = /whole grain|whole wheat|100% whole/.test(ing);
   const prebiotic = PREBIOTIC_KEYWORDS.some((k) => textHasKw(ing, k));
@@ -581,29 +815,42 @@ function analyzeIngredients(product: ProductInfo): IngredientSignals {
   const partiallyHydro = /partially hydrogenated/.test(ing);
 
   const artificialColorCount = countKw(ing, ARTIFICIAL_COLORS);
-  const modifiedStarchPrimary = ordered.length > 0 &&
-    ordered.slice(0, 3).some((s) => /modified (food )?starch/.test(s.toLowerCase()));
+  const modifiedStarchPrimary =
+    ordered.length > 0 && ordered.slice(0, 3).some((s) => /modified (food )?starch/.test(s.toLowerCase()));
 
-  const additiveCount = ordered.length > 0
-    ? Math.round(weightedCount(ordered, PROCESSED_ADDITIVES, "bad"))
-    : countKw(ing, PROCESSED_ADDITIVES);
+  const additiveCount =
+    ordered.length > 0
+      ? Math.round(weightedCount(ordered, PROCESSED_ADDITIVES, "bad"))
+      : countKw(ing, PROCESSED_ADDITIVES);
 
-  const inflammatoryCount = ordered.length > 0
-    ? Math.round(weightedCount(ordered, INFLAMMATORY_INGREDIENTS, "bad"))
-    : countKw(ing, INFLAMMATORY_INGREDIENTS);
+  const inflammatoryCount =
+    ordered.length > 0
+      ? Math.round(weightedCount(ordered, INFLAMMATORY_INGREDIENTS, "bad"))
+      : countKw(ing, INFLAMMATORY_INGREDIENTS);
 
   const sweetenerCount = countKw(ing, ARTIFICIAL_SWEETENERS);
-  const gutIrritantCount = ordered.length > 0
-    ? Math.round(weightedCount(ordered, GUT_IRRITANTS, "bad"))
-    : countKw(ing, GUT_IRRITANTS);
-  const friedRefinedCount = ordered.length > 0
-    ? Math.round(weightedCount(ordered, FRIED_REFINED_SIGNALS, "bad"))
-    : countKw(ing, FRIED_REFINED_SIGNALS);
+  const gutIrritantCount =
+    ordered.length > 0 ? Math.round(weightedCount(ordered, GUT_IRRITANTS, "bad")) : countKw(ing, GUT_IRRITANTS);
+  const friedRefinedCount =
+    ordered.length > 0
+      ? Math.round(weightedCount(ordered, FRIED_REFINED_SIGNALS, "bad"))
+      : countKw(ing, FRIED_REFINED_SIGNALS);
 
   return {
-    liveCultures, wholeGrain, prebiotic, omega3, antioxidants,
-    hfcs, partiallyHydro, artificialColorCount, modifiedStarchPrimary,
-    additiveCount, inflammatoryCount, sweetenerCount, gutIrritantCount, friedRefinedCount,
+    liveCultures,
+    wholeGrain,
+    prebiotic,
+    omega3,
+    antioxidants,
+    hfcs,
+    partiallyHydro,
+    artificialColorCount,
+    modifiedStarchPrimary,
+    additiveCount,
+    inflammatoryCount,
+    sweetenerCount,
+    gutIrritantCount,
+    friedRefinedCount,
   };
 }
 
@@ -613,12 +860,7 @@ function analyzeIngredients(product: ProductInfo): IngredientSignals {
 
 // ── BLOATING (0-10, higher = less bloating) ──────────────────────────────
 
-function scoreBloating(
-  sn: ServingNutrition,
-  cat: FoodCategory,
-  sig: IngredientSignals,
-  product: ProductInfo,
-): number {
+function scoreBloating(sn: ServingNutrition, cat: FoodCategory, sig: IngredientSignals, product: ProductInfo): number {
   // Probiotic foods actively REDUCE bloating — start high (8 = user benchmark for kefir)
   if (cat === "probiotic") {
     let s = 8;
@@ -630,7 +872,12 @@ function scoreBloating(
   // Ultra-processed: differentiate by sub-type (soda lowest, then ramen, then chips, then other)
   if (cat === "ultra_processed") {
     const subtype = detectUltraProcessedSubtype(product);
-    let s = subtype === "sugar_sweetened_beverage" ? 2 : subtype === "instant_noodle" || subtype === "salty_snack" || subtype === "fast_food" ? 3 : 4;
+    let s =
+      subtype === "sugar_sweetened_beverage"
+        ? 2
+        : subtype === "instant_noodle" || subtype === "salty_snack" || subtype === "fast_food"
+          ? 3
+          : 4;
     const effSodium = effectiveSodiumForPenalty(sn, subtype);
     if (effSodium > 600) s -= 1;
     if (sig.sweetenerCount > 0) s -= 1;
@@ -682,12 +929,7 @@ function scoreBloating(
 
 // ── DIGESTION (0-10) ─────────────────────────────────────────────────────
 
-function scoreDigestion(
-  sn: ServingNutrition,
-  cat: FoodCategory,
-  sig: IngredientSignals,
-  product: ProductInfo,
-): number {
+function scoreDigestion(sn: ServingNutrition, cat: FoodCategory, sig: IngredientSignals, product: ProductInfo): number {
   if (cat === "probiotic") {
     let s = 9;
     // liveCultures bonus baked into base 9 — don't double-count
@@ -697,7 +939,12 @@ function scoreDigestion(
 
   if (cat === "ultra_processed") {
     const subtype = detectUltraProcessedSubtype(product);
-    let s = subtype === "sugar_sweetened_beverage" ? 2 : subtype === "instant_noodle" || subtype === "salty_snack" || subtype === "fast_food" ? 3 : 4;
+    let s =
+      subtype === "sugar_sweetened_beverage"
+        ? 2
+        : subtype === "instant_noodle" || subtype === "salty_snack" || subtype === "fast_food"
+          ? 3
+          : 4;
     if (sn.fiber_g >= 3) s += 1;
     if (sig.additiveCount > 5) s -= 1;
     return clamp(Math.round(s), 0, 10);
@@ -735,15 +982,17 @@ function scoreDigestion(
 
 // ── SKIN (0-10) ──────────────────────────────────────────────────────────
 
-function scoreSkin(
-  sn: ServingNutrition,
-  cat: FoodCategory,
-  sig: IngredientSignals,
-  product: ProductInfo,
-): number {
+function scoreSkin(sn: ServingNutrition, cat: FoodCategory, sig: IngredientSignals, product: ProductInfo): number {
   if (cat === "ultra_processed") {
     const subtype = detectUltraProcessedSubtype(product);
-    let s = subtype === "sugar_sweetened_beverage" ? 1 : subtype === "instant_noodle" ? 2 : subtype === "salty_snack" || subtype === "fast_food" ? 2.5 : 3;
+    let s =
+      subtype === "sugar_sweetened_beverage"
+        ? 1
+        : subtype === "instant_noodle"
+          ? 2
+          : subtype === "salty_snack" || subtype === "fast_food"
+            ? 2.5
+            : 3;
     const effSugar = effectiveSugarForPenalty(sn, subtype);
     if (effSugar > 15) s -= 1;
     if (sig.artificialColorCount > 0) s -= 1;
@@ -796,12 +1045,7 @@ function scoreSkin(
 
 // ── ENERGY & MOOD (0-10) ─────────────────────────────────────────────────
 
-function scoreEnergy(
-  sn: ServingNutrition,
-  cat: FoodCategory,
-  sig: IngredientSignals,
-  product: ProductInfo,
-): number {
+function scoreEnergy(sn: ServingNutrition, cat: FoodCategory, sig: IngredientSignals, product: ProductInfo): number {
   let s = 5;
 
   // Protein sustains energy
@@ -834,7 +1078,14 @@ function scoreEnergy(
   // Ultra-processed = energy crash; sub-type bases for differentiation
   if (cat === "ultra_processed") {
     const subtype = detectUltraProcessedSubtype(product);
-    s = subtype === "sugar_sweetened_beverage" ? 2 : subtype === "instant_noodle" ? 3 : subtype === "salty_snack" || subtype === "fast_food" ? 3 : 3.5;
+    s =
+      subtype === "sugar_sweetened_beverage"
+        ? 2
+        : subtype === "instant_noodle"
+          ? 3
+          : subtype === "salty_snack" || subtype === "fast_food"
+            ? 3
+            : 3.5;
     return clamp(Math.round(s), 0, 10);
   }
 
@@ -877,29 +1128,70 @@ function blendWithPrior(computed: number, prior: number): number {
 // --- Nutrient curves (per estimated serving) --------------------------------
 
 const SUGAR_POINTS: Array<[number, number]> = [
-  [0, 100], [5, 82], [10, 64], [15, 48], [25, 26], [40, 10], [60, 0],
+  [0, 100],
+  [5, 82],
+  [10, 64],
+  [15, 48],
+  [25, 26],
+  [40, 10],
+  [60, 0],
 ];
 const FIBER_POINTS: Array<[number, number]> = [
-  [0, 38], [2, 56], [4, 72], [6, 85], [10, 96], [15, 100], [20, 100], [30, 88],
+  [0, 38],
+  [2, 56],
+  [4, 72],
+  [6, 85],
+  [10, 96],
+  [15, 100],
+  [20, 100],
+  [30, 88],
 ];
 const SODIUM_POINTS: Array<[number, number]> = [
-  [0, 88], [140, 82], [300, 70], [500, 56], [800, 38], [1200, 20], [2000, 4],
+  [0, 88],
+  [140, 82],
+  [300, 70],
+  [500, 56],
+  [800, 38],
+  [1200, 20],
+  [2000, 4],
 ];
 const SATFAT_POINTS: Array<[number, number]> = [
-  [0, 90], [2, 80], [5, 62], [8, 45], [12, 28], [20, 8],
+  [0, 90],
+  [2, 80],
+  [5, 62],
+  [8, 45],
+  [12, 28],
+  [20, 8],
 ];
 const PROTEIN_POINTS: Array<[number, number]> = [
-  [0, 42], [5, 60], [10, 76], [15, 88], [25, 100],
+  [0, 42],
+  [5, 60],
+  [10, 76],
+  [15, 88],
+  [25, 100],
 ];
 const CALORIE_POINTS: Array<[number, number]> = [
-  [80, 90], [200, 76], [300, 62], [400, 48], [600, 24], [900, 8],
+  [80, 90],
+  [200, 76],
+  [300, 62],
+  [400, 48],
+  [600, 24],
+  [900, 8],
 ];
 const SUGAR_DENSITY_POINTS: Array<[number, number]> = [
-  [5, 95], [10, 72], [15, 55], [25, 32], [50, 8],
+  [5, 95],
+  [10, 72],
+  [15, 55],
+  [25, 32],
+  [50, 8],
 ];
 // realFoodRatio is expressed 0-100 by lib/real-food-classification.
 const REAL_FOOD_POINTS: Array<[number, number]> = [
-  [0, -10], [25, -5], [50, 2], [75, 8], [100, 12],
+  [0, -10],
+  [25, -5],
+  [50, 2],
+  [75, 8],
+  [100, 12],
 ];
 
 // --- Ingredient risk analysis (drives IQ + processing pillars) --------------
@@ -927,7 +1219,11 @@ function analyzeIngredientRisk(ordered: string[]): RiskAnalysis {
   let matchedCount = 0;
 
   for (let i = 0; i < ordered.length; i++) {
-    const token = ordered[i].toLowerCase().replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ").trim();
+    const token = ordered[i]
+      .toLowerCase()
+      .replace(/\[[^\]]*\]/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
     if (!token) continue;
     const entry = matchIngredientDbEntry(token);
     if (!entry) {
@@ -1014,7 +1310,13 @@ function scoreIngredientQualityPillar(ctx: PillarContext): number {
 
   // Short, real ingredient lists earn back; whole-food content earns back.
   const itemCount = signals.ingredientItems.length;
-  if (itemCount > 0) score += curve(itemCount, [[1, 8], [3, 5], [6, 2], [10, 0]]);
+  if (itemCount > 0)
+    score += curve(itemCount, [
+      [1, 8],
+      [3, 5],
+      [6, 2],
+      [10, 0],
+    ]);
   score += Math.min(12, risk.positiveLoad * 1.6);
 
   // Soft category coherence pulls (order-preserving, never funnels).
@@ -1043,17 +1345,12 @@ function scoreNutritionalPillar(ctx: PillarContext): number {
 
   // Sugar (with SSB imputation when the label value is missing).
   const rawSugarPresent = n.sugar_g != null;
-  const sugarVal = rawSugarPresent
-    ? sn.sugar_g
-    : subtype === "sugar_sweetened_beverage"
-      ? 26
-      : null;
+  const sugarVal = rawSugarPresent ? sn.sugar_g : subtype === "sugar_sweetened_beverage" ? 26 : null;
   if (sugarVal != null) {
     let s = curve(sugarVal, SUGAR_POINTS);
     // Intrinsic sugar (whole fruit, plain dairy ferments) is not added sugar.
     const intrinsic =
-      (cat === "whole_food" || cat === "probiotic" || cat === "anti_inflammatory") &&
-      signals.sugarAliasCount === 0;
+      (cat === "whole_food" || cat === "probiotic" || cat === "anti_inflammatory") && signals.sugarAliasCount === 0;
     if (intrinsic) s = Math.max(s, Math.min(100, 60 + sn.fiber_g * 3));
     parts.push({ w: 0.25, s });
   }
@@ -1064,11 +1361,7 @@ function scoreNutritionalPillar(ctx: PillarContext): number {
   }
 
   const rawSodiumPresent = n.sodium_mg != null;
-  const sodiumVal = rawSodiumPresent
-    ? sn.sodium_mg
-    : subtype === "instant_noodle"
-      ? 1000
-      : null;
+  const sodiumVal = rawSodiumPresent ? sn.sodium_mg : subtype === "instant_noodle" ? 1000 : null;
   if (sodiumVal != null) parts.push({ w: 0.2, s: curve(sodiumVal, SODIUM_POINTS) });
 
   if (n.saturated_fat_g != null) parts.push({ w: 0.15, s: curve(sn.saturated_fat_g, SATFAT_POINTS) });
@@ -1085,8 +1378,7 @@ function scoreNutritionalPillar(ctx: PillarContext): number {
   // Sugar density per 100 g (replaces the old hard cap) — skipped for
   // whole foods with purely intrinsic sugars.
   const sugar100 = getSugarsPer100g(product);
-  const intrinsicOnly =
-    (cat === "whole_food" || cat === "probiotic") && signals.sugarAliasCount === 0;
+  const intrinsicOnly = (cat === "whole_food" || cat === "probiotic") && signals.sugarAliasCount === 0;
   if (sugar100 != null && !intrinsicOnly) {
     parts.push({ w: 0.1, s: curve(sugar100, SUGAR_DENSITY_POINTS) });
   }
@@ -1212,17 +1504,11 @@ function scorePositiveSignalsPillar(ctx: PillarContext): number {
   if (taxonomy === "snack_bar") negLoad += 0.7;
   negLoad += Math.min(2.5, risk.riskLoad / 8);
 
-  const score =
-    50 + 34 * (1 - Math.exp(-posLoad / 2.6)) - 28 * (1 - Math.exp(-negLoad / 1.8));
+  const score = 50 + 34 * (1 - Math.exp(-posLoad / 2.6)) - 28 * (1 - Math.exp(-negLoad / 1.8));
   return clamp(score, 0, 100);
 }
 
-function scoreGutHintPillar(
-  bloat: number,
-  digestion: number,
-  skin: number,
-  energy: number,
-): number {
+function scoreGutHintPillar(bloat: number, digestion: number, skin: number, energy: number): number {
   const avg = (bloat + digestion + skin + energy) / 4;
   return clamp(avg * 10, 0, 100);
 }
@@ -1291,8 +1577,14 @@ function buildScoreBreakdown(
 function determineConfidence(product: ProductInfo): "high" | "medium" | "low" {
   const n = product.nutrition;
   const presentCount = [
-    n.calories, n.protein_g, n.carbs_g, n.fat_g,
-    n.fiber_g, n.sugar_g, n.sodium_mg, n.saturated_fat_g,
+    n.calories,
+    n.protein_g,
+    n.carbs_g,
+    n.fat_g,
+    n.fiber_g,
+    n.sugar_g,
+    n.sodium_mg,
+    n.saturated_fat_g,
   ].filter((v) => v != null).length;
   const hasIngredients = !!product.ingredients?.trim();
 
@@ -1310,6 +1602,159 @@ function determineConfidence(product: ProductInfo): "high" | "medium" | "low" {
 //  7. USER-SPECIFIC ADJUSTMENTS
 // ═══════════════════════════════════════════════════════════════════════════
 
+/** One profile rule that changed a product's score, and by how much. */
+export type UserAdjustment = {
+  id: string;
+  kind: "allergy" | "sensitivity" | "concern";
+  /** What in the product triggered it, as the label says it (e.g. "Whey Protein Concentrate"). */
+  matched: string;
+  /** The user's answer it relates to (e.g. "lactose", "peanuts"). */
+  answer: string;
+  gut: number;
+  bloat: number;
+  digestion: number;
+};
+
+/** First ingredient-list fragment matching `re`, trimmed for display; falls back to the regex hit. */
+function matchedLabel(ingredients: string | undefined, re: RegExp): string {
+  const parts = (ingredients ?? "").split(/,|\(|\)|\[|\]/).map((p) => p.trim());
+  const hit = parts.find((p) => re.test(p.toLowerCase()));
+  if (hit) return hit.replace(/\.$/, "");
+  return re.exec((ingredients ?? "").toLowerCase())?.[0] ?? "";
+}
+
+const FODMAP_RE =
+  /chicory|inulin|\bfos\b|fructooligosaccharide|high fructose|\bfructose\b|agave|onion|garlic|sorbitol|mannitol|xylitol|maltitol|isomalt|apple juice concentrate|pear juice concentrate|\bhoney\b|lentil|chickpea|kidney bean|black bean|\bsoybean\b/;
+const SWEETENER_RE =
+  /sucralose|aspartame|acesulfame|saccharin|neotame|advantame|erythritol|xylitol|sorbitol|maltitol|mannitol|isomalt|allulose/;
+const CAFFEINE_RE = /caffeine|coffee|espresso|guarana|yerba mate|green tea extract|matcha|kola nut/;
+
+/**
+ * The profile rules that apply to this product, in the order they're applied.
+ * The scan page's "rescored for you" explanation reads this, so the reasons
+ * shown are exactly the deductions made — never a separate guess.
+ */
+export function getUserAdjustments(product: ProductInfo, profile?: OnboardingProfile | null): UserAdjustment[] {
+  if (!profile) return [];
+
+  // `trigger` is the deprecated single-select field from the old flow;
+  // `sensitivities` is the current multi-select. Fold both into one blob so
+  // the keyword tests below work for profiles saved by either flow.
+  const trigger = [profile.trigger, ...(profile.sensitivities ?? [])].filter(Boolean).join(" ").toLowerCase();
+  const ing = ingredientsLower(product.ingredients);
+  const name = product.name.toLowerCase();
+  const out: UserAdjustment[] = [];
+  const add = (a: Omit<UserAdjustment, "matched"> & { re: RegExp; fallback?: string }) => {
+    const { re, fallback, ...rest } = a;
+    out.push({ ...rest, matched: matchedLabel(product.ingredients, re) || fallback || "" });
+  };
+
+  // Lactose intolerance
+  if (/lactose|dairy/.test(trigger)) {
+    const isDairy = /milk|cream|cheese|lactose|whey|casein/.test(ing) || /milk|cream|cheese|yogurt|kefir/.test(name);
+    if (isDairy) {
+      add({
+        id: "lactose",
+        kind: "sensitivity",
+        answer: "lactose",
+        re: /milk|cream|cheese|lactose|whey|casein/,
+        fallback: product.name,
+        gut: 10,
+        bloat: 3,
+        digestion: 2,
+      });
+    }
+  }
+
+  // Gluten / celiac
+  if (/gluten|celiac|coeliac/.test(trigger)) {
+    const hasGluten =
+      /wheat|barley|rye|gluten|flour|bread|pasta|malt/.test(ing) || /bread|pasta|cereal|cracker/.test(name);
+    if (hasGluten) {
+      add({
+        id: "gluten",
+        kind: "sensitivity",
+        answer: "gluten",
+        re: /wheat|barley|rye|gluten|flour|malt/,
+        fallback: product.name,
+        gut: 20,
+        bloat: 4,
+        digestion: 4,
+      });
+    }
+  }
+
+  // Gums / emulsifiers sensitivity
+  if (/\bgum|emulsif/.test(trigger)) {
+    const gumsRe = /carrageenan|guar gum|xanthan|polysorbate|cellulose gum|locust bean/;
+    if (gumsRe.test(ing)) {
+      add({ id: "gums", kind: "sensitivity", answer: "gums", re: gumsRe, gut: 10, bloat: 2, digestion: 2 });
+    }
+  }
+
+  // High-FODMAP ingredients (fermentable fibers, excess fructose, polyols)
+  if (/fodmap/.test(trigger) && FODMAP_RE.test(ing)) {
+    add({ id: "fodmap", kind: "sensitivity", answer: "fodmap", re: FODMAP_RE, gut: 10, bloat: 3, digestion: 2 });
+  }
+
+  // Artificial sweeteners and sugar alcohols
+  if (/sweetener/.test(trigger) && SWEETENER_RE.test(ing)) {
+    add({
+      id: "sweeteners",
+      kind: "sensitivity",
+      answer: "sweeteners",
+      re: SWEETENER_RE,
+      gut: 10,
+      bloat: 2,
+      digestion: 2,
+    });
+  }
+
+  // Caffeine
+  if (/caffeine/.test(trigger) && (CAFFEINE_RE.test(ing) || /coffee|espresso|energy drink/.test(name))) {
+    add({
+      id: "caffeine",
+      kind: "sensitivity",
+      answer: "caffeine",
+      re: CAFFEINE_RE,
+      fallback: product.name,
+      gut: 8,
+      bloat: 0,
+      digestion: 1,
+    });
+  }
+
+  // IBS
+  if (/ibs|irritable bowel/.test(trigger)) {
+    // Penalize gas-producing foods more
+    const gasRe = /bean|legume|lentil|chickpea|broccoli|cauliflower|cabbage|onion|garlic/;
+    if (gasRe.test(ing)) {
+      add({ id: "ibs", kind: "concern", answer: "ibs", re: gasRe, gut: 8, bloat: 2, digestion: 0 });
+    }
+  }
+
+  // Declared allergens (not just sensitivities) are a hard, severe hit — an
+  // allergy reaction is categorically worse than a dietary preference.
+  const allergyHit = (profile.allergies ?? []).find((id) => {
+    const patterns = ALLERGEN_INGREDIENT_PATTERNS[id];
+    return patterns && patterns.some((p) => p.test(ing) || p.test(name));
+  });
+  if (allergyHit) {
+    add({
+      id: `allergy-${allergyHit}`,
+      kind: "allergy",
+      answer: allergyHit,
+      re: ALLERGEN_INGREDIENT_PATTERNS[allergyHit][0],
+      fallback: product.name,
+      gut: 25,
+      bloat: 0,
+      digestion: 0,
+    });
+  }
+
+  return out;
+}
+
 function applyUserAdjustments(
   scores: { bloat: number; skin: number; energy: number; digestion: number; gut: number },
   product: ProductInfo,
@@ -1317,48 +1762,35 @@ function applyUserAdjustments(
 ): typeof scores {
   if (!profile) return scores;
 
-  const trigger = (profile.trigger ?? "").toLowerCase();
-  const ing = ingredientsLower(product.ingredients);
-  const name = product.name.toLowerCase();
-
-  // Lactose intolerance
-  if (/lactose|dairy/.test(trigger)) {
-    const isDairy = /milk|cream|cheese|lactose|whey|casein/.test(ing) || /milk|cream|cheese|yogurt|kefir/.test(name);
-    if (isDairy) {
-      scores.bloat = clamp(scores.bloat - 3, 0, 10);
-      scores.digestion = clamp(scores.digestion - 2, 0, 10);
-      scores.gut = clamp(scores.gut - 10, 0, 100);
-    }
+  // Gut stays in the same 1–100 range as the base score: a 0 reads as a broken scan.
+  for (const a of getUserAdjustments(product, profile)) {
+    scores.bloat = clamp(scores.bloat - a.bloat, 0, 10);
+    scores.digestion = clamp(scores.digestion - a.digestion, 0, 10);
+    scores.gut = clamp(scores.gut - a.gut, 1, 100);
   }
 
-  // Gluten / celiac
-  if (/gluten|celiac|coeliac/.test(trigger)) {
-    const hasGluten = /wheat|barley|rye|gluten|flour|bread|pasta|malt/.test(ing) || /bread|pasta|cereal|cracker/.test(name);
-    if (hasGluten) {
-      scores.bloat = clamp(scores.bloat - 4, 0, 10);
-      scores.digestion = clamp(scores.digestion - 4, 0, 10);
-      scores.gut = clamp(scores.gut - 20, 0, 100);
-    }
-  }
-
-  // IBS
-  if (/ibs|irritable bowel/.test(trigger)) {
-    // Penalize gas-producing foods more
-    const gasProducing = /bean|legume|lentil|chickpea|broccoli|cauliflower|cabbage|onion|garlic/.test(ing);
-    if (gasProducing) {
-      scores.bloat = clamp(scores.bloat - 2, 0, 10);
-      scores.gut = clamp(scores.gut - 8, 0, 100);
-    }
-  }
-
-  // Inflammation concern → boost weight of skin/energy
+  // Inflammation concern → boost weight of skin/energy (depends on scores, not ingredients)
+  const trigger = [profile.trigger, ...(profile.sensitivities ?? [])].filter(Boolean).join(" ").toLowerCase();
   if (/inflam/.test(trigger)) {
-    if (scores.skin <= 4) scores.gut = clamp(scores.gut - 5, 0, 100);
-    if (scores.energy <= 4) scores.gut = clamp(scores.gut - 3, 0, 100);
+    if (scores.skin <= 4) scores.gut = clamp(scores.gut - 5, 1, 100);
+    if (scores.energy <= 4) scores.gut = clamp(scores.gut - 3, 1, 100);
   }
 
   return scores;
 }
+
+/** Ingredient-text patterns for each allergy id collected in onboarding/allergies.tsx. */
+const ALLERGEN_INGREDIENT_PATTERNS: Record<string, RegExp[]> = {
+  milk: [/\b(milk|cream|cheese|whey|casein|lactose|butter)\b/],
+  eggs: [/\begg/],
+  peanuts: [/\bpeanut/],
+  treenuts: [/\b(almond|cashew|walnut|pecan|pistachio|hazelnut|macadamia|tree nut)/],
+  wheat: [/\bwheat/],
+  soy: [/\bsoy/],
+  fish: [/\b(fish|anchovy|cod|salmon|tuna)\b/],
+  shellfish: [/\b(shrimp|crab|lobster|shellfish|prawn)\b/],
+  sesame: [/\bsesame/],
+};
 
 // ═══════════════════════════════════════════════════════════════════════════
 //  MAIN: computeScores
@@ -1426,11 +1858,7 @@ export function computeScoresWithBreakdown(
 
   gut = clamp(Math.round(gut), 1, 100);
 
-  const adjusted = applyUserAdjustments(
-    { bloat, skin, energy, digestion, gut },
-    product,
-    profile,
-  );
+  const adjusted = applyUserAdjustments({ bloat, skin, energy, digestion, gut }, product, profile);
 
   return {
     bloat_score: adjusted.bloat,

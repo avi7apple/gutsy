@@ -16,7 +16,10 @@ import {
 } from "@/lib/alternative-archetypes";
 import { buildWhyBetter } from "@/lib/alternative-why-better";
 import {
+  brandFamilyKey,
   buildAlternativeComparisonFromScan,
+  MAX_ALTERNATIVES_PER_BRAND,
+  productWordKey,
   resolveAlternativesScanContext,
 } from "@/lib/alternative-display-filter";
 import {
@@ -37,10 +40,18 @@ import { canonicalBarcodeKey } from "@/lib/barcode-normalize";
 import { scoreProductFame } from "@/lib/brand-fame";
 import {
   getCuratedIdentityForBarcode,
-  lookupProductForCuratedIdentity,
 } from "@/lib/curated-product-resolve";
 import { normalizeProductForScoring } from "@/lib/ingredient-normalize";
-import { getCuratedAlternativesForArchetype } from "@/lib/discover-category-seeds";
+import {
+  adoptCanonicalProduct,
+  getCachedCanonicalProduct,
+  hydrateCanonicalProducts,
+  isDataBackedProduct,
+  resolveCanonicalProduct,
+  scoreCanonicalProduct,
+} from "@/lib/canonical-product";
+import { bakedScoringFields } from "@/lib/alternative-seeds/baked";
+import { getCuratedAlternativesForArchetype, isDirectSeedForArchetype } from "@/lib/discover-category-seeds";
 import {
   detectProductCategory,
   detectProductCategoryFromName,
@@ -180,6 +191,19 @@ export async function enrichAlternativeProductsWithImages(
   return kept;
 }
 
+/**
+ * Selection must judge a candidate by the score its card and scan page will
+ * show: the canonical record when one exists (baked seeds, cached lookups).
+ * Candidate objects carry a category hint for leaf gating, which shifts the
+ * score — Pea Crisps 41 here vs 72 on the page — and wrongly rejected picks.
+ */
+function scoreCandidate(product: ProductInfo, profile: OnboardingProfile | null): ComputedScores {
+  const canonical = getCachedCanonicalProduct(product.barcode);
+  return canonical
+    ? scoreCanonicalProduct(canonical, profile)
+    : computeScores(normalizeProductForScoring(product), profile);
+}
+
 function dedupeCandidates(products: ProductInfo[]): ProductInfo[] {
   const seenBarcode = new Set<string>();
   const seenKey = new Set<string>();
@@ -257,6 +281,7 @@ async function loadCuratedCandidates(
           nutrition: { ...seed.nutrition },
           ingredients: seed.ingredients,
           source: "openfoodfacts" as const,
+          ...bakedScoringFields(seed.barcode),
         } satisfies ProductInfo;
       }
 
@@ -436,7 +461,7 @@ async function collectAndScoreCandidates(
   const scored: ScoredCandidate[] = [];
   for (const product of gated) {
     const candidateArchetype = detectArchetypeFromProduct(leafKey, product);
-    const scores = computeScores(normalizeProductForScoring(product), profile);
+    const scores = scoreCandidate(product, profile);
     if (
       !isEligibleAlternative(
         currentComparison,
@@ -510,7 +535,7 @@ async function collectPeerCandidates(
   const scored: ScoredCandidate[] = [];
   for (const product of gated) {
     const candidateArchetype = detectArchetypeFromProduct(leafKey, product);
-    const scores = computeScores(normalizeProductForScoring(product), profile);
+    const scores = scoreCandidate(product, profile);
     if (
       !isPeerEligibleAlternative(
         currentComparison,
@@ -575,7 +600,7 @@ async function collectBestAvailableCandidates(
   const scored: ScoredCandidate[] = [];
   for (const product of gated) {
     const candidateArchetype = detectArchetypeFromProduct(leafKey, product);
-    const scores = computeScores(normalizeProductForScoring(product), profile);
+    const scores = scoreCandidate(product, profile);
     if (
       !isBestAvailableEligibleAlternative(
         currentComparison,
@@ -606,6 +631,9 @@ async function collectBestAvailableCandidates(
   return scored;
 }
 
+/** Time budget for fetching an alternative's full record before using the one in hand. */
+const CANONICAL_LOOKUP_TIMEOUT_MS = 4_000;
+
 async function finalizeAlternativeResults(
   entries: ScoredCandidate[],
   currentComparison: AlternativeComparison,
@@ -617,12 +645,29 @@ async function finalizeAlternativeResults(
   profile: OnboardingProfile | null,
 ): Promise<AlternativeProduct[]> {
   const currentGut = Math.round(currentComparison.gut_score ?? 0);
-  const top =
+  const ranked =
     mode === "peer"
-      ? selectPeerAlternatives(entries, maxCount, currentGut)
+      ? selectPeerAlternatives(entries, entries.length, currentGut)
       : mode === "best_available"
-        ? selectBestAvailableAlternatives(entries, maxCount, currentGut)
-        : selectTopAlternatives(entries, maxCount, currentGut);
+        ? selectBestAvailableAlternatives(entries, entries.length, currentGut)
+        : selectTopAlternatives(entries, entries.length, currentGut);
+  // Cap each brand before cutting to maxCount, so five Simple Mills cookies
+  // don't fill the list and then shrink to two at display time.
+  const perBrand = new Map<string, number>();
+  const seenWords = new Set<string>();
+  const top = ranked
+    .filter((entry) => {
+      const wordKey = productWordKey(entry.product.name, entry.product.brand);
+      if (seenWords.has(wordKey)) return false;
+      seenWords.add(wordKey);
+      const key = brandFamilyKey(entry.product.brand);
+      if (!key) return true;
+      const n = perBrand.get(key) ?? 0;
+      if (n >= MAX_ALTERNATIVES_PER_BRAND) return false;
+      perBrand.set(key, n + 1);
+      return true;
+    })
+    .slice(0, maxCount);
 
   // Re-score each selected alternative through the EXACT resolution the scan
   // result page runs when the card is tapped. The card push sends
@@ -639,22 +684,47 @@ async function finalizeAlternativeResults(
       const identity = entry.product.name?.trim()
         ? { barcode, name: entry.product.name, brand: entry.product.brand ?? "" }
         : getCuratedIdentityForBarcode(barcode);
-      const full = await (identity
-        ? lookupProductForCuratedIdentity(identity)
-        : lookupProduct(barcode)
-      ).catch(() => null);
-      if (!full) return entry;
+      // One record per product, shared with the scan result page:
+      //  1. the cached canonical record, or this candidate if it's complete;
+      //  2. else a quick lookup of the full record;
+      //  3. else commit the record we already hold (if it has real data), so
+      //     the page shows exactly the score this card shows. Network trouble
+      //     (OFF throttles hard) must not wipe out alternatives.
+      // Records with no data at all are dropped — that's how a card once
+      // said 55 while the page said 74.
+      await hydrateCanonicalProducts();
+      let full = adoptCanonicalProduct(entry.product);
+      if (!full) {
+        const fetched = await resolveCanonicalProduct(barcode, identity, {
+          timeoutMs: CANONICAL_LOOKUP_TIMEOUT_MS,
+        }).catch(() => null);
+        if (isDataBackedProduct(fetched)) full = fetched;
+      }
+      if (!full) full = adoptCanonicalProduct(entry.product, { minimum: "data" });
+      if (!full) {
+        altDiag("rescore dropped", { barcode, name: entry.product.name, reason: "no data" });
+        return null;
+      }
       const product = {
         ...full,
         imageUrl: pickBestAlternativeImage(entry.product.imageUrl, full.imageUrl),
+        // The display filter re-checks the leaf against these categories.
+        // Hand-curated seeds for this archetype keep the category they were
+        // selected under (e.g. yerba mate as an energy-drink pick); everything
+        // else uses the record's own categories, so legacy group mixes
+        // (tortillas under bread, mustard under ketchup) are still dropped.
+        categories: isDirectSeedForArchetype(entry.archetype, barcode)
+          ? (entry.product.categories ?? full.categories)
+          : full.categories,
       };
       return {
         ...entry,
         product,
-        scores: computeScores(normalizeProductForScoring(product), profile),
+        // Score the canonical record itself — exactly what the scan page scores.
+        scores: scoreCanonicalProduct(full, profile),
       };
     }),
-  );
+  ).then((entries) => entries.filter((e): e is ScoredCandidate => e !== null));
 
   // Resolve images synchronously using the curated seed cache and the product's
   // existing URL — AlternativeRow handles lazy network recovery for anything missing.
@@ -853,6 +923,7 @@ export function getInstantCuratedAlternatives(
         nutrition: { ...seed.nutrition },
         ingredients: seed.ingredients,
         source: "openfoodfacts" as const,
+        ...bakedScoringFields(seed.barcode),
       });
     }
   }
@@ -864,7 +935,7 @@ export function getInstantCuratedAlternatives(
   const bestAvailableScored: ScoredCandidate[] = [];
   for (const product of candidates) {
     const arch = detectArchetypeFromProduct(leafKey, product);
-    const scores = computeScores(normalizeProductForScoring(product), profile);
+    const scores = scoreCandidate(product, profile);
     const entry: ScoredCandidate = {
       product,
       scores,

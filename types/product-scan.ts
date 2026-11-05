@@ -103,6 +103,17 @@ export interface ProductInsight {
   recallDetails?: RecallDetails;
   /** Present only when recallStatus is "clear": a past, now-resolved recall on this product/brand. */
   recallHistory?: RecallDetails;
+  /**
+   * Present only when recallStatus is "found": how the match was made.
+   * "upc" = barcode confirmed this exact product; "name" = probable match by brand/name.
+   */
+  recallMatchKind?: "upc" | "name";
+  /**
+   * The RECALL_MATCH_VERSION at the time this insight was built.
+   * Absent on results stored before versioning was added.
+   * Components use this to decide whether to re-run a live recall check.
+   */
+  recallMatchVersion?: number;
   atAGlance: AtAGlance;
   ingredients: ProductIngredient[];
   /** Total on-label ingredients analyzed; may exceed displayed card count. */

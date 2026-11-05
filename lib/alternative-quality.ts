@@ -2,9 +2,10 @@
  * Strict quality gates for Better Alternatives candidates (US market, Yuka-style).
  */
 
+import { getBakedSeedProduct } from "@/lib/alternative-seeds/baked";
 import { meetsAlternativeBrandTrust } from "@/lib/brand-fame";
 import { getDiscoverCategoryCuratedByBarcode } from "@/lib/discover-category-seeds";
-import { isUsMarketProduct } from "@/lib/discover-us-filter";
+import { getActiveMarket, isInMarket } from "@/lib/market";
 import {
   isSameLeafSubcategory,
   type DetectedCategory,
@@ -71,7 +72,7 @@ export type AlternativeGateRejection =
   | "invalid_brand"
   | "brand_trust"
   | "missing_nutrition"
-  | "not_us_market"
+  | "wrong_market"
   | "wrong_leaf";
 
 /** Returns the first static gate failure, or null when the product passes. */
@@ -79,14 +80,17 @@ export function getAlternativeGateRejectionReason(
   product: ProductInfo,
   detectedCategory: DetectedCategory,
 ): AlternativeGateRejection | null {
-  const isCurated = !!getDiscoverCategoryCuratedByBarcode(product.barcode);
+  // Baked seeds are real products with an audited, complete record
+  // (scripts/bake-alternative-seeds.ts) — vetted the same as Discover's catalog.
+  const isCurated =
+    !!getDiscoverCategoryCuratedByBarcode(product.barcode) || !!getBakedSeedProduct(product.barcode);
 
   if (!hasReadableProductName(product)) return "unreadable_name";
   if (!hasValidBrand(product.brand)) return "invalid_brand";
   if (!isCurated && !meetsAlternativeBrandTrust(product.name, product.brand)) return "brand_trust";
   if (!hasMinimumNutritionData(product) && !isCurated) return "missing_nutrition";
-  // Curated archetype seeds are US-verified offline — trust over GS1 prefix heuristics (850/855 wellness brands).
-  if (!isCurated && !isUsMarketProduct(product)) return "not_us_market";
+  // Curated seeds too: a swap must be the edition sold in the user's market.
+  if (!isInMarket(product, getActiveMarket())) return "wrong_market";
   if (!isSameLeafSubcategory(product, detectedCategory)) return "wrong_leaf";
   return null;
 }

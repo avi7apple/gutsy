@@ -1,18 +1,23 @@
-import { ShimmerCircle } from "@/components/SkeletonCard";
-import { HomeBrandReportsSection } from "@/components/home/HomeBrandReportsSection";
-import { HomeScanHeroCard } from "@/components/home/HomeScanHeroCard";
+import { FadeIn, Shimmer, ShimmerCircle } from "@/components/SkeletonCard";
+import { CartSummaryCard } from "@/components/home/CartSummaryCard";
+import { RecallStoriesRow } from "@/components/home/RecallStoriesRow";
+import { SwapNextTimeSection } from "@/components/home/SwapNextTimeSection";
 import { HomeRecentProductsSection } from "@/components/home/HomeRecentProductsSection";
-import { IngredientSpotlightRow } from "@/components/home/IngredientSpotlightRow";
+import { NotificationPreferencesPrompt } from "@/components/home/NotificationPreferencesPrompt";
+import { getNotificationPrefsPrompted } from "@/lib/profile-settings";
 import { Colors, Fonts, Shadows, Spacing } from "@/constants/theme";
 import { useAuthUserQuery } from "@/lib/hooks/use-auth-user-query";
-import { useBrandReportsQuery } from "@/lib/hooks/use-brand-reports-query";
-import { getHomeIngredientSpotlights } from "@/lib/home-ingredient-spotlights";
 import { usePaidAccess } from "@/lib/hooks/use-paid-access";
 import { useRecentScans } from "@/lib/hooks/use-recent-scans-query";
 import { rf, rs } from "@/lib/hooks/use-responsive";
-import { useUserStats } from "@/lib/hooks/use-user-stats-query";
-import { buildRecallDetailRouteParams } from "@/lib/recall-detail-params";
-import type { BrandReport } from "@/lib/product-recalls";
+import { listHauls } from "@/lib/haul/haul-store";
+import type { Haul } from "@/lib/haul/types";
+import { buildCartReceipt, pickSwapCandidates } from "@/lib/home-cart";
+import { useRecallStories } from "@/lib/hooks/use-recall-stories";
+import { useSwapSuggestions } from "@/lib/hooks/use-swap-suggestions";
+import { setOpenRecallStories } from "@/lib/recall-stories";
+import { startTrip } from "@/lib/trip/trip-store";
+import { useActiveTrip } from "@/lib/trip/use-active-trip";
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useCallback, useEffect, useMemo } from "react";
@@ -29,7 +34,6 @@ import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
-  withDelay,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -58,29 +62,45 @@ export default function HomeScreen() {
     isFetching: isRecentScansFetching,
   } = useRecentScans(5, user?.id);
 
-  const { data: stats, refetch: refetchStats, isLoading: isStatsLoading } = useUserStats();
+  const { refresh: refreshPaidAccess } = usePaidAccess();
   const {
-    data: brandReports,
-    refetch: refetchBrandReports,
-    isLoading: isBrandReportsLoading,
-    isFetching: isBrandReportsFetching,
-  } = useBrandReportsQuery();
-  const {
-    hasPaidAccess,
-    isLoading: isPaidAccessResolving,
-    refresh: refreshPaidAccess,
-  } = usePaidAccess();
+    stories: recallStories,
+    isLoading: isRecallStoriesLoading,
+    refetch: refetchRecallStories,
+  } = useRecallStories(user?.id);
+  const activeTrip = useActiveTrip();
+  const [hauls, setHauls] = React.useState<Haul[]>([]);
+  const [isHaulsLoading, setIsHaulsLoading] = React.useState(true);
+  const reloadHauls = useCallback(() => {
+    void listHauls().then((result) => {
+      setHauls(result);
+      setIsHaulsLoading(false);
+    });
+  }, []);
+  const receipt = useMemo(() => buildCartReceipt(hauls), [hauls]);
+  const swapCandidates = useMemo(() => pickSwapCandidates(hauls), [hauls]);
+  const { data: swapSuggestions, isLoading: isSwapsLoading } = useSwapSuggestions(swapCandidates);
+  const goalSwap = swapSuggestions?.find((s) => s.candidate.inLatestTrip) ?? null;
   const [isRefreshing, setIsRefreshing] = React.useState(false);
+  const [showNotificationPrompt, setShowNotificationPrompt] = React.useState(false);
 
-  const spotlights = useMemo(() => getHomeIngredientSpotlights(), []);
+  // One-time prompt, right after signup, asking which reminders the user
+  // wants — moved off the paywall funnel so that flow stays uninterrupted.
+  useEffect(() => {
+    if (!user?.id) return;
+    let cancelled = false;
+    getNotificationPrefsPrompted(user.id).then((prompted) => {
+      if (!cancelled && !prompted) setShowNotificationPrompt(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id]);
+
   const firstName = authProfile.firstName;
   const avatarUrl = authProfile.avatarUrl;
   const hasAuthUser = Boolean(user?.id);
-  const totalScans = stats?.totalScans ?? 0;
   const scans = recentScans ?? [];
-  const reports = brandReports ?? [];
-
-  const showBrandReportsSkeleton = isBrandReportsLoading && reports.length === 0;
 
   const showRecentSkeleton =
     isRecentScansLoading || (isRecentScansFetching && scans.length === 0);
@@ -88,85 +108,66 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       refetchRecentScans();
-      refetchStats();
-      refetchBrandReports();
+      reloadHauls();
       void refreshPaidAccess();
-    }, [refetchRecentScans, refetchStats, refetchBrandReports, refreshPaidAccess]),
+    }, [refetchRecentScans, reloadHauls, refreshPaidAccess]),
   );
 
   useEffect(() => {
     if (
       isRefreshing &&
-      !isRecentScansLoading &&
-      !isStatsLoading &&
-      !isBrandReportsFetching
+      !isRecentScansLoading
     ) {
       setIsRefreshing(false);
     }
-  }, [isRefreshing, isRecentScansLoading, isStatsLoading, isBrandReportsFetching]);
+  }, [isRefreshing, isRecentScansLoading]);
 
   const handleRefresh = useCallback(() => {
     setIsRefreshing(true);
     refetchRecentScans();
-    refetchStats();
-    refetchBrandReports();
+    void refetchRecallStories();
+    reloadHauls();
     void refreshPaidAccess();
-  }, [refetchRecentScans, refetchStats, refetchBrandReports, refreshPaidAccess]);
+  }, [refetchRecentScans, refetchRecallStories, reloadHauls, refreshPaidAccess]);
 
   const headerOpacity = useSharedValue(0);
   const headerTranslateY = useSharedValue(16);
-  const brandReportsOpacity = useSharedValue(1);
-  const brandReportsTranslateY = useSharedValue(0);
-  const heroOpacity = useSharedValue(0);
-  const heroTranslateY = useSharedValue(20);
 
   useEffect(() => {
     headerOpacity.value = withTiming(1, { duration: 500, easing: Easing.out(Easing.ease) });
     headerTranslateY.value = withTiming(0, { duration: 500, easing: Easing.out(Easing.ease) });
-    heroOpacity.value = withDelay(
-      180,
-      withTiming(1, { duration: 520, easing: Easing.out(Easing.cubic) }),
-    );
-    heroTranslateY.value = withDelay(
-      180,
-      withTiming(0, { duration: 520, easing: Easing.out(Easing.cubic) }),
-    );
-  }, [headerOpacity, headerTranslateY, heroOpacity, heroTranslateY]);
+  }, [headerOpacity, headerTranslateY]);
 
   const headerAnimatedStyle = useAnimatedStyle(() => ({
     opacity: headerOpacity.value,
     transform: [{ translateY: headerTranslateY.value }],
   }));
 
-  const brandReportsAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: brandReportsOpacity.value,
-    transform: [{ translateY: brandReportsTranslateY.value }],
-  }));
-
-  const heroAnimatedStyle = useAnimatedStyle(() => ({
-    opacity: heroOpacity.value,
-    transform: [{ translateY: heroTranslateY.value }],
-  }));
-
   const goToScan = () => router.push("/(tabs)/scan");
   const goToProfile = () => router.push("/(tabs)/profile");
-  const goToHistory = () => router.push("/(tabs)/history");
+  const goToHistory = () => router.push("/(tabs)/history?segment=scans" as never);
 
-  const handleSpotlightPress = (name: string) => {
-    router.push({ pathname: "/additive-detail", params: { name, category: "" } });
+  const openRecallStories = (index: number) => {
+    setOpenRecallStories(recallStories);
+    router.push({ pathname: "/recall-stories", params: { start: String(index) } });
   };
 
-  const handleBrandReportPress = (report: BrandReport) => {
-    router.push({
-      pathname: "/recall-detail",
-      params: buildRecallDetailRouteParams(report),
-    });
+  const openHaul = () => {
+    if (receipt) router.push({ pathname: "/haul", params: { id: receipt.haul.id } });
   };
 
-  const statCopy =
-    totalScans > 0
-      ? `${totalScans} product${totalScans === 1 ? "" : "s"} scanned`
-      : "Scan a product to start your library";
+  const handleTripPress = async () => {
+    if (activeTrip) {
+      router.push("/(tabs)/history?segment=shopping" as never);
+      return;
+    }
+    await startTrip();
+    goToScan();
+  };
+
+  // Browsing a product from Home (cart, swaps) isn't a scan, so it must not land in Recent scans.
+  const openProduct = (barcode: string) =>
+    router.push(`/scan-result?barcode=${encodeURIComponent(barcode)}&viewOnly=1`);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top, backgroundColor: HOME_BG }]}>
@@ -186,7 +187,13 @@ export default function HomeScreen() {
         <Animated.View style={[styles.headerRow, headerAnimatedStyle]}>
           <View style={styles.headerLeft}>
             <Text style={styles.greeting}>{getTimeGreeting()}</Text>
-            {firstName ? <Text style={styles.nameTitle}>{firstName}</Text> : null}
+            {isAuthLoading ? (
+              <Shimmer width={rs(120)} height={rf(28)} borderRadius={rs(8)} style={styles.nameShimmer} />
+            ) : firstName ? (
+              <FadeIn visible={true}>
+                <Text style={styles.nameTitle}>{firstName}</Text>
+              </FadeIn>
+            ) : null}
           </View>
           <TouchableOpacity
             style={styles.avatarButton}
@@ -194,8 +201,8 @@ export default function HomeScreen() {
             activeOpacity={0.8}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            {isAuthLoading && hasAuthUser ? (
-              <ShimmerCircle size={44} />
+            {isAuthLoading ? (
+              <ShimmerCircle size={rs(44)} />
             ) : avatarUrl ? (
               <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
             ) : (
@@ -208,22 +215,30 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </Animated.View>
 
-        <HomeBrandReportsSection
-          reports={reports}
-          isLoading={showBrandReportsSkeleton}
-          // Don't flash the lock while access is still resolving with no
-          // cached entitlement (first launch); verification corrects shortly.
-          hasPaidAccess={hasPaidAccess || isPaidAccessResolving}
-          onReportPress={handleBrandReportPress}
-          onUnlockPress={() => router.push("/paywall")}
-          animatedStyle={brandReportsAnimatedStyle}
+        <RecallStoriesRow
+          stories={recallStories}
+          loading={isRecallStoriesLoading}
+          onOpen={openRecallStories}
         />
 
-        <HomeScanHeroCard onScanPress={goToScan} animatedStyle={heroAnimatedStyle} />
+        <CartSummaryCard
+          receipt={receipt}
+          loading={isHaulsLoading}
+          goalSwap={goalSwap}
+          tripActive={Boolean(activeTrip)}
+          onOpenTrip={openHaul}
+          onShare={openHaul}
+          onSeeTrips={() => router.push("/(tabs)/history?segment=shopping" as never)}
+          onStartTrip={() => void handleTripPress()}
+          onOpenSwap={openProduct}
+          onOpenProduct={openProduct}
+        />
 
-        <Text style={styles.statLine}>{statCopy}</Text>
-
-        <IngredientSpotlightRow spotlights={spotlights} onPress={handleSpotlightPress} />
+        <SwapNextTimeSection
+          suggestions={swapSuggestions ?? []}
+          loading={isSwapsLoading && swapCandidates.length > 0}
+          onOpenProduct={openProduct}
+        />
 
         <HomeRecentProductsSection
           scans={scans}
@@ -233,6 +248,13 @@ export default function HomeScreen() {
           onScanPress={goToScan}
         />
       </ScrollView>
+      {user?.id ? (
+        <NotificationPreferencesPrompt
+          visible={showNotificationPrompt}
+          userId={user.id}
+          onDone={() => setShowNotificationPrompt(false)}
+        />
+      ) : null}
     </View>
   );
 }
@@ -273,6 +295,9 @@ const styles = StyleSheet.create({
     color: "#1A1A1A",
     letterSpacing: -0.5,
   },
+  nameShimmer: {
+    marginTop: rs(4),
+  },
   avatarButton: {
     width: rs(44),
     height: rs(44),
@@ -302,13 +327,5 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pageTitle,
     fontSize: rf(18),
     color: "#FFFFFF",
-  },
-  statLine: {
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: Colors.textSecondary,
-    textAlign: "center",
-    marginTop: rs(-4),
-    marginBottom: rs(Spacing.xxl),
   },
 });

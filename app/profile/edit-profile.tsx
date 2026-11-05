@@ -2,6 +2,7 @@ import OnboardingButton from "@/components/onboarding/OnboardingButton";
 import { Shimmer } from "@/components/SkeletonCard";
 import { BorderRadius, Colors, Fonts, OnboardingButtonBar, Shadows, Spacing } from "@/constants/theme";
 import { rf, rs } from "@/lib/hooks/use-responsive";
+import { getOnboardingProfile, saveOnboardingGoal, saveOnboardingTrigger } from "@/lib/onboarding-storage";
 import { fetchProfileSettings, updateProfileName } from "@/lib/profile-settings";
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
@@ -19,6 +20,24 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+const GOALS = [
+  "Reduce bloating",
+  "Clear skin",
+  "More energy",
+  "Better digestion",
+  "Eat cleaner / fewer additives",
+];
+
+const TRIGGERS = [
+  "Dairy products",
+  "Gluten / wheat",
+  "Beans & legumes",
+  "Spicy food",
+  "Carbonated drinks",
+  "Artificial sweeteners",
+  "Not sure yet",
+];
+
 export default function EditProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -26,6 +45,8 @@ export default function EditProfileScreen() {
 
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
+  const [goal, setGoal] = useState<string | null>(null);
+  const [trigger, setTrigger] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -36,9 +57,14 @@ export default function EditProfileScreen() {
   async function loadProfile() {
     try {
       setLoading(true);
-      const settings = await fetchProfileSettings();
+      const [settings, onboardingProfile] = await Promise.all([
+        fetchProfileSettings(),
+        getOnboardingProfile(),
+      ]);
       setFullName(settings.fullName);
       setEmail(settings.email);
+      setGoal(onboardingProfile.goal);
+      setTrigger(onboardingProfile.trigger);
     } catch (error) {
       console.error("Failed to load profile settings:", error);
       Alert.alert("Error", "Couldn't load your profile. Please try again.");
@@ -56,7 +82,11 @@ export default function EditProfileScreen() {
 
     try {
       setSaving(true);
-      await updateProfileName(trimmedName);
+      await Promise.all([
+        updateProfileName(trimmedName),
+        goal ? saveOnboardingGoal(goal) : Promise.resolve(),
+        trigger ? saveOnboardingTrigger(trigger) : Promise.resolve(),
+      ]);
       await queryClient.invalidateQueries({ queryKey: ["authUser"] });
       await queryClient.invalidateQueries({ queryKey: ["userData"] });
       Alert.alert("Saved", "Your profile has been updated.", [
@@ -72,20 +102,20 @@ export default function EditProfileScreen() {
 
   if (loading) {
     return (
-      <View style={[styles.loadingContainer, { paddingTop: insets.top }]}> 
+      <View style={[styles.loadingContainer, { paddingTop: insets.top }]}>
         <StatusBar style="dark" />
-        <View style={{ padding: Spacing.xxl, gap: 20, paddingTop: 80 }}>
-          <Shimmer width="40%" height={18} />
-          <Shimmer width="100%" height={48} borderRadius={BorderRadius.md} />
-          <Shimmer width="40%" height={18} style={{ marginTop: 12 }} />
-          <Shimmer width="100%" height={48} borderRadius={BorderRadius.md} />
+        <View style={{ padding: Spacing.xxl, gap: rs(20), paddingTop: rs(80) }}>
+          <Shimmer width="40%" height={rs(18)} />
+          <Shimmer width="100%" height={rs(48)} borderRadius={BorderRadius.md} />
+          <Shimmer width="40%" height={rs(18)} style={{ marginTop: rs(12) }} />
+          <Shimmer width="100%" height={rs(48)} borderRadius={BorderRadius.md} />
         </View>
       </View>
     );
   }
 
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]}> 
+    <View style={[styles.container, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
 
       <View style={styles.header}>
@@ -96,6 +126,7 @@ export default function EditProfileScreen() {
       </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <Text style={styles.groupLabel}>ABOUT YOU</Text>
         <View style={styles.card}>
           <Text style={styles.label}>Full Name</Text>
           <TextInput
@@ -115,7 +146,42 @@ export default function EditProfileScreen() {
             style={[styles.input, styles.inputDisabled]}
             placeholderTextColor={Colors.textMuted}
           />
-          <Text style={styles.helperText}>Email updates are managed by your sign-in provider.</Text>
+          <Text style={styles.helperText}>Your email comes from how you signed in, so it can&apos;t be changed here.</Text>
+        </View>
+
+        <Text style={styles.groupLabel}>YOUR GOAL</Text>
+        <View style={styles.card}>
+          {GOALS.map((label, i) => (
+            <TouchableOpacity
+              key={label}
+              style={[styles.optionRow, i > 0 && styles.optionRowDivider]}
+              onPress={() => setGoal(label)}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.optionLabel}>{label}</Text>
+              <View style={[styles.radio, goal === label && styles.radioSelected]}>
+                {goal === label && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+              </View>
+            </TouchableOpacity>
+          ))}
+        </View>
+
+        <Text style={styles.groupLabel}>FOODS YOU WATCH</Text>
+        <Text style={styles.groupSubtitle}>Pick the one that tends to bother you most.</Text>
+        <View style={styles.chipWrap}>
+          {TRIGGERS.map((label) => {
+            const selected = trigger === label;
+            return (
+              <TouchableOpacity
+                key={label}
+                style={[styles.chip, selected && styles.chipSelected]}
+                onPress={() => setTrigger(label)}
+                activeOpacity={0.7}
+              >
+                <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       </ScrollView>
 
@@ -169,6 +235,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.xxl,
     paddingBottom: Spacing.massive,
   },
+  groupLabel: {
+    fontFamily: Fonts.sectionHeader,
+    fontSize: rf(13),
+    letterSpacing: 0.4,
+    color: Colors.textSecondary,
+    marginHorizontal: rs(4),
+    marginBottom: rs(8),
+    marginTop: rs(20),
+  },
+  groupSubtitle: {
+    fontFamily: Fonts.body,
+    fontSize: rf(13),
+    color: Colors.textSecondary,
+    marginHorizontal: rs(4),
+    marginTop: rs(-4),
+    marginBottom: rs(10),
+  },
   card: {
     backgroundColor: Colors.surface,
     borderRadius: BorderRadius.lg,
@@ -206,6 +289,60 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.body,
     fontSize: rf(13),
     color: Colors.textMuted,
+  },
+  optionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    minHeight: rs(52),
+  },
+  optionRowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: Colors.border,
+  },
+  optionLabel: {
+    flex: 1,
+    fontFamily: Fonts.body,
+    fontSize: rf(15),
+    color: Colors.text,
+  },
+  radio: {
+    width: rs(24),
+    height: rs(24),
+    borderRadius: rs(12),
+    borderWidth: 1.5,
+    borderColor: Colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioSelected: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  chipWrap: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: rs(8),
+  },
+  chip: {
+    paddingHorizontal: rs(14),
+    paddingVertical: rs(10),
+    borderRadius: 999,
+    backgroundColor: Colors.surface,
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  chipSelected: {
+    backgroundColor: Colors.primary,
+    borderColor: Colors.primary,
+  },
+  chipText: {
+    fontFamily: Fonts.smallLabel,
+    fontSize: rf(14),
+    color: Colors.text,
+  },
+  chipTextSelected: {
+    color: "#FFFFFF",
   },
   footer: {
     ...OnboardingButtonBar,

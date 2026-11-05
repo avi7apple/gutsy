@@ -148,3 +148,29 @@ export async function updatePrivacySettings(settings: PrivacySettings): Promise<
     privacy_settings: settings,
   });
 }
+
+/** Whether the one-time post-signup notification preferences prompt has already been shown. */
+export async function getNotificationPrefsPrompted(userId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("user_profiles")
+    .select("notification_prefs_prompted")
+    .eq("id", userId)
+    .maybeSingle();
+
+  if (error) {
+    console.warn("[profile-settings] Failed to read notification_prefs_prompted:", error);
+    return true; // fail closed — don't nag the user if we can't tell whether they've seen it
+  }
+  return Boolean(data?.notification_prefs_prompted);
+}
+
+export async function markNotificationPrefsPrompted(userId: string): Promise<void> {
+  const { error } = await supabase
+    .from("user_profiles")
+    .update({ notification_prefs_prompted: true })
+    .eq("id", userId);
+
+  if (error) {
+    console.warn("[profile-settings] Failed to set notification_prefs_prompted:", error);
+  }
+}

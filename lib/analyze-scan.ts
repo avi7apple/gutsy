@@ -8,7 +8,12 @@
  *   4. Send verified product + scores to LLM for explanation text only
  *   5. Return ScanResult with real data + LLM explanations
  *
- * PHOTO FLOW (3-step product label scan):
+ * INSTANT PHOTO FLOW (live camera, no shutter):
+ *   1. Read each frame (name + any legible label); skip frames with no product
+ *   2. Ingredients from the label in frame, else Open Food Facts by name
+ *   3. Same merge/score tail as the 3-step flow
+ *
+ * PHOTO FLOW (3-step product label scan — kept for fallback):
  *   1. OCR product front, ingredients panel, nutrition label (separate vision calls)
  *   2. Merge with optional Open Food Facts enrichment
  *   3. Compute scores + build product insight
@@ -21,32 +26,31 @@ import {
   preprocessIngredientLabel,
   splitIngredientsRespectingParens,
 } from "@/lib/ingredient-normalize";
-import {
-  curatedMenuItemToProductInfo,
-  getCuratedMenuItem,
-} from "@/lib/discover-menus";
+import { curatedMenuItemToProductInfo, getCuratedMenuItem } from "@/lib/discover-menus";
 import { resolveMenuItemImageUri } from "@/lib/menu-item-assets";
 import { getChainById } from "@/lib/discover-content";
 import type { OnboardingProfile } from "@/lib/onboarding-storage";
-import {
-  getCuratedIdentityForBarcode,
-  lookupProductForCuratedIdentity,
-  resolveDiscoverScanDisplay,
-} from "@/lib/curated-product-resolve";
-import { lookupProduct, searchProductByName, type ProductInfo } from "@/lib/product-lookup";
-import {
-  mapAnalysisItemsToProductIngredients,
-  mergeProductIngredients,
-} from "@/lib/product-ingredients";
+import { getCuratedIdentityForBarcode, resolveDiscoverScanDisplay } from "@/lib/curated-product-resolve";
+import { nameMatchScore, searchProductByName, type ProductInfo } from "@/lib/product-lookup";
+import { mapAnalysisItemsToProductIngredients, mergeProductIngredients } from "@/lib/product-ingredients";
 import { buildProductInsight } from "@/lib/product-insight-generation";
-import { getCachedProductImageUrl, pickBestAlternativeImage, resolveProductImageUrl } from "@/lib/product-image-recovery";
+import { resolveCanonicalProduct } from "@/lib/canonical-product";
+import {
+  getCachedProductImageUrl,
+  pickBestAlternativeImage,
+  resolveProductImageUrl,
+} from "@/lib/product-image-recovery";
 import { checkProductRecall } from "@/lib/product-recalls";
 import { isHeuristicOffImageUrl, prefetchProductImage } from "@/lib/off-image";
 import { computeScoresWithBreakdown, type ComputedScores, type ScoreBreakdown } from "@/lib/scoring-engine";
 import type {
   AnalyzeScanRequest,
+  InstantProductCapturePayload,
+  InstantProductFrame,
   PhotoStepValidationResult,
   PhotoWizardStep,
+  ProductPhotoCaptureImages,
+  ProductPhotoCaptureMethod,
   ScanNutrition,
   ScanResult,
 } from "@/types/scan";
@@ -64,6 +68,7 @@ const MAX_RETRIES = 1;
 const RETRY_DELAY_MS = 600;
 const REQUEST_TIMEOUT_MS = 8_000;
 const STEP_VALIDATION_TIMEOUT_MS = 3_500;
+const INSTANT_FRAME_TIMEOUT_MS = 6_000;
 
 type PhotoAnalysisStageUpdate = {
   stage: "detect" | "analyze" | "portion" | "validate";
@@ -112,8 +117,16 @@ function repairJson(jsonStr: string): string {
           i += 2;
           continue;
         }
-        if (out[i] === '"') { result += '"'; i++; break; }
-        if (out[i] === "\n") { result += "\\n"; i++; continue; }
+        if (out[i] === '"') {
+          result += '"';
+          i++;
+          break;
+        }
+        if (out[i] === "\n") {
+          result += "\\n";
+          i++;
+          continue;
+        }
         if (out[i] === "\r") {
           result += out[i + 1] === "\n" ? "\\r\\n" : "\\r";
           i += out[i + 1] === "\n" ? 2 : 1;
@@ -159,11 +172,7 @@ function unifyProductInsightIngredients(
 
   const fromAnalysis = mapAnalysisItemsToProductIngredients(items, productName);
   const merged = mergeProductIngredients(productInsight.ingredients, fromAnalysis);
-  const totalAnalyzed = Math.max(
-    items.length,
-    ingredientCountOnLabel ?? 0,
-    merged.length,
-  );
+  const totalAnalyzed = Math.max(items.length, ingredientCountOnLabel ?? 0, merged.length);
 
   return {
     ...productInsight,
@@ -180,19 +189,17 @@ type GroqMessage =
   | { role: "system"; content: string }
   | {
       role: "user";
-      content:
-        | string
-        | ({ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } })[];
+      content: string | ({ type: "text"; text: string } | { type: "image_url"; image_url: { url: string } })[];
     };
 
-async function callGroqRaw(
+export async function callGroqRaw(
   messages: GroqMessage[],
   model: string,
   timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<string> {
   if (!GROQ_API_KEY) {
     throw new Error(
-      "EXPO_PUBLIC_GROQ_API_KEY is not set. Add it to your .env file. Get a free key at https://console.groq.com"
+      "EXPO_PUBLIC_GROQ_API_KEY is not set. Add it to your .env file. Get a free key at https://console.groq.com",
     );
   }
 
@@ -234,9 +241,7 @@ async function callGroqRaw(
     throw new Error(`Groq error ${res.status}: ${errMsg}`);
   }
 
-  const text = (
-    data?.choices as { message?: { content?: string } }[] | undefined
-  )?.[0]?.message?.content;
+  const text = (data?.choices as { message?: { content?: string } }[] | undefined)?.[0]?.message?.content;
   if (!text) throw new Error("Empty response from Groq");
   return text;
 }
@@ -247,7 +252,9 @@ async function callGroqRaw(
 
 function buildProfileContext(profile?: OnboardingProfile | null): string {
   if (!profile) return "";
-  return `User profile: Goal="${profile.goal || "none"}", Trigger="${profile.trigger || "none"}", Skin concern="${profile.skinConcern || "none"}", Skin type="${profile.skinType || "none"}", Water intake="${profile.water || "none"}". `;
+  const allergies = profile.allergies?.filter((a) => a !== "none").join(", ") || "none";
+  const sensitivities = profile.sensitivities?.filter((s) => s !== "unsure").join(", ") || "none";
+  return `User profile: Goal="${profile.goal || "none"}", Allergies="${allergies}", Sensitivities="${sensitivities}", Diet="${profile.diet || "none"}", Household="${profile.household || "none"}", Bloating baseline="${profile.bloating || "none"}". `;
 }
 
 interface AnalysisText {
@@ -321,12 +328,12 @@ async function generateAnalysisText(
   ]);
 
   const analysisText = safeParse<AnalysisText>(raw) ?? { summary: `${product.name} analysis completed.`, tips: [] };
-  
+
   // Use our dedicated ingredient analysis if available, otherwise use LLM's attempt
   if (ingredientAnalysis) {
     analysisText.ingredientAnalysis = ingredientAnalysis;
   }
-  
+
   return analysisText;
 }
 
@@ -375,7 +382,15 @@ function parseVisionNutrition(rawNut?: Record<string, unknown>): VisionNutrition
   const nutrition: VisionNutrition = {
     calories: pickNutritionValue(rawNut, "calories", "energy_kcal", "kcal", "energy"),
     protein_g: pickNutritionValue(rawNut, "protein_g", "protein", "proteins"),
-    carbs_g: pickNutritionValue(rawNut, "carbs_g", "carbs", "carbohydrates_g", "carbohydrates", "total_carbs", "total_carbohydrates"),
+    carbs_g: pickNutritionValue(
+      rawNut,
+      "carbs_g",
+      "carbs",
+      "carbohydrates_g",
+      "carbohydrates",
+      "total_carbs",
+      "total_carbohydrates",
+    ),
     fat_g: pickNutritionValue(rawNut, "fat_g", "fat", "total_fat", "total_fat_g", "fats"),
     fiber_g: pickNutritionValue(rawNut, "fiber_g", "fiber", "dietary_fiber", "dietary_fiber_g"),
     sugar_g: pickNutritionValue(rawNut, "sugar_g", "sugar", "sugars", "sugars_g", "total_sugar", "total_sugars"),
@@ -441,10 +456,7 @@ async function extractProductFrontFromImage(
   };
 }
 
-async function extractIngredientsFromImage(
-  imageBase64: string,
-  mimeType: string,
-): Promise<string | undefined> {
+async function extractIngredientsFromImage(imageBase64: string, mimeType: string): Promise<string | undefined> {
   const imageUrl = visionImageUrl(imageBase64, mimeType);
   const raw = await callGroqRaw(
     [
@@ -465,27 +477,31 @@ async function extractIngredientsFromImage(
   );
   const parsed = safeParse<{ ingredients?: string | string[] }>(raw);
   const rawIngredients = parsed?.ingredients;
-  const ingredients = (
+  const ingredients =
     typeof rawIngredients === "string"
       ? rawIngredients.trim()
       : Array.isArray(rawIngredients)
-        ? rawIngredients.map((s) => String(s).trim()).filter(Boolean).join(", ")
-        : ""
-  );
+        ? rawIngredients
+            .map((s) => String(s).trim())
+            .filter(Boolean)
+            .join(", ")
+        : "";
   return ingredients || undefined;
 }
 
 async function extractNutritionFromImage(
   imageBase64: string,
   mimeType: string,
-): Promise<Pick<VisionProductResult, "serving_size_g" | "serving_size_display" | "servings_per_container" | "nutrition">> {
+): Promise<
+  Pick<VisionProductResult, "serving_size_g" | "serving_size_display" | "servings_per_container" | "nutrition">
+> {
   const imageUrl = visionImageUrl(imageBase64, mimeType);
   const raw = await callGroqRaw(
     [
       {
         role: "system",
         content:
-          'You read Nutrition Facts panels. Reply with ONLY JSON keys: serving_size_g (number grams; 100 if per 100g), serving_size_display (string), servings_per_container (number or null), nutrition (object per serving: calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg, saturated_fat_g). Use null for missing fields.',
+          "You read Nutrition Facts panels. Reply with ONLY JSON keys: serving_size_g (number grams; 100 if per 100g), serving_size_display (string), servings_per_container (number or null), nutrition (object per serving: calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg, saturated_fat_g). Use null for missing fields.",
       },
       {
         role: "user",
@@ -555,10 +571,76 @@ export async function validatePhotoStepImage(
   }
 }
 
-function toPer100gNutrition(
-  nutrition: VisionNutrition | undefined,
-  servingG?: number,
-): ScanNutrition | undefined {
+/**
+ * Instant photo mode: read one live camera frame. Says whether a packaged food is
+ * in frame and pulls whatever is legible — name always, ingredients/nutrition
+ * only when that panel happens to be facing the camera.
+ */
+export async function readInstantProductFrame(
+  imageBase64: string,
+  mimeType = "image/jpeg",
+): Promise<InstantProductFrame> {
+  const empty: InstantProductFrame = { is_product: false, product_name: "" };
+  try {
+    const raw = await callGroqRaw(
+      [
+        {
+          role: "system",
+          content:
+            'You look at one camera frame. Decide if a packaged food or drink product is clearly the subject (not a meal, plate, person, or empty scene). Reply with ONLY JSON: {"is_product": boolean, "product_name": string (full name printed on the package, "" if unreadable), "brand": string ("" if not visible), "ingredients": string (the COMPLETE ingredients list in order ONLY if an ingredients panel is legible in this frame, else ""), "serving_size_g": number or null, "serving_size_display": string or null, "servings_per_container": number or null, "nutrition": object per serving with calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg, saturated_fat_g ONLY if a Nutrition Facts panel is legible, else null}. Never guess text you cannot read.',
+        },
+        {
+          role: "user",
+          content: [
+            { type: "text", text: "Read this frame. JSON only." },
+            { type: "image_url", image_url: { url: visionImageUrl(imageBase64, mimeType) } },
+          ],
+        },
+      ],
+      GROQ_VISION_MODEL,
+      INSTANT_FRAME_TIMEOUT_MS,
+    );
+    const parsed = safeParse<{
+      is_product?: boolean;
+      product_name?: string;
+      brand?: string;
+      ingredients?: string | string[];
+      serving_size_g?: unknown;
+      serving_size_display?: string | null;
+      servings_per_container?: unknown;
+      nutrition?: Record<string, unknown> | null;
+    }>(raw);
+    if (!parsed) return empty;
+
+    const rawIngredients = parsed.ingredients;
+    const ingredients =
+      typeof rawIngredients === "string"
+        ? rawIngredients.trim()
+        : Array.isArray(rawIngredients)
+          ? rawIngredients
+              .map((s) => String(s).trim())
+              .filter(Boolean)
+              .join(", ")
+          : "";
+    const productName = (parsed.product_name ?? "").trim();
+
+    return {
+      is_product: parsed.is_product === true && productName.length > 0,
+      product_name: productName,
+      brand: (parsed.brand ?? "").trim() || undefined,
+      ingredients: ingredients || undefined,
+      serving_size_g: parseServingSizeG(parsed.serving_size_g),
+      serving_size_display:
+        typeof parsed.serving_size_display === "string" ? parsed.serving_size_display.trim() || undefined : undefined,
+      servings_per_container: parseServingsPerContainer(parsed.servings_per_container),
+      nutrition: parsed.nutrition ? parseVisionNutrition(parsed.nutrition) : undefined,
+    };
+  } catch {
+    return empty;
+  }
+}
+
+function toPer100gNutrition(nutrition: VisionNutrition | undefined, servingG?: number): ScanNutrition | undefined {
   if (!nutrition) return undefined;
   const toPer100g = (perServing: number | undefined): number | undefined => {
     if (perServing == null) return undefined;
@@ -585,9 +667,7 @@ function toPer100gNutrition(
   return per100g;
 }
 
-function derivePhotoScanConfidence(
-  vision: VisionProductResult,
-): "high" | "medium" | "low" {
+function derivePhotoScanConfidence(vision: VisionProductResult): "high" | "medium" | "low" {
   const hasName = !!vision.product_name?.trim();
   const hasIngredients = !!vision.ingredients?.trim();
   const hasNutrition = !!vision.nutrition && Object.values(vision.nutrition).some((v) => v != null);
@@ -624,6 +704,81 @@ async function processMultiStepProductPhotoScan(
 
   onPhotoStageUpdate?.({ stage: "validate", progress: 75, message: "Matching database" });
 
+  const bestMatchProduct = await searchProductByName(visionResult.product_name, visionResult.brand ?? null);
+
+  return scoreVisionProduct(
+    visionResult,
+    bestMatchProduct,
+    {
+      front: capture.front_url,
+      ingredients: capture.ingredients_url,
+      nutrition: capture.nutrition_url,
+    },
+    "multi_step_product",
+    profile,
+    onQuickResult,
+    onPhotoStageUpdate,
+  );
+}
+
+/** A name match below this is a different product — never borrow its ingredients. */
+const INSTANT_DB_NAME_MATCH_MIN = 0.5;
+
+/**
+ * Instant photo mode: score from the frames read so far. The package front names
+ * the product; ingredients come from the label (if it was in frame) or from Open
+ * Food Facts when the name clearly matches. With neither, throws
+ * InstantScanNeedsLabelError so the camera keeps looking for the ingredients panel.
+ */
+async function processInstantProductPhotoScan(
+  capture: InstantProductCapturePayload,
+  profile?: OnboardingProfile | null,
+  onQuickResult?: (result: ScanResult) => void,
+  onPhotoStageUpdate?: (update: PhotoAnalysisStageUpdate) => void,
+): Promise<ScanResult> {
+  const { frame } = capture;
+  if (!frame.product_name) throw new ProductNotFoundError("photo");
+
+  onPhotoStageUpdate?.({ stage: "validate", progress: 40, message: "Matching database" });
+  const searched = capture.skip_db_match ? null : await searchProductByName(frame.product_name, frame.brand ?? null);
+  const bestMatchProduct =
+    searched && nameMatchScore(frame.product_name, searched.name) >= INSTANT_DB_NAME_MATCH_MIN ? searched : null;
+
+  if (!frame.ingredients?.trim() && !bestMatchProduct?.ingredients?.trim()) {
+    throw new InstantScanNeedsLabelError(frame.product_name, frame.brand);
+  }
+
+  const visionResult: VisionProductResult = {
+    product_name: frame.product_name,
+    brand: frame.brand,
+    ingredients: frame.ingredients,
+    serving_size_g: frame.serving_size_g,
+    serving_size_display: frame.serving_size_display,
+    servings_per_container: frame.servings_per_container,
+    nutrition: frame.nutrition,
+  };
+
+  return scoreVisionProduct(
+    visionResult,
+    bestMatchProduct,
+    { front: capture.image_url },
+    "instant_photo",
+    profile,
+    onQuickResult,
+    onPhotoStageUpdate,
+  );
+}
+
+/** Shared tail of both photo flows: merge vision + database match, score, explain. */
+async function scoreVisionProduct(
+  visionResult: VisionProductResult,
+  bestMatchProduct: ProductInfo | null,
+  imageUrls: ProductPhotoCaptureImages,
+  captureMethod: ProductPhotoCaptureMethod,
+  profile?: OnboardingProfile | null,
+  onQuickResult?: (result: ScanResult) => void,
+  onPhotoStageUpdate?: (update: PhotoAnalysisStageUpdate) => void,
+): Promise<ScanResult> {
   const visionNutPer100g = toPer100gNutrition(visionResult.nutrition, visionResult.serving_size_g);
   const parsedVision = (() => {
     const raw = visionResult.ingredients?.trim();
@@ -631,8 +786,6 @@ async function processMultiStepProductPhotoScan(
     const split = splitIngredientsRespectingParens(raw);
     return split.length > 0 ? split : [raw];
   })();
-
-  const bestMatchProduct = await searchProductByName(visionResult.product_name, visionResult.brand ?? null);
 
   const visionOnlyProduct: ProductInfo = {
     name: visionResult.product_name,
@@ -658,33 +811,36 @@ async function processMultiStepProductPhotoScan(
             ? visionNutPer100g
             : Object.values(bestMatchProduct.nutrition ?? {}).some((v) => typeof v === "number")
               ? bestMatchProduct.nutrition
-              : visionNutPer100g ?? bestMatchProduct.nutrition,
+              : (visionNutPer100g ?? bestMatchProduct.nutrition),
         serving_size_display: visionResult.serving_size_display ?? bestMatchProduct.serving_size_display,
         servings_per_container: visionResult.servings_per_container ?? bestMatchProduct.servings_per_container,
       }
     : visionOnlyProduct;
 
   const scoringProductNormalized = normalizeProductForScoring(scoringProduct);
-  const photoConfidence = derivePhotoScanConfidence(visionResult);
+  // Instant scans usually read only the front, so judge confidence on the merged
+  // record (label + database match) rather than on what the camera alone read.
+  const photoConfidence =
+    captureMethod === "instant_photo"
+      ? derivePhotoScanConfidence({
+          ...visionResult,
+          ingredients: scoringProductNormalized.ingredients,
+          nutrition: scoringProductNormalized.nutrition as VisionNutrition | undefined,
+        })
+      : derivePhotoScanConfidence(visionResult);
   const scores = computeScoresWithBreakdown(scoringProductNormalized, profile);
   const confidence = photoConfidence === "high" ? scores.confidence : photoConfidence;
 
-  const parsedIngredients =
-    parseProductIngredientList(scoringProductNormalized.ingredients) ?? parsedVision;
+  const parsedIngredients = parseProductIngredientList(scoringProductNormalized.ingredients) ?? parsedVision;
 
-  const imageUrls = {
-    front: capture.front_url,
-    ingredients: capture.ingredients_url,
-    nutrition: capture.nutrition_url,
-  };
-
+  const sourceNote = captureMethod === "instant_photo" ? "Scanned from a photo." : "Scanned from label photos.";
   const summaryBase = `${scoringProductNormalized.name}${scoringProductNormalized.brand ? ` by ${scoringProductNormalized.brand}` : ""}.`;
   const summary =
     confidence === "low"
       ? `${summaryBase} Some label details were unclear — scores may be less precise.`
       : confidence === "medium"
-        ? `${summaryBase} Scanned from label photos.`
-        : `${summaryBase} Scanned from label photos.`;
+        ? `${summaryBase} ${sourceNote}`
+        : `${summaryBase} ${sourceNote}`;
 
   const baseResult: ScanResult = {
     scan_type: "photo",
@@ -698,17 +854,15 @@ async function processMultiStepProductPhotoScan(
     energy_score: scores.energy_score,
     digestion_score: scores.digestion_score,
     confidence,
-    capture_method: "multi_step_product",
+    capture_method: captureMethod,
     analysis: {
       summary,
       tips: [],
-      serving_size_display:
-        scoringProductNormalized.serving_size_display ?? visionResult.serving_size_display,
-      servings_per_container:
-        scoringProductNormalized.servings_per_container ?? visionResult.servings_per_container,
+      serving_size_display: scoringProductNormalized.serving_size_display ?? visionResult.serving_size_display,
+      servings_per_container: scoringProductNormalized.servings_per_container ?? visionResult.servings_per_container,
     },
     nutrition: scoringProductNormalized.nutrition ?? {},
-    image_url: capture.front_url ?? scoringProductNormalized.imageUrl,
+    image_url: imageUrls.front ?? scoringProductNormalized.imageUrl,
     image_urls: imageUrls,
     barcode: scoringProductNormalized.barcode || undefined,
     ingredients: parsedIngredients ?? [],
@@ -737,12 +891,9 @@ async function processMultiStepProductPhotoScan(
     } catch {
       /* keep defaults */
     }
-    productInsight = await buildProductInsight(
-      scoringProductNormalized,
-      scores,
-      profile,
-      parsedIngredients,
-    ).catch(() => undefined);
+    productInsight = await buildProductInsight(scoringProductNormalized, scores, profile, parsedIngredients).catch(
+      () => undefined,
+    );
   }
 
   productInsight = unifyProductInsightIngredients(
@@ -807,11 +958,20 @@ export class ProductNotFoundError extends Error {
   }
 }
 
+/** Instant mode recognised the product but has no ingredients for it yet — keep the camera looking. */
+export class InstantScanNeedsLabelError extends Error {
+  constructor(
+    readonly productName: string,
+    readonly brand?: string,
+  ) {
+    super(`Found ${productName} — turn it to show the ingredients list.`);
+    this.name = "InstantScanNeedsLabelError";
+  }
+}
+
 export class ChainMenuItemNotFoundError extends Error {
   constructor(chainId: string, menuItemId: string) {
-    super(
-      `Menu item not found (${chainId}/${menuItemId}). Try another item or check for app updates.`,
-    );
+    super(`Menu item not found (${chainId}/${menuItemId}). Try another item or check for app updates.`);
     this.name = "ChainMenuItemNotFoundError";
   }
 }
@@ -842,16 +1002,13 @@ export async function analyzeScan(
               }
             : getCuratedIdentityForBarcode(request.barcode);
 
-        const product = curatedIdentity
-          ? await lookupProductForCuratedIdentity(curatedIdentity)
-          : await lookupProduct(request.barcode);
+        // Canonical resolution: product cards elsewhere score this same record,
+        // so the scan page and every card agree on the Gutsy score.
+        const product = await resolveCanonicalProduct(request.barcode, curatedIdentity);
         console.log("[analyze-scan] Lookup result:", product ? `Found: ${product.name}` : "Not found");
         if (!product) throw new ProductNotFoundError(request.barcode);
 
-        const curatedDisplay = resolveDiscoverScanDisplay(
-          request.barcode,
-          request.curated_display,
-        );
+        const curatedDisplay = resolveDiscoverScanDisplay(request.barcode, request.curated_display);
 
         const productForPipeline = normalizeProductForScoring(product);
 
@@ -862,9 +1019,7 @@ export async function analyzeScan(
           productForPipeline.imageUrl,
         );
         let imageUrl =
-          optimisticImageUrl && !isHeuristicOffImageUrl(optimisticImageUrl)
-            ? optimisticImageUrl
-            : undefined;
+          optimisticImageUrl && !isHeuristicOffImageUrl(optimisticImageUrl) ? optimisticImageUrl : undefined;
         if (imageUrl) prefetchProductImage(imageUrl);
 
         const imageRecoveryPromise = resolveProductImageUrl({
@@ -945,19 +1100,8 @@ export async function analyzeScan(
             let productInsight: Awaited<ReturnType<typeof buildProductInsight>> | undefined;
             try {
               const [analysisResult, insightResult] = await Promise.all([
-                generateAnalysisText(
-                  productForPipeline,
-                  scores,
-                  profile,
-                  scores.breakdown,
-                ),
-                buildProductInsight(
-                  productForPipeline,
-                  scores,
-                  profile,
-                  parsedIngredients,
-                  { recallPromise },
-                ),
+                generateAnalysisText(productForPipeline, scores, profile, scores.breakdown),
+                buildProductInsight(productForPipeline, scores, profile, parsedIngredients, { recallPromise }),
               ]);
               analysis = analysisResult;
               productInsight = insightResult;
@@ -967,22 +1111,13 @@ export async function analyzeScan(
                 console.warn("[analyze-scan] LLM explanation failed, using defaults:", msg);
               }
               try {
-                analysis = await generateAnalysisText(
-                  productForPipeline,
-                  scores,
-                  profile,
-                  scores.breakdown,
-                );
+                analysis = await generateAnalysisText(productForPipeline, scores, profile, scores.breakdown);
               } catch {
                 /* keep defaults */
               }
-              productInsight = await buildProductInsight(
-                productForPipeline,
-                scores,
-                profile,
-                parsedIngredients,
-                { recallPromise },
-              ).catch(() => undefined);
+              productInsight = await buildProductInsight(productForPipeline, scores, profile, parsedIngredients, {
+                recallPromise,
+              }).catch(() => undefined);
             }
             return { analysis, productInsight };
           })(),
@@ -996,10 +1131,7 @@ export async function analyzeScan(
           recoveredImageUrl != null
             ? {
                 ...productForPipeline,
-                imageUrl: pickBestAlternativeImage(
-                  productForPipeline.imageUrl,
-                  recoveredImageUrl,
-                ),
+                imageUrl: pickBestAlternativeImage(productForPipeline.imageUrl, recoveredImageUrl),
               }
             : productForPipeline;
 
@@ -1116,12 +1248,9 @@ export async function analyzeScan(
           } catch {
             /* keep defaults */
           }
-          productInsight = await buildProductInsight(
-            productForPipeline,
-            scores,
-            profile,
-            parsedIngredients,
-          ).catch(() => undefined);
+          productInsight = await buildProductInsight(productForPipeline, scores, profile, parsedIngredients).catch(
+            () => undefined,
+          );
         }
 
         productInsight = unifyProductInsightIngredients(
@@ -1151,6 +1280,19 @@ export async function analyzeScan(
         };
       }
 
+      // ── INSTANT PHOTO FLOW: live frames, no shutter ──
+      if (request.productInstantCapture) {
+        onPhotoStageUpdate?.({ stage: "detect", progress: 10, message: "Product found" });
+        const instantResult = await processInstantProductPhotoScan(
+          request.productInstantCapture,
+          profile,
+          onQuickResult,
+          onPhotoStageUpdate,
+        );
+        onPhotoStageUpdate?.({ stage: "validate", progress: 96, message: "Finishing analysis" });
+        return instantResult;
+      }
+
       // ── PHOTO FLOW: 3-step product label scan ──
       if (!request.productPhotoCapture) {
         throw new Error("productPhotoCapture is required for photo scan");
@@ -1165,11 +1307,15 @@ export async function analyzeScan(
       );
       onPhotoStageUpdate?.({ stage: "validate", progress: 96, message: "Finishing analysis" });
       return photoResult;
-
     } catch (e) {
       lastError = e;
 
-      if (e instanceof ProductNotFoundError || e instanceof ChainMenuItemNotFoundError) throw e;
+      if (
+        e instanceof ProductNotFoundError ||
+        e instanceof ChainMenuItemNotFoundError ||
+        e instanceof InstantScanNeedsLabelError
+      )
+        throw e;
 
       const msg = e instanceof Error ? e.message : String(e);
 

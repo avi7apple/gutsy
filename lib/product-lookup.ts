@@ -9,14 +9,23 @@
  */
 
 import { isNetworkRequestFailure } from "@/lib/network-errors";
-import { filterUsMarketProducts, pickUsEnglishName } from "@/lib/discover-us-filter";
+import { pickUsEnglishName } from "@/lib/discover-us-filter";
+import { filterToMarket, getActiveMarket } from "@/lib/market";
 import { getDiscoverCategoryCuratedByBarcode } from "@/lib/discover-category-seeds";
-import { extractOffIngredients, scoreIngredientListQuality } from "@/lib/off-ingredients";
+import { extractOffIngredientsWithLanguage, scoreIngredientListQuality } from "@/lib/off-ingredients";
+import {
+  chooseBestImage,
+  chooseIngredients,
+  pickBestHit,
+  pickEnglishName,
+  pickPrimaryIndex,
+  scoreOffRecord,
+} from "@/lib/off-record-quality";
 import { findRetailerCatalogEntry } from "@/lib/discover-retailer-catalog";
 import { getGtinLookupVariants } from "@/lib/barcode-normalize";
 import {
-  OFF_PRODUCT_IMAGE_FIELDS,
-  pickOffImageUrl,
+  OFF_BARCODE_FIELDS,
+  pickBestFrontImage,
   prefetchProductImage,
 } from "@/lib/off-image";
 
@@ -133,6 +142,10 @@ export interface ProductInfo {
   brand: string;
   barcode: string;
   imageUrl?: string;
+  /** Short side of the original photo in pixels, when known — lets us avoid soft photos. */
+  imageMinSide?: number;
+  /** Language of the photo's label ("en"…), when known. */
+  imageLang?: string;
   ingredients?: string;
   categories?: string;
   /** Serving size as displayed on label (e.g. "1 pack (85g)", "1 cup (240ml)") */
@@ -154,6 +167,8 @@ export interface ProductInfo {
   nutrition_basis?: "per_100g" | "per_serving";
   /** Serving weight in grams when nutrition_basis is "per_serving". */
   serving_g?: number;
+  /** Open Food Facts countries it's sold in ("en:united-states"…), when known. */
+  countries?: string[];
   /** Which database the product was found in */
   source: "openfoodfacts" | "usda" | "upcitemdb" | "barcodelookup" | "chain_menu";
 }
@@ -243,7 +258,7 @@ function mergeNutrition(
   };
 }
 
-function pickMergedIngredients(primary?: string, secondary?: string): string | undefined {
+function mergeSameLanguageIngredients(primary?: string, secondary?: string): string | undefined {
   const p = primary?.trim();
   const s = secondary?.trim();
   if (!p && !s) return undefined;
@@ -258,21 +273,18 @@ function pickMergedIngredients(primary?: string, secondary?: string): string | u
   return mergeIngredientLists(p, s);
 }
 
+/** Merge ingredient lists, but never mix languages — an English list beats a foreign one outright. */
+function pickMergedIngredients(primary?: string, secondary?: string): string | undefined {
+  return chooseIngredients(primary, secondary, mergeSameLanguageIngredients);
+}
+
 function enrichProduct(primary: ProductInfo, secondary?: ProductInfo | null): ProductInfo {
   if (!secondary) return primary;
-
-  const offImage =
-    primary.source === "openfoodfacts"
-      ? primary.imageUrl
-      : secondary.source === "openfoodfacts"
-        ? secondary.imageUrl
-        : undefined;
 
   const mergedIngredients = pickMergedIngredients(primary.ingredients, secondary.ingredients);
   return {
     ...primary,
     brand: primary.brand || secondary.brand,
-    imageUrl: offImage || primary.imageUrl || secondary.imageUrl,
     ingredients: mergedIngredients,
     categories: primary.categories || secondary.categories,
     serving_size_display: primary.serving_size_display ?? secondary.serving_size_display,
@@ -282,6 +294,82 @@ function enrichProduct(primary: ProductInfo, secondary?: ProductInfo | null): Pr
 }
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
+
+/**
+ * Turn a raw OFF product (fetched with OFF_BARCODE_FIELDS) into our record. The shared
+ * server-side cache stores raw OFF products and reads them through this same function,
+ * so a cached product gets exactly the record — and score — a direct lookup would.
+ */
+export function offProductToInfo(p: any, displayBarcode: string): ProductInfo | null {
+  // English name first: product_name is in the product's own language (often
+  // French), and product_name_en isn't always English either.
+  const name = pickEnglishName(p as Record<string, unknown>).name || p.product_name_imported || "";
+  if (!String(name).trim()) {
+    console.warn("[OFF] product found but no name for", displayBarcode);
+    return null;
+  }
+
+  const n: any = p.nutriments ?? {};
+  const ingredients = extractOffIngredientsWithLanguage(p as Record<string, unknown>)?.text;
+  const frontImage = pickBestFrontImage(p as Record<string, unknown>);
+
+  // Extract serving size information
+  const serving_size_display = (p.serving_size || "").trim() || undefined;
+  const servings_per_container = typeof p.servings_per_container === "number" 
+    ? p.servings_per_container 
+    : (typeof p.servings_per_container === "string" ? parseFloat(p.servings_per_container) : undefined);
+  const validServingsPerContainer = (typeof servings_per_container === "number" && isFinite(servings_per_container) && servings_per_container > 0)
+    ? servings_per_container
+    : undefined;
+
+  // Extract energy with proper unit conversion
+  const energyKcal = n["energy-kcal_100g"] ?? n["energy-kcal"];
+  const energyKj = n["energy_100g"] ?? n.energy;
+  let calories: number | undefined;
+  
+  if (typeof energyKcal === "number" && energyKcal > 0) {
+    calories = energyKcal;
+  } else if (typeof energyKj === "number" && energyKj > 0) {
+    // Convert kJ to kcal (1 kcal ≈ 4.184 kJ)
+    calories = Math.round(energyKj / 4.184);
+  }
+  
+  // Validate calories is reasonable (max 2000 kcal per 100g)
+  if (calories && calories > 2000) {
+    console.warn("[OFF] Unusually high calories per 100g:", calories, "for product:", name);
+    calories = Math.min(calories, 2000); // Cap at reasonable maximum
+  }
+
+  return {
+    name: String(name).trim(),
+    brand: brandFromProductName(String(name), (p.brands || "").trim()),
+    barcode: displayBarcode,
+    imageUrl: frontImage?.url,
+    imageMinSide: frontImage?.width && frontImage?.height ? Math.min(frontImage.width, frontImage.height) : undefined,
+    imageLang: frontImage?.lang,
+    ingredients: ingredients || undefined,
+    categories: (p.categories || "").trim() || undefined,
+    serving_size_display,
+    servings_per_container: validServingsPerContainer,
+    nutrition: {
+      calories,
+      protein_g: typeof n.proteins_100g === "number" ? Math.min(n.proteins_100g, 100) : n.proteins,
+      carbs_g: typeof n.carbohydrates_100g === "number" ? Math.min(n.carbohydrates_100g, 100) : n.carbohydrates,
+      fat_g: typeof n.fat_100g === "number" ? Math.min(n.fat_100g, 100) : n.fat,
+      fiber_g: typeof n.fiber_100g === "number" ? Math.min(n.fiber_100g, 50) : n.fiber,
+      sugar_g: typeof n.sugars_100g === "number" ? Math.min(n.sugars_100g, 100) : n.sugars,
+      sodium_mg:
+        n.sodium_100g != null
+          ? Math.min(Math.round(n.sodium_100g * 1000), 4000)
+          : n.sodium != null
+            ? Math.min(Math.round(n.sodium * 1000), 4000)
+            : undefined,
+      saturated_fat_g: typeof n["saturated-fat_100g"] === "number" ? Math.min(n["saturated-fat_100g"], 100) : n["saturated-fat"],
+    },
+    countries: Array.isArray(p.countries_tags) && p.countries_tags.length > 0 ? p.countries_tags.map(String) : undefined,
+    source: "openfoodfacts",
+  };
+}
 
 async function fetchOpenFoodFactsByCode(
   code: string,
@@ -297,7 +385,7 @@ async function fetchOpenFoodFactsByCode(
     return null;
   }
 
-  const url = `https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${OFF_PRODUCT_IMAGE_FIELDS}`;
+  const url = `https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${OFF_BARCODE_FIELDS}`;
   const doFetch = async (): Promise<Response> =>
     fetchWithTimeout(url, {
       headers: {
@@ -348,76 +436,7 @@ async function fetchOpenFoodFactsByCode(
       return null;
     }
 
-    // Extract name — try multiple fields
-    const name =
-      p.product_name ||
-      p.product_name_en ||
-      p.product_name_imported ||
-      p.generic_name_en ||
-      p.generic_name ||
-      p.brands ||
-      "";
-    if (!String(name).trim()) {
-      console.warn("[OFF] product found but no name for", code);
-      return null;
-    }
-
-    const n: any = p.nutriments ?? {};
-    const ingredients = extractOffIngredients(p as Record<string, unknown>);
-
-    // Extract serving size information
-    const serving_size_display = (p.serving_size || "").trim() || undefined;
-    const servings_per_container = typeof p.servings_per_container === "number" 
-      ? p.servings_per_container 
-      : (typeof p.servings_per_container === "string" ? parseFloat(p.servings_per_container) : undefined);
-    const validServingsPerContainer = (typeof servings_per_container === "number" && isFinite(servings_per_container) && servings_per_container > 0)
-      ? servings_per_container
-      : undefined;
-
-    // Extract energy with proper unit conversion
-    const energyKcal = n["energy-kcal_100g"] ?? n["energy-kcal"];
-    const energyKj = n["energy_100g"] ?? n.energy;
-    let calories: number | undefined;
-    
-    if (typeof energyKcal === "number" && energyKcal > 0) {
-      calories = energyKcal;
-    } else if (typeof energyKj === "number" && energyKj > 0) {
-      // Convert kJ to kcal (1 kcal ≈ 4.184 kJ)
-      calories = Math.round(energyKj / 4.184);
-    }
-    
-    // Validate calories is reasonable (max 2000 kcal per 100g)
-    if (calories && calories > 2000) {
-      console.warn("[OFF] Unusually high calories per 100g:", calories, "for product:", name);
-      calories = Math.min(calories, 2000); // Cap at reasonable maximum
-    }
-
-    return {
-      name: String(name).trim(),
-      brand: (p.brands || "").trim(),
-      barcode: displayBarcode,
-      imageUrl: pickOffImageUrl(p as Record<string, unknown>),
-      ingredients: ingredients || undefined,
-      categories: (p.categories || "").trim() || undefined,
-      serving_size_display,
-      servings_per_container: validServingsPerContainer,
-      nutrition: {
-        calories,
-        protein_g: typeof n.proteins_100g === "number" ? Math.min(n.proteins_100g, 100) : n.proteins,
-        carbs_g: typeof n.carbohydrates_100g === "number" ? Math.min(n.carbohydrates_100g, 100) : n.carbohydrates,
-        fat_g: typeof n.fat_100g === "number" ? Math.min(n.fat_100g, 100) : n.fat,
-        fiber_g: typeof n.fiber_100g === "number" ? Math.min(n.fiber_100g, 50) : n.fiber,
-        sugar_g: typeof n.sugars_100g === "number" ? Math.min(n.sugars_100g, 100) : n.sugars,
-        sodium_mg:
-          n.sodium_100g != null
-            ? Math.min(Math.round(n.sodium_100g * 1000), 4000)
-            : n.sodium != null
-              ? Math.min(Math.round(n.sodium * 1000), 4000)
-              : undefined,
-        saturated_fat_g: typeof n["saturated-fat_100g"] === "number" ? Math.min(n["saturated-fat_100g"], 100) : n["saturated-fat"],
-      },
-      source: "openfoodfacts",
-    };
+    return offProductToInfo(p, displayBarcode);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     diag("OFF error", {
@@ -462,7 +481,7 @@ function normalizeForMatch(s: string): string {
 }
 
 /** Score 0–1: how well OFF product name matches the vision search name (for same-product consistency) */
-function nameMatchScore(searchName: string, productName: string): number {
+export function nameMatchScore(searchName: string, productName: string): number {
   const a = normalizeForMatch(searchName);
   const b = normalizeForMatch(productName);
   if (!a || !b) return 0;
@@ -478,6 +497,23 @@ function nameMatchScore(searchName: string, productName: string): number {
 }
 
 /** Map one OFF search hit to ProductInfo; returns null if name missing. */
+const GENERIC_BRAND_WORDS = /^(store|our|house|private|name|national|top|the)$/i;
+
+/**
+ * Co-packed products are filed under the retailer ("Kirkland Signature") even
+ * though the package says "Kettle Brand Krinkle Cut…". When the product name
+ * leads with "<X> Brand" and the brand field doesn't mention X, show X Brand.
+ */
+export function brandFromProductName(name: string, brand: string): string {
+  const m = /^\s*((?:[A-Za-z0-9][\w'&.-]*\s+){0,2}[A-Za-z0-9][\w'&.-]*)\s+brand\b/i.exec(name ?? "");
+  if (!m) return brand;
+  const label = m[1].trim();
+  if (label.split(/\s+/).some((w) => GENERIC_BRAND_WORDS.test(w))) return brand;
+  const key = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (brand && key(brand).includes(key(label))) return brand;
+  return `${label} Brand`;
+}
+
 function normalizeOffBrand(raw: string): string {
   const first = raw.split(",")[0]?.trim() ?? "";
   if (!first) return "";
@@ -492,19 +528,14 @@ function normalizeOffBrand(raw: string): string {
 }
 
 function offHitToProductInfo(p: any, preferEnglish = false): ProductInfo | null {
-  const name = preferEnglish
-    ? pickUsEnglishName(p as Record<string, unknown>)
-    :
-    p.product_name ||
-    p.product_name_en ||
-    p.generic_name_en ||
-    p.generic_name ||
-    p.brands ||
-    "";
+  // Always English-first now; `preferEnglish` additionally drops names that aren't Latin script.
+  const picked = pickEnglishName(p as Record<string, unknown>);
+  const name = preferEnglish ? pickUsEnglishName({ ...(p as Record<string, unknown>), product_name_en: picked.name }) : picked.name;
   if (!String(name).trim()) return null;
 
   const n: any = p.nutriments ?? {};
-  const ingredients = extractOffIngredients(p as Record<string, unknown>);
+  const ingredients = extractOffIngredientsWithLanguage(p as Record<string, unknown>)?.text;
+  const frontImage = pickBestFrontImage(p as Record<string, unknown>);
 
   // Extract serving size information
   const serving_size_display = (p.serving_size || "").trim() || undefined;
@@ -535,9 +566,11 @@ function offHitToProductInfo(p: any, preferEnglish = false): ProductInfo | null 
 
   return {
     name: String(name).trim(),
-    brand: normalizeOffBrand(String(p.brands || "").trim()),
+    brand: brandFromProductName(String(name), normalizeOffBrand(String(p.brands || "").trim())),
     barcode: String(p.code || p._id || ""),
-    imageUrl: pickOffImageUrl(p as Record<string, unknown>),
+    imageUrl: frontImage?.url,
+    imageMinSide: frontImage?.width && frontImage?.height ? Math.min(frontImage.width, frontImage.height) : undefined,
+    imageLang: frontImage?.lang,
     ingredients: ingredients || undefined,
     categories: (p.categories || "").trim() || undefined,
     serving_size_display,
@@ -563,11 +596,12 @@ function offHitToProductInfo(p: any, preferEnglish = false): ProductInfo | null 
 
 /** Fields safe for OFF v2 search — omit nutriments (503 risk). */
 const OFF_SEARCH_FIELDS =
-  "code,product_name,product_name_en,generic_name,generic_name_en,brands,categories,ingredients_text,ingredients_text_en,countries,countries_tags,image_front_url,image_front_small_url";
+  "code,lang,product_name,product_name_en,generic_name,generic_name_en,brands,categories,ingredients_text,ingredients_text_en,countries,countries_tags,image_front_url,image_front_small_url";
 
-/** Restrict discover browse to US-sold products. */
-export const OFF_US_COUNTRY_FILTER =
-  "tagtype_1=countries&tag_contains_1=contains&tag_1=en:united-states";
+/** Restrict discover browse to products sold in the user's market. */
+function offMarketCountryFilter(): string {
+  return `tagtype_1=countries&tag_contains_1=contains&tag_1=${getActiveMarket().offCountryTag}`;
+}
 
 export type OFFSearchHost = "world" | "us";
 
@@ -615,7 +649,7 @@ function mapOffSearchProducts(
   }
 
   if (options?.usOnly) {
-    return filterUsMarketProducts(out, rawByBarcode);
+    return filterToMarket(out, getActiveMarket(), rawByBarcode);
   }
   return out;
 }
@@ -731,6 +765,66 @@ export async function searchOFFByTerm(
   );
 }
 
+const OFF_FULL_TEXT_SEARCH_URL = "https://search.openfoodfacts.org/search";
+const OFF_FULL_TEXT_FIELDS =
+  "code,lang,product_name,product_name_en,generic_name,generic_name_en,brands,categories,nutriments,serving_size,quantity,countries_tags,images,selected_images,image_front_url,image_front_small_url,unique_scans_n";
+
+export type OFFFullTextPage = { products: ProductInfo[]; pageCount: number };
+
+/**
+ * Full-text product search (Open Food Facts "Search-a-licious").
+ *
+ * The classic v2 /search endpoint ignores `search_terms` and returns OFF's
+ * popular products, so a query like "oreos" came back as bread and water.
+ * Search-a-licious matches the words (with stemming), filters to the US market
+ * and ranks by how often a product is scanned — so the real, common product
+ * comes first instead of a one-off upload. Hits include nutriments, but no
+ * ingredient text; callers resolve the canonical record for scoring.
+ */
+export async function searchOFFFullText(
+  term: string,
+  options?: {
+    page?: number;
+    pageSize?: number;
+    /** Extra query clause built by the app (e.g. a labels_tags filter), not user text. */
+    clause?: string;
+  },
+): Promise<OFFFullTextPage> {
+  const words = term.trim().slice(0, 80).replace(/["\\:()[\]{}^~*?!+-]/g, " ").trim();
+  if (!words || isRateLimited("off-search")) return { products: [], pageCount: 0 };
+  const page = Math.max(1, options?.page ?? 1);
+  const pageSize = Math.min(Math.max(1, options?.pageSize ?? 20), 50);
+  const clause = options?.clause ? ` ${options.clause}` : "";
+  const q = encodeURIComponent(`${words}${clause} countries_tags:"${getActiveMarket().offCountryTag}"`);
+  const res = await fetchWithTimeout(
+    `${OFF_FULL_TEXT_SEARCH_URL}?q=${q}&page=${page}&page_size=${pageSize}&sort_by=-unique_scans_n&fields=${OFF_FULL_TEXT_FIELDS}`,
+    { headers: { "User-Agent": "Gutsy/1.0 (https://github.com/gutsy-app)" } },
+    8_000,
+  );
+  if (res.status === 429) {
+    markRateLimited("off-search");
+    throw new Error("Search is rate limited");
+  }
+  if (!res.ok) throw new Error(`Search failed (HTTP ${res.status})`);
+  const data: any = await res.json();
+  const hits: unknown[] = Array.isArray(data?.hits) ? data.hits : [];
+  const products: ProductInfo[] = [];
+  for (const raw of hits) {
+    const p = raw as Record<string, unknown>;
+    // Search-a-licious returns lists where the product API returns strings.
+    const info = offHitToProductInfo(
+      {
+        ...p,
+        brands: Array.isArray(p.brands) ? p.brands.join(",") : p.brands,
+        categories: Array.isArray(p.categories) ? p.categories.join(", ") : p.categories,
+      },
+      true,
+    );
+    if (info?.barcode) products.push(info);
+  }
+  return { products, pageCount: typeof data?.page_count === "number" ? data.page_count : 0 };
+}
+
 /**
  * Search Open Food Facts by brand tag (more reliable than free-text for store brands).
  */
@@ -788,10 +882,10 @@ export type OFFDiscoverQuery =
 function buildDiscoverUsQueryString(query: OFFDiscoverQuery): string {
   if (query.type === "category") {
     const slug = query.value.trim().toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
-    return `tagtype_0=categories&tag_contains_0=contains&tag_0=${encodeURIComponent(slug)}&${OFF_US_COUNTRY_FILTER}`;
+    return `tagtype_0=categories&tag_contains_0=contains&tag_0=${encodeURIComponent(slug)}&${offMarketCountryFilter()}`;
   }
   const searchTerms = encodeURIComponent(query.value.trim().slice(0, 80));
-  return `search_terms=${searchTerms}&${OFF_US_COUNTRY_FILTER}`;
+  return `search_terms=${searchTerms}&${offMarketCountryFilter()}`;
 }
 
 /**
@@ -894,31 +988,21 @@ export async function searchProductByName(
     const products = data.products;
     if (!Array.isArray(products) || products.length === 0) return null;
 
-    let best: { result: ProductInfo; score: number; hasData: boolean } | null = null;
-
+    // Open Food Facts often has several records for one product (different
+    // countries, duplicate uploads). Name similarity decides which hits are
+    // "the same product"; among those, the record with the sharper English
+    // photo and fuller English data wins.
+    const hits: { raw: Record<string, unknown>; result: ProductInfo; nameScore: number }[] = [];
     for (const p of products) {
       const result = offHitToProductInfo(p);
       if (!result) continue;
-
-      const n = (p as any).nutriments ?? {};
-      const hasNutrition =
-        n["energy-kcal_100g"] != null ||
-        n.proteins_100g != null ||
-        n.carbohydrates_100g != null ||
-        n.fat_100g != null;
-      const ingredients = result.ingredients;
-      const hasData = !!(hasNutrition || ingredients);
-
-      const score = nameMatchScore(productName, result.name);
-      const candidate = { result, score, hasData };
-      if (!best) {
-        best = candidate;
-      } else if (score > best.score) {
-        best = candidate;
-      } else if (score === best.score && hasData && !best.hasData) {
-        best = candidate;
-      }
+      hits.push({ raw: p as Record<string, unknown>, result, nameScore: nameMatchScore(productName, result.name) });
     }
+    const best = pickBestHit(
+      hits,
+      (h) => h.nameScore,
+      (h) => scoreOffRecord(h.raw),
+    );
     return best?.result ?? null;
   } catch {
     return null;
@@ -1226,11 +1310,30 @@ async function lookupBarcodeLookup(barcode: string): Promise<ProductInfo | null>
 // ---------------------------------------------------------------------------
 
 /** Pick the first valid result from an array (null-safe). */
-function pickBest(results: (ProductInfo | null)[]): ProductInfo | null {
-  for (const p of results) {
-    if (p && hasEnoughInfo(p)) return p;
-  }
-  return null;
+/**
+ * Combine whatever the databases answered for one barcode into one record.
+ *  - name, brand, nutrition: the first answer a reader can read (Open Food Facts
+ *    first; a clearly non-English record is passed over for one that isn't);
+ *  - ingredients: merged, but never mixing languages;
+ *  - photo: the best across all answers — sharp and English preferred, not
+ *    simply whichever database answered first.
+ */
+function mergeAnswers(results: (ProductInfo | null)[]): ProductInfo | null {
+  const valid = results.filter((p): p is ProductInfo => !!p && hasEnoughInfo(p));
+  if (valid.length === 0) return null;
+
+  const primaryIndex = pickPrimaryIndex(valid);
+  const primary = valid[primaryIndex];
+  const secondary = valid.find((p, i) => i !== primaryIndex && p.source !== primary.source) ?? null;
+
+  const merged = enrichProduct(primary, secondary);
+  const image = chooseBestImage(valid);
+  return {
+    ...merged,
+    imageUrl: image?.url,
+    imageMinSide: image?.minSide,
+    imageLang: image?.lang,
+  };
 }
 
 /**
@@ -1295,23 +1398,15 @@ export async function lookupProduct(barcode: string): Promise<ProductInfo | null
     barcode: canonicalBarcode,
     off: phase1[0] ? "ok" : "null",
     usda: phase1[1] ? "ok" : "null",
-    found: !!pickBest(phase1),
+    found: !!mergeAnswers(phase1),
   });
 
-  let found = pickBest(phase1);
+  let found = mergeAnswers(phase1);
   if (found) {
-    const offCandidate = phase1.find((p) => p?.source === "openfoodfacts") ?? null;
-    const usdaCandidate = phase1.find((p) => p?.source === "usda") ?? null;
-    const enriched =
-      found.source === "openfoodfacts"
-        ? enrichProduct(found, usdaCandidate)
-        : found.source === "usda"
-          ? enrichProduct(found, offCandidate)
-          : found;
-    enriched.barcode = canonicalBarcode;
-    prefetchProductImage(enriched.imageUrl);
-    setCache(canonicalBarcode, enriched);
-    return enriched;
+    found.barcode = canonicalBarcode;
+    prefetchProductImage(found.imageUrl);
+    setCache(canonicalBarcode, found);
+    return found;
   }
 
   // ── Phase 2: secondary variants + fallback sources with 6s total timeout ────
@@ -1354,19 +1449,17 @@ export async function lookupProduct(barcode: string): Promise<ProductInfo | null
     const phase2Time = Date.now() - phase2StartTime;
     console.log(`[lookup] phase2 completed in ${phase2Time}ms:`, phase2.map((r: ProductInfo | null) => r ? `${r.source}:${r.name}` : "null"));
     
-    found = pickBest(phase2);
+    found = mergeAnswers(phase2);
     diag("phase2 done", {
       barcode: canonicalBarcode,
       anyOk: phase2.some((r) => r != null),
       found: !!found,
     });
     if (found) {
-      const secondary = phase2.find((p) => p && p.source !== found!.source) ?? null;
-      const enriched = enrichProduct(found, secondary);
-      enriched.barcode = canonicalBarcode;
-      prefetchProductImage(enriched.imageUrl);
-      setCache(canonicalBarcode, enriched);
-      return enriched;
+      found.barcode = canonicalBarcode;
+      prefetchProductImage(found.imageUrl);
+      setCache(canonicalBarcode, found);
+      return found;
     }
   }
 

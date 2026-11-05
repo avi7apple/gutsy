@@ -1,0 +1,107 @@
+/**
+ * Guards the "one product, one Gutsy score" rule: every surface scores the same
+ * canonical record for a barcode. No network.
+ * Run: npx tsx test-score-consistency.ts
+ */
+import {
+  __resetCanonicalProductsForTests,
+  adoptCanonicalProduct,
+  getCachedCanonicalProduct,
+  hasCompleteNutrition,
+  isDataBackedProduct,
+  scoreCanonicalProduct,
+} from "@/lib/canonical-product";
+import { normalizeProductForScoring } from "@/lib/ingredient-normalize";
+import type { ProductInfo } from "@/lib/product-lookup";
+import bakedJson from "@/lib/alternative-seeds/baked-products.json";
+import denylistJson from "./scripts/bake-denylist.json";
+import { getBakedSeedProduct } from "@/lib/alternative-seeds/baked";
+import { isPlaceholderSeed, isPlaceholderSeedBarcode, isPlaceholderSeedName } from "@/lib/alternative-seeds/seed-validity";
+import { getCuratedAlternativesForArchetype } from "@/lib/discover-category-seeds";
+import { GENERIC_LEAF_KEYS } from "@/lib/alternative-leaf-profiles";
+import { computeScoresWithBreakdown } from "@/lib/scoring-engine";
+
+let failures = 0;
+function check(label: string, ok: boolean) {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${label}`);
+  if (!ok) failures++;
+}
+
+const full: ProductInfo = {
+  name: "Organic Whole Milk",
+  brand: "Horizon Organic",
+  barcode: "0099999999990", // fixture: guaranteed not baked
+  ingredients: "Grade A organic whole milk, vitamin D3",
+  nutrition: { calories: 70.8, protein_g: 3.3, carbs_g: 5.4, fat_g: 3.75, sugar_g: 5, sodium_mg: 58 },
+  source: "openfoodfacts",
+};
+// The kind of record that caused the mismatch: a seed / search hit with no data.
+const sparse: ProductInfo = { name: "Organic Whole Milk", brand: "Horizon Organic", barcode: "0099999999990", nutrition: {}, source: "openfoodfacts" };
+const searchHit: ProductInfo = { ...sparse, ingredients: "organic milk" };
+
+check("full record is data-backed", isDataBackedProduct(full));
+check("empty record is not data-backed", !isDataBackedProduct(sparse));
+check("null is not data-backed", !isDataBackedProduct(null));
+check("full record has complete nutrition", hasCompleteNutrition(full));
+check("ingredients-only search hit lacks complete nutrition", !hasCompleteNutrition(searchHit));
+
+// The bug in numbers: sparse data scores differently from the full record.
+const sparseScore = Math.round(scoreCanonicalProduct(sparse, null).gut_score);
+const fullScore = Math.round(scoreCanonicalProduct(full, null).gut_score);
+check(`sparse vs full data really differ (${sparseScore} vs ${fullScore}) — why one record must win`, sparseScore !== fullScore);
+
+check(
+  "scoreCanonicalProduct equals the scan page's call (normalize + computeScoresWithBreakdown)",
+  scoreCanonicalProduct(full, null).gut_score === computeScoresWithBreakdown(normalizeProductForScoring(full), null).gut_score,
+);
+check("scoring is deterministic", scoreCanonicalProduct(full, null).gut_score === scoreCanonicalProduct(full, null).gut_score);
+
+__resetCanonicalProductsForTests();
+check("sparse record is never adopted as canonical", adoptCanonicalProduct(sparse) === null && getCachedCanonicalProduct(sparse.barcode) === null);
+check(
+  "record without ingredients is not adopted (page would lose its ingredient list)",
+  adoptCanonicalProduct({ ...full, ingredients: undefined }) === null,
+);
+check("complete record is adopted", adoptCanonicalProduct(full) === full);
+
+const otherSource: ProductInfo = { ...full, nutrition: { ...full.nutrition, sugar_g: 12 }, name: "Whole Milk (search)" };
+check("first record wins: a later different record does not replace it", adoptCanonicalProduct(otherSource) === full);
+check("barcode variants share one record (leading zero)", getCachedCanonicalProduct("099999999990") === full);
+check(
+  "card and page read the same record → same score",
+  Math.round(scoreCanonicalProduct(getCachedCanonicalProduct(full.barcode)!, null).gut_score) === fullScore,
+);
+
+// Fallback rule: commit the record a card is shown from when nothing better exists.
+__resetCanonicalProductsForTests();
+const nutritionOnly: ProductInfo = { ...full, barcode: "111", ingredients: undefined };
+check("nutrition-only record not adopted as 'complete'", adoptCanonicalProduct(nutritionOnly) === null);
+check("…but is committed with minimum 'data' (so the page shows the card's score)", adoptCanonicalProduct(nutritionOnly, { minimum: "data" }) === nutritionOnly);
+check("empty record is never committed, even with minimum 'data'", adoptCanonicalProduct({ ...sparse, barcode: "222" }, { minimum: "data" }) === null);
+const later: ProductInfo = { ...full, barcode: "111" };
+check("a fuller record arriving later does not replace the committed one", adoptCanonicalProduct(later) === nutritionOnly);
+
+// Baked seed records (option 1)
+__resetCanonicalProductsForTests();
+const bakedEntries = Object.entries(bakedJson as unknown as Record<string, ProductInfo>);
+check("baked file has records", bakedEntries.length > 0);
+const [bakedBarcode, bakedRecord] = bakedEntries[0];
+check("baked record is served as canonical with no network", getCachedCanonicalProduct(bakedBarcode)?.name === bakedRecord.name);
+check("every baked record is complete (nutrition + ingredients)", bakedEntries.every(([, p]) => isDataBackedProduct(p) && hasCompleteNutrition(p) && !!p.ingredients?.trim()));
+const deny = denylistJson as Record<string, string>;
+check("no denylisted (audited-wrong) record is baked", bakedEntries.every(([b]) => !deny[b]));
+check("no baked record is a placeholder seed", bakedEntries.every(([b, p]) => !isPlaceholderSeed({ barcode: b, name: p.name })));
+const laterCandidate: ProductInfo = { ...bakedRecord, barcode: bakedBarcode, name: "Later candidate copy" };
+check("a later candidate record cannot replace the baked one", adoptCanonicalProduct(laterCandidate)?.name === bakedRecord.name);
+const digits = bakedBarcode.replace(/\D/g, "");
+const upcVariant = digits.length === 13 && digits.startsWith("0") ? digits.slice(1) : `0${digits}`;
+check("baked lookup matches the UPC-A / EAN-13 variant", getBakedSeedProduct(upcVariant) !== null);
+check("placeholder barcodes detected", isPlaceholderSeedBarcode("2000000000530") && isPlaceholderSeedBarcode("850013234900") && isPlaceholderSeedBarcode("1000000000110") && !isPlaceholderSeedBarcode("0742365006791"));
+check("placeholder names detected", isPlaceholderSeedName("driedFruit Conventional Product") && isPlaceholderSeedName("Organic bbqSauce") && !isPlaceholderSeedName("Organic Whole Milk") && !isPlaceholderSeedName("Kettle Brand Krinkle Cut Pink Salt Potato Chips") && !isPlaceholderSeedName("RXBAR Chocolate Sea Salt"));
+const allSeeds = GENERIC_LEAF_KEYS.flatMap((leaf) =>
+  (["conventional", "better_for_you"] as const).flatMap((tier) => getCuratedAlternativesForArchetype(leaf, `${leaf}_${tier}` as never)),
+);
+check("curated seed lists never contain placeholder seeds", allSeeds.length > 0 && allSeeds.every((p) => !isPlaceholderSeed(p)));
+
+console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) failed.`);
+process.exit(failures === 0 ? 0 : 1);

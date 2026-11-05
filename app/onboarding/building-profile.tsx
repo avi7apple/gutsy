@@ -1,6 +1,10 @@
 import { Fonts, Shadows, Spacing } from "@/constants/theme";
+import { useTrackScreen } from "@/lib/analytics";
 import { rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
-import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
+import {
+  getOnboardingProfile,
+  type OnboardingProfile,
+} from "@/lib/onboarding-storage";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { useRouter, type Href } from "expo-router";
@@ -34,28 +38,28 @@ const RING_STROKE = 7;
 
 const PERSONALIZATION_STEPS = [
   {
-    label: "Reading your profile",
-    detail: "Goal, triggers, and eating habits",
+    label: "Reading your goal and baseline",
+    detail: "Tuning every score toward what you chose",
     completeAt: 20,
   },
   {
-    label: "Mapping ingredient sensitivities",
+    label: "Mapping your allergies",
+    detail: "Checked against every scan, first",
+    completeAt: 38,
+  },
+  {
+    label: "Mapping sensitivities and diet",
     detail: "14,000+ additives cross-referenced",
-    completeAt: 42,
+    completeAt: 58,
   },
   {
     label: "Calibrating health impact scores",
-    detail: "Tuned to your specific goal",
-    completeAt: 64,
+    detail: "Tuned to your specific profile",
+    completeAt: 78,
   },
   {
-    label: "Personalizing scan insights",
-    detail: "Flags and swaps built for your body",
-    completeAt: 84,
-  },
-  {
-    label: "Finalizing your experience",
-    detail: "Your gut health dashboard is ready",
+    label: "Re-scoring your first scan",
+    detail: "Your gut profile is ready",
     completeAt: 100,
   },
 ] as const;
@@ -74,14 +78,31 @@ function getActiveStepIndex(progress: number): number {
   return PERSONALIZATION_STEPS.length - 1;
 }
 
-function ProgressRing({ progress, size, children }: { progress: number; size: number; children?: React.ReactNode }) {
+function ProgressRing({
+  progress,
+  size,
+  children,
+}: {
+  progress: number;
+  size: number;
+  children?: React.ReactNode;
+}) {
   const stroke = (RING_STROKE / RING_SIZE) * size;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
-  const offset = circumference - (Math.min(100, Math.max(0, progress)) / 100) * circumference;
+  const offset =
+    circumference -
+    (Math.min(100, Math.max(0, progress)) / 100) * circumference;
 
   return (
-    <View style={{ width: size, height: size, alignItems: "center", justifyContent: "center" }}>
+    <View
+      style={{
+        width: size,
+        height: size,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
       <Svg style={StyleSheet.absoluteFill} width={size} height={size}>
         <Circle
           cx={size / 2}
@@ -171,7 +192,11 @@ function StepRow({
           {label}
         </Text>
         {status !== "pending" ? (
-          <Text style={[styles.stepDetail, isSmallScreen && styles.stepDetailTight]}>{detail}</Text>
+          <Text
+            style={[styles.stepDetail, isSmallScreen && styles.stepDetailTight]}
+          >
+            {detail}
+          </Text>
         ) : null}
       </View>
     </View>
@@ -186,6 +211,8 @@ export default function BuildingProfileScreen() {
   const [profile, setProfile] = useState<OnboardingProfile | null>(null);
   const completedStepsRef = useRef<Set<number>>(new Set());
   const hasNavigatedRef = useRef(false);
+
+  useTrackScreen("onboarding_building_profile");
 
   const ringSize = isSmallScreen ? rs(RING_SIZE * 0.88) : rs(RING_SIZE);
   const activeStepIndex = getActiveStepIndex(progress);
@@ -210,11 +237,17 @@ export default function BuildingProfileScreen() {
       if (start === null) start = timestamp;
       const elapsed = timestamp - start;
       const t = Math.min(1, elapsed / TOTAL_DURATION_MS);
-      const nextProgress = Math.max(1, Math.min(100, Math.round(easeOutCubic(t) * 100)));
+      const nextProgress = Math.max(
+        1,
+        Math.min(100, Math.round(easeOutCubic(t) * 100)),
+      );
       setProgress(nextProgress);
 
       PERSONALIZATION_STEPS.forEach((step, index) => {
-        if (nextProgress >= step.completeAt && !completedStepsRef.current.has(index)) {
+        if (
+          nextProgress >= step.completeAt &&
+          !completedStepsRef.current.has(index)
+        ) {
           completedStepsRef.current.add(index);
           void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
         }
@@ -222,8 +255,10 @@ export default function BuildingProfileScreen() {
 
       if (t >= 1 && !hasNavigatedRef.current) {
         hasNavigatedRef.current = true;
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-        router.replace("/onboarding/profile-ready" as Href);
+        void Haptics.notificationAsync(
+          Haptics.NotificationFeedbackType.Success,
+        );
+        router.replace("/onboarding/gut-score" as Href);
         return;
       }
 
@@ -240,28 +275,68 @@ export default function BuildingProfileScreen() {
       <SafeAreaView style={styles.safeArea}>
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={[styles.content, isSmallScreen && styles.contentTight]}
+          contentContainerStyle={[
+            styles.content,
+            isSmallScreen && styles.contentTight,
+          ]}
           showsVerticalScrollIndicator={false}
           bounces={false}
         >
           <Animated.View entering={FadeIn.duration(420)} style={styles.header}>
-            <Text style={[styles.eyebrow, isSmallScreen && styles.eyebrowTight]}>Almost there</Text>
-            <Text style={[styles.title, isSmallScreen && styles.titleTight]}>Personalizing Gutsy</Text>
-            <Text style={[styles.subtitle, isSmallScreen && styles.subtitleTight]}>{personalizedSubtitle}</Text>
+            <Text
+              style={[styles.eyebrow, isSmallScreen && styles.eyebrowTight]}
+            >
+              Almost there
+            </Text>
+            <Text style={[styles.title, isSmallScreen && styles.titleTight]}>
+              Personalizing Gutsy
+            </Text>
+            <Text
+              style={[styles.subtitle, isSmallScreen && styles.subtitleTight]}
+            >
+              {personalizedSubtitle}
+            </Text>
           </Animated.View>
 
-          <Animated.View entering={FadeIn.delay(120).duration(480)} style={styles.ringSection}>
+          <Animated.View
+            entering={FadeIn.delay(120).duration(480)}
+            style={styles.ringSection}
+          >
             <ProgressRing progress={progress} size={ringSize}>
               <View style={styles.ringCenter}>
-                <Text style={[styles.percentValue, isSmallScreen && styles.percentValueTight]}>{progress}</Text>
+                <Text
+                  style={[
+                    styles.percentValue,
+                    isSmallScreen && styles.percentValueTight,
+                  ]}
+                >
+                  {progress}
+                </Text>
                 <Text style={styles.percentSymbol}>%</Text>
               </View>
             </ProgressRing>
-            <Text style={[styles.statusLabel, isSmallScreen && styles.statusLabelTight]}>{activeStep.label}</Text>
-            <Text style={[styles.statusDetail, isSmallScreen && styles.statusDetailTight]}>{activeStep.detail}</Text>
+            <Text
+              style={[
+                styles.statusLabel,
+                isSmallScreen && styles.statusLabelTight,
+              ]}
+            >
+              {activeStep.label}
+            </Text>
+            <Text
+              style={[
+                styles.statusDetail,
+                isSmallScreen && styles.statusDetailTight,
+              ]}
+            >
+              {activeStep.detail}
+            </Text>
           </Animated.View>
 
-          <Animated.View entering={FadeIn.delay(240).duration(520)} style={styles.stepsCard}>
+          <Animated.View
+            entering={FadeIn.delay(240).duration(520)}
+            style={styles.stepsCard}
+          >
             {PERSONALIZATION_STEPS.map((step, index) => {
               let status: "complete" | "active" | "pending" = "pending";
               if (progress >= step.completeAt) status = "complete";

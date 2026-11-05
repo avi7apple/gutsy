@@ -1,0 +1,197 @@
+{
+  "_note": "Baked by scripts/bake-onboarding-demo.ts from a real barcode scan (0016000458918). Re-run that script to refresh; scores are recomputed live from `product`.",
+  "product": {
+    "name": "Protein Energy Bars Peanut Butter Dark Chocolate",
+    "brand": "Nature Valley",
+    "barcode": "0016000458918",
+    "imageUrl": "https://images.openfoodfacts.org/images/products/001/600/045/8918/front_en.55.400.jpg",
+    "imageMinSide": 590,
+    "imageLang": "en",
+    "ingredients": "Roasted Peanuts, Soy Protein Isolate, Chicory Root Extract, Semisweet Chocolate Chips (sugar, chocolate liquor, cocoa butter, soy lecithin, natural flavor), Vegetable Oils (palm, palm kernel, canola, peanut), Sugar, Corn Syrup, Whey Protein Concentrate, Fructose, Peanut Butter (peanuts, salt), Cocoa, Vegetable Glycerin, Rice Starch, Soy Lecithin, Salt, Corn Starch, Natural Flavor.",
+    "categories": "Confectioneries, Bodybuilding supplements, Protein bars",
+    "serving_size_display": "1 bar (40 g)",
+    "nutrition": {
+      "calories": 475,
+      "protein_g": 25,
+      "carbs_g": 37.5,
+      "fat_g": 30,
+      "fiber_g": 15,
+      "sugar_g": 17.5,
+      "sodium_mg": 425,
+      "saturated_fat_g": 8.75
+    },
+    "countries": [
+      "en:united-states"
+    ],
+    "source": "openfoodfacts"
+  },
+  "result": {
+    "scan_type": "barcode",
+    "food_name": "Protein Energy Bars Peanut Butter Dark Chocolate",
+    "product_name": "Protein Energy Bars Peanut Butter Dark Chocolate",
+    "manufacturer": "Nature Valley",
+    "identified_foods": [
+      "Protein Energy Bars Peanut Butter Dark Chocolate"
+    ],
+    "gut_score": 44,
+    "bloat_score": 5,
+    "skin_score": 3,
+    "energy_score": 4,
+    "digestion_score": 5,
+    "confidence": "high",
+    "analysis": {
+      "summary": "Protein Energy Bars Peanut Butter Dark Chocolate by Nature Valley.",
+      "tips": [],
+      "productInsight": {
+        "productName": "Protein Energy Bars Peanut Butter Dark Chocolate",
+        "brandName": "Nature Valley",
+        "productImageUrl": "https://images.openfoodfacts.org/images/products/001/600/045/8918/front_en.55.400.jpg",
+        "gutsyScore": 44,
+        "healthGrade": "Okay",
+        "gutReaction": "A Gutsy score of 44 suggests this product has mixed effects on your overall health profile.",
+        "healthSummary": "A Gutsy score of 44 suggests this product has mixed effects on your overall health profile.",
+        "recallStatus": "clear",
+        "recallHistory": {
+          "reason": "General Mills announced  a voluntary U.S. recall of multiple skus of Nature Valley Protein Chewy Bars and Nature Valley Simple Nut Bars.  The recall is being issued in association with the expanded recall of sunflower kernels from SunOpta due to the potential presence of Listeria monocytogenes.",
+          "firm": "General Mills, Inc",
+          "date": "2016-06-02",
+          "classification": "Class I",
+          "status": "Terminated",
+          "recallNumber": "F-2002-2016",
+          "url": "https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts",
+          "productDescription": "Nature Valley Protein Chewy Bars,  Peanut, Almond, & Dark Chocolate,   Carton UPC  000-16000-45724,  Case UPC 100-16000-45724, 5 bars/carton,   , 5-1.42 OZ (40g)BARS, NET WT 7.1 OZ (201g).",
+          "distributionPattern": "US: All states in USA including PUERTO RICO, VIRGIN ISLANDS  except AK, SD & WV.    OUS: ARUBA, BARBADOS, TRINIDAD & TOBAGO, CURACAO, BERMUDA,  CHILE JAMAICA, SINGAPORE, FRENCH POLYNESIA, HONG KONG.",
+          "codeInfo": "All date codes within shelf life.    BIUB 29MAR2016HN through BIUB 18JAN2017HN",
+          "productQuantity": "762,319 cases and 1544 pallets for all products.",
+          "voluntaryMandated": "Voluntary: Firm initiated",
+          "reportDate": "2016-09-07",
+          "terminationDate": "2017-03-30",
+          "healthRiskSummary": "Listeria can cause serious and sometimes fatal infections in young children, frail or elderly people, and others with weakened immune systems. Pregnant women are at particular risk of miscarriage, stillbirth, or newborn infection.",
+          "classificationSummary": "Class I is the FDA's highest risk level. Use of or exposure to this product may cause serious adverse health consequences or death.",
+          "sourceUrl": "https://www.fda.gov/safety/recalls-market-withdrawals-safety-alerts"
+        },
+        "recallMatchVersion": 2,
+        "atAGlance": {
+          "additivesCount": 2,
+          "additives": [
+            {
+              "name": "Natural flavors",
+              "category": "Flavor enhancer"
+            },
+            {
+              "name": "Lecithin",
+              "category": "Emulsifier"
+            }
+          ],
+          "topFlags": [
+            "Vegetable oil",
+            "Natural flavors",
+            "Lecithin"
+          ],
+          "seedOils": "Vegetable oil",
+          "processingLevel": "NOVA 3 (Processed)",
+          "sugarAliasCount": 7,
+          "allergens": [
+            "Milk",
+            "Peanuts",
+            "Soy"
+          ],
+          "packaging": "Plastic pouch or wrapper",
+          "realFoodRatio": 32,
+          "naturalIngredients": [
+            "Roasted Peanuts",
+            "Semisweet Chocolate Chips (sugar, chocolate liquor, cocoa butter, soy lecithin, natural flavor)",
+            "Peanut Butter (peanuts, salt)",
+            "Cocoa",
+            "Vegetable Glycerin",
+            "salt"
+          ],
+          "processedIngredients": [
+            "Soy Protein Isolate",
+            "Chicory Root Extract",
+            "Vegetable Oils (palm, palm kernel, canola, peanut)",
+            "Sugar",
+            "Corn Syrup",
+            "Whey Protein Concentrate",
+            "Fructose",
+            "Rice Starch",
+            "Soy Lecithin",
+            "Corn Starch",
+            "Natural Flavor"
+          ]
+        },
+        "ingredients": [],
+        "healthFlags": [
+          {
+            "name": "Blood sugar spike risk",
+            "severity": "High",
+            "dotColor": "red",
+            "detail": "Added sugars and refined carbs can cause rapid glucose swings, which may drive cravings, fatigue, and gut discomfort after the spike.",
+            "isRelevant": true
+          },
+          {
+            "name": "Inflammatory seed oils",
+            "severity": "High",
+            "dotColor": "red",
+            "detail": "Refined omega-6 dominant seed oils may promote low-grade inflammation — a concern for skin, cardiovascular, and gut sensitivity with frequent intake.",
+            "isRelevant": true
+          },
+          {
+            "name": "Gut barrier risk",
+            "severity": "High",
+            "dotColor": "red",
+            "detail": "Emulsifiers and highly processed additives may increase intestinal permeability and low-grade inflammation in sensitive individuals.",
+            "isRelevant": true
+          },
+          {
+            "name": "May worsen bloating",
+            "severity": "Medium",
+            "dotColor": "amber",
+            "detail": "High sodium, carbonation, sugar alcohols, or FODMAP-style fibers can promote water retention, gas, and distension — especially if you already notice bloating after meals.",
+            "isRelevant": true
+          },
+          {
+            "name": "Skin stressors",
+            "severity": "Medium",
+            "dotColor": "amber",
+            "detail": "Dairy proteins, high-glycemic sugars, refined seed oils, and some synthetic dyes are common triggers for inflammatory skin flare-ups in sensitive people.",
+            "isRelevant": true
+          }
+        ],
+        "alternatives": []
+      },
+      "serving_size_display": "1 bar (40 g)"
+    },
+    "nutrition": {
+      "calories": 475,
+      "protein_g": 25,
+      "carbs_g": 37.5,
+      "fat_g": 30,
+      "fiber_g": 15,
+      "sugar_g": 17.5,
+      "sodium_mg": 425,
+      "saturated_fat_g": 8.75
+    },
+    "barcode": "0016000458918",
+    "image_url": "https://images.openfoodfacts.org/images/products/001/600/045/8918/front_en.55.400.jpg",
+    "ingredients": [
+      "Roasted Peanuts",
+      "Soy Protein Isolate",
+      "Chicory Root Extract",
+      "Semisweet Chocolate Chips (sugar, chocolate liquor, cocoa butter, soy lecithin, natural flavor)",
+      "Vegetable Oils (palm, palm kernel, canola, peanut)",
+      "Sugar",
+      "Corn Syrup",
+      "Whey Protein Concentrate",
+      "Fructose",
+      "Peanut Butter (peanuts, salt)",
+      "Cocoa",
+      "Vegetable Glycerin",
+      "Rice Starch",
+      "Soy Lecithin",
+      "salt",
+      "Corn Starch",
+      "Natural Flavor"
+    ]
+  }
+}

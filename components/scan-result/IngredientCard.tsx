@@ -55,14 +55,14 @@ const styles = StyleSheet.create({
   },
   dot: { width: 10, height: 10, borderRadius: 5, marginRight: 10 },
   nameCol: { flex: 1 },
-  name: { fontSize: 14, fontWeight: "600", color: ScanResultColors.textPrimary },
-  role: { fontSize: 12, color: ScanResultColors.textMuted, marginTop: 2 },
+  name: { fontSize: 14, fontFamily: "Manrope_600SemiBold", color: ScanResultColors.textPrimary },
+  role: { fontFamily: "Manrope_400Regular", fontSize: 12, color: ScanResultColors.textMuted, marginTop: 2 },
   badge: {
     paddingVertical: 3,
     paddingHorizontal: 9,
     borderRadius: 20,
     marginRight: 4,
   },
-  badgeText: { fontSize: 11, fontWeight: "600" },
+  badgeText: { fontSize: 11, fontFamily: "Manrope_600SemiBold", },
   chevron: { marginLeft: 4 },
 });

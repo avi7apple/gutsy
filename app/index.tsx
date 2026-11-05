@@ -7,6 +7,9 @@ import {
   resolveOnboardingResumeRoute,
   userHasCompletedQuestionnaire,
 } from "@/lib/onboarding-progress";
+import { markLaunchReady } from "@/lib/app-launch";
+import { prefetchAuthUser } from "@/lib/hooks/use-auth-user-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { markDeviceHasSignedIn } from "@/lib/paywall-funnel-storage";
 import { parseScanDeeplink, savePendingScanDeeplink } from "@/lib/pending-deeplink";
 import {
@@ -17,7 +20,7 @@ import {
 } from "@/lib/subscription-access";
 import { Redirect } from "expo-router";
 import { useEffect, useState } from "react";
-import { Linking, View } from "react-native";
+import { Image, Linking, StyleSheet, View } from "react-native";
 
 /** Capture marketing scan deep links so onboarding can land directly on the product. */
 async function captureInitialScanDeeplink(): Promise<void> {
@@ -37,6 +40,7 @@ async function userHasCompletedOnboarding(userId: string): Promise<boolean> {
 }
 
 export default function Index() {
+  const queryClient = useQueryClient();
   const [isLoading, setIsLoading] = useState(true);
   const [redirectTo, setRedirectTo] = useState<string | null>(null);
 
@@ -51,6 +55,7 @@ export default function Index() {
   }, []);
 
   async function checkAuthAndOnboarding() {
+    void prefetchAuthUser(queryClient);
     await captureInitialScanDeeplink();
     try {
       const { user } = await resolveAuthenticatedUser();
@@ -61,10 +66,12 @@ export default function Index() {
         // answers/notification prefs stuck locally — retries in the background.
         void retryPendingOnboardingSyncIfNeeded();
 
-        const cachedProfile = await getSubscriptionProfile(user.id);
+        // Independent reads — run together so cold start waits on one round trip, not two.
+        const [cachedProfile, hasOnboarding] = await Promise.all([
+          getSubscriptionProfile(user.id),
+          userHasCompletedOnboarding(user.id),
+        ]);
         const alreadyPaid = hasPaidAccess(cachedProfile);
-
-        const hasOnboarding = await userHasCompletedOnboarding(user.id);
 
         // Fast path: paying users who finished onboarding go straight to the app.
         // Reconcile with RevenueCat in the background (non-destructive) so a
@@ -131,12 +138,20 @@ export default function Index() {
       }
     } finally {
       setIsLoading(false);
+      markLaunchReady();
     }
   }
 
   if (isLoading) {
     return (
-      <View style={{ flex: 1, backgroundColor: Colors.background }} />
+      <View style={styles.launchContainer}>
+        <Image
+          source={require("@/assets/images/logo1.png")}
+          style={styles.launchLogo}
+          resizeMode="contain"
+          accessibilityLabel="Gutsy logo"
+        />
+      </View>
     );
   }
 
@@ -146,3 +161,16 @@ export default function Index() {
 
   return <Redirect href={redirectTo as any} />;
 }
+
+const styles = StyleSheet.create({
+  launchContainer: {
+    flex: 1,
+    backgroundColor: Colors.background,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  launchLogo: {
+    width: 160,
+    height: 160,
+  },
+});

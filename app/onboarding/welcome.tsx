@@ -1,11 +1,28 @@
 import OnboardingButton from "@/components/onboarding/OnboardingButton";
+import { identify, track, useTrackScreen } from "@/lib/analytics";
+import {
+  DEMO_SCAN_PHOTO,
+  DEMO_SCAN_SCENE,
+  prefetchDemoScanInsights,
+} from "@/lib/onboarding-demo-scan";
 import {
   WelcomeCarousel,
   type WelcomeCarouselHandle,
 } from "@/components/onboarding/welcome/WelcomeCarousel";
 import { WELCOME_SLIDES } from "@/components/onboarding/welcome/welcome-slides";
-import { BorderRadius, Colors, Fonts, OnboardingButtonBar, Shadows, Spacing } from "@/constants/theme";
-import { finalizePostAuth, signInWithProvider, syncOnboardingToAccount } from "@/lib/auth";
+import {
+  BorderRadius,
+  Colors,
+  Fonts,
+  OnboardingButtonBar,
+  Shadows,
+  Spacing,
+} from "@/constants/theme";
+import {
+  finalizePostAuth,
+  signInWithProvider,
+  syncOnboardingToAccount,
+} from "@/lib/auth";
 import {
   hasAnyQuestionnaireProgress,
   hydrateOnboardingFromCloud,
@@ -67,7 +84,16 @@ export default function WelcomeScreen() {
 
   const isLastSlide = activeIndex >= LAST_SLIDE_INDEX;
 
+  useTrackScreen("onboarding_welcome");
+
+  // Warm the next screen's demo scan (the live AI insight) once a new user is about to start —
+  // not on mount, so people only signing in don't trigger it.
   useEffect(() => {
+    if (isLastSlide) prefetchDemoScanInsights();
+  }, [isLastSlide]);
+
+  useEffect(() => {
+    void Asset.loadAsync([DEMO_SCAN_PHOTO, DEMO_SCAN_SCENE]);
     const assetIds = WELCOME_SLIDES.map((s) => s.phoneImage).filter(
       (src) => typeof src === "number",
     ) as number[];
@@ -85,7 +111,9 @@ export default function WelcomeScreen() {
           pathname: "/onboarding/scan",
           params: {
             barcode: pending.barcode,
-            ...(pending.hookIngredient ? { hookIngredient: pending.hookIngredient } : {}),
+            ...(pending.hookIngredient
+              ? { hookIngredient: pending.hookIngredient }
+              : {}),
           },
         });
       }
@@ -143,6 +171,7 @@ export default function WelcomeScreen() {
   }));
 
   const handleGetStarted = () => {
+    track("onboarding_get_started_clicked");
     router.push("/onboarding/problem-hook" as Href);
   };
 
@@ -161,7 +190,10 @@ export default function WelcomeScreen() {
     carouselRef.current?.goToPrevious();
   };
 
-  const openSignInSheet = () => setShowSignInSheet(true);
+  const openSignInSheet = () => {
+    track("onboarding_sign_in_opened");
+    setShowSignInSheet(true);
+  };
 
   const closeSignInSheet = () => {
     if (loading) return;
@@ -202,9 +234,11 @@ export default function WelcomeScreen() {
   const handleSignInWithProvider = async (provider: "apple" | "google") => {
     setError(null);
     setLoading(provider);
+    track("onboarding_sign_in_attempted", { provider });
     try {
       const { error: err } = await signInWithProvider(provider);
       if (err) {
+        track("onboarding_sign_in_failed", { provider, reason: err.message });
         setError(err.message);
         setLoading(null);
         return;
@@ -216,10 +250,15 @@ export default function WelcomeScreen() {
       let shouldFinalize = false;
 
       if (user) {
+        // Merge this device's anonymous pre-signup events onto the real user.
+        identify(user.id);
+        track("onboarding_sign_in_succeeded", { provider });
         await hydrateOnboardingFromCloud(user.id);
 
         try {
-          await linkRevenueCatSubscriptionForUser(user.id, { allowDemotion: false });
+          await linkRevenueCatSubscriptionForUser(user.id, {
+            allowDemotion: false,
+          });
         } catch (linkErr) {
           console.warn("RevenueCat link on sign-in failed:", linkErr);
         }
@@ -332,7 +371,11 @@ export default function WelcomeScreen() {
                 <View style={styles.sheetBody}>
                   {error ? (
                     <View style={styles.sheetError}>
-                      <Ionicons name="alert-circle" size={18} color={Colors.error} />
+                      <Ionicons
+                        name="alert-circle"
+                        size={18}
+                        color={Colors.error}
+                      />
                       <Text style={styles.sheetErrorText}>{error}</Text>
                     </View>
                   ) : null}
@@ -344,11 +387,21 @@ export default function WelcomeScreen() {
                       activeOpacity={0.8}
                     >
                       {loading === "apple" ? (
-                        <ActivityIndicator size="small" color={Colors.primary} />
+                        <ActivityIndicator
+                          size="small"
+                          color={Colors.primary}
+                        />
                       ) : (
                         <>
                           <Ionicons name="logo-apple" size={24} color="#FFF" />
-                          <Text style={[styles.providerBtnText, styles.appleBtnText]}>Sign in with Apple</Text>
+                          <Text
+                            style={[
+                              styles.providerBtnText,
+                              styles.appleBtnText,
+                            ]}
+                          >
+                            Sign in with Apple
+                          </Text>
                         </>
                       )}
                     </TouchableOpacity>
@@ -359,11 +412,25 @@ export default function WelcomeScreen() {
                       activeOpacity={0.8}
                     >
                       {loading === "google" ? (
-                        <ActivityIndicator size="small" color={Colors.primary} />
+                        <ActivityIndicator
+                          size="small"
+                          color={Colors.primary}
+                        />
                       ) : (
                         <>
-                          <Ionicons name="logo-google" size={24} color="#374151" />
-                          <Text style={[styles.providerBtnText, styles.googleBtnText]}>Sign in with Google</Text>
+                          <Ionicons
+                            name="logo-google"
+                            size={24}
+                            color="#374151"
+                          />
+                          <Text
+                            style={[
+                              styles.providerBtnText,
+                              styles.googleBtnText,
+                            ]}
+                          >
+                            Sign in with Google
+                          </Text>
                         </>
                       )}
                     </TouchableOpacity>
@@ -398,8 +465,8 @@ export default function WelcomeScreen() {
             <Text style={styles.newAccountHeading}>Welcome to Gutsy!</Text>
             <Text style={styles.newAccountBody}>
               Looks like you don&apos;t have an account yet. Let&apos;s set you
-              up with personalized health insights — it only takes a couple
-              of minutes.
+              up with personalized health insights — it only takes a couple of
+              minutes.
             </Text>
             <TouchableOpacity
               style={styles.newAccountPrimaryBtn}

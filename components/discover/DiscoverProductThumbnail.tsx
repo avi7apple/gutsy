@@ -12,6 +12,12 @@ type DiscoverProductThumbnailProps = {
   imageUrl?: string;
   style?: StyleProp<ImageStyle>;
   recyclingKey?: string;
+  /** Fires once the photo has drawn (e.g. so a share card can wait before capturing). */
+  onLoad?: () => void;
+  /** "contain" shows the whole package (shelf tiles); defaults to "cover". */
+  contentFit?: "cover" | "contain";
+  /** Fade-in (ms) for photos that arrive after the tile has drawn. */
+  transition?: number;
 };
 
 export function DiscoverProductThumbnail({
@@ -21,35 +27,49 @@ export function DiscoverProductThumbnail({
   imageUrl,
   style,
   recyclingKey,
+  onLoad,
+  contentFit = "cover",
+  transition = 0,
 }: DiscoverProductThumbnailProps) {
-  const [uri, setUri] = useState<string | undefined>(imageUrl);
-  const [failed, setFailed] = useState(false);
+  // A direct photo URL is used in the same render as the product it belongs to.
+  // Holding it in state lagged one frame behind a product swap, so the old photo
+  // flashed under the new recycling key before the new one replaced it.
+  const direct = imageUrl && !isHeuristicOffImageUrl(imageUrl) ? imageUrl : undefined;
+  // Recovered/fallback URLs are tagged with their barcode so a stale result never shows.
+  const [recovered, setRecovered] = useState<{
+    barcode: string;
+    uri?: string;
+  } | null>(null);
+  const [failedBarcode, setFailedBarcode] = useState<string | null>(null);
 
   useEffect(() => {
-    setFailed(false);
-    if (imageUrl && !isHeuristicOffImageUrl(imageUrl)) {
-      setUri(imageUrl);
-      return;
-    }
-
-    setUri(undefined);
+    if (direct) return;
     let cancelled = false;
-    void recoverProductImageUrl({ barcode, name, brand: brand ?? "", imageUrl }).then((recovered) => {
-      if (!cancelled) setUri(recovered);
+    void recoverProductImageUrl({
+      barcode,
+      name,
+      brand: brand ?? "",
+      imageUrl,
+    }).then((uri) => {
+      if (!cancelled) setRecovered({ barcode, uri });
     });
     return () => {
       cancelled = true;
     };
-  }, [barcode, brand, imageUrl, name]);
+  }, [barcode, brand, direct, imageUrl, name]);
+
+  const recoveredUri = recovered?.barcode === barcode ? recovered.uri : undefined;
+  const uri = recoveredUri ?? direct;
+  const failed = failedBarcode === barcode;
 
   const handleError = () => {
     if (failed) return;
-    void recoverProductImageUrl({ barcode, name, brand: brand ?? "" }).then((recovered) => {
-      if (recovered && recovered !== uri) {
-        setUri(recovered);
+    void recoverProductImageUrl({ barcode, name, brand: brand ?? "" }).then((next) => {
+      if (next && next !== uri) {
+        setRecovered({ barcode, uri: next });
         return;
       }
-      setFailed(true);
+      setFailedBarcode(barcode);
     });
   };
 
@@ -60,9 +80,11 @@ export function DiscoverProductThumbnail({
         <CachedImage
           source={{ uri }}
           style={StyleSheet.absoluteFill}
-          contentFit="cover"
+          contentFit={contentFit}
           recyclingKey={recyclingKey ?? barcode}
           priority="normal"
+          transition={transition}
+          onLoad={onLoad}
           onError={handleError}
         />
       ) : null}

@@ -7,14 +7,12 @@ const HAS_SIGNED_IN_KEY = "gutsy:has_signed_in_before";
 export type LocalPaywallFunnelStep =
   | "try_free"
   | "reminder_promise"
-  | "notification_preferences"
   | "trial_timeline"
   | "create_account";
 
 const STEP_ROUTES: Record<LocalPaywallFunnelStep, string> = {
   try_free: "/try-free",
   reminder_promise: "/reminder-promise",
-  notification_preferences: "/notification-preferences",
   trial_timeline: "/trial-timeline",
   create_account: "/create-account",
 };
@@ -30,7 +28,6 @@ export async function getLocalPaywallFunnelStep(): Promise<LocalPaywallFunnelSte
   if (
     raw === "try_free" ||
     raw === "reminder_promise" ||
-    raw === "notification_preferences" ||
     raw === "trial_timeline" ||
     raw === "create_account"
   ) {

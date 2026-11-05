@@ -1,10 +1,6 @@
-import {
-  BorderRadius,
-  Colors,
-  Fonts,
-  Shadows,
-} from "@/constants/theme";
+import { BorderRadius, Colors, Fonts, Shadows } from "@/constants/theme";
 import { finalizePostAuth, syncOnboardingToAccount } from "@/lib/auth";
+import { identify, track, useTrackScreen } from "@/lib/analytics";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
 import { usePaywallFunnelAccessGuard } from "@/lib/hooks/use-paywall-funnel-access-guard";
 import { useRestorePurchases } from "@/lib/hooks/use-restore-purchases";
@@ -75,13 +71,15 @@ const TIMELINE_NODES = [
   {
     icon: "lock-open-outline",
     label: "Today",
-    description: "Scan your first product. Discover what's really in the foods you eat every day.",
+    description:
+      "Scan your first product. Discover what's really in the foods you eat every day.",
     isAccentWhenActive: true,
   },
   {
     icon: "notifications-outline",
     label: "In 2 Days — Reminder",
-    description: "We'll remind you before your trial ends. Most users find 2–3 ingredients to cut by now.",
+    description:
+      "We'll remind you before your trial ends. Most users find 2–3 ingredients to cut by now.",
     isAccentWhenActive: true,
   },
   {
@@ -92,9 +90,9 @@ const TIMELINE_NODES = [
   },
 ] as const;
 
-function getBillingDate(): string {
+function getBillingDate(days: number): string {
   const d = new Date();
-  d.setDate(d.getDate() + 3);
+  d.setDate(d.getDate() + days);
   return d.toLocaleDateString("en-US", {
     month: "long",
     day: "numeric",
@@ -104,20 +102,38 @@ function getBillingDate(): string {
 
 type PlanId = "weekly" | "yearly";
 
-const PLANS: { id: PlanId; name: string; price: string; caption: string }[] = [
-  {
-    id: "weekly",
-    name: "Weekly",
-    price: "$9.99/week",
-    caption: "Then $9.99/week.",
-  },
-  {
-    id: "yearly",
-    name: "Yearly",
-    price: "$0.96/week",
-    caption: "3 days free, then $49.99 per year ($0.96/week)",
-  },
-];
+/** Fallback trial length shown only before RevenueCat's real offering has loaded — never what's charged. */
+const DEFAULT_TRIAL_DAYS = 3;
+
+function formatMoney(amount: number, currencyCode?: string | null): string {
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: "currency",
+      currency: currencyCode || "USD",
+      maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `$${amount.toFixed(2)}`;
+  }
+}
+
+/** Weekly-equivalent of an annual package's real price — math on the real number, never a hardcoded figure. */
+function weeklyEquivalentLabel(pkg: RevenueCatPackage | null): string | null {
+  if (!pkg) return null;
+  return formatMoney(pkg.product.price / 52, pkg.product.currencyCode);
+}
+
+/** Trial length in days, only when RevenueCat's own intro offer is actually in whole days. */
+function introOfferDays(pkg: RevenueCatPackage | null): number | null {
+  const intro = pkg?.product.introPrice;
+  if (!intro || intro.periodUnit?.toUpperCase() !== "DAY") return null;
+  return intro.periodNumberOfUnits * intro.cycles;
+}
+
+/** Whether the package's intro offer is free (vs. a discounted paid intro price). */
+function isFreeTrialOffer(pkg: RevenueCatPackage | null): boolean {
+  return Boolean(pkg?.product.introPrice && pkg.product.introPrice.price === 0);
+}
 
 const WEEKLY_FEATURES = [
   {
@@ -140,10 +156,10 @@ const WEEKLY_FEATURES = [
 export default function TrialTimelineScreen() {
   const router = useRouter();
   const [selectedPlan, setSelectedPlan] = useState<PlanId>("yearly");
-  const billingDateStr = useMemo(() => getBillingDate(), []);
   const checkingAccess = usePaywallFunnelAccessGuard();
   const { restoring, handleRestore } = useRestorePurchases(router);
   useBlockBack();
+  useTrackScreen("trial_timeline_paywall");
 
   const [packages, setPackages] = useState<RevenueCatPackage[]>([]);
   const [packagesLoading, setPackagesLoading] = useState(true);
@@ -203,6 +219,36 @@ export default function TrialTimelineScreen() {
     return match ?? packages[0];
   }, [packages, selectedPlan]);
 
+  // Both plan cards show their real price regardless of which is selected,
+  // so each is looked up directly rather than reused from `selectedPackage`.
+  const weeklyPackage = useMemo(
+    () =>
+      packages.find(
+        (pkg) => String(pkg.packageType ?? "").toUpperCase() === "WEEKLY",
+      ) ?? null,
+    [packages],
+  );
+  const yearlyPackage = useMemo(
+    () =>
+      packages.find(
+        (pkg) => String(pkg.packageType ?? "").toUpperCase() === "ANNUAL",
+      ) ?? null,
+    [packages],
+  );
+
+  // Every trial-length and price figure below is derived from these — once
+  // packages load, the UI always matches exactly what the user will be
+  // charged, instead of a hardcoded figure that can drift from the real
+  // RevenueCat offering.
+  const yearlyHasFreeTrial = isFreeTrialOffer(yearlyPackage);
+  const trialDays =
+    introOfferDays(yearlyPackage) ??
+    (packagesLoading ? DEFAULT_TRIAL_DAYS : null);
+  const billingDateStr = useMemo(
+    () => getBillingDate(trialDays ?? DEFAULT_TRIAL_DAYS),
+    [trialDays],
+  );
+
   const fillHeightStyle = useAnimatedStyle(() => ({
     height: interpolate(fillProgress.value, [0, 1], [0, TRACK_HEIGHT]),
   }));
@@ -249,6 +295,13 @@ export default function TrialTimelineScreen() {
   const handleStartTrial = useCallback(async () => {
     if (purchasing) return;
 
+    track("paywall_start_trial_clicked", {
+      plan: selectedPlan,
+      package_id: selectedPackage?.identifier ?? null,
+      price: selectedPackage?.product.price ?? null,
+      currency: selectedPackage?.product.currencyCode ?? null,
+    });
+
     if (!isRevenueCatSupported()) {
       Alert.alert(
         "Purchases unavailable",
@@ -278,6 +331,7 @@ export default function TrialTimelineScreen() {
       // on an anonymous App User ID.
       if (authUser && isRevenueCatSupported()) {
         await logInRevenueCatUser(authUser.id);
+        identify(authUser.id);
       }
 
       const purchaseInfo = await purchaseRevenueCatPackage(selectedPackage);
@@ -285,7 +339,17 @@ export default function TrialTimelineScreen() {
         throw new Error("We couldn't complete the purchase. Please try again.");
       }
 
-      const purchaseContext = buildPurchaseContext(selectedPackage, purchaseInfo);
+      track("paywall_purchase_succeeded", {
+        plan: selectedPlan,
+        package_id: selectedPackage.identifier,
+        price: selectedPackage.product.price,
+        currency: selectedPackage.product.currencyCode,
+      });
+
+      const purchaseContext = buildPurchaseContext(
+        selectedPackage,
+        purchaseInfo,
+      );
 
       await savePendingPurchase(purchaseInfo, purchaseContext);
 
@@ -331,8 +395,13 @@ export default function TrialTimelineScreen() {
       await finalizePostAuth(router);
     } catch (err) {
       if (isRevenueCatPurchaseCancelled(err)) {
+        track("paywall_purchase_cancelled", { plan: selectedPlan });
         return;
       }
+      track("paywall_purchase_failed", {
+        plan: selectedPlan,
+        reason: err instanceof Error ? err.message : String(err),
+      });
       Alert.alert(
         "Purchase failed",
         err instanceof Error ? err.message : "Please try again in a moment.",
@@ -340,10 +409,26 @@ export default function TrialTimelineScreen() {
     } finally {
       setPurchasing(false);
     }
-  }, [purchasing, packagesLoading, selectedPackage, router]);
+  }, [purchasing, packagesLoading, selectedPackage, selectedPlan, router]);
 
-  const selectedCaption =
-    PLANS.find((p) => p.id === selectedPlan)?.caption ?? PLANS[1].caption;
+  const selectedCaption = useMemo(() => {
+    if (selectedPlan === "weekly") {
+      return weeklyPackage ? `Then ${weeklyPackage.product.priceString}.` : "";
+    }
+    if (!yearlyPackage) return "";
+    const weekly = weeklyEquivalentLabel(yearlyPackage);
+    const perYear = `${yearlyPackage.product.priceString} per year${weekly ? ` (${weekly}/week)` : ""}`;
+    if (yearlyHasFreeTrial && trialDays) {
+      return `${trialDays} day${trialDays === 1 ? "" : "s"} free, then ${perYear}`;
+    }
+    return perYear;
+  }, [
+    selectedPlan,
+    weeklyPackage,
+    yearlyPackage,
+    yearlyHasFreeTrial,
+    trialDays,
+  ]);
 
   if (checkingAccess) {
     return <View style={styles.accessCheck} />;
@@ -352,7 +437,6 @@ export default function TrialTimelineScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" />
-
 
       <View style={styles.content}>
         {/* Nav */}
@@ -382,12 +466,18 @@ export default function TrialTimelineScreen() {
         {/* Headline (shown only when Yearly is selected) */}
         {selectedPlan === "yearly" && (
           <View style={styles.headlineWrap}>
-            <Text style={styles.headline}>
-              {"You're"} starting a 3-day{" "}
-              <Text style={styles.headlineAccent}>FREE</Text>
-              {"\n"}
-              trial to continue.
-            </Text>
+            {packagesLoading || (yearlyHasFreeTrial && trialDays) ? (
+              <Text style={styles.headline}>
+                {"You're"} starting a {trialDays ?? DEFAULT_TRIAL_DAYS}-day{" "}
+                <Text style={styles.headlineAccent}>FREE</Text>
+                {"\n"}
+                trial to continue.
+              </Text>
+            ) : (
+              <Text style={styles.headline}>
+                {"You're"} subscribing to the{"\n"}yearly plan to continue.
+              </Text>
+            )}
           </View>
         )}
 
@@ -460,7 +550,7 @@ export default function TrialTimelineScreen() {
                     </Text>
                     <Text style={styles.nodeDescription}>
                       {i === 2
-                        ? `Only charged if you love it. Cancel before ${billingDateStr} with one tap.`
+                        ? `You'll be billed${yearlyPackage ? ` ${yearlyPackage.product.priceString}` : ""} on ${billingDateStr} unless you cancel first.`
                         : TIMELINE_NODES[i].description}
                     </Text>
                   </View>
@@ -505,12 +595,21 @@ export default function TrialTimelineScreen() {
                 styles.planCard,
                 selectedPlan === "weekly" && styles.planCardSelected,
               ]}
-              onPress={() => setSelectedPlan("weekly")}
+              onPress={() => {
+                track("paywall_plan_selected", { plan: "weekly" });
+                setSelectedPlan("weekly");
+              }}
               activeOpacity={0.8}
             >
               <View style={styles.planCardContent}>
                 <Text style={styles.planName}>Weekly</Text>
-                <Text style={styles.planPrice}>$9.99/week</Text>
+                <Text style={styles.planPrice}>
+                  {weeklyPackage
+                    ? `${weeklyPackage.product.priceString}/week`
+                    : packagesLoading
+                      ? "…"
+                      : "—"}
+                </Text>
               </View>
               <View
                 style={[
@@ -526,20 +625,34 @@ export default function TrialTimelineScreen() {
           </View>
 
           <View style={styles.planCardContainer}>
-            <View style={styles.yearlyBadge}>
-              <Text style={styles.yearlyBadgeText}>3 DAYS FREE</Text>
-            </View>
+            {packagesLoading || (yearlyHasFreeTrial && trialDays) ? (
+              <View style={styles.yearlyBadge}>
+                <Text style={styles.yearlyBadgeText}>
+                  {trialDays ?? DEFAULT_TRIAL_DAYS} DAY
+                  {(trialDays ?? DEFAULT_TRIAL_DAYS) === 1 ? "" : "S"} FREE
+                </Text>
+              </View>
+            ) : null}
             <TouchableOpacity
               style={[
                 styles.planCard,
                 selectedPlan === "yearly" && styles.planCardSelected,
               ]}
-              onPress={() => setSelectedPlan("yearly")}
+              onPress={() => {
+                track("paywall_plan_selected", { plan: "yearly" });
+                setSelectedPlan("yearly");
+              }}
               activeOpacity={0.8}
             >
               <View style={styles.planCardContent}>
                 <Text style={styles.planName}>Yearly</Text>
-                <Text style={styles.planPrice}>$0.96/week</Text>
+                <Text style={styles.planPrice}>
+                  {yearlyPackage
+                    ? `${weeklyEquivalentLabel(yearlyPackage)}/week`
+                    : packagesLoading
+                      ? "…"
+                      : "—"}
+                </Text>
               </View>
               <View
                 style={[
@@ -559,7 +672,9 @@ export default function TrialTimelineScreen() {
       {/* Product stat */}
       <View style={styles.testimonialWrap}>
         <Text style={styles.testimonialText}>
-          {"Most \"healthy\" packaged foods contain 4–8 additives your body may not recognize. Gutsy decodes all of them."}
+          {
+            'Most "healthy" packaged foods contain 4–8 additives your body may not recognize. Gutsy decodes all of them.'
+          }
         </Text>
       </View>
 
@@ -567,8 +682,16 @@ export default function TrialTimelineScreen() {
       <View style={styles.bottomZone}>
         <Text style={styles.noPayment}>
           {selectedPlan === "yearly"
-            ? "No Payment Due Now."
-            : "Charged today: $9.99"}
+            ? packagesLoading || (yearlyHasFreeTrial && trialDays)
+              ? "No Payment Due Now."
+              : yearlyPackage
+                ? `Charged today: ${yearlyPackage.product.priceString}`
+                : ""
+            : weeklyPackage
+              ? `Charged today: ${weeklyPackage.product.priceString}`
+              : packagesLoading
+                ? "Charged today: …"
+                : ""}
         </Text>
         <TouchableOpacity
           style={[styles.primaryBtn, purchasing && styles.primaryBtnDisabled]}
@@ -583,16 +706,19 @@ export default function TrialTimelineScreen() {
           ) : (
             <Text style={styles.primaryBtnText}>
               {selectedPlan === "yearly"
-                ? "Start My 3-Day Free Trial"
+                ? packagesLoading || (yearlyHasFreeTrial && trialDays)
+                  ? `Start My ${trialDays ?? DEFAULT_TRIAL_DAYS}-Day Free Trial`
+                  : "Start My Yearly Plan"
                 : "Start My Journey"}
             </Text>
           )}
         </TouchableOpacity>
         <Text style={styles.pricing}>{selectedCaption}</Text>
         <Text style={styles.legalDisclosure}>
-          Payment charged to your Apple ID at confirmation. Subscription renews automatically
-          unless cancelled at least 24 hours before the end of the current period. Manage or
-          cancel anytime in your Apple ID account settings.
+          Payment charged to your Apple ID at confirmation. Subscription renews
+          automatically unless cancelled at least 24 hours before the end of the
+          current period. Manage or cancel anytime in your Apple ID account
+          settings.
         </Text>
       </View>
     </SafeAreaView>

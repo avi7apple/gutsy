@@ -11,20 +11,48 @@ const KEYS = {
   digestion: "onboarding_digestion",
   energyMood: "onboarding_energy_mood",
   processedFood: "onboarding_processed_food",
+  // New (current) 6-question flow.
+  allergies: "onboarding_allergies",
+  sensitivities: "onboarding_sensitivities",
+  diet: "onboarding_diet",
+  household: "onboarding_household",
 } as const;
 
 export type OnboardingProfile = {
   goal: string | null;
+  // Deprecated fields from the old 10-question flow. No longer written by the
+  // current onboarding screens, but kept so old cloud profiles / in-progress
+  // devices still merge cleanly instead of losing data.
   skinConcern: string | null;
   skinType: string | null;
   water: string | null;
+  /** @deprecated superseded by `sensitivities` (multi-select). Kept for old profiles. */
   trigger: string | null;
   skinFeel: string | null;
-  bloating: string | null;
   digestion: string | null;
   energyMood: string | null;
   processedFood: string | null;
+  // Current flow.
+  /** Bloating frequency baseline ("A few times a week", …). */
+  bloating: string | null;
+  /** Food allergy ids, e.g. ["peanuts", "treenuts"], or ["none"]. Empty = not answered yet. */
+  allergies: string[];
+  /** Non-allergy sensitivity ids, e.g. ["gluten", "gums"], or ["unsure"]. Empty = not answered yet. */
+  sensitivities: string[];
+  diet: string | null;
+  household: string | null;
 };
+
+function parseStringArray(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed)) return parsed.filter((v) => typeof v === "string");
+    return [];
+  } catch {
+    return [];
+  }
+}
 
 export async function saveOnboardingGoal(label: string): Promise<void> {
   await AsyncStorage.setItem(KEYS.goal, label);
@@ -42,6 +70,7 @@ export async function saveOnboardingWater(label: string): Promise<void> {
   await AsyncStorage.setItem(KEYS.water, label);
 }
 
+/** @deprecated use saveOnboardingSensitivities */
 export async function saveOnboardingTrigger(label: string): Promise<void> {
   await AsyncStorage.setItem(KEYS.trigger, label);
 }
@@ -62,10 +91,24 @@ export async function saveOnboardingEnergyMood(label: string): Promise<void> {
   await AsyncStorage.setItem(KEYS.energyMood, label);
 }
 
-export async function saveOnboardingProcessedFood(
-  label: string,
-): Promise<void> {
+export async function saveOnboardingProcessedFood(label: string): Promise<void> {
   await AsyncStorage.setItem(KEYS.processedFood, label);
+}
+
+export async function saveOnboardingAllergies(ids: string[]): Promise<void> {
+  await AsyncStorage.setItem(KEYS.allergies, JSON.stringify(ids));
+}
+
+export async function saveOnboardingSensitivities(ids: string[]): Promise<void> {
+  await AsyncStorage.setItem(KEYS.sensitivities, JSON.stringify(ids));
+}
+
+export async function saveOnboardingDiet(label: string): Promise<void> {
+  await AsyncStorage.setItem(KEYS.diet, label);
+}
+
+export async function saveOnboardingHousehold(label: string): Promise<void> {
+  await AsyncStorage.setItem(KEYS.household, label);
 }
 
 export function mergeOnboardingProfiles(
@@ -84,13 +127,15 @@ export function mergeOnboardingProfiles(
     digestion: local.digestion ?? cloud.digestion ?? null,
     energyMood: local.energyMood ?? cloud.energyMood ?? null,
     processedFood: local.processedFood ?? cloud.processedFood ?? null,
+    allergies: local.allergies.length > 0 ? local.allergies : (cloud.allergies ?? []),
+    sensitivities: local.sensitivities.length > 0 ? local.sensitivities : (cloud.sensitivities ?? []),
+    diet: local.diet ?? cloud.diet ?? null,
+    household: local.household ?? cloud.household ?? null,
   };
 }
 
 /** Fill empty local AsyncStorage slots from a partial profile (never overwrites). */
-export async function applyOnboardingProfileToLocal(
-  profile: Partial<OnboardingProfile>,
-): Promise<void> {
+export async function applyOnboardingProfileToLocal(profile: Partial<OnboardingProfile>): Promise<void> {
   const current = await getOnboardingProfile();
   const writes: Promise<void>[] = [];
 
@@ -124,6 +169,18 @@ export async function applyOnboardingProfileToLocal(
   if (!current.processedFood && profile.processedFood) {
     writes.push(saveOnboardingProcessedFood(profile.processedFood));
   }
+  if (current.allergies.length === 0 && profile.allergies && profile.allergies.length > 0) {
+    writes.push(saveOnboardingAllergies(profile.allergies));
+  }
+  if (current.sensitivities.length === 0 && profile.sensitivities && profile.sensitivities.length > 0) {
+    writes.push(saveOnboardingSensitivities(profile.sensitivities));
+  }
+  if (!current.diet && profile.diet) {
+    writes.push(saveOnboardingDiet(profile.diet));
+  }
+  if (!current.household && profile.household) {
+    writes.push(saveOnboardingHousehold(profile.household));
+  }
 
   await Promise.all(writes);
 }
@@ -146,6 +203,10 @@ export async function getOnboardingProfile(): Promise<OnboardingProfile> {
     digestion,
     energyMood,
     processedFood,
+    allergiesRaw,
+    sensitivitiesRaw,
+    diet,
+    household,
   ] = await Promise.all([
     AsyncStorage.getItem(KEYS.goal),
     AsyncStorage.getItem(KEYS.skinConcern),
@@ -157,6 +218,10 @@ export async function getOnboardingProfile(): Promise<OnboardingProfile> {
     AsyncStorage.getItem(KEYS.digestion),
     AsyncStorage.getItem(KEYS.energyMood),
     AsyncStorage.getItem(KEYS.processedFood),
+    AsyncStorage.getItem(KEYS.allergies),
+    AsyncStorage.getItem(KEYS.sensitivities),
+    AsyncStorage.getItem(KEYS.diet),
+    AsyncStorage.getItem(KEYS.household),
   ]);
   return {
     goal,
@@ -169,5 +234,9 @@ export async function getOnboardingProfile(): Promise<OnboardingProfile> {
     digestion,
     energyMood,
     processedFood,
+    allergies: parseStringArray(allergiesRaw),
+    sensitivities: parseStringArray(sensitivitiesRaw),
+    diet,
+    household,
   };
 }

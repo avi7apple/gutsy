@@ -1,5 +1,11 @@
 import { BorderRadius, Colors, Fonts, Shadows } from "@/constants/theme";
-import { finalizePostAuth, getRedirectUri, signInWithProvider, syncOnboardingToAccount } from "@/lib/auth";
+import { identify, track, useTrackScreen } from "@/lib/analytics";
+import {
+  finalizePostAuth,
+  getRedirectUri,
+  signInWithProvider,
+  syncOnboardingToAccount,
+} from "@/lib/auth";
 import { getPendingPurchase } from "@/lib/pending-purchase-storage";
 import { notificationService } from "@/lib/notification-service";
 import {
@@ -11,15 +17,15 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter, Link } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import {
-    ActivityIndicator,
-    Dimensions,
-    Image,
-    Linking,
-    SafeAreaView,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    View,
+  ActivityIndicator,
+  Dimensions,
+  Image,
+  Linking,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  View,
 } from "react-native";
 
 // ─── Scaling system ────────────────────────────────────────────────────────────
@@ -38,41 +44,60 @@ export default function CreateAccountScreen() {
   const [bootstrapping, setBootstrapping] = useState(true);
   const [welcomeBack, setWelcomeBack] = useState(false);
 
-  const handleOAuthRedirect = useCallback(async (url: string) => {
-    const redirectTo = getRedirectUri();
-    if (!url.startsWith(redirectTo.split("#")[0]) && !url.includes("access_token")) return;
-    const hash = url.includes("#") ? url.split("#")[1] : "";
-    if (!hash) return;
-    const params = Object.fromEntries(new URLSearchParams(hash));
-    const access_token = params.access_token;
-    const refresh_token = params.refresh_token;
-    if (!access_token || !refresh_token) return;
+  useTrackScreen("create_account");
 
-    try {
-      const { error: sessionError } = await supabase.auth.setSession({
-        access_token,
-        refresh_token,
-      });
-      if (sessionError) {
-        setError(sessionError.message);
+  const handleOAuthRedirect = useCallback(
+    async (url: string) => {
+      const redirectTo = getRedirectUri();
+      if (
+        !url.startsWith(redirectTo.split("#")[0]) &&
+        !url.includes("access_token")
+      )
         return;
-      }
+      const hash = url.includes("#") ? url.split("#")[1] : "";
+      if (!hash) return;
+      const params = Object.fromEntries(new URLSearchParams(hash));
+      const access_token = params.access_token;
+      const refresh_token = params.refresh_token;
+      if (!access_token || !refresh_token) return;
 
-      // The user is authenticated at this point — don't let a sync hiccup
-      // strand them signed-in-but-stuck on this screen. Best-effort sync,
-      // then always finish routing.
       try {
-        await syncOnboardingToAccount();
-      } catch (syncError) {
-        console.warn("Failed to sync onboarding after OAuth sign-in:", syncError);
+        const { error: sessionError } = await supabase.auth.setSession({
+          access_token,
+          refresh_token,
+        });
+        if (sessionError) {
+          setError(sessionError.message);
+          return;
+        }
+
+        // The user is authenticated at this point — don't let a sync hiccup
+        // strand them signed-in-but-stuck on this screen. Best-effort sync,
+        // then always finish routing.
+        const {
+          data: { user: newUser },
+        } = await supabase.auth.getUser();
+        if (newUser) {
+          identify(newUser.id);
+          track("create_account_succeeded", { method: "oauth" });
+        }
+        try {
+          await syncOnboardingToAccount();
+        } catch (syncError) {
+          console.warn(
+            "Failed to sync onboarding after OAuth sign-in:",
+            syncError,
+          );
+        }
+        await finalizePostAuth(router);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : "Sign in failed");
+      } finally {
+        setLoading(null);
       }
-      await finalizePostAuth(router);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Sign in failed");
-    } finally {
-      setLoading(null);
-    }
-  }, [router]);
+    },
+    [router],
+  );
 
   useEffect(() => {
     void (async () => {
@@ -140,7 +165,9 @@ export default function CreateAccountScreen() {
     Linking.getInitialURL().then((url) => {
       if (url) handleOAuthRedirect(url);
     });
-    const sub = Linking.addEventListener("url", ({ url }) => handleOAuthRedirect(url));
+    const sub = Linking.addEventListener("url", ({ url }) =>
+      handleOAuthRedirect(url),
+    );
     return () => sub.remove();
   }, [handleOAuthRedirect]);
 
@@ -148,12 +175,21 @@ export default function CreateAccountScreen() {
     if (loading) return; // guard against a double-tap firing this twice before re-render
     setError(null);
     setLoading(provider);
+    track("create_account_attempted", { provider });
     try {
       const { error: err } = await signInWithProvider(provider);
       if (err) {
+        track("create_account_failed", { provider, reason: err.message });
         setError(err.message);
         setLoading(null);
         return;
+      }
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (user) {
+        identify(user.id);
+        track("create_account_succeeded", { provider });
       }
       // The account now exists — don't report "Sign in failed" over a sync
       // hiccup that has nothing to do with whether sign-in worked. Same
@@ -172,13 +208,7 @@ export default function CreateAccountScreen() {
   };
 
   if (bootstrapping) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.bootstrapState}>
-          <ActivityIndicator size="large" color={Colors.primary} />
-        </View>
-      </SafeAreaView>
-    );
+    return <View style={styles.container} />;
   }
 
   return (
@@ -264,13 +294,17 @@ export default function CreateAccountScreen() {
             <Text style={styles.footer}>By continuing, you agree to our </Text>
             <Link href="/profile/terms-of-use" asChild>
               <TouchableOpacity>
-                <Text style={[styles.footer, styles.footerLink]}>Terms of Service</Text>
+                <Text style={[styles.footer, styles.footerLink]}>
+                  Terms of Service
+                </Text>
               </TouchableOpacity>
             </Link>
             <Text style={styles.footer}> and </Text>
             <Link href="/profile/privacy" asChild>
               <TouchableOpacity>
-                <Text style={[styles.footer, styles.footerLink]}>Privacy Policy</Text>
+                <Text style={[styles.footer, styles.footerLink]}>
+                  Privacy Policy
+                </Text>
               </TouchableOpacity>
             </Link>
             <Text style={styles.footer}>.</Text>
@@ -303,11 +337,6 @@ const styles = StyleSheet.create({
   titleContainer: {
     alignItems: "center",
     marginBottom: s(8),
-  },
-  bootstrapState: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
   },
   logoSection: {
     flex: 1,

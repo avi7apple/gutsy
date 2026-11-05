@@ -1,5 +1,5 @@
 import { ScanResultColors } from "@/constants/theme";
-import { getScoreRiskColor } from "@/lib/scan-result/risk-colors";
+import { getAreaRiskColor } from "@/lib/scan-result/risk-colors";
 import type { ScanAnalysis } from "@/types/scan";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
@@ -66,7 +66,7 @@ export function ImpactDetailSheet({
     details?.learnMore?.content ??
     details?.description ??
     FALLBACK_DESCRIPTION[chip.id];
-  const scoreColor = getScoreRiskColor(chip.score * 10);
+  const scoreColor = getAreaRiskColor(chip.score);
 
   return (
     <Modal
@@ -152,7 +152,7 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: 17,
-    fontWeight: "600",
+    fontFamily: "Manrope_600SemiBold",
     color: ScanResultColors.textPrimary,
     flex: 1,
   },
@@ -167,19 +167,22 @@ const styles = StyleSheet.create({
   },
   scoreValue: {
     fontSize: 36,
-    fontWeight: "700",
+    fontFamily: "Manrope_700Bold",
   },
   scoreOutOf: {
     fontSize: 15,
+    fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textMuted,
     marginRight: 8,
   },
   scoreLabel: {
     fontSize: 15,
+    fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textSecondary,
   },
   body: {
     fontSize: 15,
+    fontFamily: "Manrope_400Regular",
     lineHeight: 23,
     color: ScanResultColors.textBody,
   },

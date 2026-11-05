@@ -1,4 +1,4 @@
-import { Shimmer, ShimmerCircle } from "@/components/SkeletonCard";
+import { Shimmer } from "@/components/SkeletonCard";
 import { ScanResultColors } from "@/constants/theme";
 import React from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
@@ -13,32 +13,49 @@ function ProductInfoCardSkeleton() {
   return (
     <View style={cardStyles.card}>
       <View style={styles.productTopRow}>
-        <Shimmer width={88} height={88} borderRadius={14} />
+        <Shimmer width={104} height={104} borderRadius={18} />
         <View style={styles.productMeta}>
           <Shimmer width="92%" height={17} borderRadius={4} />
           <Shimmer width="58%" height={13} borderRadius={4} style={{ marginTop: 6 }} />
-          <Shimmer width={72} height={26} borderRadius={20} style={{ marginTop: 8 }} />
+          <View style={styles.scoreRow}>
+            <Shimmer width={48} height={32} borderRadius={6} />
+            <View style={{ gap: 4 }}>
+              <Shimmer width={56} height={22} borderRadius={20} />
+              <Shimmer width={64} height={10} borderRadius={4} />
+            </View>
+          </View>
         </View>
-        <ShimmerCircle size={72} />
       </View>
 
-      <View style={styles.divider} />
+      <View style={styles.meterBar}>
+        <Shimmer width="100%" height={8} borderRadius={4} />
+        <View style={styles.meterLabels}>
+          {[1, 2, 3, 4].map((i) => (
+            <Shimmer key={i} width={32} height={9} borderRadius={4} />
+          ))}
+        </View>
+      </View>
 
-      <Shimmer width={88} height={11} borderRadius={4} style={{ marginTop: 12 }} />
-      <Shimmer width="100%" height={13} borderRadius={4} style={{ marginTop: 6 }} />
+      <View style={styles.recallRowSkeleton}>
+        <Shimmer width={16} height={16} borderRadius={8} />
+        <Shimmer width="60%" height={13} borderRadius={4} />
+      </View>
+
+      <Shimmer width="100%" height={13} borderRadius={4} style={{ marginTop: 4 }} />
       <Shimmer width="78%" height={13} borderRadius={4} style={{ marginTop: 4 }} />
 
+      <Shimmer width={70} height={10} borderRadius={4} style={{ marginTop: 12 }} />
       <View style={styles.impactRow}>
         {[1, 2, 3, 4].map((i) => (
           <View key={i} style={styles.impactChip}>
-            <Shimmer width={16} height={16} borderRadius={4} />
-            <Shimmer width={18} height={16} borderRadius={4} style={{ marginTop: 4 }} />
-            <Shimmer width={44} height={10} borderRadius={4} style={{ marginTop: 4 }} />
+            <Shimmer width="70%" height={11} borderRadius={4} />
+            <View style={styles.impactPill}>
+              <Shimmer width={6} height={6} borderRadius={3} />
+              <Shimmer width={28} height={10} borderRadius={4} />
+            </View>
           </View>
         ))}
       </View>
-
-      <Shimmer width="100%" height={40} borderRadius={10} style={{ marginTop: 10 }} />
     </View>
   );
 }
@@ -116,17 +133,15 @@ function BetterAlternativesCardSkeleton() {
   return (
     <View style={cardStyles.card}>
       <SectionLabelSkeleton />
-      <Shimmer width="88%" height={12} borderRadius={4} style={{ marginBottom: 10 }} />
       <View style={styles.altList}>
         {[1, 2].map((i) => (
           <View key={i} style={styles.altRow}>
-            <Shimmer width={48} height={48} borderRadius={11} />
+            <Shimmer width={60} height={60} borderRadius={14} />
             <View style={styles.altMeta}>
               <Shimmer width="80%" height={14} borderRadius={4} />
               <Shimmer width="50%" height={12} borderRadius={4} style={{ marginTop: 4 }} />
-              <Shimmer width="92%" height={12} borderRadius={4} style={{ marginTop: 4 }} />
             </View>
-            <Shimmer width={36} height={28} borderRadius={8} />
+            <Shimmer width={38} height={38} borderRadius={19} />
           </View>
         ))}
       </View>
@@ -137,7 +152,7 @@ function BetterAlternativesCardSkeleton() {
 function ScanResultCTAsSkeleton() {
   return (
     <View style={styles.ctaWrap}>
-      <Shimmer width="100%" height={60} borderRadius={14} />
+      <Shimmer width="100%" height={54} borderRadius={27} />
     </View>
   );
 }
@@ -211,25 +226,46 @@ const styles = StyleSheet.create({
     flex: 1,
     minWidth: 0,
   },
-  divider: {
-    height: 1,
-    backgroundColor: ScanResultColors.divider,
+  scoreRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginTop: 8,
+  },
+  meterBar: {
+    marginTop: 14,
+  },
+  meterLabels: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    marginTop: 6,
+  },
+  recallRowSkeleton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
     marginTop: 12,
   },
   impactRow: {
     flexDirection: "row",
     gap: 6,
-    marginTop: 12,
+    marginTop: 8,
   },
   impactChip: {
     flex: 1,
     alignItems: "center",
+    gap: 6,
     paddingVertical: 8,
     paddingHorizontal: 4,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: ScanResultColors.border,
     backgroundColor: ScanResultColors.card,
+  },
+  impactPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
   },
   atAGlanceRow: {
     flexDirection: "row",

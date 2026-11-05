@@ -1,14 +1,15 @@
-import {
-  CapturedPhoto,
-  getPhotoFrameDimensions,
-  ProductPhotoWizard,
-} from "@/components/scan/ProductPhotoWizard";
+import { CapturedPhoto, getPhotoFrameDimensions, ProductPhotoWizard } from "@/components/scan/ProductPhotoWizard";
 import { CaptureButton } from "@/components/scan/CaptureButton";
 import type { AdditiveRouteParams } from "@/components/scan-result/AtAGlanceCard";
 import type { IngredientRouteParams } from "@/components/scan-result/IngredientAnalysisCard";
 import type { RecallRouteParams } from "@/components/scan-result/ProductInfoCard";
 import { Colors } from "@/constants/theme";
-import { analyzeScan, ProductNotFoundError } from "@/lib/analyze-scan";
+import {
+  analyzeScan,
+  InstantScanNeedsLabelError,
+  ProductNotFoundError,
+  readInstantProductFrame,
+} from "@/lib/analyze-scan";
 import { rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
 import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
 import { loadAlternativesForScanResult } from "@/lib/alternatives-loader";
@@ -16,10 +17,10 @@ import { prefetchBarcodeScan } from "@/lib/discover-scan-prefetch";
 import { isNetworkRequestFailure } from "@/lib/network-errors";
 import { persistMealScan } from "@/lib/persist-meal-scan";
 import type { AlternativeProduct } from "@/lib/product-alternatives";
-import { warmUpConnections } from "@/lib/product-lookup";
+import { nameMatchScore, warmUpConnections } from "@/lib/product-lookup";
 import { getPendingScanResult, setPendingScanResult } from "@/lib/scan-result-store";
 import { supabase } from "@/lib/supabase";
-import type { PhotoWizardStep, ScanResult } from "@/types/scan";
+import type { InstantProductFrame, PhotoWizardStep, ScanResult } from "@/types/scan";
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { Camera, CameraView } from "expo-camera";
@@ -39,14 +40,22 @@ import {
   StyleSheet,
   Text,
   TouchableOpacity,
-  View
+  View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScanResultSheet } from "@/components/scan-result/ScanResultSheet";
+import { TRIP_DECISION_BAR_HEIGHT, TripDecisionBar } from "@/components/trip/TripDecisionBar";
+import { getProductInsightFromScan } from "@/lib/scan-result/map-legacy-scan";
+import { gotItems, swapGain, tripItemKey } from "@/lib/trip/trip-logic";
+import { canUndoSwap, recordTripDecision, startTrip, swapInTrip, undoSwap } from "@/lib/trip/trip-store";
+import type { TripDecision } from "@/lib/trip/types";
+import type { ProductAlternative } from "@/types/product-scan";
+import { useActiveTrip } from "@/lib/trip/use-active-trip";
 
 type ScanMode = "barcode" | "photo";
 type ScanState = "idle" | "detecting" | "analyzing" | "processing" | "complete" | "error";
-type ErrorType = "camera_permission" | "product_not_found" | "network_error" | "analysis_error" | "barcode_damaged" | "multiple_items";
+type ErrorType =
+  "camera_permission" | "product_not_found" | "network_error" | "analysis_error" | "barcode_damaged" | "multiple_items";
 
 interface ScanScreenContentProps {
   variant: "app" | "onboarding";
@@ -66,6 +75,41 @@ const BARCODE_MIN_SCAN_QUALITY = 0.22;
 const BARCODE_FAST_SCAN_QUALITY = 0.32;
 const BARCODE_MOVEMENT_TOLERANCE = 40;
 const FALLBACK_SHEET_HEIGHT = 720;
+
+/**
+ * How Photo mode captures. "instant": no shutter — live frames are read until a
+ * packaged product is in view, then it's scored (the Exposr / Oasis pattern).
+ * "wizard": the original 3-step front → ingredients → nutrition capture, still
+ * fully wired. Set this to "wizard" to revert.
+ */
+const DEFAULT_PHOTO_CAPTURE_STYLE: "instant" | "wizard" = "instant";
+/** Pause between instant frame reads (each read is one vision call). */
+const INSTANT_FRAME_INTERVAL_MS = 900;
+/** Empty frames in a row before instant scanning pauses (~1 min) — saves battery and vision calls. */
+const INSTANT_IDLE_FRAME_LIMIT = 30;
+/** Frames spent waiting for the ingredients panel before offering the 3-photo fallback. */
+const INSTANT_LABEL_FRAME_LIMIT = 5;
+/** After a result is dismissed, ignore the product just scored for this long so it doesn't pop right back up. */
+const INSTANT_RESCAN_COOLDOWN_MS = 8_000;
+/** Two frame reads with names this similar are the same product. */
+const INSTANT_SAME_PRODUCT_MIN = 0.5;
+
+type InstantStatus = "searching" | "needs_label" | "paused";
+
+/** Keep the identity from the first frame; fill label data from whichever frame could read it. */
+function mergeInstantFrames(prev: InstantProductFrame, next: InstantProductFrame): InstantProductFrame {
+  const nextHasNutrition = !!next.nutrition && Object.values(next.nutrition).some((v) => v != null);
+  return {
+    is_product: true,
+    product_name: prev.product_name || next.product_name,
+    brand: prev.brand || next.brand,
+    ingredients: prev.ingredients || next.ingredients,
+    serving_size_g: nextHasNutrition ? next.serving_size_g : prev.serving_size_g,
+    serving_size_display: nextHasNutrition ? next.serving_size_display : prev.serving_size_display,
+    servings_per_container: nextHasNutrition ? next.servings_per_container : prev.servings_per_container,
+    nutrition: nextHasNutrition ? next.nutrition : prev.nutrition,
+  };
+}
 const MIN_VISIBLE_SHEET_HEIGHT = 200;
 
 export function ScanScreenContent({ variant, previousTab, barcode, hookIngredient }: ScanScreenContentProps) {
@@ -81,22 +125,36 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   const [errorType, setErrorType] = useState<ErrorType | null>(null);
   const [analysisProgress, setAnalysisProgress] = useState(0);
   const [analysisStageMessage, setAnalysisStageMessage] = useState("Analyzing photo");
-  const [lookupPhase, setLookupPhase] = useState<'searching' | 'off' | 'secondary' | 'notfound'>('searching');
+  const [lookupPhase, setLookupPhase] = useState<"searching" | "off" | "secondary" | "notfound">("searching");
   const flashEnabled = false;
   const [showResult, setShowResult] = useState(false);
   const [scanDetailNavCover, setScanDetailNavCover] = useState(false);
   const [currentScanResult, setCurrentScanResult] = useState<ScanResult | null>(null);
   const [profile, setProfile] = useState<OnboardingProfile | null>(null);
+  // Shopping trip ("grocery mode"): when a trip is open, every result gets a
+  // Got it / Skip bar and the decision lands in the Groceries tab.
+  const activeTrip = useActiveTrip();
+  const shoppingOn = variant === "app" && !!activeTrip;
+  const [tripDeciding, setTripDeciding] = useState(false);
+
   const [savedScanId, setSavedScanId] = useState<string | null>(null);
   const [savedAlternatives, setSavedAlternatives] = useState<AlternativeProduct[] | null>(null);
   const [alternativesLoading, setAlternativesLoading] = useState(false);
   const [persistError, setPersistError] = useState<string | null>(null);
   const [persistRetrying, setPersistRetrying] = useState(false);
   const [photoStep, setPhotoStep] = useState<PhotoWizardStep>(1);
-  const [photoCaptures, setPhotoCaptures] = useState<Partial<Record<"front" | "ingredients" | "nutrition", CapturedPhoto>>>({});
+  const [photoCaptures, setPhotoCaptures] = useState<
+    Partial<Record<"front" | "ingredients" | "nutrition", CapturedPhoto>>
+  >({});
   const [photoReviewUri, setPhotoReviewUri] = useState<string | undefined>(undefined);
   const [pendingPhotoCapture, setPendingPhotoCapture] = useState<CapturedPhoto | undefined>(undefined);
-  
+  const [photoCaptureStyle, setPhotoCaptureStyle] = useState(DEFAULT_PHOTO_CAPTURE_STYLE);
+  const [instantStatus, setInstantStatus] = useState<InstantStatus>("searching");
+  const [instantFoundName, setInstantFoundName] = useState<string | null>(null);
+  const [instantLabelStuck, setInstantLabelStuck] = useState(false);
+  const [screenFocused, setScreenFocused] = useState(true);
+  const [appActive, setAppActive] = useState(AppState.currentState === "active");
+
   const breakpoint = useBreakpoint();
   const isSmallScreen = breakpoint === "small";
   const isCompactScreen = breakpoint === "small" || breakpoint === "medium";
@@ -134,10 +192,26 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   const persistInFlightRef = useRef(false);
   const activePersistRef = useRef<Promise<string | null> | null>(null);
   const pendingPersistRef = useRef<{ result: ScanResult; alternatives?: AlternativeProduct[] } | null>(null);
+  // Instant photo mode: what earlier frames of the current product read, and its front photo.
+  const instantFrameRef = useRef<InstantProductFrame | null>(null);
+  const instantFrontPhotoRef = useRef<CapturedPhoto | null>(null);
+  const instantFrontUploadRef = useRef<Promise<{ image_url: string; image_storage_path: string } | null> | null>(null);
+  const instantSkipDbRef = useRef(false);
+  const instantIdleFramesRef = useRef(0);
+  const instantLabelFramesRef = useRef(0);
+  const instantLoopActiveRef = useRef(false);
+  const instantLastScoredRef = useRef<{ name: string; at: number } | null>(null);
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = Dimensions.get("window");
   const safeWindowHeight = Number.isFinite(windowHeight) && windowHeight > 0 ? windowHeight : FALLBACK_SHEET_HEIGHT;
-  const collapsedSheetHeight = Math.max(200, safeWindowHeight * 0.25);
+  // While a shopping trip is open the Got it / Skip bar overlays the bottom of
+  // the result sheet, so the collapsed peek grows by the bar's height.
+  const tripBarOverlayHeight = shoppingOn ? TRIP_DECISION_BAR_HEIGHT + insets.bottom : 0;
+  const collapsedSheetHeight = Math.max(200, safeWindowHeight * 0.25) + tripBarOverlayHeight;
+  // Async flows (e.g. the auto-barcode run) can present a result using a
+  // callback captured before the trip finished loading; read the live value.
+  const collapsedSheetHeightRef = useRef(collapsedSheetHeight);
+  collapsedSheetHeightRef.current = collapsedSheetHeight;
   const fullScreenHeight = Math.max(MIN_VISIBLE_SHEET_HEIGHT, safeWindowHeight);
   const sheetHeightAnim = useRef(new Animated.Value(collapsedSheetHeight)).current;
   const resultBackdropOpacity = useRef(new Animated.Value(0)).current;
@@ -305,57 +379,73 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     ]).start();
   }, [detectionPulse]);
 
-  const animateQualityIndicator = useCallback((quality: number) => {
-    Animated.timing(qualityIndicator, {
-      toValue: quality,
-      duration: 300,
-      easing: Easing.out(Easing.ease),
-      useNativeDriver: false,
-    }).start();
-  }, [qualityIndicator]);
+  const animateQualityIndicator = useCallback(
+    (quality: number) => {
+      Animated.timing(qualityIndicator, {
+        toValue: quality,
+        duration: 300,
+        easing: Easing.out(Easing.ease),
+        useNativeDriver: false,
+      }).start();
+    },
+    [qualityIndicator],
+  );
 
-  const getFrameCenter = useCallback((mode: ScanMode) => {
-    const { width, height } = Dimensions.get("window");
-    const frameWidth = mode === "barcode" ? frameMetrics.barcodeWidth : photoFrameDimensions.width;
-    const frameHeight = mode === "barcode" ? frameMetrics.barcodeHeight : photoFrameDimensions.height;
-    const offset = mode === "barcode" ? frameMetrics.barcodeOffset : frameMetrics.photoOffset;
-    const frameTop = height / 2 + offset - frameHeight / 2;
-    const frameLeft = (width - frameWidth) / 2;
+  const getFrameCenter = useCallback(
+    (mode: ScanMode) => {
+      const { width, height } = Dimensions.get("window");
+      const frameWidth = mode === "barcode" ? frameMetrics.barcodeWidth : photoFrameDimensions.width;
+      const frameHeight = mode === "barcode" ? frameMetrics.barcodeHeight : photoFrameDimensions.height;
+      const offset = mode === "barcode" ? frameMetrics.barcodeOffset : frameMetrics.photoOffset;
+      const frameTop = height / 2 + offset - frameHeight / 2;
+      const frameLeft = (width - frameWidth) / 2;
 
-    return {
-      left: frameLeft,
-      right: frameLeft + frameWidth,
-      top: frameTop,
-      bottom: frameTop + frameHeight,
-    };
-  }, [frameMetrics.barcodeHeight, frameMetrics.barcodeOffset, frameMetrics.barcodeWidth, frameMetrics.photoOffset, photoFrameDimensions.height, photoFrameDimensions.width]);
+      return {
+        left: frameLeft,
+        right: frameLeft + frameWidth,
+        top: frameTop,
+        bottom: frameTop + frameHeight,
+      };
+    },
+    [
+      frameMetrics.barcodeHeight,
+      frameMetrics.barcodeOffset,
+      frameMetrics.barcodeWidth,
+      frameMetrics.photoOffset,
+      photoFrameDimensions.height,
+      photoFrameDimensions.width,
+    ],
+  );
 
   // Helper functions
-  const calculateDetectionQuality = useCallback((scanEvent: any): number => {
-    const bounds = scanEvent.bounds;
-    if (!bounds?.size) return 0.3;
-    
-    const { width, height } = bounds.size;
-    const frameArea = frameMetrics.barcodeWidth * frameMetrics.barcodeHeight;
-    const barcodeArea = width * height;
-    
-    // Quality based on how much of frame the barcode occupies
-    const sizeQuality = Math.min(barcodeArea / frameArea, 1);
-    
-    // Position quality - center is better
-    const center = getScanCenterPoint(scanEvent);
-    if (!center) return sizeQuality * 0.5;
-    
-    const frame = getFrameCenter("barcode");
-    const frameCenterX = (frame.left + frame.right) / 2;
-    const frameCenterY = (frame.top + frame.bottom) / 2;
-    
-    const distanceX = Math.abs(center.x - frameCenterX) / (frame.right - frame.left);
-    const distanceY = Math.abs(center.y - frameCenterY) / (frame.bottom - frame.top);
-    const positionQuality = Math.max(0, 1 - (distanceX + distanceY) / 2);
-    
-    return (sizeQuality * 0.6 + positionQuality * 0.4);
-  }, [frameMetrics.barcodeHeight, frameMetrics.barcodeWidth, getFrameCenter]);
+  const calculateDetectionQuality = useCallback(
+    (scanEvent: any): number => {
+      const bounds = scanEvent.bounds;
+      if (!bounds?.size) return 0.3;
+
+      const { width, height } = bounds.size;
+      const frameArea = frameMetrics.barcodeWidth * frameMetrics.barcodeHeight;
+      const barcodeArea = width * height;
+
+      // Quality based on how much of frame the barcode occupies
+      const sizeQuality = Math.min(barcodeArea / frameArea, 1);
+
+      // Position quality - center is better
+      const center = getScanCenterPoint(scanEvent);
+      if (!center) return sizeQuality * 0.5;
+
+      const frame = getFrameCenter("barcode");
+      const frameCenterX = (frame.left + frame.right) / 2;
+      const frameCenterY = (frame.top + frame.bottom) / 2;
+
+      const distanceX = Math.abs(center.x - frameCenterX) / (frame.right - frame.left);
+      const distanceY = Math.abs(center.y - frameCenterY) / (frame.bottom - frame.top);
+      const positionQuality = Math.max(0, 1 - (distanceX + distanceY) / 2);
+
+      return sizeQuality * 0.6 + positionQuality * 0.4;
+    },
+    [frameMetrics.barcodeHeight, frameMetrics.barcodeWidth, getFrameCenter],
+  );
 
   const STEP_KEYS: Record<PhotoWizardStep, "front" | "ingredients" | "nutrition"> = {
     1: "front",
@@ -368,6 +458,15 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     setPhotoCaptures({});
     setPhotoReviewUri(undefined);
     setPendingPhotoCapture(undefined);
+    instantFrameRef.current = null;
+    instantFrontPhotoRef.current = null;
+    instantFrontUploadRef.current = null;
+    instantSkipDbRef.current = false;
+    instantIdleFramesRef.current = 0;
+    instantLabelFramesRef.current = 0;
+    setInstantStatus("searching");
+    setInstantFoundName(null);
+    setInstantLabelStuck(false);
   }, []);
 
   const resetScanState = useCallback(() => {
@@ -380,7 +479,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     setErrorType(null);
     setAnalysisProgress(0);
     setAnalysisStageMessage("Analyzing photo");
-    setLookupPhase('searching');
+    setLookupPhase("searching");
     resetPhotoWizard();
     isProcessingScanRef.current = false;
     if (scanningTimeoutRef.current) {
@@ -404,6 +503,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     isProcessingScanRef.current = false;
     lastBarcodeCenterRef.current = null;
     resetPhotoWizard();
+    setPhotoCaptureStyle(DEFAULT_PHOTO_CAPTURE_STYLE);
     setScanMode("photo");
   }, [resetPhotoWizard]);
 
@@ -413,7 +513,9 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     triggerHapticFeedback("error");
     Alert.alert(
       "Product Not Found",
-      "This product isn't in our database yet. Scan the package front, ingredients, and nutrition label in Photo mode instead.",
+      DEFAULT_PHOTO_CAPTURE_STYLE === "instant"
+        ? "This product isn't in our database yet. Switch to Photo mode and point the camera at the package instead."
+        : "This product isn't in our database yet. Scan the package front, ingredients, and nutrition label in Photo mode instead.",
       [
         { text: "Try Again", style: "cancel", onPress: () => resetScanState() },
         { text: "Use Photo Mode", onPress: () => switchToPhotoMode() },
@@ -490,66 +592,68 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     }
   }, []);
 
-  const persistScanResult = useCallback(async (
-    result: ScanResult,
-    alternatives?: AlternativeProduct[],
-    options?: { forceCoreColumns?: boolean },
-  ): Promise<string | null> => {
-    if (activePersistRef.current) {
-      if (alternatives !== undefined) {
-        pendingPersistRef.current = { result, alternatives };
+  const persistScanResult = useCallback(
+    async (
+      result: ScanResult,
+      alternatives?: AlternativeProduct[],
+      options?: { forceCoreColumns?: boolean },
+    ): Promise<string | null> => {
+      if (activePersistRef.current) {
+        if (alternatives !== undefined) {
+          pendingPersistRef.current = { result, alternatives };
+        }
+        return activePersistRef.current;
       }
-      return activePersistRef.current;
-    }
 
-    const run = (async (): Promise<string | null> => {
-      persistInFlightRef.current = true;
-      try {
-        const outcome = await persistMealScan({
-          result,
-          alternatives,
-          existingScanId: savedScanIdRef.current,
-          queryClient,
-          forceCoreColumns: options?.forceCoreColumns,
-        });
+      const run = (async (): Promise<string | null> => {
+        persistInFlightRef.current = true;
+        try {
+          const outcome = await persistMealScan({
+            result,
+            alternatives,
+            existingScanId: savedScanIdRef.current,
+            queryClient,
+            forceCoreColumns: options?.forceCoreColumns,
+          });
 
-        if (outcome.ok && outcome.scanId) {
-          savedScanIdRef.current = outcome.scanId;
-          if (isMountedRef.current) {
-            setSavedScanId(outcome.scanId);
-            setPersistError(null);
-            setPersistRetrying(false);
+          if (outcome.ok && outcome.scanId) {
+            savedScanIdRef.current = outcome.scanId;
+            if (isMountedRef.current) {
+              setSavedScanId(outcome.scanId);
+              setPersistError(null);
+              setPersistRetrying(false);
+            }
+            return outcome.scanId;
           }
-          return outcome.scanId;
-        }
 
-        const message =
-          outcome.code === "PGRST204" ||
-          outcome.error?.includes("Could not find the")
-            ? "Scan save failed (database update pending). Tap to retry."
-            : outcome.error ?? "Scan couldn't be saved";
-        if (isMountedRef.current) setPersistError(message);
-        return savedScanIdRef.current;
+          const message =
+            outcome.code === "PGRST204" || outcome.error?.includes("Could not find the")
+              ? "Scan save failed (database update pending). Tap to retry."
+              : (outcome.error ?? "Scan couldn't be saved");
+          if (isMountedRef.current) setPersistError(message);
+          return savedScanIdRef.current;
+        } finally {
+          persistInFlightRef.current = false;
+          if (isMountedRef.current) setPersistRetrying(false);
+          const pending = pendingPersistRef.current;
+          pendingPersistRef.current = null;
+          if (pending) {
+            void persistScanResult(pending.result, pending.alternatives);
+          }
+        }
+      })();
+
+      activePersistRef.current = run;
+      try {
+        return await run;
       } finally {
-        persistInFlightRef.current = false;
-        if (isMountedRef.current) setPersistRetrying(false);
-        const pending = pendingPersistRef.current;
-        pendingPersistRef.current = null;
-        if (pending) {
-          void persistScanResult(pending.result, pending.alternatives);
+        if (activePersistRef.current === run) {
+          activePersistRef.current = null;
         }
       }
-    })();
-
-    activePersistRef.current = run;
-    try {
-      return await run;
-    } finally {
-      if (activePersistRef.current === run) {
-        activePersistRef.current = null;
-      }
-    }
-  }, [queryClient]);
+    },
+    [queryClient],
+  );
 
   const retryPersistScan = useCallback(() => {
     const result = currentScanResultRef.current;
@@ -560,91 +664,97 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     });
   }, [persistScanResult, persistRetrying, savedAlternatives]);
 
-  const loadAlternativesForResult = useCallback(async (result: ScanResult) => {
-    const requestId = alternativesRequestIdRef.current + 1;
-    alternativesRequestIdRef.current = requestId;
-    const resultBarcode = result.barcode?.trim() || null;
-
-    if (sheetEntrySettledRef.current) {
-      setAlternativesLoading(true);
-    } else {
-      pendingAlternativesLoadingRef.current = true;
-    }
-    if (alternativesBarcodeRef.current !== resultBarcode) {
-      if (sheetEntrySettledRef.current) {
-        setSavedAlternatives(null);
-      } else {
-        pendingAlternativesRef.current = null;
-      }
-      alternativesBarcodeRef.current = resultBarcode;
-    }
-
-    try {
-      const filtered = await loadAlternativesForScanResult(result, profile, {
-        maxCount: 6,
-        onEarlyResults: (partial) => {
-          if (!isMountedRef.current) return;
-          if (alternativesRequestIdRef.current !== requestId) return;
-          if (sheetEntrySettledRef.current) {
-            setSavedAlternatives(partial);
-          } else {
-            pendingAlternativesRef.current = partial;
-          }
-        },
-      });
-      if (!isMountedRef.current) return;
-      if (alternativesRequestIdRef.current !== requestId) return;
+  const loadAlternativesForResult = useCallback(
+    async (result: ScanResult) => {
+      const requestId = alternativesRequestIdRef.current + 1;
+      alternativesRequestIdRef.current = requestId;
+      const resultBarcode = result.barcode?.trim() || null;
 
       if (sheetEntrySettledRef.current) {
-        setSavedAlternatives(filtered);
-        if (filtered.length > 0) {
-          void persistScanResult(result, filtered);
-        }
+        setAlternativesLoading(true);
       } else {
-        pendingAlternativesRef.current = filtered;
-        if (filtered.length > 0) {
-          void persistScanResult(result, filtered);
-        }
+        pendingAlternativesLoadingRef.current = true;
       }
-    } catch (error) {
-      if (!isMountedRef.current) return;
-      if (alternativesRequestIdRef.current !== requestId) return;
-      console.warn("[scan] Failed to load alternatives:", error);
       if (alternativesBarcodeRef.current !== resultBarcode) {
-        const empty: AlternativeProduct[] = [];
         if (sheetEntrySettledRef.current) {
-          setSavedAlternatives(empty);
+          setSavedAlternatives(null);
         } else {
-          pendingAlternativesRef.current = empty;
+          pendingAlternativesRef.current = null;
         }
+        alternativesBarcodeRef.current = resultBarcode;
       }
-    } finally {
-      if (isMountedRef.current && alternativesRequestIdRef.current === requestId) {
-        if (sheetEntrySettledRef.current) {
-          setAlternativesLoading(false);
-        } else {
-          pendingAlternativesLoadingRef.current = false;
-          flushPendingAlternatives();
-        }
-      }
-    }
-  }, [flushPendingAlternatives, persistScanResult, profile]);
 
-  const presentScanResult = useCallback((result: ScanResult) => {
-    sheetEntrySettledRef.current = false;
-    pendingAlternativesRef.current = null;
-    pendingAlternativesLoadingRef.current = false;
-    setCurrentScanResult(result);
-    sheetFullScreenRef.current = false;
-    sheetHeightAnim.setValue(collapsedSheetHeight);
-    setShowResult(false);
-    requestAnimationFrame(() => {
-      setShowResult(true);
+      try {
+        const filtered = await loadAlternativesForScanResult(result, profile, {
+          maxCount: 6,
+          onEarlyResults: (partial) => {
+            if (!isMountedRef.current) return;
+            if (alternativesRequestIdRef.current !== requestId) return;
+            if (sheetEntrySettledRef.current) {
+              setSavedAlternatives(partial);
+            } else {
+              pendingAlternativesRef.current = partial;
+            }
+          },
+        });
+        if (!isMountedRef.current) return;
+        if (alternativesRequestIdRef.current !== requestId) return;
+
+        if (sheetEntrySettledRef.current) {
+          setSavedAlternatives(filtered);
+          if (filtered.length > 0) {
+            void persistScanResult(result, filtered);
+          }
+        } else {
+          pendingAlternativesRef.current = filtered;
+          if (filtered.length > 0) {
+            void persistScanResult(result, filtered);
+          }
+        }
+      } catch (error) {
+        if (!isMountedRef.current) return;
+        if (alternativesRequestIdRef.current !== requestId) return;
+        console.warn("[scan] Failed to load alternatives:", error);
+        if (alternativesBarcodeRef.current !== resultBarcode) {
+          const empty: AlternativeProduct[] = [];
+          if (sheetEntrySettledRef.current) {
+            setSavedAlternatives(empty);
+          } else {
+            pendingAlternativesRef.current = empty;
+          }
+        }
+      } finally {
+        if (isMountedRef.current && alternativesRequestIdRef.current === requestId) {
+          if (sheetEntrySettledRef.current) {
+            setAlternativesLoading(false);
+          } else {
+            pendingAlternativesLoadingRef.current = false;
+            flushPendingAlternatives();
+          }
+        }
+      }
+    },
+    [flushPendingAlternatives, persistScanResult, profile],
+  );
+
+  const presentScanResult = useCallback(
+    (result: ScanResult) => {
+      sheetEntrySettledRef.current = false;
+      pendingAlternativesRef.current = null;
+      pendingAlternativesLoadingRef.current = false;
+      setCurrentScanResult(result);
+      sheetFullScreenRef.current = false;
+      sheetHeightAnim.setValue(collapsedSheetHeightRef.current);
+      setShowResult(false);
       requestAnimationFrame(() => {
-        animateResultSheetIn();
+        setShowResult(true);
+        requestAnimationFrame(() => {
+          animateResultSheetIn();
+        });
       });
-    });
-  }, [animateResultSheetIn, collapsedSheetHeight, sheetHeightAnim]);
+    },
+    [animateResultSheetIn, sheetHeightAnim],
+  );
 
   // Ref write only — a state update here re-renders the whole camera screen
   // mid-drag and causes a visible hitch in the sheet spring animation.
@@ -680,7 +790,14 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   }, [savedScanId]);
 
   useEffect(() => {
-    const shouldAnimateScanLine = scanMode === "barcode" && isActivelyScanning && !scanned && !isAnalyzing && !showResult;
+    // Instant mode sweeps only once a frame has seen a product — not over an empty view.
+    const instantSweep =
+      scanMode === "photo" &&
+      photoCaptureStyle === "instant" &&
+      !showResult &&
+      (isAnalyzing || instantStatus === "needs_label");
+    const shouldAnimateScanLine =
+      (scanMode === "barcode" && isActivelyScanning && !scanned && !isAnalyzing && !showResult) || instantSweep;
     if (!shouldAnimateScanLine) {
       scanLineProgress.stopAnimation();
       scanLineProgress.setValue(0);
@@ -702,7 +819,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           easing: Easing.inOut(Easing.linear),
           useNativeDriver: true,
         }),
-      ])
+      ]),
     );
 
     loopAnimation.start();
@@ -710,7 +827,16 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     return () => {
       loopAnimation.stop();
     };
-  }, [scanMode, showResult, scanned, isAnalyzing, isActivelyScanning, scanLineProgress]);
+  }, [
+    scanMode,
+    showResult,
+    scanned,
+    isAnalyzing,
+    isActivelyScanning,
+    scanLineProgress,
+    photoCaptureStyle,
+    instantStatus,
+  ]);
 
   const getScanCenterPoint = (scanEvent: {
     bounds?: {
@@ -729,10 +855,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
 
     const points = scanEvent.cornerPoints;
     if (points && points.length > 0) {
-      const total = points.reduce(
-        (acc, point) => ({ x: acc.x + point.x, y: acc.y + point.y }),
-        { x: 0, y: 0 }
-      );
+      const total = points.reduce((acc, point) => ({ x: acc.x + point.x, y: acc.y + point.y }), { x: 0, y: 0 });
       return { x: total.x / points.length, y: total.y / points.length };
     }
 
@@ -765,8 +888,10 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
 
       if (showResultRef.current && currentScanResult) {
         const targetHeight = sheetFullScreenRef.current
-          ? (Number.isFinite(fullScreenHeight) && fullScreenHeight > 0 ? fullScreenHeight : FALLBACK_SHEET_HEIGHT)
-          : collapsedSheetHeight;
+          ? Number.isFinite(fullScreenHeight) && fullScreenHeight > 0
+            ? fullScreenHeight
+            : FALLBACK_SHEET_HEIGHT
+          : collapsedSheetHeightRef.current;
         sheetHeightAnim.setValue(targetHeight);
       }
     });
@@ -791,7 +916,8 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       if (pending) {
         setCurrentScanResult(pending);
         sheetFullScreenRef.current = true;
-        const targetHeight = Number.isFinite(fullScreenHeight) && fullScreenHeight > 0 ? fullScreenHeight : FALLBACK_SHEET_HEIGHT;
+        const targetHeight =
+          Number.isFinite(fullScreenHeight) && fullScreenHeight > 0 ? fullScreenHeight : FALLBACK_SHEET_HEIGHT;
         sheetHeightAnim.setValue(targetHeight);
         setShowResult(false);
         requestAnimationFrame(() => {
@@ -831,16 +957,12 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
 
         prefetchBarcodeScan(barcode);
 
-        const result = await analyzeScan(
-          { scan_type: "barcode", barcode },
-          profile,
-          (quickResult) => {
-            if (!isMountedRef.current) return;
-            setAnalysisProgress(100);
-            setLookupPhase("searching");
-            setCurrentScanResult(quickResult);
-          },
-        );
+        const result = await analyzeScan({ scan_type: "barcode", barcode }, profile, (quickResult) => {
+          if (!isMountedRef.current) return;
+          setAnalysisProgress(100);
+          setLookupPhase("searching");
+          setCurrentScanResult(quickResult);
+        });
 
         if (!isMountedRef.current) return;
         setAnalysisProgress(100);
@@ -870,7 +992,15 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     };
 
     void run();
-  }, [barcode, profile, analyzeScan, presentScanResult, loadAlternativesForResult, persistScanResult, showBarcodeNotFoundPrompt]);
+  }, [
+    barcode,
+    profile,
+    analyzeScan,
+    presentScanResult,
+    loadAlternativesForResult,
+    persistScanResult,
+    showBarcodeNotFoundPrompt,
+  ]);
 
   const handleBarCodeScanned = async (scanEvent: {
     type: string;
@@ -894,14 +1024,14 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       setIsActivelyScanning(false);
       setScanState("analyzing");
       triggerHapticFeedback("heavy");
-      
+
       setScanned(true);
       setIsAnalyzing(true);
       setAnalysisProgress(25);
-      setLookupPhase('searching'); // Immediate feedback
+      setLookupPhase("searching"); // Immediate feedback
 
       prefetchBarcodeScan(barcodeData);
-      
+
       try {
         const result = await analyzeScan(
           {
@@ -912,10 +1042,10 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           (quickResult) => {
             if (!isMountedRef.current) return;
             setAnalysisProgress(100);
-            setLookupPhase('searching');
+            setLookupPhase("searching");
             // Only update current result, don't present yet - wait for full analysis
             setCurrentScanResult(quickResult);
-          }
+          },
         );
 
         if (!isMountedRef.current) return;
@@ -927,7 +1057,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         await persistScanResult(result);
       } catch (error) {
         if (!isMountedRef.current) return;
-        setLookupPhase('notfound');
+        setLookupPhase("notfound");
         if (error instanceof ProductNotFoundError) {
           showBarcodeNotFoundPrompt();
         } else if (isNetworkRequestFailure(error)) {
@@ -937,17 +1067,15 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           Alert.alert(
             "Connection Issue",
             "We couldn't reach the lookup service. Check your connection and try again.",
-            [{ text: "OK", onPress: () => resetScanState() }]
+            [{ text: "OK", onPress: () => resetScanState() }],
           );
         } else {
           setErrorType("analysis_error");
           setScanState("error");
           triggerHapticFeedback("error");
-          Alert.alert(
-            "Scan Error",
-            "Unable to process the scan. Please check the barcode and try again.",
-            [{ text: "OK", onPress: () => resetScanState() }]
-          );
+          Alert.alert("Scan Error", "Unable to process the scan. Please check the barcode and try again.", [
+            { text: "OK", onPress: () => resetScanState() },
+          ]);
         }
         setScanned(false);
         setIsActivelyScanning(false);
@@ -966,9 +1094,8 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       const dx = center.x - lastBarcodeCenterRef.current.x;
       const dy = center.y - lastBarcodeCenterRef.current.y;
       const movement = Math.sqrt(dx * dx + dy * dy);
-      const movementFactor = movement <= BARCODE_MOVEMENT_TOLERANCE
-        ? 1
-        : Math.max(0.65, 1 - (movement - BARCODE_MOVEMENT_TOLERANCE) / 220);
+      const movementFactor =
+        movement <= BARCODE_MOVEMENT_TOLERANCE ? 1 : Math.max(0.65, 1 - (movement - BARCODE_MOVEMENT_TOLERANCE) / 220);
       movementAdjustedQuality = baseQuality * movementFactor;
     }
     if (center) {
@@ -978,17 +1105,17 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
 
     setDetectionQuality(quality);
     animateQualityIndicator(quality);
-    
+
     // Set actively scanning when barcode is detected in frame
     setIsActivelyScanning(true);
     setScanState("detecting");
-    
+
     // Trigger haptic feedback for detection
     if (quality > 0.56) {
       triggerHapticFeedback("medium");
       animateDetectionPulse();
     }
-    
+
     // Clear existing timeout and set a new one to reset after 2 seconds
     if (scanningTimeoutRef.current) {
       clearTimeout(scanningTimeoutRef.current);
@@ -1051,19 +1178,26 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     setPendingPhotoCapture(undefined);
   }, [photoStep]);
 
-  const handlePhotoStepSelect = useCallback((step: PhotoWizardStep) => {
-    if (step > photoStep || isAnalyzing) return;
-    setPhotoStep(step);
-    setPhotoReviewUri(undefined);
-    setPendingPhotoCapture(undefined);
-  }, [isAnalyzing, photoStep]);
+  const handlePhotoStepSelect = useCallback(
+    (step: PhotoWizardStep) => {
+      if (step > photoStep || isAnalyzing) return;
+      setPhotoStep(step);
+      setPhotoReviewUri(undefined);
+      setPendingPhotoCapture(undefined);
+    },
+    [isAnalyzing, photoStep],
+  );
 
   const uploadProductPhotoSet = useCallback(
     async (captures: Partial<Record<"front" | "ingredients" | "nutrition", CapturedPhoto>>) => {
       const [frontResult, ingredientsResult, nutritionResult] = await Promise.all([
         captures.front?.uri ? uploadCapturedPhotoToStorage(captures.front.uri, "front") : Promise.resolve(null),
-        captures.ingredients?.uri ? uploadCapturedPhotoToStorage(captures.ingredients.uri, "ingredients") : Promise.resolve(null),
-        captures.nutrition?.uri ? uploadCapturedPhotoToStorage(captures.nutrition.uri, "nutrition") : Promise.resolve(null),
+        captures.ingredients?.uri
+          ? uploadCapturedPhotoToStorage(captures.ingredients.uri, "ingredients")
+          : Promise.resolve(null),
+        captures.nutrition?.uri
+          ? uploadCapturedPhotoToStorage(captures.nutrition.uri, "nutrition")
+          : Promise.resolve(null),
       ]);
       return {
         front: frontResult?.image_url,
@@ -1202,14 +1336,228 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       setIsAnalyzing(false);
       isProcessingScanRef.current = false;
     }
-  }, [
-    pendingPhotoCapture,
-    photoCaptures,
-    photoReviewUri,
-    photoStep,
-    resetScanState,
-    runPhotoAnalysis,
-  ]);
+  }, [pendingPhotoCapture, photoCaptures, photoReviewUri, photoStep, resetScanState, runPhotoAnalysis]);
+
+  // ── Instant photo mode: no shutter. Read live frames until a product is in view. ──
+
+  const isInstantPhoto = scanMode === "photo" && photoCaptureStyle === "instant";
+  const instantLoopActive =
+    isInstantPhoto &&
+    hasPermission === true &&
+    screenFocused &&
+    appActive &&
+    !showResult &&
+    !scanned &&
+    !isAnalyzing &&
+    instantStatus !== "paused";
+
+  useFocusEffect(
+    useCallback(() => {
+      setScreenFocused(true);
+      return () => setScreenFocused(false);
+    }, []),
+  );
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (next) => setAppActive(next === "active"));
+    return () => subscription.remove();
+  }, []);
+
+  const runInstantAnalysis = useCallback(
+    async (frame: InstantProductFrame, front: CapturedPhoto) => {
+      // Already know Open Food Facts can't help and the label still isn't in view — keep looking.
+      if (instantSkipDbRef.current && !frame.ingredients) {
+        setInstantFoundName(frame.product_name);
+        setInstantStatus("needs_label");
+        instantLabelFramesRef.current += 1;
+        if (instantLabelFramesRef.current >= INSTANT_LABEL_FRAME_LIMIT) setInstantLabelStuck(true);
+        return;
+      }
+
+      isProcessingScanRef.current = true;
+      setScanState("analyzing");
+      setIsAnalyzing(true);
+      setAnalysisProgress(8);
+      setAnalysisStageMessage("Product found");
+      setScanGuidance(`Found ${frame.product_name}`);
+      void triggerHapticFeedback("light");
+
+      // One upload per product, started early so it overlaps the analysis.
+      if (!instantFrontUploadRef.current) {
+        instantFrontUploadRef.current = uploadCapturedPhotoToStorage(front.uri, "front");
+      }
+
+      try {
+        const result = await analyzeScan(
+          {
+            scan_type: "photo",
+            productInstantCapture: {
+              frame,
+              image_url: front.uri,
+              skip_db_match: instantSkipDbRef.current,
+            },
+          },
+          profile,
+          undefined,
+          (update) => {
+            if (!isMountedRef.current) return;
+            setAnalysisProgress(Math.max(10, Math.min(96, Math.round(update.progress))));
+            setAnalysisStageMessage(update.message);
+          },
+        );
+        if (!isMountedRef.current) return;
+
+        const uploaded = await instantFrontUploadRef.current;
+        const displayResult: ScanResult = {
+          ...result,
+          image_url: uploaded?.image_url ?? front.uri,
+          image_urls: { front: uploaded?.image_url ?? front.uri },
+          capture_method: "instant_photo",
+        };
+        // Only durable Supabase URLs go to the DB — local file:// paths break history images.
+        const persistResult: ScanResult = {
+          ...displayResult,
+          image_url: uploaded?.image_url ?? undefined,
+          image_storage_path: uploaded?.image_storage_path,
+          image_urls: uploaded?.image_url ? { front: uploaded.image_url } : undefined,
+        };
+
+        setScanned(true);
+        instantLastScoredRef.current = { name: frame.product_name, at: Date.now() };
+        setAnalysisProgress(100);
+        setAnalysisStageMessage("Finalizing result");
+        void triggerHapticFeedback("success");
+        presentScanResult(displayResult);
+        setScanState("complete");
+        void loadAlternativesForResult(displayResult);
+        await persistScanResult(persistResult);
+      } catch (error) {
+        if (!isMountedRef.current) return;
+        setScanState("idle");
+        setAnalysisProgress(0);
+        if (error instanceof InstantScanNeedsLabelError) {
+          instantSkipDbRef.current = true;
+          instantLabelFramesRef.current += 1;
+          setInstantFoundName(error.productName);
+          setInstantStatus("needs_label");
+          setScanGuidance("");
+          return;
+        }
+        if (error instanceof ProductNotFoundError) {
+          // Couldn't read a name after all — just keep scanning.
+          instantFrameRef.current = null;
+          setScanGuidance("");
+          return;
+        }
+        const photoError = buildPhotoErrorMessage(error);
+        setErrorType(photoError.type);
+        setInstantStatus("paused");
+        Alert.alert(photoError.title, photoError.body);
+      } finally {
+        setIsAnalyzing(false);
+        isProcessingScanRef.current = false;
+      }
+    },
+    [
+      buildPhotoErrorMessage,
+      loadAlternativesForResult,
+      persistScanResult,
+      presentScanResult,
+      profile,
+      triggerHapticFeedback,
+      uploadCapturedPhotoToStorage,
+    ],
+  );
+
+  const readInstantFrame = useCallback(async () => {
+    if (isProcessingScanRef.current) return;
+    let photo: { uri: string; base64?: string } | undefined;
+    try {
+      photo = await cameraRef.current?.takePictureAsync({
+        base64: true,
+        quality: 0.5,
+        exif: false,
+        shutterSound: false,
+      });
+    } catch {
+      return; // camera not ready yet — the next tick tries again
+    }
+    if (!photo?.base64 || !instantLoopActiveRef.current) return;
+
+    const frame = await readInstantProductFrame(photo.base64);
+    if (!instantLoopActiveRef.current || !isMountedRef.current) return;
+
+    if (!frame.is_product) {
+      // Product left the frame: stop the sweep. Earlier reads are kept, so bringing
+      // the same package back (e.g. turned to its ingredients) still merges.
+      setInstantStatus((prev) => (prev === "needs_label" ? "searching" : prev));
+      setInstantFoundName(null);
+      instantIdleFramesRef.current += 1;
+      if (instantIdleFramesRef.current >= INSTANT_IDLE_FRAME_LIMIT) setInstantStatus("paused");
+      return;
+    }
+    instantIdleFramesRef.current = 0;
+
+    const lastScored = instantLastScoredRef.current;
+    if (
+      lastScored &&
+      Date.now() - lastScored.at < INSTANT_RESCAN_COOLDOWN_MS &&
+      nameMatchScore(lastScored.name, frame.product_name) >= INSTANT_SAME_PRODUCT_MIN
+    ) {
+      return; // still pointing at the product we just showed
+    }
+
+    const prev = instantFrameRef.current;
+    const sameProduct = !!prev && nameMatchScore(prev.product_name, frame.product_name) >= INSTANT_SAME_PRODUCT_MIN;
+    if (!sameProduct) {
+      // A new product came into view — start over with this frame as its front photo.
+      instantFrontPhotoRef.current = { uri: photo.uri, base64: photo.base64 };
+      instantFrontUploadRef.current = null;
+      instantSkipDbRef.current = false;
+      instantLabelFramesRef.current = 0;
+      setInstantLabelStuck(false);
+      setInstantFoundName(null);
+      setInstantStatus("searching");
+    }
+    const merged = sameProduct && prev ? mergeInstantFrames(prev, frame) : frame;
+    instantFrameRef.current = merged;
+
+    await runInstantAnalysis(merged, instantFrontPhotoRef.current ?? { uri: photo.uri, base64: photo.base64 });
+  }, [runInstantAnalysis]);
+
+  useEffect(() => {
+    instantLoopActiveRef.current = instantLoopActive;
+    if (!instantLoopActive) return;
+
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const tick = async () => {
+      if (cancelled) return;
+      await readInstantFrame();
+      if (!cancelled) timer = setTimeout(tick, INSTANT_FRAME_INTERVAL_MS);
+    };
+    // Short settle so the first frame isn't taken mid-transition.
+    timer = setTimeout(tick, 600);
+
+    return () => {
+      cancelled = true;
+      instantLoopActiveRef.current = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [instantLoopActive, readInstantFrame]);
+
+  const resumeInstantScan = useCallback(() => {
+    resetPhotoWizard();
+    setErrorType(null);
+    setScanState("idle");
+  }, [resetPhotoWizard]);
+
+  /** Fallback when the ingredients panel never reads: the original 3-photo capture. */
+  const switchToPhotoWizard = useCallback(() => {
+    resetPhotoWizard();
+    setPhotoCaptureStyle("wizard");
+    setScanGuidance("Scan the package in 3 quick photos.");
+  }, [resetPhotoWizard]);
 
   const handleScanModeChange = (mode: ScanMode) => {
     if (isAnalyzing || mode === scanMode) return;
@@ -1218,10 +1566,11 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     setIsActivelyScanning(false);
     lastBarcodeCenterRef.current = null;
     resetPhotoWizard();
+    setPhotoCaptureStyle(DEFAULT_PHOTO_CAPTURE_STYLE);
     setScanGuidance(
-      mode === "photo"
+      mode === "photo" && DEFAULT_PHOTO_CAPTURE_STYLE === "wizard"
         ? "No barcode? Scan the package in 3 quick photos."
-        : ""
+        : "",
     );
     if (scanningTimeoutRef.current) {
       clearTimeout(scanningTimeoutRef.current);
@@ -1294,7 +1643,8 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         if (resume.restoreFullScreen) {
           setCurrentScanResult(resume.result);
           sheetFullScreenRef.current = true;
-          const targetHeight = Number.isFinite(fullScreenHeight) && fullScreenHeight > 0 ? fullScreenHeight : FALLBACK_SHEET_HEIGHT;
+          const targetHeight =
+            Number.isFinite(fullScreenHeight) && fullScreenHeight > 0 ? fullScreenHeight : FALLBACK_SHEET_HEIGHT;
           sheetHeightAnim.setValue(targetHeight);
           resultBackdropOpacity.setValue(1);
           resultSheetTranslateY.setValue(0);
@@ -1323,7 +1673,14 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           resetScanState();
         }
       };
-    }, [presentScanResult, resetScanState, fullScreenHeight, sheetHeightAnim, resultBackdropOpacity, resultSheetTranslateY]),
+    }, [
+      presentScanResult,
+      resetScanState,
+      fullScreenHeight,
+      sheetHeightAnim,
+      resultBackdropOpacity,
+      resultSheetTranslateY,
+    ]),
   );
 
   const resetScanAfterDismiss = useCallback(() => {
@@ -1341,6 +1698,9 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     sheetFullScreenRef.current = false;
     sheetInitialFullScreenRef.current = false;
     resetPhotoWizard();
+    setPhotoCaptureStyle(DEFAULT_PHOTO_CAPTURE_STYLE);
+    // The cooldown runs from when the sheet closes, not from when it opened.
+    if (instantLastScoredRef.current) instantLastScoredRef.current.at = Date.now();
     setScanState("idle");
     setDetectionQuality(0);
     setScanGuidance("");
@@ -1357,10 +1717,10 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     sheetEntrySettledRef.current = false;
     pendingAlternativesRef.current = null;
     pendingAlternativesLoadingRef.current = false;
-    sheetHeightAnim.setValue(collapsedSheetHeight);
+    sheetHeightAnim.setValue(collapsedSheetHeightRef.current);
     resultBackdropOpacity.setValue(0);
     resultSheetTranslateY.setValue(64);
-  }, [collapsedSheetHeight, resetPhotoWizard, resultBackdropOpacity, resultSheetTranslateY, sheetHeightAnim]);
+  }, [resetPhotoWizard, resultBackdropOpacity, resultSheetTranslateY, sheetHeightAnim]);
 
   const handleDismiss = useCallback(() => {
     if (showResultRef.current) {
@@ -1373,12 +1733,12 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   }, [animateResultSheetOut, resetScanAfterDismiss]);
 
   const navigateToPostScanOnboardingFlow = useCallback(() => {
-    router.push({ pathname: "/onboarding/personalize-intro", params: { scanned: "1" } });
+    router.push({ pathname: "/onboarding/result-preview", params: { scanned: "1" } });
   }, [router]);
 
   const handleSkipOnboardingScan = useCallback(() => {
     if (variant !== "onboarding") return;
-    router.push({ pathname: "/onboarding/personalize-intro", params: { scanned: "0" } });
+    router.push({ pathname: "/onboarding/result-preview", params: { scanned: "0" } });
   }, [router, variant]);
 
   const handleContinue = () => {
@@ -1398,7 +1758,134 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     handleDismiss();
   };
 
-  
+  const handleTripChipPress = useCallback(async () => {
+    try {
+      const Haptics = await import("expo-haptics");
+      void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    } catch {
+      // Haptics are optional.
+    }
+    if (activeTrip) {
+      router.push("/(tabs)/history?segment=shopping" as never);
+      return;
+    }
+    await startTrip();
+  }, [activeTrip]);
+
+  // The scanned product as the trip records it (same score the result shows).
+  const tripOriginal = useMemo(() => {
+    if (!currentScanResult) return null;
+    const insight = getProductInsightFromScan(currentScanResult, null, profile);
+    return {
+      name: insight.productName || currentScanResult.product_name || currentScanResult.food_name,
+      brand: insight.brandName || currentScanResult.manufacturer || null,
+      barcode: currentScanResult.barcode ?? null,
+      score: Number.isFinite(insight.gutsyScore) ? Math.round(insight.gutsyScore) : null,
+      shortName: insight.brandName || insight.productName || "this",
+    };
+  }, [currentScanResult, profile]);
+
+  // Read from the trip itself, so a swap made on the alternative's own page
+  // shows here too, and re-scanning a swapped-out product reminds you.
+  const tripSwap = useMemo(() => {
+    if (!activeTrip || !tripOriginal) return null;
+    const originalKey = tripItemKey(tripOriginal.barcode, tripOriginal.name);
+    const item = activeTrip.items.find((i) => i.decision === "got" && i.swappedFrom?.key === originalKey);
+    if (!item) return null;
+    const gain = swapGain(item);
+    const altShort = item.brand || item.name;
+    return {
+      originalKey,
+      barcode: item.barcode,
+      canUndo: canUndoSwap(originalKey),
+      message: `Swapped: ${altShort} is in your cart instead of ${tripOriginal.shortName}${gain && gain > 0 ? ` · +${gain} pts` : ""}`,
+    };
+  }, [activeTrip, tripOriginal]);
+
+  const handleTripSwap = useCallback(
+    async (alt: ProductAlternative) => {
+      if (!tripOriginal || !alt.barcode || tripDeciding) return;
+      setTripDeciding(true);
+      try {
+        const score = Number.isFinite(alt.gutsyScore) ? Math.round(alt.gutsyScore) : null;
+        await swapInTrip(
+          {
+            name: tripOriginal.name,
+            brand: tripOriginal.brand,
+            barcode: tripOriginal.barcode,
+            score: tripOriginal.score,
+          },
+          { name: alt.productName, brand: alt.brandName || null, barcode: alt.barcode, score },
+        );
+      } catch (error) {
+        console.warn("[trip] swap failed:", error);
+      } finally {
+        setTripDeciding(false);
+      }
+    },
+    [tripOriginal, tripDeciding],
+  );
+
+  const handleTripSwapUndo = useCallback(async () => {
+    if (!tripSwap) return;
+    await undoSwap(tripSwap.originalKey);
+  }, [tripSwap]);
+
+  const alternativeSwap = useMemo(
+    () =>
+      shoppingOn && tripOriginal
+        ? {
+            original: {
+              name: tripOriginal.name,
+              brand: tripOriginal.brand,
+              barcode: tripOriginal.barcode,
+              score: tripOriginal.score,
+            },
+            scannedShortName: tripOriginal.shortName,
+            swappedBarcode: tripSwap?.barcode ?? null,
+            onSwap: (alt: ProductAlternative) => void handleTripSwap(alt),
+            onUndo: tripSwap?.canUndo ? () => void handleTripSwapUndo() : undefined,
+          }
+        : undefined,
+    [shoppingOn, tripOriginal, tripSwap, handleTripSwap, handleTripSwapUndo],
+  );
+
+  const handleTripDecision = useCallback(
+    async (decision: TripDecision) => {
+      const result = currentScanResultRef.current ?? currentScanResult;
+      if (!result || tripDeciding) return;
+      setTripDeciding(true);
+      try {
+        const insight = getProductInsightFromScan(result, null, profile);
+        const score = Number.isFinite(insight.gutsyScore) ? Math.round(insight.gutsyScore) : null;
+        await recordTripDecision(
+          {
+            name: insight.productName || result.product_name || result.food_name,
+            brand: insight.brandName || result.manufacturer || null,
+            barcode: result.barcode ?? null,
+            score,
+          },
+          decision,
+        );
+        try {
+          const Haptics = await import("expo-haptics");
+          void Haptics.notificationAsync(
+            decision === "got" ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
+          );
+        } catch {
+          // Haptics are optional.
+        }
+      } catch (error) {
+        console.warn("[trip] failed to record decision:", error);
+      } finally {
+        setTripDeciding(false);
+        // Straight back to the camera for the next product.
+        handleDismiss();
+      }
+    },
+    [currentScanResult, tripDeciding, profile, handleDismiss],
+  );
+
   if (hasPermission === null) {
     return (
       <View style={[styles.container, styles.loadingContainer, { paddingTop: insets.top }]}>
@@ -1411,17 +1898,13 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     return (
       <View style={[styles.container, styles.loadingContainer, { paddingTop: insets.top }]}>
         <Text style={styles.loadingMessage}>No access to camera</Text>
-        <TouchableOpacity
-          style={styles.button}
-          onPress={() => Linking.openSettings()}
-        >
+        <TouchableOpacity style={styles.button} onPress={() => Linking.openSettings()}>
           <Text style={styles.buttonText}>Go to Settings</Text>
         </TouchableOpacity>
       </View>
     );
   }
 
-  
   return (
     <View style={styles.container}>
       {/* Full screen camera */}
@@ -1432,9 +1915,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           barcodeTypes: ["qr", "ean13", "ean8", "upc_a", "upc_e", "code128", "code39"],
         }}
         onBarcodeScanned={
-          scanned || isAnalyzing || showResult || scanMode !== "barcode"
-            ? undefined
-            : handleBarCodeScanned
+          scanned || isAnalyzing || showResult || scanMode !== "barcode" ? undefined : handleBarCodeScanned
         }
         enableTorch={flashEnabled}
       />
@@ -1463,14 +1944,15 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
               scanMode === "photo" ? styles.mainSubtitlePhoto : undefined,
             ]}
           >
-            {scanState === "analyzing" 
-              ? "Analyzing product..." 
+            {scanState === "analyzing"
+              ? "Analyzing product..."
               : scanState === "detecting"
                 ? scanGuidance || "Barcode detected!"
-                : scanMode === "barcode" 
-                  ? "Point camera at barcode to scan instantly" 
-                  : "No barcode? Scan the package in 3 quick photos"
-            }
+                : scanMode === "barcode"
+                  ? "Point camera at barcode to scan instantly"
+                  : isInstantPhoto
+                    ? "Point at any packaged food — it scans on its own"
+                    : "No barcode? Scan the package in 3 quick photos"}
           </Text>
           {errorType && scanState === "error" ? (
             <Text style={styles.errorHintText}>
@@ -1483,45 +1965,45 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           ) : null}
 
           {errorType === "product_not_found" && scanMode === "barcode" ? (
-            <TouchableOpacity
-              style={styles.photoModeSuggestion}
-              onPress={switchToPhotoMode}
-              activeOpacity={0.85}
-            >
+            <TouchableOpacity style={styles.photoModeSuggestion} onPress={switchToPhotoMode} activeOpacity={0.85}>
               <Ionicons name="camera-outline" size={18} color={Colors.backgroundWhite} />
               <Text style={styles.photoModeSuggestionText}>
-                Not in our database? Scan label photos instead
+                {DEFAULT_PHOTO_CAPTURE_STYLE === "instant"
+                  ? "Not in our database? Scan the package instead"
+                  : "Not in our database? Scan label photos instead"}
               </Text>
               <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.85)" />
             </TouchableOpacity>
           ) : null}
-          
+
           {/* Analysis progress */}
-          {scanState === "analyzing" && scanMode === "photo" && (
+          {scanState === "analyzing" && scanMode === "photo" && !isInstantPhoto && (
             <View style={styles.progressContainer}>
               <Text style={styles.progressLabel}>Analysis Progress</Text>
               <Text style={styles.progressLabel}>{analysisStageMessage}</Text>
               <View style={styles.progressBar}>
-                <Animated.View 
+                <Animated.View
                   style={[
-                    styles.progressFill, 
-                    { 
-                      width: `${Math.max(0, Math.min(100, analysisProgress))}%`
-                    }
-                  ]} 
+                    styles.progressFill,
+                    {
+                      width: `${Math.max(0, Math.min(100, analysisProgress))}%`,
+                    },
+                  ]}
                 />
               </View>
               <Text style={styles.progressText}>{analysisProgress}%</Text>
             </View>
           )}
         </View>
-        
+
         {/* Mode toggle */}
         <View style={[styles.modeSwitch, isSmallScreen ? styles.modeSwitchTight : undefined]}>
-          {([
-            { id: "barcode", label: "Barcode" },
-            { id: "photo", label: "Photo" },
-          ] as const).map((mode) => {
+          {(
+            [
+              { id: "barcode", label: "Barcode" },
+              { id: "photo", label: "Photo" },
+            ] as const
+          ).map((mode) => {
             const active = scanMode === mode.id;
             return (
               <TouchableOpacity
@@ -1541,6 +2023,23 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           })}
         </View>
 
+        {variant === "app" && activeTrip !== undefined ? (
+          <TouchableOpacity
+            style={[styles.tripChip, activeTrip ? styles.tripChipActive : undefined]}
+            onPress={() => void handleTripChipPress()}
+            activeOpacity={0.85}
+            disabled={isAnalyzing}
+            accessibilityRole="button"
+            accessibilityLabel={activeTrip ? "Open your shopping trip" : "Start a shopping trip"}
+          >
+            <Ionicons name="basket-outline" size={16} color={Colors.backgroundWhite} />
+            <Text style={styles.tripChipText}>
+              {activeTrip ? `Shopping · ${gotItems(activeTrip).length} in cart` : "Start shopping trip"}
+            </Text>
+            {activeTrip ? <Ionicons name="chevron-forward" size={14} color={Colors.backgroundWhite} /> : null}
+          </TouchableOpacity>
+        ) : null}
+
         {variant === "onboarding" ? (
           <TouchableOpacity
             style={[styles.skipButton, isSmallScreen ? styles.skipButtonTight : undefined]}
@@ -1552,13 +2051,16 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         ) : null}
 
         {variant !== "onboarding" ? (
-          <TouchableOpacity style={[styles.closeButton, { top: insets.top + rs(isSmallScreen ? 8 : 12) }]} onPress={() => {
-            if (previousTab === "index") {
-              router.push("/(tabs)");
-            } else {
-              router.back();
-            }
-          }}>
+          <TouchableOpacity
+            style={[styles.closeButton, { top: insets.top + rs(isSmallScreen ? 8 : 12) }]}
+            onPress={() => {
+              if (previousTab === "index") {
+                router.push("/(tabs)");
+              } else {
+                router.back();
+              }
+            }}
+          >
             <View style={styles.closeButtonBackground}>
               <Ionicons name="close" size={24} color={Colors.backgroundWhite} />
             </View>
@@ -1571,9 +2073,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         style={[
           styles.centerOverlay,
           scanMode === "barcode" ? styles.centerOverlayBarcode : styles.centerOverlayPhoto,
-          scanMode === "barcode"
-            ? { marginTop: frameMetrics.barcodeOffset }
-            : { marginTop: frameMetrics.photoOffset },
+          scanMode === "barcode" ? { marginTop: frameMetrics.barcodeOffset } : { marginTop: frameMetrics.photoOffset },
         ]}
       >
         <Animated.View
@@ -1584,67 +2084,73 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
               : { width: photoFrameDimensions.width, height: photoFrameDimensions.height },
           ]}
         >
-          {scanMode === "barcode" && isActivelyScanning && !showResult && !scanned && !isAnalyzing ? (
+          {(scanMode === "barcode" && isActivelyScanning && !showResult && !scanned && !isAnalyzing) ||
+          (isInstantPhoto && !showResult && (isAnalyzing || instantStatus === "needs_label")) ? (
             <Animated.View
               pointerEvents="none"
               style={[
                 styles.scanLine,
+                isInstantPhoto && isAnalyzing ? styles.scanLineLocked : undefined,
                 { transform: [{ translateY: scanLineTranslate }] },
               ]}
             />
           ) : null}
-          
+
           {/* Premium animated corners */}
-          <Animated.View 
+          <Animated.View
             style={[
-              styles.cornerOutline, 
+              styles.cornerOutline,
               styles.topLeftCorner,
+              isInstantPhoto && isAnalyzing && styles.cornerLocked,
               scanState === "detecting" && {
                 transform: [{ scale: detectionPulse }],
-                borderColor: detectionQuality > 0.7 ? Colors.success : 
-                             detectionQuality > 0.4 ? Colors.warning : Colors.error,
+                borderColor:
+                  detectionQuality > 0.7 ? Colors.success : detectionQuality > 0.4 ? Colors.warning : Colors.error,
                 borderWidth: 4,
-              }
-            ]} 
+              },
+            ]}
           />
-          <Animated.View 
+          <Animated.View
             style={[
-              styles.cornerOutline, 
+              styles.cornerOutline,
               styles.topRightCorner,
+              isInstantPhoto && isAnalyzing && styles.cornerLocked,
               scanState === "detecting" && {
                 transform: [{ scale: detectionPulse }],
-                borderColor: detectionQuality > 0.7 ? Colors.success : 
-                             detectionQuality > 0.4 ? Colors.warning : Colors.error,
+                borderColor:
+                  detectionQuality > 0.7 ? Colors.success : detectionQuality > 0.4 ? Colors.warning : Colors.error,
                 borderWidth: 4,
-              }
-            ]} 
+              },
+            ]}
           />
-          <Animated.View 
+          <Animated.View
             style={[
-              styles.cornerOutline, 
+              styles.cornerOutline,
               styles.bottomLeftCorner,
+              isInstantPhoto && isAnalyzing && styles.cornerLocked,
               scanState === "detecting" && {
                 transform: [{ scale: detectionPulse }],
-                borderColor: detectionQuality > 0.7 ? Colors.success : 
-                             detectionQuality > 0.4 ? Colors.warning : Colors.error,
+                borderColor:
+                  detectionQuality > 0.7 ? Colors.success : detectionQuality > 0.4 ? Colors.warning : Colors.error,
                 borderWidth: 4,
-              }
-            ]} 
+              },
+            ]}
           />
-          <Animated.View 
+          <Animated.View
             style={[
-              styles.cornerOutline, 
+              styles.cornerOutline,
               styles.bottomRightCorner,
+              isInstantPhoto && isAnalyzing && styles.cornerLocked,
               scanState === "detecting" && {
                 transform: [{ scale: detectionPulse }],
-                borderColor: detectionQuality > 0.7 ? Colors.success : 
-                             detectionQuality > 0.4 ? Colors.warning : Colors.error,
+                borderColor:
+                  detectionQuality > 0.7 ? Colors.success : detectionQuality > 0.4 ? Colors.warning : Colors.error,
                 borderWidth: 4,
-              }
-            ]} 
+              },
+            ]}
           />
         </Animated.View>
-        
+
         {scanMode === "barcode" && (
           <View>
             <Text style={[styles.scanInstruction, isSmallScreen ? styles.scanInstructionTight : undefined]}>
@@ -1653,20 +2159,72 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
             {isAnalyzing && (
               <View style={styles.lookupFeedbackCard}>
                 <Text style={styles.lookupFeedbackText}>
-                  {lookupPhase === 'searching' && "Looking up product..."}
-                  {lookupPhase === 'off' && "Checking Open Food Facts..."}
-                  {lookupPhase === 'secondary' && "Trying other databases..."}
-                  {lookupPhase === 'notfound' && "Product not found"}
+                  {lookupPhase === "searching" && "Looking up product..."}
+                  {lookupPhase === "off" && "Checking Open Food Facts..."}
+                  {lookupPhase === "secondary" && "Trying other databases..."}
+                  {lookupPhase === "notfound" && "Product not found"}
                 </Text>
               </View>
             )}
           </View>
         )}
-
       </View>
 
+      {/* Instant photo mode — no shutter, just what the camera is doing */}
+      {isInstantPhoto && !showResult ? (
+        <View
+          style={[
+            styles.instantStatusArea,
+            { paddingBottom: Math.max(insets.bottom, rs(16)) + rs(isSmallScreen ? 12 : 24) },
+          ]}
+          pointerEvents="box-none"
+        >
+          {instantStatus === "paused" ? (
+            <TouchableOpacity
+              style={styles.instantPill}
+              onPress={resumeInstantScan}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+            >
+              <Ionicons name="play" size={rf(16)} color={Colors.backgroundWhite} />
+              <Text style={styles.instantPillText}>Scanning paused · Tap to resume</Text>
+            </TouchableOpacity>
+          ) : isAnalyzing ? (
+            <View style={[styles.instantPill, styles.instantPillLocked]}>
+              <Ionicons name="checkmark-circle" size={rf(16)} color={Colors.backgroundWhite} />
+              <Text style={styles.instantPillText} numberOfLines={1}>
+                {scanGuidance || "Product found"} · {analysisStageMessage}
+              </Text>
+            </View>
+          ) : instantStatus === "needs_label" && instantFoundName ? (
+            <View style={styles.instantPill}>
+              <Ionicons name="sync" size={rf(16)} color={Colors.backgroundWhite} />
+              <Text style={styles.instantPillText} numberOfLines={2}>
+                Found {instantFoundName}. Turn it to show the ingredients list.
+              </Text>
+            </View>
+          ) : (
+            <View style={styles.instantPill}>
+              <View style={styles.instantLiveDot} />
+              <Text style={styles.instantPillText}>Looking for a product…</Text>
+            </View>
+          )}
+
+          {instantLabelStuck && !isAnalyzing ? (
+            <TouchableOpacity
+              style={styles.instantFallbackLink}
+              onPress={switchToPhotoWizard}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+            >
+              <Text style={styles.instantFallbackText}>Can't read the label? Take 3 photos instead</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : null}
+
       {/* Photo wizard context — anchored above the capture button so tall frames never overlap it */}
-      {scanMode === "photo" && !isAnalyzing && !photoReviewUri ? (
+      {scanMode === "photo" && !isInstantPhoto && !isAnalyzing && !photoReviewUri ? (
         <View style={[styles.photoWizardOverlay, isSmallScreen && styles.photoWizardOverlayTight]}>
           <ProductPhotoWizard
             currentStep={photoStep}
@@ -1675,19 +2233,21 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
             onSelectStep={handlePhotoStepSelect}
             onRetake={handlePhotoRetake}
             onBack={handlePhotoBack}
-            onContinue={() => { void handlePhotoContinue(); }}
+            onContinue={() => {
+              void handlePhotoContinue();
+            }}
           />
         </View>
       ) : null}
 
-      {scanMode === "photo" && !photoReviewUri ? (
+      {scanMode === "photo" && !isInstantPhoto && !photoReviewUri ? (
         <View style={[styles.captureContainer, isSmallScreen ? styles.captureContainerTight : undefined]}>
           <CaptureButton onPress={handleCapturePhoto} disabled={isAnalyzing} />
         </View>
       ) : null}
 
       {/* Photo review panel — anchored at bottom so confirm button is always reachable */}
-      {scanMode === "photo" && !!photoReviewUri && !isAnalyzing ? (
+      {scanMode === "photo" && !isInstantPhoto && !!photoReviewUri && !isAnalyzing ? (
         <View style={[styles.reviewPanel, { paddingBottom: Math.max(insets.bottom, rs(16)) + rs(8) }]}>
           <Image source={{ uri: photoReviewUri }} style={styles.reviewPanelThumb} resizeMode="cover" />
           <View style={styles.reviewPanelBody}>
@@ -1700,11 +2260,11 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
               </Pressable>
               <Pressable
                 style={styles.reviewContinueBtn}
-                onPress={() => { void handlePhotoContinue(); }}
+                onPress={() => {
+                  void handlePhotoContinue();
+                }}
               >
-                <Text style={styles.reviewContinueBtnText}>
-                  {photoStep === 3 ? "Analyze" : "Continue"}
-                </Text>
+                <Text style={styles.reviewContinueBtnText}>{photoStep === 3 ? "Analyze" : "Continue"}</Text>
               </Pressable>
             </View>
           </View>
@@ -1737,16 +2297,8 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
                 activeOpacity={persistRetrying ? 1 : 0.85}
                 disabled={persistRetrying}
               >
-                <Ionicons
-                  name={persistRetrying ? "sync-outline" : "cloud-offline-outline"}
-                  size={18}
-                  color="#FFFFFF"
-                />
-                <Text style={styles.persistErrorText}>
-                  {persistRetrying
-                    ? "Saving scan..."
-                    : persistError}
-                </Text>
+                <Ionicons name={persistRetrying ? "sync-outline" : "cloud-offline-outline"} size={18} color="#FFFFFF" />
+                <Text style={styles.persistErrorText}>{persistRetrying ? "Saving scan..." : persistError}</Text>
               </TouchableOpacity>
             ) : null}
             <Animated.View
@@ -1765,6 +2317,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
                   hookIngredient={hookIngredient}
                   savedAlternatives={savedAlternatives}
                   alternativesLoading={alternativesLoading || savedAlternatives === null}
+                  footerOverlayHeight={tripBarOverlayHeight}
                   sheetHeightAnim={sheetHeightAnim}
                   initialFullScreen={sheetInitialFullScreenRef.current}
                   onSheetStateChange={handleSheetStateChange}
@@ -1773,18 +2326,41 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
                   onOpenRecall={handleOpenRecallFromSheet}
                   onOpenAdditive={handleOpenAdditiveFromSheet}
                   onOpenIngredient={handleOpenIngredientFromSheet}
+                  alternativeSwap={alternativeSwap}
                   onWillNavigateToAlternative={() => {
                     if (!currentScanResult) return;
+                    // Alternatives are deep in the expanded result: come back to
+                    // the full page, not the small peek sheet.
                     resumeResultAfterAlternativeRef.current = {
                       result: currentScanResult,
                       alternatives: savedAlternatives,
                       savedScanId,
+                      restoreFullScreen: true,
                     };
                   }}
                 />
               )}
             </Animated.View>
           </Animated.View>
+
+          {shoppingOn && activeTrip && currentScanResult ? (
+            <TripDecisionBar
+              cartCount={gotItems(activeTrip).length}
+              bottomInset={insets.bottom}
+              disabled={tripDeciding}
+              onGot={() => void handleTripDecision("got")}
+              onSkip={() => void handleTripDecision("skipped")}
+              swapped={
+                tripSwap
+                  ? {
+                      message: tripSwap.message,
+                      onUndo: tripSwap.canUndo ? () => void handleTripSwapUndo() : undefined,
+                      onNext: handleDismiss,
+                    }
+                  : undefined
+              }
+            />
+          ) : null}
         </View>
       </Modal>
     </View>
@@ -1797,7 +2373,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#000000",
   },
   scanDetailNavCover: {
-    position: 'absolute',
+    position: "absolute",
     left: 0,
     right: 0,
     top: 0,
@@ -1902,6 +2478,24 @@ const styles = StyleSheet.create({
   modeSwitchTight: {
     padding: 2,
   },
+  tripChip: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    marginTop: rs(10),
+    paddingHorizontal: rs(14),
+    paddingVertical: rs(8),
+    borderRadius: 999,
+    backgroundColor: "rgba(0,0,0,0.45)",
+  },
+  tripChipActive: {
+    backgroundColor: Colors.primary,
+  },
+  tripChipText: {
+    fontFamily: "Manrope_700Bold",
+    fontSize: rf(13),
+    color: Colors.backgroundWhite,
+  },
   modeButton: {
     minWidth: rs(92),
     paddingVertical: rs(10),
@@ -1965,10 +2559,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  centerOverlayPhoto: {
-  },
-  centerOverlayBarcode: {
-  },
+  centerOverlayPhoto: {},
+  centerOverlayBarcode: {},
   scanFrame: {
     position: "relative",
     borderRadius: rs(16),
@@ -1988,6 +2580,14 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 0 },
     elevation: 6,
+  },
+  scanLineLocked: {
+    backgroundColor: Colors.success,
+    shadowColor: Colors.success,
+  },
+  cornerLocked: {
+    borderColor: Colors.success,
+    borderWidth: 4,
   },
   cornerOutline: {
     position: "absolute",
@@ -2218,6 +2818,52 @@ const styles = StyleSheet.create({
     // 28px (tight bottom) + 72px (button) + 16px gap
     bottom: rs(116),
   },
+  instantStatusArea: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+    right: 0,
+    alignItems: "center",
+    paddingHorizontal: rs(20),
+    gap: rs(10),
+  },
+  instantPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: rs(8),
+    maxWidth: "100%",
+    minHeight: rs(44),
+    paddingHorizontal: rs(18),
+    paddingVertical: rs(10),
+    borderRadius: rs(22),
+    backgroundColor: "rgba(0, 0, 0, 0.6)",
+  },
+  instantPillLocked: {
+    backgroundColor: Colors.success,
+  },
+  instantPillText: {
+    flexShrink: 1,
+    fontSize: rf(14),
+    fontWeight: "600",
+    color: Colors.backgroundWhite,
+    textAlign: "center",
+  },
+  instantLiveDot: {
+    width: rs(8),
+    height: rs(8),
+    borderRadius: rs(4),
+    backgroundColor: Colors.success,
+  },
+  instantFallbackLink: {
+    paddingVertical: rs(6),
+    paddingHorizontal: rs(12),
+  },
+  instantFallbackText: {
+    fontSize: rf(13),
+    fontWeight: "600",
+    color: "rgba(255, 255, 255, 0.9)",
+    textDecorationLine: "underline",
+  },
   message: {
     fontSize: rf(16),
     color: Colors.text,
@@ -2248,7 +2894,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   resultBackdrop: {
-    position: 'absolute',
+    position: "absolute",
     left: 0,
     right: 0,
     top: 0,
@@ -2301,11 +2947,5 @@ const styles = StyleSheet.create({
 
 export default function ScanScreen() {
   const { previousTab, barcode } = useLocalSearchParams<{ previousTab?: string; barcode?: string }>();
-  return (
-    <ScanScreenContent
-      variant="app"
-      previousTab={previousTab ?? "index"}
-      barcode={barcode}
-    />
-  );
+  return <ScanScreenContent variant="app" previousTab={previousTab ?? "index"} barcode={barcode} />;
 }

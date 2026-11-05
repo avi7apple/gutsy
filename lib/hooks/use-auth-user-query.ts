@@ -3,7 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { resolveDisplayFullName, resolveFirstName } from "@/lib/user-display-name";
 import type { User } from "@supabase/supabase-js";
 import { useMemo } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
 
 export interface AuthUserProfile {
   user: User | null;
@@ -49,15 +49,40 @@ async function fetchAuthUser(): Promise<AuthUserPayload> {
   };
 }
 
+const AUTH_USER_QUERY_KEY = ["authUser"] as const;
+const AUTH_USER_STALE_MS = 1000 * 60 * 10;
+/** A signed-in user stays fresh for a while; "nobody signed in" never does, or it would outlive the sign-in. */
+const authUserStaleTime = (query: { state: { data?: AuthUserPayload } }) =>
+  query.state.data?.user ? AUTH_USER_STALE_MS : 0;
+
+/** Warm the profile during the launch splash so Home's greeting renders with the name. */
+export function prefetchAuthUser(queryClient: QueryClient): Promise<void> {
+  return queryClient.prefetchQuery({
+    queryKey: AUTH_USER_QUERY_KEY,
+    queryFn: fetchAuthUser,
+    staleTime: authUserStaleTime,
+  });
+}
+
+/** Re-read the user whenever someone signs in, out, or their token/profile changes. */
+export function syncAuthUserWithSession(queryClient: QueryClient): () => void {
+  const { data } = supabase.auth.onAuthStateChange((event) => {
+    if (event === "INITIAL_SESSION") return;
+    void queryClient.invalidateQueries({ queryKey: AUTH_USER_QUERY_KEY });
+  });
+  return () => data.subscription.unsubscribe();
+}
+
 export function useAuthUserQuery() {
   const query = useQuery({
-    queryKey: ["authUser"],
+    queryKey: AUTH_USER_QUERY_KEY,
     queryFn: fetchAuthUser,
-    staleTime: 1000 * 60 * 10,
+    staleTime: authUserStaleTime,
     gcTime: 1000 * 60 * 30,
     retry: shouldRetryQuery,
     refetchOnWindowFocus: false,
-    refetchOnMount: false,
+    // Refetch on mount only when stale: a cached signed-out result is stale at once.
+    refetchOnMount: true,
     refetchOnReconnect: true,
   });
 

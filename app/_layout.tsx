@@ -1,22 +1,33 @@
 import { AnimatedSplashScreen } from "@/components/AnimatedSplashScreen";
+import { initAnalytics } from "@/lib/analytics";
+import { useLaunchReady } from "@/lib/app-launch";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Colors } from "@/constants/theme";
 import { SHOW_DEV_FLOATING_TOOLS_BUTTON } from "@/lib/dev-client-ui";
 import { initAuthSessionRecovery } from "@/lib/auth-session";
 import { isInvalidRefreshTokenError } from "@/lib/auth-errors";
-import { isNetworkRequestFailure, isRevenueCatNetworkError, shouldRetryQuery } from "@/lib/network-errors";
+import {
+  isNetworkRequestFailure,
+  isRevenueCatNetworkError,
+  shouldRetryQuery,
+} from "@/lib/network-errors";
 import { persistQueryCache, restoreQueryCache } from "@/lib/query-persister";
 import { configureRevenueCat, logInRevenueCatUser } from "@/lib/revenuecat";
 import { initRevenueCatEntitlementSync } from "@/lib/subscription-access";
-import { prefetchAllCategoryImages, prefetchDiscoverLocalAssets } from "@/lib/prefetch-discover-assets";
+import {
+  prefetchAllCategoryImages,
+  prefetchDiscoverLocalAssets,
+} from "@/lib/prefetch-discover-assets";
 import { initializeNotificationSystem } from "@/lib/notification-integration";
+import { captureException, initSentry, Sentry } from "@/lib/sentry";
+import { syncAuthUserWithSession } from "@/lib/hooks/use-auth-user-query";
 import { supabase } from "@/lib/supabase";
 import {
-    Manrope_400Regular,
-    Manrope_500Medium,
-    Manrope_600SemiBold,
-    Manrope_700Bold,
-    Manrope_800ExtraBold,
+  Manrope_400Regular,
+  Manrope_500Medium,
+  Manrope_600SemiBold,
+  Manrope_700Bold,
+  Manrope_800ExtraBold,
 } from "@expo-google-fonts/manrope";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
@@ -29,6 +40,8 @@ import { LogBox, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 SplashScreen.preventAutoHideAsync();
+initSentry();
+initAnalytics();
 
 // ── Suppress "Network request failed" from ever showing a red LogBox ──
 LogBox.ignoreLogs(["Network request failed"]);
@@ -63,8 +76,7 @@ console.error = (...args: any[]) => {
     args.length > 0 &&
     (isInvalidRefreshTokenError(args[0]) ||
       isNetworkRequestFailure(args[0]) ||
-      (typeof args[0] === "string" &&
-        /network request failed/i.test(args[0])))
+      (typeof args[0] === "string" && /network request failed/i.test(args[0])))
   ) {
     // Downgrade to warn so it doesn't trigger LogBox
     console.warn("[auth/network]", ...args);
@@ -85,7 +97,7 @@ const queryClient = new QueryClient({
   },
 });
 
-export default function RootLayout() {
+function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     Manrope_400Regular,
     Manrope_500Medium,
@@ -94,13 +106,10 @@ export default function RootLayout() {
     Manrope_800ExtraBold,
   });
   const [splashDone, setSplashDone] = useState(false);
+  const launchReady = useLaunchReady();
+  const fontsReady = fontsLoaded || !!fontError;
 
-  // Hide native splash as soon as fonts are ready so our animated splash takes over
-  useEffect(() => {
-    if (fontsLoaded || fontError) {
-      SplashScreen.hideAsync();
-    }
-  }, [fontsLoaded, fontError]);
+  useEffect(() => syncAuthUserWithSession(queryClient), []);
 
   // Restore cached query data on cold start for instant UI
   const restored = useRef(false);
@@ -114,7 +123,9 @@ export default function RootLayout() {
   // Hide Expo Dev Client floating tools button when disabled (EAS development builds).
   useEffect(() => {
     const DevMenuPreferences = requireOptionalNativeModule<{
-      setPreferencesAsync: (prefs: { showFloatingActionButton?: boolean }) => Promise<void>;
+      setPreferencesAsync: (prefs: {
+        showFloatingActionButton?: boolean;
+      }) => Promise<void>;
     }>("DevMenuPreferences");
     void DevMenuPreferences?.setPreferencesAsync({
       showFloatingActionButton: SHOW_DEV_FLOATING_TOOLS_BUTTON,
@@ -176,51 +187,91 @@ export default function RootLayout() {
     };
   }, []);
 
-  if (!fontsLoaded && !fontError) {
-    return <View style={{ flex: 1, backgroundColor: Colors.background }} />;
-  }
+  // The overlay continues the native splash exactly, so the native one hides
+  // underneath it with no blink; the app mounts behind it straight away.
+  const splash = splashDone ? null : (
+    <AnimatedSplashScreen
+      ready={fontsReady && launchReady}
+      onShown={() => void SplashScreen.hideAsync()}
+      onFinish={() => setSplashDone(true)}
+    />
+  );
 
-  if (!splashDone) {
-    return (
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <AnimatedSplashScreen onFinish={() => setSplashDone(true)} />
-      </GestureHandlerRootView>
-    );
-  }
-
+  // One stable tree: the app slot fills in when fonts load, and the splash stays
+  // in the same position so it never remounts (a remount re-decodes the logo
+  // and blinks).
   return (
-    <ErrorBoundary>
-    <QueryClientProvider client={queryClient}>
-      <GestureHandlerRootView style={{ flex: 1 }}>
-        <StatusBar style="dark" />
-        <Stack
-          screenOptions={{
-            headerShown: false,
-            contentStyle: { backgroundColor: Colors.background },
-          }}
+    <View style={{ flex: 1, backgroundColor: Colors.background }}>
+      {fontsReady ? (
+        <ErrorBoundary
+          onError={(error, info) =>
+            captureException(error, { componentStack: info.componentStack })
+          }
         >
-          <Stack.Screen name="index" />
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="paywall" options={{ gestureEnabled: false }} />
-          <Stack.Screen name="scan-result" />
-          <Stack.Screen name="recall-detail" />
-          <Stack.Screen name="case-detail" />
-          <Stack.Screen name="additive-detail" />
-          <Stack.Screen name="discover" options={{ headerShown: false }} />
-          <Stack.Screen name="ingredient-detail" />
-          <Stack.Screen name="create-account" />
-          <Stack.Screen name="try-free" options={{ gestureEnabled: false }} />
-          <Stack.Screen name="reminder-promise" options={{ gestureEnabled: false }} />
-          <Stack.Screen name="notification-preferences" options={{ gestureEnabled: false }} />
-          <Stack.Screen name="trial-timeline" options={{ gestureEnabled: false }} />
-          <Stack.Screen name="onboarding" />
-          <Stack.Screen name="profile/edit-profile" />
-          <Stack.Screen name="profile/notifications" />
-          <Stack.Screen name="profile/privacy" />
-          <Stack.Screen name="profile/terms-of-use" />
-        </Stack>
-      </GestureHandlerRootView>
-    </QueryClientProvider>
-    </ErrorBoundary>
+          <QueryClientProvider client={queryClient}>
+            <GestureHandlerRootView style={{ flex: 1 }}>
+              <StatusBar style="dark" />
+              <Stack
+                screenOptions={{
+                  headerShown: false,
+                  contentStyle: { backgroundColor: Colors.background },
+                  // The launch redirect happens under the splash; a push slide there
+                  // shows through the fade-out, so first screens appear in place.
+                  ...(splashDone ? null : { animation: "none" as const }),
+                }}
+              >
+                <Stack.Screen name="index" />
+                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                <Stack.Screen
+                  name="paywall"
+                  options={{ gestureEnabled: false }}
+                />
+                <Stack.Screen name="scan-result" />
+                <Stack.Screen
+                  name="haul"
+                  options={{ headerShown: false, gestureEnabled: false }}
+                />
+                <Stack.Screen name="recall-detail" />
+                <Stack.Screen
+                  name="recall-stories"
+                  options={{
+                    presentation: "fullScreenModal",
+                    animation: "fade",
+                  }}
+                />
+                <Stack.Screen name="case-detail" />
+                <Stack.Screen name="additive-detail" />
+                <Stack.Screen
+                  name="discover"
+                  options={{ headerShown: false }}
+                />
+                <Stack.Screen name="ingredient-detail" />
+                <Stack.Screen name="create-account" />
+                <Stack.Screen
+                  name="try-free"
+                  options={{ gestureEnabled: false }}
+                />
+                <Stack.Screen
+                  name="reminder-promise"
+                  options={{ gestureEnabled: false }}
+                />
+                <Stack.Screen
+                  name="trial-timeline"
+                  options={{ gestureEnabled: false }}
+                />
+                <Stack.Screen name="onboarding" />
+                <Stack.Screen name="profile/edit-profile" />
+                <Stack.Screen name="profile/notifications" />
+                <Stack.Screen name="profile/privacy" />
+                <Stack.Screen name="profile/terms-of-use" />
+              </Stack>
+            </GestureHandlerRootView>
+          </QueryClientProvider>
+        </ErrorBoundary>
+      ) : null}
+      {splash}
+    </View>
   );
 }
+
+export default Sentry.wrap(RootLayout);

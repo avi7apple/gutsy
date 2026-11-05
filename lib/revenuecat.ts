@@ -100,18 +100,12 @@ export async function configureRevenueCat(
     });
     runtimeState.configuredKey = apiKey;
     runtimeState.currentUserId = userId ?? runtimeState.currentUserId ?? null;
-    return true;
   }
 
-  if (userId && runtimeState.currentUserId !== userId) {
-    try {
-      await purchasesModule.logIn(userId);
-      runtimeState.currentUserId = userId;
-    } catch (error) {
-      console.warn("[RC] logIn during configure failed:", error);
-    }
-  }
-
+  // Identity switching (logIn) is logInRevenueCatUser's job, not this
+  // function's — it's the only caller that ever passes a userId here, and it
+  // handles logIn itself right after calling this. Doing it here too was a
+  // redundant extra logIn() round-trip to RC's servers on every call.
   return true;
 }
 
@@ -119,6 +113,14 @@ export async function logInRevenueCatUser(userId: string): Promise<CustomerInfo 
   if (!userId) return null;
   const ready = await configureRevenueCat({ userId });
   if (!ready || !purchasesModule) return null;
+
+  // A fresh configure() above may have already identified this exact user
+  // (passing appUserID at configure time is equivalent to being logged in) —
+  // skip the redundant logIn() call and just fetch their info.
+  if (runtimeState.currentUserId === userId) {
+    return getRevenueCatCustomerInfo();
+  }
+
   try {
     const result: LogInResult = await purchasesModule.logIn(userId);
     runtimeState.currentUserId = userId;
@@ -132,6 +134,22 @@ export async function logInRevenueCatUser(userId: string): Promise<CustomerInfo 
 export async function logOutRevenueCatUser(): Promise<void> {
   if (!purchasesModule) return;
   if (!runtimeState.currentUserId) return;
+
+  // runtimeState.currentUserId is just our own in-memory guess and can drift
+  // out of sync with the SDK's real identity (e.g. a JS/Fast Refresh reload
+  // resets this module's state without touching the native SDK's actual
+  // session) — ask the SDK directly rather than trusting the stale flag, to
+  // avoid RC's "LogOut called but current user is anonymous" warning.
+  try {
+    const alreadyAnonymous = await purchasesModule.isAnonymous();
+    if (alreadyAnonymous) {
+      runtimeState.currentUserId = null;
+      return;
+    }
+  } catch (error) {
+    console.warn("[RC] isAnonymous check failed:", error);
+  }
+
   try {
     await purchasesModule.logOut();
   } catch (error) {

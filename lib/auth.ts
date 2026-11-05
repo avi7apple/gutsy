@@ -4,7 +4,6 @@ import * as WebBrowser from "expo-web-browser";
 import { useRouter } from "expo-router";
 type Router = ReturnType<typeof useRouter>;
 import { Platform } from "react-native";
-import { getOnboardingNotificationPreferences } from "@/lib/onboarding-notification-preferences";
 import { applyOnboardingProfileToLocal, getOnboardingProfile, mergeOnboardingProfiles } from "@/lib/onboarding-storage";
 import { notificationService } from "@/lib/notification-service";
 import {
@@ -18,15 +17,9 @@ import {
   hasDeviceSignedInBefore,
   markDeviceHasSignedIn,
 } from "@/lib/paywall-funnel-storage";
-import {
-  evaluateSubscriptionAccess,
-  linkRevenueCatSubscriptionForUser,
-} from "@/lib/subscription-access";
+import { evaluateSubscriptionAccess, linkRevenueCatSubscriptionForUser } from "@/lib/subscription-access";
 import { supabase } from "@/lib/supabase";
-import {
-  formatAppleCredentialName,
-  resolveDisplayFullName,
-} from "@/lib/user-display-name";
+import { formatAppleCredentialName, resolveDisplayFullName } from "@/lib/user-display-name";
 
 // In Supabase Dashboard → Authentication → URL Configuration, add this redirect URL:
 // gutsy://auth/callback (or your custom scheme + /auth/callback)
@@ -136,9 +129,7 @@ export async function signInWithAppleNative(): Promise<{ error: Error | null }> 
  * Sign in with apple | google. On iOS, Apple uses the native sheet so we can
  * read the user's name from their Apple ID on first sign-in.
  */
-export async function signInWithProvider(
-  provider: "apple" | "google",
-): Promise<{ error: Error | null }> {
+export async function signInWithProvider(provider: "apple" | "google"): Promise<{ error: Error | null }> {
   if (provider === "apple" && Platform.OS === "ios") {
     return signInWithAppleNative();
   }
@@ -194,7 +185,9 @@ const ONBOARDING_SYNC_PENDING_KEY = "gutsy:onboarding_sync_pending";
  * reach their account, silently, forever.
  */
 export async function syncOnboardingToAccount(): Promise<void> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
   if (!user) return;
 
   const local = await getOnboardingProfile();
@@ -204,8 +197,7 @@ export async function syncOnboardingToAccount(): Promise<void> {
     .eq("id", user.id)
     .maybeSingle();
 
-  const cloudOnboarding =
-    (existingProfile?.onboarding as Partial<typeof local> | null) ?? null;
+  const cloudOnboarding = (existingProfile?.onboarding as Partial<typeof local> | null) ?? null;
 
   await applyOnboardingProfileToLocal(cloudOnboarding ?? {});
   const refreshedLocal = await getOnboardingProfile();
@@ -238,32 +230,20 @@ export async function syncOnboardingToAccount(): Promise<void> {
       digestion: profile.digestion,
       energyMood: profile.energyMood,
       processedFood: profile.processedFood,
+      allergies: profile.allergies,
+      sensitivities: profile.sensitivities,
+      diet: profile.diet,
+      household: profile.household,
     };
   }
 
-  // Only present if the user actually went through the notification
-  // preference screen — otherwise leave whatever's already on the row
-  // (or its column default) alone rather than silently overwriting it.
-  const localNotificationPrefs = await getOnboardingNotificationPreferences();
-  if (localNotificationPrefs) {
-    payload.notification_settings = localNotificationPrefs;
-  }
-
-  const { error: upsertError } = await supabase
-    .from("user_profiles")
-    .upsert(payload, { onConflict: "id" });
+  const { error: upsertError } = await supabase.from("user_profiles").upsert(payload, { onConflict: "id" });
 
   if (upsertError) {
     await AsyncStorage.setItem(ONBOARDING_SYNC_PENDING_KEY, "1").catch(() => {});
     throw upsertError;
   }
   await AsyncStorage.removeItem(ONBOARDING_SYNC_PENDING_KEY).catch(() => {});
-
-  // Apply the choice immediately rather than waiting for the next cold
-  // start's initializeNotificationSystem() call to pick it up.
-  if (localNotificationPrefs) {
-    await notificationService.updateNotificationSettings(localNotificationPrefs);
-  }
 }
 
 /**

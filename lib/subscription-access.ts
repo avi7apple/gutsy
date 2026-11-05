@@ -772,7 +772,6 @@ export async function markPaywallSeen(userId: string): Promise<void> {
 export type PaywallFunnelStep =
   | "try_free"
   | "reminder_promise"
-  | "notification_preferences"
   | "trial_timeline"
   | "purchase_completed";
 

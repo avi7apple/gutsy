@@ -18,12 +18,16 @@ function ProductRowSkeleton() {
 function RecallRowSkeleton() {
   return (
     <View style={styles.recallRow}>
-      <View style={styles.recallTop}>
-        <Shimmer width={rs(72)} height={rs(20)} borderRadius={rs(6)} />
-        <Shimmer width={rs(64)} height={rs(12)} borderRadius={rs(4)} />
+      <Shimmer width={rs(52)} height={rs(52)} borderRadius={rs(10)} />
+      <View style={styles.recallBody}>
+        <View style={styles.recallTop}>
+          <Shimmer width={rs(72)} height={rs(20)} borderRadius={rs(6)} />
+          <Shimmer width={rs(64)} height={rs(12)} borderRadius={rs(4)} />
+        </View>
+        <Shimmer width="90%" height={rs(14)} borderRadius={rs(4)} />
+        <Shimmer width="55%" height={rs(12)} borderRadius={rs(4)} />
       </View>
-      <Shimmer width="90%" height={rs(14)} borderRadius={rs(4)} />
-      <Shimmer width="55%" height={rs(12)} borderRadius={rs(4)} />
+      <Shimmer width={rs(18)} height={rs(18)} borderRadius={rs(9)} />
     </View>
   );
 }
@@ -45,7 +49,9 @@ export function DiscoverProfileContentSkeleton({
       {Array.from({ length: rows }).map((_, i) => (
         <View key={i}>
           {variant === "products" ? <ProductRowSkeleton /> : <RecallRowSkeleton />}
-          {i < rows - 1 ? <View style={styles.divider} /> : null}
+          {i < rows - 1 ? (
+            <View style={variant === "safety" ? styles.dividerInset : styles.divider} />
+          ) : null}
         </View>
       ))}
     </View>
@@ -167,7 +173,14 @@ const styles = StyleSheet.create({
     gap: rs(8),
   },
   recallRow: {
-    paddingVertical: rs(14),
+    flexDirection: "row",
+    alignItems: "center",
+    gap: rs(12),
+    paddingVertical: rs(12),
+    minHeight: rs(68),
+  },
+  recallBody: {
+    flex: 1,
     gap: rs(8),
   },
   recallTop: {
@@ -178,6 +191,11 @@ const styles = StyleSheet.create({
   divider: {
     height: StyleSheet.hairlineWidth,
     backgroundColor: "#E8E4DD",
+  },
+  dividerInset: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: "#E8E4DD",
+    marginLeft: rs(14) + rs(52) + rs(12),
   },
   metricsRow: {
     flexDirection: "row",

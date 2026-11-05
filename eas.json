@@ -27,7 +27,8 @@
         "EXPO_PUBLIC_REVENUECAT_ANDROID_API_KEY": "test_itpLiXEqhztAiHeYOJmAakajdQi",
         "EXPO_PUBLIC_REVENUECAT_ENTITLEMENT_ID": "pro",
         "EXPO_PUBLIC_USDA_FDC_API_KEY": "5RBhbqqRKy3LaFR6mnKvaC0u6l4Kl7oyUNFpkGB8",
-        "EXPO_PUBLIC_OPENFDA_API_KEY": "S1BLm4Jjtd0dZtggDzWlJ7zidQ7IIb2MrPY78hGl"
+        "EXPO_PUBLIC_OPENFDA_API_KEY": "S1BLm4Jjtd0dZtggDzWlJ7zidQ7IIb2MrPY78hGl",
+        "SENTRY_DISABLE_AUTO_UPLOAD": "true"
       }
     },
     "production": {

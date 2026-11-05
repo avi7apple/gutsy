@@ -5,6 +5,7 @@ import { rf, rs } from "@/lib/hooks/use-responsive";
 import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { analyzeScan } from "@/lib/analyze-scan";
 import { loadAlternativesForScanResult } from "@/lib/alternatives-loader";
+import { reconcileAlternatives } from "@/lib/canonical-alternatives";
 import { parseDiscoverScanRouteParams } from "@/lib/curated-product-resolve";
 import { prefetchBarcodeScan } from "@/lib/discover-scan-prefetch";
 import { prefetchMenuItemImage } from "@/lib/prefetch-discover-assets";
@@ -28,6 +29,12 @@ import React, { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { ScanResultSheet } from "@/components/scan-result/ScanResultSheet";
+import { TRIP_DECISION_BAR_HEIGHT, TripDecisionBar } from "@/components/trip/TripDecisionBar";
+import { getProductInsightFromScan } from "@/lib/scan-result/map-legacy-scan";
+import { gotItems } from "@/lib/trip/trip-logic";
+import { swapInTrip } from "@/lib/trip/trip-store";
+import { useActiveTrip } from "@/lib/trip/use-active-trip";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 /** Normalize analysis from DB: parse JSON if needed, preserve all keys so the scan result page shows the same forecast, key insights, and "what you can do now" as the original scan (single source of truth). */
 function normalizeAnalysis(raw: unknown): ScanResult["analysis"] {
@@ -232,7 +239,15 @@ export default function ScanResultScreen() {
     chainId?: string;
     menuItemId?: string;
     viewOnly?: string;
+    /** Set when opened from Better Alternatives during a shopping trip: the scanned product this could replace. */
+    swapFromName?: string;
+    swapFromBrand?: string;
+    swapFromBarcode?: string;
+    swapFromScore?: string;
   }>();
+  const insets = useSafeAreaInsets();
+  const activeTrip = useActiveTrip();
+  const [swapping, setSwapping] = useState(false);
   const [result, setResult] = useState<ScanResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<OnboardingProfile | null>(null);
@@ -243,6 +258,7 @@ export default function ScanResultScreen() {
   const [reviewPromptVisible, setReviewPromptVisible] = useState(false);
   const alternativesRequestIdRef = useRef(0);
   const savedScanIdRef = useRef<string | null>(null);
+  const [savedScanId, setSavedScanId] = useState<string | null>(null);
   const pendingResultConsumedRef = useRef(false);
   // saveScanToHistory can run twice for the same scan (once immediately, once
   // again when alternatives finish loading) — only check achievements once
@@ -269,6 +285,7 @@ export default function ScanResultScreen() {
     });
     if (outcome.ok && outcome.scanId) {
       savedScanIdRef.current = outcome.scanId;
+      if (isMountedRef.current) setSavedScanId(outcome.scanId);
       if (!achievementsCheckedScanIdsRef.current.has(outcome.scanId)) {
         achievementsCheckedScanIdsRef.current.add(outcome.scanId);
         void resolveAuthUserForPersist().then((user) => {
@@ -342,6 +359,7 @@ export default function ScanResultScreen() {
     setLoading(true);
     setLoadError(null);
     savedScanIdRef.current = params.id ? String(params.id) : null;
+    setSavedScanId(savedScanIdRef.current);
     try {
       if (params.chainId && params.menuItemId) {
         const activeProfile = profile ?? (await getOnboardingProfile());
@@ -473,7 +491,10 @@ export default function ScanResultScreen() {
             nutrition,
             image_url: data.image_url ?? null,
             image_urls: normalizeImageUrls(data.image_urls),
-            capture_method: data.capture_method === "multi_step_product" ? "multi_step_product" : undefined,
+            capture_method:
+              data.capture_method === "multi_step_product" || data.capture_method === "instant_photo"
+                ? data.capture_method
+                : undefined,
             confidence:
               data.confidence === "high" || data.confidence === "medium" || data.confidence === "low"
                 ? data.confidence
@@ -484,20 +505,32 @@ export default function ScanResultScreen() {
           };
           setResult(scanResult);
           const cachedAlternatives = normalizeAlternatives(data.alternatives);
-          setSavedAlternatives(cachedAlternatives);
-          if (cachedAlternatives.length > 0) {
-            void enrichAlternativeProductsWithImages(
-              cachedAlternatives,
-              scanResult.barcode ?? undefined,
-            ).then((enriched) => {
-              setSavedAlternatives(
-                finalizeAlternativesForDisplay(scanResult, enriched),
-              );
-            });
-          }
-
           const activeProfile = profile ?? (await getOnboardingProfile());
           if (!profile) setProfile(activeProfile);
+          if (cachedAlternatives.length > 0) {
+            // Saved alternatives carry the scores from when this scan was made.
+            // Re-score them from the canonical product records so each card
+            // matches the scan page it opens. Show a loading state meanwhile
+            // rather than numbers that might change on tap.
+            setSavedAlternatives(null);
+            setAlternativesLoading(true);
+            void reconcileAlternatives(cachedAlternatives, activeProfile, scanResult)
+              .then((reconciled) =>
+                enrichAlternativeProductsWithImages(reconciled, scanResult.barcode ?? undefined),
+              )
+              .then((enriched) => {
+                if (!isMountedRef.current) return;
+                setSavedAlternatives(finalizeAlternativesForDisplay(scanResult, enriched));
+              })
+              .catch(() => {
+                if (isMountedRef.current) setSavedAlternatives([]);
+              })
+              .finally(() => {
+                if (isMountedRef.current) setAlternativesLoading(false);
+              });
+          } else {
+            setSavedAlternatives(cachedAlternatives);
+          }
           if (cachedAlternatives.length === 0) {
             void loadAlternativesForResult(scanResult, activeProfile, {
               existingScanId: String(params.id),
@@ -557,6 +590,37 @@ export default function ScanResultScreen() {
     );
   }
 
+  // Opened from a trip's Better Alternatives: offer to swap the scanned product for this one.
+  const swapFrom =
+    activeTrip && params.swapFromName
+      ? {
+          name: String(params.swapFromName),
+          brand: params.swapFromBrand ? String(params.swapFromBrand) : null,
+          barcode: params.swapFromBarcode ? String(params.swapFromBarcode) : null,
+          score: params.swapFromScore && Number.isFinite(Number(params.swapFromScore)) ? Number(params.swapFromScore) : null,
+        }
+      : null;
+
+  const handleSwapHere = async () => {
+    if (!swapFrom || swapping) return;
+    setSwapping(true);
+    try {
+      const insight = getProductInsightFromScan(result, null, profile);
+      await swapInTrip(swapFrom, {
+        name: insight.productName || result.product_name || result.food_name,
+        brand: insight.brandName || result.manufacturer || null,
+        barcode: result.barcode ?? null,
+        score: Number.isFinite(insight.gutsyScore) ? Math.round(insight.gutsyScore) : null,
+      });
+      // Back to the scanned product, which now shows the swap with Undo.
+      router.back();
+    } catch (error) {
+      console.warn("[trip] swap failed:", error);
+    } finally {
+      setSwapping(false);
+    }
+  };
+
   return (
     <FadeIn visible={true} style={{ flex: 1 }}>
       <ScanResultSheet
@@ -565,12 +629,25 @@ export default function ScanResultScreen() {
         profile={profile}
         onDismiss={() => router.back()}
         onContinue={() => {}}
-        savedScanId={params.id || null}
+        savedScanId={savedScanId}
         onScanAgain={() => router.push("/(tabs)/scan")}
         fromOnboarding={false}
         savedAlternatives={savedAlternatives}
         alternativesLoading={alternativesLoading || savedAlternatives === null}
+        footerOverlayHeight={swapFrom ? TRIP_DECISION_BAR_HEIGHT + insets.bottom : undefined}
       />
+      {swapFrom && activeTrip ? (
+        <TripDecisionBar
+          cartCount={gotItems(activeTrip).length}
+          bottomInset={insets.bottom}
+          disabled={swapping}
+          swapOffer={{
+            originalShortName: swapFrom.brand || swapFrom.name,
+            onKeep: () => router.back(),
+            onSwap: () => void handleSwapHere(),
+          }}
+        />
+      ) : null}
       <ReviewPromptModal
         visible={reviewPromptVisible}
         onClose={() => setReviewPromptVisible(false)}

@@ -1,12 +1,15 @@
 import { ScanResultColors } from "@/constants/theme";
+import {
+  getScoreTierKey,
+  SCORE_TIER_ACCENT,
+  SCORE_TIER_INK,
+  SCORE_TIER_LABEL,
+  type ScoreTierKey,
+} from "@/lib/scan-result/score-tiers";
+
+export { SCORE_TIER_BREAKS, getMeterPosition } from "@/lib/scan-result/score-tiers";
 
 export type RiskDot = "red" | "amber" | "green";
-
-export function getScoreRiskColor(score: number): string {
-  if (score >= 70) return ScanResultColors.riskGreen;
-  if (score >= 40) return ScanResultColors.riskAmber;
-  return ScanResultColors.riskRed;
-}
 
 export function getScoreRiskDot(score: number): RiskDot {
   if (score >= 70) return "green";
@@ -14,31 +17,53 @@ export function getScoreRiskDot(score: number): RiskDot {
   return "red";
 }
 
-/** Circle badge colors for Gutsy score (matches GutsyScoreRing thresholds). */
-export function getScoreRiskBadgeStyles(score: number): {
-  bg: string;
-  text: string;
-  accent: string;
-} {
-  if (score >= 70) {
-    return {
-      bg: ScanResultColors.riskGreenBg,
-      text: ScanResultColors.riskGreenText,
-      accent: ScanResultColors.riskGreen,
-    };
-  }
-  if (score >= 40) {
-    return {
-      bg: ScanResultColors.riskAmberBg,
-      text: ScanResultColors.riskAmberText,
-      accent: ScanResultColors.riskAmber,
-    };
-  }
+export type ScoreTier = { label: "Poor" | "Okay" | "Good" | "Great"; color: string; accent: string; bg: string; text: string };
+
+const TIER_SURFACE: Record<ScoreTierKey, { bg: string; text: string }> = {
+  poor: { bg: ScanResultColors.riskRedBg, text: ScanResultColors.riskRedText },
+  okay: { bg: ScanResultColors.riskAmberBg, text: ScanResultColors.riskAmberText },
+  good: { bg: "#EFF6DF", text: "#3F6212" },
+  great: { bg: ScanResultColors.riskGreenBg, text: ScanResultColors.riskGreenText },
+};
+
+/** The 4-tier classification for a product score: its label, colors and pill surface. */
+export function getScoreTier(score: number): ScoreTier {
+  const key = getScoreTierKey(score);
   return {
-    bg: ScanResultColors.riskRedBg,
-    text: ScanResultColors.riskRedText,
-    accent: ScanResultColors.riskRed,
+    label: SCORE_TIER_LABEL[key],
+    color: SCORE_TIER_INK[key],
+    accent: SCORE_TIER_ACCENT[key],
+    ...TIER_SURFACE[key],
   };
+}
+
+/** Text / ring colour for a product score. */
+export function getScoreRiskColor(score: number): string {
+  return getScoreTier(score).color;
+}
+
+/** Pill colours for a product score (accent is the dot). */
+export function getScoreRiskBadgeStyles(score: number): { bg: string; text: string; accent: string } {
+  const { bg, text, accent } = getScoreTier(score);
+  return { bg, text, accent };
+}
+
+/**
+ * The four body areas (bloating, skin, digestion, energy) are scored 0–10 and described in
+ * three words (low / some / high), so they keep a 3-step colour scale of their own.
+ */
+export function getAreaRiskColor(score10: number): string {
+  const s = score10 * 10;
+  if (s >= 70) return ScanResultColors.riskGreen;
+  if (s >= 40) return ScanResultColors.riskAmber;
+  return ScanResultColors.riskRed;
+}
+
+export function getAreaRiskBadgeStyles(score10: number): { bg: string; text: string; accent: string } {
+  const s = score10 * 10;
+  if (s >= 70) return { bg: ScanResultColors.riskGreenBg, text: ScanResultColors.riskGreenText, accent: ScanResultColors.riskGreen };
+  if (s >= 40) return { bg: ScanResultColors.riskAmberBg, text: ScanResultColors.riskAmberText, accent: ScanResultColors.riskAmber };
+  return { bg: ScanResultColors.riskRedBg, text: ScanResultColors.riskRedText, accent: ScanResultColors.riskRed };
 }
 
 export function getHealthGradeStyles(grade: string): { bg: string; text: string } {

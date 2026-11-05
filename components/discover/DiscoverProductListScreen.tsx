@@ -1,10 +1,11 @@
 import { CachedImage } from "@/components/ui/CachedImage";
 import { DiscoverGutsyScoreBadge } from "@/components/discover/DiscoverGutsyScoreBadge";
 import { DiscoverProductThumbnail } from "@/components/discover/DiscoverProductThumbnail";
-import { DiscoverProfileContentSkeleton } from "@/components/discover/profile/DiscoverProfileSkeleton";
+import { DiscoverProductRowsSkeleton, FadeIn } from "@/components/SkeletonCard";
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import { DISCOVER_CATEGORY_MAX_PRODUCTS, DISCOVER_CATEGORY_PAGE_SIZE } from "@/lib/discover-category-products";
 import type { DiscoverProductPreview } from "@/lib/discover-product-preview";
+import { useCanonicalScores } from "@/lib/hooks/use-canonical-scores";
 import { rf, rs } from "@/lib/hooks/use-responsive";
 import { capitalizeWords } from "@/lib/utils/text-formatting";
 import { Ionicons } from "@expo/vector-icons";
@@ -57,6 +58,10 @@ export function DiscoverProductListScreen({
   rateLimited = false,
 }: DiscoverProductListScreenProps) {
   const insets = useSafeAreaInsets();
+  // Badges show the score from the canonical product record — the one the scan
+  // result page uses — not the bundled/preview estimate.
+  const barcodes = useMemo(() => products.map((p) => p.barcode), [products]);
+  const canonicalScores = useCanonicalScores(showGutScores ? barcodes : []);
   const hasScrolledRef = useRef(false);
   const endReachedAtRef = useRef(0);
 
@@ -149,8 +154,8 @@ export function DiscoverProductListScreen({
           <Text style={styles.brand}>Not in product database</Text>
         ) : null}
       </View>
-      {showGutScores && typeof product.gutScore === "number" ? (
-        <DiscoverGutsyScoreBadge score={product.gutScore} />
+      {showGutScores && canonicalScores[product.barcode] ? (
+        <DiscoverGutsyScoreBadge score={Math.round(canonicalScores[product.barcode].gut_score ?? 0)} />
       ) : (
         <Ionicons name="chevron-forward" size={20} color={ScanResultColors.textMuted} />
       )}
@@ -176,9 +181,10 @@ export function DiscoverProductListScreen({
 
       {isLoading ? (
         <View style={styles.loading}>
-          <DiscoverProfileContentSkeleton variant="products" rows={8} />
+          <DiscoverProductRowsSkeleton rows={8} />
         </View>
       ) : (
+        <FadeIn visible={true} style={{ flex: 1 }}>
         <FlatList
           data={visibleProducts}
           keyExtractor={(item) => item.barcode}
@@ -220,6 +226,7 @@ export function DiscoverProductListScreen({
           maxToRenderPerBatch={8}
           windowSize={10}
         />
+        </FadeIn>
       )}
     </View>
   );

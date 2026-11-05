@@ -1,47 +1,98 @@
-import React, { useEffect } from "react";
-import { Image, StyleSheet } from "react-native";
+import React, { useEffect, useRef } from "react";
+import { Image, StyleSheet, useColorScheme } from "react-native";
 import Animated, {
   Easing,
   runOnJS,
   useAnimatedStyle,
   useSharedValue,
-  withDelay,
-  withSequence,
   withTiming,
 } from "react-native-reanimated";
 
 interface Props {
+  /** True once the first screen is ready to be revealed. */
+  ready: boolean;
+  /** Fires once the logo has drawn, when it's safe to hide the native splash under us. */
+  onShown: () => void;
   onFinish: () => void;
 }
 
-export function AnimatedSplashScreen({ onFinish }: Props) {
-  // Starts at 0 — with newArchEnabled:true, Reanimated applies this synchronously
-  // before the first native frame, preventing any flash of the logo.
-  const opacity = useSharedValue(0);
+/** Same size and backgrounds as the expo-splash-screen config in app.json. */
+const LOGO_SIZE = 160;
+const LIGHT_BACKGROUND = "#F8F9F6";
+const DARK_BACKGROUND = "#1C2E20";
+
+/** Never hold the app behind the splash longer than this, even if the first route stalls. */
+const MAX_HOLD_MS = 2500;
+const EXIT_MS = 320;
+const SHOW_FALLBACK_MS = 600;
+
+/**
+ * Overlay that continues the native splash pixel-for-pixel, then fades away
+ * once the app underneath is ready. The app mounts behind it immediately, so
+ * startup work runs while the logo is on screen rather than after it.
+ */
+export function AnimatedSplashScreen({ ready, onShown, onFinish }: Props) {
+  const isDark = useColorScheme() === "dark";
+  const opacity = useSharedValue(1);
+  const scale = useSharedValue(1);
+  const exiting = useRef(false);
+
+  const exit = () => {
+    if (exiting.current) return;
+    exiting.current = true;
+    const easing = Easing.out(Easing.cubic);
+    scale.value = withTiming(1.08, { duration: EXIT_MS, easing });
+    opacity.value = withTiming(0, { duration: EXIT_MS, easing }, (finished) => {
+      if (finished) runOnJS(onFinish)();
+    });
+  };
 
   useEffect(() => {
-    opacity.value = withSequence(
-      withTiming(1, { duration: 450, easing: Easing.out(Easing.quad) }),
-      withDelay(
-        900,
-        withTiming(0, { duration: 450, easing: Easing.in(Easing.quad) }, (finished) => {
-          if (finished) runOnJS(onFinish)();
-        }),
-      ),
-    );
+    if (ready) exit();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready]);
+
+  // Hide the native splash only once our logo has drawn — on first layout the
+  // image may still be decoding, which showed as a blank blink. The timer is a
+  // fallback in case the image never reports loading.
+  const shown = useRef(false);
+  const markShown = () => {
+    if (shown.current) return;
+    shown.current = true;
+    onShown();
+  };
+
+  useEffect(() => {
+    const fallback = setTimeout(markShown, SHOW_FALLBACK_MS);
+    const timer = setTimeout(exit, MAX_HOLD_MS);
+    return () => {
+      clearTimeout(fallback);
+      clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const containerStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-  }));
+  const containerStyle = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  const logoStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   return (
-    <Animated.View style={[styles.container, containerStyle]}>
-      <Image
-        source={require("@/assets/images/logo1.png")}
-        style={styles.logo}
-        resizeMode="contain"
-      />
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        styles.container,
+        { backgroundColor: isDark ? DARK_BACKGROUND : LIGHT_BACKGROUND },
+        containerStyle,
+      ]}
+    >
+      <Animated.View style={logoStyle}>
+        <Image
+          source={require("@/assets/images/logo1.png")}
+          style={styles.logo}
+          resizeMode="contain"
+          fadeDuration={0}
+          onLoadEnd={markShown}
+        />
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -53,12 +104,12 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: "#F8F9F6",
     alignItems: "center",
     justifyContent: "center",
+    zIndex: 1000,
   },
   logo: {
-    width: 160,
-    height: 160,
+    width: LOGO_SIZE,
+    height: LOGO_SIZE,
   },
 });

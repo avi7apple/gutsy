@@ -20,50 +20,39 @@ const PRE_GOAL_ROUTES = [
   "/onboarding/welcome",
   "/onboarding/problem-hook",
   "/onboarding/scan",
-  "/onboarding/personalize-intro",
+  "/onboarding/result-preview",
 ] as const;
 
+/** The current 6-question profile block, in order. */
 const QUESTIONNAIRE_STEPS: {
   route: string;
-  field: keyof Pick<
-    OnboardingProfile,
-    "goal" | "trigger" | "energyMood" | "bloating" | "digestion" | "processedFood"
-  >;
+  field: keyof Pick<OnboardingProfile, "goal" | "bloating" | "allergies" | "sensitivities" | "diet" | "household">;
 }[] = [
   { route: "/onboarding/goal", field: "goal" },
-  { route: "/onboarding/triggers", field: "trigger" },
-  { route: "/onboarding/energy-mood", field: "energyMood" },
   { route: "/onboarding/bloating", field: "bloating" },
-  { route: "/onboarding/digestion", field: "digestion" },
-  { route: "/onboarding/processed-food", field: "processedFood" },
+  { route: "/onboarding/allergies", field: "allergies" },
+  { route: "/onboarding/triggers", field: "sensitivities" },
+  { route: "/onboarding/diet", field: "diet" },
+  { route: "/onboarding/household", field: "household" },
 ];
 
-export function hasAllQuestionnaireFields(
-  profile: Partial<OnboardingProfile> | null | undefined,
+function fieldIsAnswered(
+  profile: Partial<OnboardingProfile>,
+  field: (typeof QUESTIONNAIRE_STEPS)[number]["field"],
 ): boolean {
-  if (!profile) return false;
-  return Boolean(
-    profile.goal &&
-      profile.trigger &&
-      profile.energyMood &&
-      profile.bloating &&
-      profile.digestion &&
-      profile.processedFood,
-  );
+  const value = profile[field];
+  if (Array.isArray(value)) return value.length > 0;
+  return Boolean(value);
 }
 
-export function hasAnyQuestionnaireProgress(
-  profile: Partial<OnboardingProfile> | null | undefined,
-): boolean {
+export function hasAllQuestionnaireFields(profile: Partial<OnboardingProfile> | null | undefined): boolean {
   if (!profile) return false;
-  return Boolean(
-    profile.goal ||
-      profile.trigger ||
-      profile.energyMood ||
-      profile.bloating ||
-      profile.digestion ||
-      profile.processedFood,
-  );
+  return QUESTIONNAIRE_STEPS.every((step) => fieldIsAnswered(profile, step.field));
+}
+
+export function hasAnyQuestionnaireProgress(profile: Partial<OnboardingProfile> | null | undefined): boolean {
+  if (!profile) return false;
+  return QUESTIONNAIRE_STEPS.some((step) => fieldIsAnswered(profile, step.field));
 }
 
 export async function saveOnboardingLastRoute(route: string): Promise<void> {
@@ -88,15 +77,9 @@ export async function clearOnboardingProgress(): Promise<void> {
   await AsyncStorage.multiRemove([LAST_ROUTE_KEY, QUESTIONNAIRE_COMPLETE_KEY]);
 }
 
-async function fetchCloudOnboarding(
-  userId: string,
-): Promise<Partial<OnboardingProfile> | null> {
+async function fetchCloudOnboarding(userId: string): Promise<Partial<OnboardingProfile> | null> {
   try {
-    const { data } = await supabase
-      .from("user_profiles")
-      .select("onboarding")
-      .eq("id", userId)
-      .single();
+    const { data } = await supabase.from("user_profiles").select("onboarding").eq("id", userId).single();
     const onboarding = data?.onboarding as Partial<OnboardingProfile> | null;
     return onboarding ?? null;
   } catch {
@@ -105,9 +88,7 @@ async function fetchCloudOnboarding(
 }
 
 /** Pull cloud onboarding into local storage without overwriting existing answers. */
-export async function hydrateOnboardingFromCloud(
-  userId: string,
-): Promise<OnboardingProfile> {
+export async function hydrateOnboardingFromCloud(userId: string): Promise<OnboardingProfile> {
   const cloud = await fetchCloudOnboarding(userId);
   if (cloud) {
     await applyOnboardingProfileToLocal(cloud);
@@ -115,9 +96,7 @@ export async function hydrateOnboardingFromCloud(
   return getOnboardingProfile();
 }
 
-async function getMergedOnboardingProfile(
-  userId?: string,
-): Promise<OnboardingProfile> {
+async function getMergedOnboardingProfile(userId?: string): Promise<OnboardingProfile> {
   const local = await getOnboardingProfile();
   if (!userId) return local;
 
@@ -127,10 +106,7 @@ async function getMergedOnboardingProfile(
 
 async function resolvePreGoalRoute(profile: OnboardingProfile): Promise<string> {
   const lastRoute = await getOnboardingLastRoute();
-  if (
-    lastRoute &&
-    PRE_GOAL_ROUTES.includes(lastRoute as (typeof PRE_GOAL_ROUTES)[number])
-  ) {
+  if (lastRoute && PRE_GOAL_ROUTES.includes(lastRoute as (typeof PRE_GOAL_ROUTES)[number])) {
     return lastRoute;
   }
   if (hasAnyQuestionnaireProgress(profile)) {
@@ -141,7 +117,7 @@ async function resolvePreGoalRoute(profile: OnboardingProfile): Promise<string> 
 
 function resolveQuestionnaireRoute(profile: OnboardingProfile): string {
   for (const step of QUESTIONNAIRE_STEPS) {
-    if (!profile[step.field]) {
+    if (!fieldIsAnswered(profile, step.field)) {
       return step.route;
     }
   }
@@ -151,9 +127,7 @@ function resolveQuestionnaireRoute(profile: OnboardingProfile): string {
 /**
  * Resume the scan-first onboarding funnel from saved answers and last route.
  */
-export async function resolveOnboardingResumeRoute(
-  userId?: string,
-): Promise<string> {
+export async function resolveOnboardingResumeRoute(userId?: string): Promise<string> {
   if (userId) {
     await hydrateOnboardingFromCloud(userId);
   }
@@ -171,7 +145,7 @@ export async function resolveOnboardingResumeRoute(
 
   const lastRoute = await getOnboardingLastRoute();
   if (
-    lastRoute === "/onboarding/profile-ready" ||
+    lastRoute === "/onboarding/building-profile" ||
     lastRoute === "/onboarding/gut-score" ||
     lastRoute === "/onboarding/social-proof"
   ) {
@@ -181,19 +155,15 @@ export async function resolveOnboardingResumeRoute(
   return "/onboarding/building-profile";
 }
 
-/** User is still in the scan-first block before the 4-question profile. */
-export function isInPreQuestionnaireOnboarding(
-  profile: Partial<OnboardingProfile> | null | undefined,
-): boolean {
+/** User is still in the scan-first block before the 6-question profile. */
+export function isInPreQuestionnaireOnboarding(profile: Partial<OnboardingProfile> | null | undefined): boolean {
   return !profile?.goal;
 }
 
 /**
- * True once the 4-question profile block is done and the user reached profile-ready.
+ * True once the 6-question profile block is done and the user reached building-profile.
  */
-export async function userHasCompletedQuestionnaire(
-  userId?: string,
-): Promise<boolean> {
+export async function userHasCompletedQuestionnaire(userId?: string): Promise<boolean> {
   const profile = await getMergedOnboardingProfile(userId);
 
   // Scan-first users without a goal are never past the questionnaire — ignore
@@ -208,16 +178,13 @@ export async function userHasCompletedQuestionnaire(
 
   if (hasAllQuestionnaireFields(profile)) {
     const lastRoute = await getOnboardingLastRoute();
-    if (
-      lastRoute === "/onboarding/profile-ready" ||
-      lastRoute === "/onboarding/building-profile"
-    ) {
+    if (lastRoute === "/onboarding/household" || lastRoute === "/onboarding/building-profile") {
       return false;
     }
     // All questionnaire fields are answered and the user has moved past
-    // profile-ready (e.g. resumed at gut-score/social-proof) without the
+    // household (e.g. resumed at gut-score/social-proof) without the
     // completion flag being set — a lost/corrupted flag, or the flag write
-    // at profile-ready's Continue tap never landed. Self-heal instead of
+    // at household's Continue tap never landed. Self-heal instead of
     // replaying the questionnaire resume loop forever.
     await markOnboardingQuestionnaireComplete();
     return true;
@@ -276,9 +243,7 @@ export async function resolvePostQuestionnaireFunnelRoute(
 /**
  * Startup route for users who have not finished the onboarding questionnaire.
  */
-export async function resolveIncompleteOnboardingRoute(
-  userId?: string,
-): Promise<string> {
+export async function resolveIncompleteOnboardingRoute(userId?: string): Promise<string> {
   if (await userHasCompletedQuestionnaire(userId)) {
     if (userId) {
       return resolvePostQuestionnaireFunnelRoute(userId, {

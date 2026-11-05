@@ -1,5 +1,6 @@
 import NotificationTimeEditor from "@/components/NotificationTimeEditor";
 import OnboardingButton from "@/components/onboarding/OnboardingButton";
+import { Shimmer } from "@/components/SkeletonCard";
 import { BorderRadius, Colors, Fonts, OnboardingButtonBar, Shadows, Spacing } from "@/constants/theme";
 import { rf, rs } from "@/lib/hooks/use-responsive";
 import { getDeviceInstructions, getNotificationPermissionStatus, initializeNotificationChannels, requestNotificationPermissions } from "@/lib/notification-permissions";
@@ -172,9 +173,44 @@ export default function NotificationsScreen() {
 
   if (loading || !settings) {
     return (
-      <View style={[styles.loadingContainer, { paddingTop: insets.top }]}> 
+      <View style={[styles.container, { paddingTop: insets.top }]}>
         <StatusBar style="dark" />
-        <View style={{ flex: 1 }} />
+
+        <View style={styles.header}>
+          <View style={styles.backButton} />
+          <Shimmer width={120} height={rf(24)} borderRadius={6} />
+        </View>
+
+        <View style={styles.content}>
+          <View style={styles.card}>
+            <View style={styles.permissionHeader}>
+              <View style={styles.permissionIconContainer}>
+                <Shimmer width={24} height={24} borderRadius={12} />
+              </View>
+              <View style={styles.permissionTextContainer}>
+                <Shimmer width="70%" height={rf(16)} borderRadius={4} style={{ marginBottom: Spacing.xs }} />
+                <Shimmer width="90%" height={rf(14)} borderRadius={4} />
+                <Shimmer width="60%" height={rf(14)} borderRadius={4} style={{ marginTop: 4 }} />
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.card}>
+            <Shimmer width={150} height={rf(18)} borderRadius={4} style={{ marginBottom: Spacing.lg }} />
+            {[1, 2, 3, 4].map((i) => (
+              <View key={i} style={[styles.itemRow, i === 4 && { borderBottomWidth: 0 }]}>
+                <View style={styles.itemIconContainer}>
+                  <Shimmer width={20} height={20} borderRadius={10} />
+                </View>
+                <View style={styles.itemTextContainer}>
+                  <Shimmer width="55%" height={rf(15)} borderRadius={4} />
+                  <Shimmer width="85%" height={rf(13)} borderRadius={4} style={{ marginTop: Spacing.xs }} />
+                </View>
+                <Shimmer width={40} height={24} borderRadius={12} />
+              </View>
+            ))}
+          </View>
+        </View>
       </View>
     );
   }
@@ -304,12 +340,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: Colors.background,
-  },
-  loadingContainer: {
-    flex: 1,
-    backgroundColor: Colors.background,
-    alignItems: "center",
-    justifyContent: "center",
   },
   header: {
     flexDirection: "row",

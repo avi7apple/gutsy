@@ -1,7 +1,19 @@
-import { BorderRadius, Colors, Fonts, ScanResultColors, Shadows, Spacing } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
-import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { HomeBrandReportCard } from "@/components/home/HomeBrandReportCard";
+import { CheckBottleSheet } from "@/components/recall/CheckBottleSheet";
+import { LotCheckCard } from "@/components/recall/LotCheckCard";
+import { RecallHero } from "@/components/recall/RecallHero";
+import {
+  DifferentProductNote,
+  RecallTimeline,
+  SeverityCard,
+  StatsRow,
+  WhatToDoCard,
+  WhereSoldCard,
+} from "@/components/recall/RecallSections";
+import { DesignIcon } from "@/components/scan-result/DesignIcons";
+import { Fonts, ScanResultColors } from "@/constants/theme";
+import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
+import { rf, rs } from "@/lib/hooks/use-responsive";
 import {
   FDA_RECALLS_PAGE,
   fetchBrandReportHistoryByFirmTerms,
@@ -10,18 +22,20 @@ import {
   type RecallDetails,
 } from "@/lib/product-recalls";
 import { buildRecallDetailRouteParams } from "@/lib/recall-detail-params";
-import { Ionicons } from "@expo/vector-icons";
+import { compareProduct, plainHeadline, sameFirm, sentenceCase } from "@/lib/recall-detail-model";
+import { findRecallPhotoForDetails } from "@/lib/recall-photos";
 import { useLocalSearchParams, useRouter } from "expo-router";
+import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import { openBrowserAsync, WebBrowserPresentationStyle } from "expo-web-browser";
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,20 +45,11 @@ function parseDetailsParam(raw: string | string[] | undefined): RecallDetails | 
   if (!value) return null;
   try {
     const parsed = JSON.parse(value) as RecallDetails;
-    return parsed?.recallNumber ? parsed : null;
+    // A just-reported recall can have no recall number yet; its details are still complete.
+    return parsed && (parsed.recallNumber || parsed.reason || parsed.productDescription) ? parsed : null;
   } catch {
     return null;
   }
-}
-
-function DetailRow({ label, value }: { label: string; value: string }) {
-  if (!value.trim()) return null;
-  return (
-    <View style={styles.detailRow}>
-      <Text style={styles.detailLabel}>{label}</Text>
-      <Text style={styles.detailValue}>{value}</Text>
-    </View>
-  );
 }
 
 export default function RecallDetailScreen() {
@@ -56,12 +61,17 @@ export default function RecallDetailScreen() {
     productName?: string;
     brandName?: string;
     productImageKey?: string;
+    photoUrl?: string;
+    /** The scanned product's own photo (scan result banner). */
+    productImageUrl?: string;
     logoKey?: string;
     entityId?: string;
     details?: string;
     fromScanSheet?: string;
     scanId?: string;
     fromOnboarding?: string;
+    /** "1" opens the lot check sheet straight away (story viewer's "Check my package"). */
+    openCheck?: string;
   }>();
 
   const recallNumber = params.recallNumber ?? "";
@@ -72,6 +82,8 @@ export default function RecallDetailScreen() {
   const [details, setDetails] = useState<RecallDetails | null>(fallbackDetails);
   const [loading, setLoading] = useState(!fallbackDetails && !!recallNumber);
   const [otherRecalls, setOtherRecalls] = useState<BrandReport[]>([]);
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  const [checking, setChecking] = useState(false);
 
   useEffect(() => {
     if (!recallNumber) return;
@@ -99,8 +111,11 @@ export default function RecallDetailScreen() {
     let cancelled = false;
     fetchBrandReportHistoryByFirmTerms([details.firm]).then((reports) => {
       if (cancelled) return;
+      // The firm search is loose and can return other companies; keep only this company's recalls.
       setOtherRecalls(
-        reports.filter((r) => r.recallNumber !== recallNumber).slice(0, 10),
+        reports
+          .filter((r) => r.recallNumber !== recallNumber && sameFirm(r.firmName, details.firm))
+          .slice(0, 10),
       );
     });
 
@@ -133,371 +148,216 @@ export default function RecallDetailScreen() {
     router.back();
   }, [params.fromOnboarding, params.fromScanSheet, params.scanId, router]);
 
+  // A different recall (same screen, new params) must not inherit the previous one's open check sheet.
+  // …nor show its photo while this one's is looked up.
+  useEffect(() => {
+    setChecking(false);
+    setPhotoUrl(null);
+  }, [recallNumber, params.details]);
+
+  const different = useMemo(
+    () =>
+      details && productName
+        ? compareProduct(productName, brandName, details.productDescription, details.firm) === "different"
+        : false,
+    [details, productName, brandName],
+  );
+
+  // Opened via "Check my package": show the lot check once the recall has loaded (active, same product only).
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (params.openCheck !== "1" || autoOpened.current || !details || !isActive || different) return;
+    autoOpened.current = true;
+    // Let the page finish sliding in first, then glide the sheet up: both moving at once feels jumpy.
+    const timer = setTimeout(() => setChecking(true), 420);
+    return () => {
+      clearTimeout(timer);
+      autoOpened.current = false;
+    };
+  }, [params.openCheck, details, isActive, different]);
+
+  // Photo order: one already shown for this recall (story) → the scanned product's own photo
+  // (only when it is the recalled product) → the recall-photo lookup (FDA label, OFF by UPC,
+  // verified OFF name match), which is cached per recall.
+  const scannedPhotoUrl = different ? "" : (params.productImageUrl ?? "");
+  useEffect(() => {
+    let cancelled = false;
+    const known = params.photoUrl || scannedPhotoUrl;
+    if (known) {
+      setPhotoUrl(known);
+      return;
+    }
+    if (!details) {
+      setPhotoUrl(null);
+      return;
+    }
+    void findRecallPhotoForDetails(details, brandName).then((url) => {
+      if (!cancelled) setPhotoUrl(url);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [details, brandName, params.photoUrl, scannedPhotoUrl]);
+
+  const shareRecall = useCallback(async () => {
+    if (!details) return;
+    const label = (productName || details.productDescription).slice(0, 80);
+    try {
+      await Share.share({
+        message: `Recall alert: ${label}. ${plainHeadline(details.reason)} Details: ${details.sourceUrl ?? FDA_RECALLS_PAGE}`,
+      });
+    } catch {
+      // the user closed the share sheet
+    }
+  }, [details, productName]);
+
   if (!hasPremiumAccess) return null;
+
+  const showCheck = Boolean(details) && isActive && !different;
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
 
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleBack} style={styles.backButton}>
-          <Ionicons name="chevron-back" size={22} color={Colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>{isActive ? "Active Recall" : "Past Recall"}</Text>
+        <Pressable onPress={handleBack} style={styles.circle} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
+          <DesignIcon name="back" color={ScanResultColors.textPrimary} size={20} />
+        </Pressable>
+        <Text style={styles.headerTitle}>{isActive ? "Recall" : "Past recall"}</Text>
+        <Pressable
+          onPress={shareRecall}
+          style={[styles.circle, !details && styles.hidden]}
+          disabled={!details}
+          accessibilityRole="button"
+          accessibilityLabel="Share this recall"
+          hitSlop={8}
+        >
+          <DesignIcon name="share" color={ScanResultColors.textPrimary} size={19} />
+        </Pressable>
       </View>
 
       {loading ? (
-        <View style={styles.loadingWrap}>
+        <View style={styles.centerWrap}>
           <ActivityIndicator size="large" color={ScanResultColors.primary} />
-          <Text style={styles.loadingText}>Loading recall details…</Text>
+          <Text style={styles.centerText}>Loading recall details…</Text>
         </View>
       ) : !details ? (
-        <View style={styles.loadingWrap}>
-          <Ionicons name="alert-circle-outline" size={40} color={ScanResultColors.textMuted} />
+        <View style={styles.centerWrap}>
+          <DesignIcon name="alert" color={ScanResultColors.textMuted} size={40} />
           <Text style={styles.errorTitle}>Recall details unavailable</Text>
-          <Text style={styles.errorText}>
+          <Text style={styles.centerText}>
             We could not load details for recall {recallNumber || "this product"}.
           </Text>
         </View>
       ) : (
-        <ScrollView
-          contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + Spacing.xxxl }]}
-          showsVerticalScrollIndicator={false}
-        >
-          <View
-            style={[
-              styles.alertBanner,
-              !isActive && styles.alertBannerResolved,
-            ]}
+        <>
+          <ScrollView
+            contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + (showCheck ? 110 : 40) }]}
+            showsVerticalScrollIndicator={false}
           >
-            <Ionicons
-              name={isActive ? "warning" : "shield-checkmark"}
-              size={22}
-              color={isActive ? ScanResultColors.riskRed : ScanResultColors.riskGreenDark}
+            <RecallHero
+              details={details}
+              isActive={isActive}
+              productName={different ? "" : productName}
+              brandName={brandName}
+              photoUrl={photoUrl}
             />
-            <View style={styles.alertTextWrap}>
-              <Text style={[styles.alertTitle, !isActive && styles.alertTitleResolved]}>
-                {isActive ? "FDA recall in effect" : "Recall resolved — no longer active"}
-              </Text>
-              <View style={styles.badgeRow}>
-                {details.classification ? (
-                  <View style={styles.classBadge}>
-                    <Text style={styles.classBadgeText}>{details.classification}</Text>
-                  </View>
-                ) : null}
-                {details.status ? (
-                  <View style={styles.statusBadge}>
-                    <Text style={styles.statusBadgeText}>{details.status}</Text>
-                  </View>
-                ) : null}
-              </View>
-            </View>
-          </View>
 
-          <View style={styles.card}>
-            {productName ? (
-              <Text style={styles.productName}>{productName}</Text>
+            {different ? (
+              <DifferentProductNote
+                productName={productName}
+                recallLabel={sentenceCase(details.productDescription.split(/[;,]|\s-\s|net\s*w/i)[0]?.trim().slice(0, 50) || "another product")}
+              />
             ) : null}
-            {brandName ? <Text style={styles.brandName}>{brandName}</Text> : null}
-          </View>
 
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Why it was recalled</Text>
-            <Text style={styles.sectionBody}>{details.reason}</Text>
-          </View>
+            {isActive && !different ? <LotCheckCard details={details} /> : null}
+            {isActive ? <WhatToDoCard details={details} /> : null}
+            {!isActive ? (
+              <View style={styles.whatHappened}>
+                <Text style={styles.sectionTitle}>What happened</Text>
+                <Text style={styles.happenedLine}>{plainHeadline(details.reason)}</Text>
+                {details.healthRiskSummary ? <Text style={styles.happenedBody}>{details.healthRiskSummary}</Text> : null}
+              </View>
+            ) : null}
+            <SeverityCard details={details} />
+            <WhereSoldCard details={details} />
+            <StatsRow details={details} />
+            <RecallTimeline details={details} isActive={isActive} />
 
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Health risk</Text>
-            <Text style={styles.sectionBody}>{details.healthRiskSummary}</Text>
-            <View style={styles.divider} />
-            <Text style={styles.sectionSubtitle}>FDA classification</Text>
-            <Text style={styles.sectionBody}>{details.classificationSummary}</Text>
-          </View>
+            {otherRecalls.length > 0 ? (
+              <View style={styles.brandSection}>
+                <Text style={styles.sectionTitle}>More from {brandName || details.firm}</Text>
+                <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.brandScroll}>
+                  {otherRecalls.map((report) => (
+                    <HomeBrandReportCard
+                      key={report.recallNumber || report.id}
+                      report={report}
+                      locked={false}
+                      onPress={() =>
+                        router.push({ pathname: "/recall-detail", params: buildRecallDetailRouteParams(report) })
+                      }
+                    />
+                  ))}
+                </ScrollView>
+              </View>
+            ) : null}
 
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>Recall details</Text>
-            <DetailRow label="Recall number" value={details.recallNumber} />
-            <DetailRow label="Initiated" value={details.date} />
-            <DetailRow label="Reported to FDA" value={details.reportDate} />
-            <DetailRow label="Recalling firm" value={details.firm} />
-            <DetailRow label="Distribution" value={details.distributionPattern} />
-            <DetailRow label="Affected lots / codes" value={details.codeInfo} />
-            <DetailRow label="Quantity recalled" value={details.productQuantity} />
-            <DetailRow label="Type" value={details.voluntaryMandated} />
-          </View>
-
-          <View style={styles.card}>
-            <Text style={styles.sectionTitle}>What you should do</Text>
-            <Text style={styles.sectionBody}>
-              Do not consume this product if it matches the recalled lots or codes above. Check
-              your package against the affected lot information, then discard it or return it to the
-              place of purchase. If you have already consumed this product and feel unwell, contact
-              a healthcare provider.
-            </Text>
-          </View>
-
-          {otherRecalls.length > 0 ? (
-            <View style={styles.brandSection}>
-              <Text style={styles.sectionTitle}>More from {brandName || details.firm}</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.brandScrollContent}
-              >
-                {otherRecalls.map((report) => (
-                  <HomeBrandReportCard
-                    key={report.recallNumber || report.id}
-                    report={report}
-                    locked={false}
-                    onPress={() =>
-                      router.push({
-                        pathname: "/recall-detail",
-                        params: buildRecallDetailRouteParams(report),
-                      })
-                    }
-                  />
-                ))}
-              </ScrollView>
+            <View style={styles.source}>
+              <Text style={styles.sourceText}>
+                Source: FDA enforcement report{details.recallNumber ? ` · Recall ${details.recallNumber}` : ""}
+              </Text>
+              <Pressable onPress={openFdaSource} accessibilityRole="link" hitSlop={8} style={styles.sourceLinkWrap}>
+                <Text style={styles.sourceLink}>View on FDA.gov</Text>
+              </Pressable>
             </View>
+          </ScrollView>
+
+          {showCheck ? (
+            <LinearGradient
+              colors={["rgba(248,249,246,0)", ScanResultColors.background]}
+              locations={[0, 0.4]}
+              style={[styles.stickyBar, { paddingBottom: 14 + insets.bottom }]}
+              pointerEvents="box-none"
+            >
+              <Pressable style={styles.stickyMain} onPress={() => setChecking(true)} accessibilityRole="button">
+                <DesignIcon name="check" color="#FFFFFF" size={20} strokeWidth={2.4} />
+                <Text style={styles.stickyText}>Check my product</Text>
+              </Pressable>
+              <Pressable style={styles.stickyShare} onPress={shareRecall} accessibilityRole="button" accessibilityLabel="Share this recall">
+                <DesignIcon name="share" color={ScanResultColors.textPrimary} size={20} />
+              </Pressable>
+            </LinearGradient>
           ) : null}
 
-          <View style={styles.sourceCard}>
-            <Text style={styles.sourceTitle}>Official source</Text>
-            <Text style={styles.sourceBody}>
-              This information comes from the FDA Enforcement Report via openFDA. Search recall{" "}
-              <Text style={styles.sourceRecallNumber}>{details.recallNumber}</Text> on FDA.gov for
-              the official notice.
-            </Text>
-            <Pressable style={styles.sourceButton} onPress={openFdaSource}>
-              <Ionicons name="open-outline" size={18} color="#FFFFFF" />
-              <Text style={styles.sourceButtonText}>View official FDA recalls</Text>
-            </Pressable>
-          </View>
-        </ScrollView>
+          <CheckBottleSheet visible={checking} details={details} onClose={() => setChecking(false)} onOpenOfficial={openFdaSource} />
+        </>
       )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
-  },
-  header: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-    paddingHorizontal: Spacing.xxl,
-    paddingTop: Spacing.lg,
-    paddingBottom: Spacing.xl,
-  },
-  backButton: {
-    width: rs(36),
-    height: rs(36),
-    borderRadius: rs(18),
-    backgroundColor: Colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: Colors.border,
-  },
-  headerTitle: {
-    fontFamily: Fonts.pageTitle,
-    fontSize: rf(28),
-    color: Colors.text,
-  },
-  loadingWrap: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: Spacing.xxl,
-    gap: Spacing.md,
-  },
-  loadingText: {
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: Colors.textSecondary,
-  },
-  errorTitle: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: rf(18),
-    color: Colors.text,
-    textAlign: "center",
-  },
-  errorText: {
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: Colors.textSecondary,
-    textAlign: "center",
-    lineHeight: rf(21),
-  },
-  content: {
-    paddingHorizontal: Spacing.xxl,
-    gap: Spacing.lg,
-  },
-  alertBanner: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: Spacing.md,
-    backgroundColor: ScanResultColors.riskRedBg,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    borderWidth: 1,
-    borderColor: "#F5C4C4",
-  },
-  alertBannerResolved: {
-    backgroundColor: ScanResultColors.riskGreenBg,
-    borderColor: ScanResultColors.riskGreenDark,
-  },
-  alertTextWrap: { flex: 1 },
-  alertTitle: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: rf(16),
-    color: ScanResultColors.riskRedText,
-    marginBottom: Spacing.sm,
-  },
-  alertTitleResolved: {
-    color: ScanResultColors.riskGreenText,
-  },
-  badgeRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: Spacing.sm,
-  },
-  classBadge: {
-    backgroundColor: ScanResultColors.riskRed,
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
-    borderRadius: BorderRadius.sm,
-  },
-  classBadgeText: {
-    fontFamily: Fonts.smallLabel,
-    fontSize: rf(12),
-    color: "#FFFFFF",
-    fontWeight: "700",
-  },
-  statusBadge: {
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
-    borderRadius: BorderRadius.sm,
-    borderWidth: 1,
-    borderColor: "#F5C4C4",
-  },
-  statusBadgeText: {
-    fontFamily: Fonts.smallLabel,
-    fontSize: rf(12),
-    color: ScanResultColors.riskRedText,
-    fontWeight: "600",
-  },
-  card: {
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
-    paddingHorizontal: Spacing.lg,
-    paddingVertical: Spacing.lg,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    ...Shadows.sm,
-  },
-  productName: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: rf(17),
-    color: Colors.text,
-    lineHeight: rf(22),
-  },
-  brandName: {
-    fontFamily: Fonts.body,
-    fontSize: rf(13),
-    color: Colors.textSecondary,
-    marginTop: 4,
-  },
-  sectionTitle: {
-    fontFamily: Fonts.sectionHeader,
-    fontSize: rf(16),
-    color: Colors.text,
-    marginBottom: Spacing.sm,
-  },
-  sectionSubtitle: {
-    fontFamily: Fonts.smallLabel,
-    fontSize: rf(13),
-    color: Colors.textMuted,
-    marginBottom: Spacing.xs,
-  },
-  sectionBody: {
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: Colors.textSecondary,
-    lineHeight: rf(21),
-  },
-  divider: {
-    height: 1,
-    backgroundColor: Colors.borderLight,
-    marginVertical: Spacing.md,
-  },
-  detailRow: {
-    marginBottom: Spacing.md,
-  },
-  detailLabel: {
-    fontFamily: Fonts.smallLabel,
-    fontSize: rf(12),
-    color: Colors.textMuted,
-    marginBottom: 2,
-    textTransform: "uppercase",
-    letterSpacing: 0.4,
-  },
-  detailValue: {
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: Colors.text,
-    lineHeight: rf(20),
-  },
-  brandSection: {
-    gap: Spacing.sm,
-  },
-  brandScrollContent: {
-    gap: rs(12),
-    paddingRight: Spacing.xxl,
-  },
-  sourceCard: {
-    backgroundColor: ScanResultColors.neutralBg,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.lg,
-    borderWidth: 1,
-    borderColor: Colors.borderLight,
-    marginTop: Spacing.sm,
-  },
-  sourceTitle: {
-    fontFamily: Fonts.sectionHeader,
-    fontSize: rf(15),
-    color: Colors.text,
-    marginBottom: Spacing.sm,
-  },
-  sourceBody: {
-    fontFamily: Fonts.body,
-    fontSize: rf(13),
-    color: Colors.textSecondary,
-    lineHeight: rf(20),
-    marginBottom: Spacing.lg,
-  },
-  sourceRecallNumber: {
-    fontFamily: Fonts.smallLabel,
-    fontWeight: "700",
-    color: Colors.text,
-  },
-  sourceButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: Spacing.sm,
-    backgroundColor: ScanResultColors.primary,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-    borderRadius: BorderRadius.md,
-  },
-  sourceButtonText: {
-    fontFamily: Fonts.button,
-    fontSize: rf(15),
-    color: "#FFFFFF",
-  },
+  container: { flex: 1, backgroundColor: ScanResultColors.background },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: rs(16), paddingBottom: rs(10), minHeight: 52 },
+  headerTitle: { fontFamily: Fonts.pageTitle, fontSize: rf(15), color: ScanResultColors.textPrimary },
+  circle: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E3E8E4", alignItems: "center", justifyContent: "center" },
+  hidden: { opacity: 0 },
+  centerWrap: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: rs(24), gap: rs(12) },
+  centerText: { fontFamily: "Manrope_400Regular", fontSize: rf(14), color: "#5F6E62", textAlign: "center" },
+  errorTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(18), color: ScanResultColors.textPrimary, textAlign: "center" },
+  content: { paddingHorizontal: rs(16), gap: rs(18), width: "100%", maxWidth: 640, alignSelf: "center" },
+  sectionTitle: { fontFamily: Fonts.pageTitle, fontSize: rf(17), letterSpacing: -0.2, color: ScanResultColors.textPrimary },
+  whatHappened: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E8EDEA", borderRadius: rs(20), padding: rs(16), gap: rs(10) },
+  happenedLine: { fontFamily: Fonts.cardTitle, fontSize: rf(15), lineHeight: rf(21), color: "#1A1A1A" },
+  happenedBody: { fontFamily: "Manrope_400Regular", fontSize: rf(14), lineHeight: rf(20), color: "#2B2B2B" },
+  brandSection: { gap: rs(10) },
+  brandScroll: { gap: rs(12) },
+  source: { alignItems: "center", gap: rs(4), paddingTop: rs(4) },
+  sourceText: { fontFamily: "Manrope_400Regular", fontSize: rf(12), lineHeight: rf(18), color: "#5F6E62", textAlign: "center" },
+  sourceLinkWrap: { minHeight: 44, justifyContent: "center" },
+  sourceLink: { fontFamily: Fonts.cardTitle, fontSize: rf(13), color: ScanResultColors.primary, textDecorationLine: "underline" },
+  stickyBar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: rs(24), paddingHorizontal: rs(16), flexDirection: "row", gap: rs(10) },
+  stickyMain: { flex: 1, height: rs(54), borderRadius: rs(27), backgroundColor: ScanResultColors.primary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: rs(8) },
+  stickyText: { fontFamily: Fonts.scoreNumber, fontSize: rf(16), color: "#FFFFFF" },
+  stickyShare: { width: rs(54), height: rs(54), borderRadius: rs(27), backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E3E8E4", alignItems: "center", justifyContent: "center" },
 });

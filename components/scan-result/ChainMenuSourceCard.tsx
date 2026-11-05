@@ -3,6 +3,7 @@ import { CHAIN_ALLERGEN_LABELS, type ChainAllergen } from "@/lib/discover-menus"
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
+import { rf, rs } from "@/lib/hooks/use-responsive";
 
 interface ChainMenuSourceCardProps {
   chainName: string;
@@ -47,18 +48,18 @@ export function ChainMenuSourceCard({
 const styles = StyleSheet.create({
   card: {
     backgroundColor: ScanResultColors.card,
-    borderRadius: 12,
+    borderRadius: rs(12),
     borderWidth: 1,
     borderColor: ScanResultColors.border,
-    padding: 14,
-    gap: 12,
+    padding: rs(14),
+    gap: rs(12),
   },
   allergenSection: {
-    gap: 8,
+    gap: rs(8),
   },
   allergenTitle: {
-    fontSize: 12,
-    fontWeight: "600",
+    fontSize: rf(12),
+    fontFamily: "Manrope_600SemiBold",
     color: ScanResultColors.textMuted,
     textTransform: "uppercase",
     letterSpacing: 0.4,
@@ -66,29 +67,29 @@ const styles = StyleSheet.create({
   badgeRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 6,
+    gap: rs(6),
   },
   badge: {
     backgroundColor: "#FFF8E6",
-    borderRadius: 6,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
+    borderRadius: rs(6),
+    paddingHorizontal: rs(8),
+    paddingVertical: rs(4),
     borderWidth: 1,
     borderColor: "#F0D78C",
   },
   badgeText: {
-    fontSize: 12,
+    fontSize: rf(12),
     color: "#7A5A00",
-    fontWeight: "500",
+    fontFamily: "Manrope_500Medium",
   },
   linkRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: rs(6),
   },
   linkText: {
-    fontSize: 14,
+    fontSize: rf(14),
     color: "#325C3A",
-    fontWeight: "600",
+    fontFamily: "Manrope_600SemiBold",
   },
 });

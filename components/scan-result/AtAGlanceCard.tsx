@@ -283,10 +283,12 @@ const styles = StyleSheet.create({
   label: {
     flex: 1,
     fontSize: 14,
+    fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textPrimary,
   },
   value: {
     fontSize: 14,
+    fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textSecondary,
     marginRight: 8,
     maxWidth: "38%",
@@ -329,7 +331,7 @@ const styles = StyleSheet.create({
   },
   additiveName: {
     fontSize: 14,
-    fontWeight: "500",
+    fontFamily: "Manrope_500Medium",
     color: ScanResultColors.textPrimary,
   },
   additiveChevron: {
@@ -345,11 +347,12 @@ const styles = StyleSheet.create({
   },
   categoryText: {
     fontSize: 11,
-    fontWeight: "500",
+    fontFamily: "Manrope_500Medium",
     color: ScanResultColors.textSecondary,
   },
   moreText: {
     fontSize: 12,
+    fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textMuted,
     fontStyle: "italic",
   },
@@ -377,7 +380,7 @@ const styles = StyleSheet.create({
   },
   realFoodSectionTitle: {
     fontSize: 12,
-    fontWeight: "600",
+    fontFamily: "Manrope_600SemiBold",
     color: ScanResultColors.textSecondary,
     textTransform: "uppercase",
     letterSpacing: 0.4,
@@ -398,6 +401,7 @@ const styles = StyleSheet.create({
   },
   naturalChipText: {
     fontSize: 12,
+    fontFamily: "Manrope_400Regular",
     color: ScanResultColors.riskGreenText,
   },
   processedChip: {
@@ -411,15 +415,18 @@ const styles = StyleSheet.create({
   },
   processedChipText: {
     fontSize: 12,
+    fontFamily: "Manrope_400Regular",
     color: ScanResultColors.riskAmberText,
   },
   emptySectionText: {
     fontSize: 12,
+    fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textMuted,
     fontStyle: "italic",
   },
   topFlags: {
     fontSize: 13,
+    fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textMuted,
     lineHeight: 19,
     marginTop: 10,

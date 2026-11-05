@@ -6,7 +6,10 @@
 import type { AlternativeArchetypeId } from "@/lib/alternative-archetypes";
 import { detectAlternativeArchetype } from "@/lib/alternative-archetypes";
 import { getAlternativesSeedsForArchetype } from "@/lib/alternative-seeds";
+import { getBakedSeedProduct, isSeedInMarket } from "@/lib/alternative-seeds/baked";
+import { isPlaceholderSeed } from "@/lib/alternative-seeds/seed-validity";
 import { canonicalBarcodeKey } from "@/lib/barcode-normalize";
+import { getActiveMarket } from "@/lib/market";
 import {
   detectProductCategory,
   getCuratedPoolKey,
@@ -54,12 +57,6 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       imageUrl: "https://images.openfoodfacts.org/images/products/001/600/016/9685/front_en.78.200.jpg",
     },
     {
-      barcode: "5059319023533",
-      name: "Rice Krispies",
-      brand: "Kellogg's",
-      imageUrl: "https://images.openfoodfacts.org/images/products/505/931/902/3533/front_fr.16.200.jpg",
-    },
-    {
       barcode: "041192100437",
       name: "Frosted Flakes",
       brand: "Kellogg's",
@@ -96,10 +93,10 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       imageUrl: "https://images.openfoodfacts.org/images/products/003/000/006/3019/front_en.6.200.jpg",
     },
     {
-      barcode: "5059319024257",
+      barcode: "0038000016219",
       name: "Special K Original",
       brand: "Kellogg's",
-      imageUrl: "https://images.openfoodfacts.org/images/products/505/931/902/4257/front_fr.5.200.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/003/800/001/6219/front_en.21.400.jpg",
     },
     {
       barcode: "041192102431",
@@ -131,10 +128,10 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       leaf: "chips",
     },
     {
-      barcode: "7892840817978",
+      barcode: "0028400516686",
       name: "Original Potato Chips",
       brand: "Ruffles",
-      imageUrl: "https://images.openfoodfacts.org/images/products/789/284/081/7978/front_pt.4.200.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/002/840/051/6686/front_en.35.400.jpg",
       leaf: "chips",
     },
     {
@@ -159,10 +156,10 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       leaf: "chips",
     },
     {
-      barcode: "9310034002415",
+      barcode: "0044000058241",
       name: "Original Crackers",
       brand: "Ritz",
-      imageUrl: "https://images.openfoodfacts.org/images/products/931/003/400/2415/front_en.46.200.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/004/400/005/8241/front_en.9.400.jpg",
       leaf: "chips",
     },
     {
@@ -182,17 +179,17 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
   ],
   "snacks-sweet": [
     {
-      barcode: "7622300315269",
+      barcode: "0044000032029",
       name: "Oreo Original",
       brand: "Oreo",
-      imageUrl: "https://images.openfoodfacts.org/images/products/762/230/031/5269/front_en.132.400.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/004/400/003/2029/front_en.7.400.jpg",
       leaf: "cookies",
     },
     {
-      barcode: "8410000001013",
+      barcode: "0044000033385",
       name: "Chips Ahoy Original",
       brand: "Chips Ahoy",
-      imageUrl: "https://images.openfoodfacts.org/images/products/841/000/000/1013/front_en.35.400.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/004/400/003/3385/front_en.36.400.jpg",
       leaf: "cookies",
     },
     {
@@ -224,10 +221,10 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       leaf: "cookies",
     },
     {
-      barcode: "7613035366749",
-      name: "Kit Kat",
-      brand: "Nestlé",
-      imageUrl: "https://images.openfoodfacts.org/images/products/761/303/536/6749/front_en.132.400.jpg",
+      barcode: "0034000087525",
+      name: "KitKat Crisp Wafers",
+      brand: "Hershey's",
+      imageUrl: "https://images.openfoodfacts.org/images/products/003/400/008/7525/front_en.3.400.jpg",
       leaf: "cookies",
     },
     {
@@ -238,10 +235,10 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       leaf: "cookies",
     },
     {
-      barcode: "8711327370708",
+      barcode: "0076840100477",
       name: "Ben & Jerry's Chocolate Fudge Brownie",
       brand: "Ben & Jerry's",
-      imageUrl: "https://images.openfoodfacts.org/images/products/871/132/737/0708/front_en.161.400.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/007/684/010/0477/front_en.8.400.jpg",
       leaf: "cookies",
     },
     {
@@ -254,17 +251,17 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
   ],
   "beverages": [
     {
-      barcode: "5449000000439",
+      barcode: "04904403",
       name: "Coca-Cola Original",
       brand: "Coca-Cola",
-      imageUrl: "https://images.openfoodfacts.org/images/products/544/900/000/0439/front_en.292.400.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/000/000/490/4403/front_en.93.400.jpg",
       leaf: "soda",
     },
     {
-      barcode: "3502110008329",
+      barcode: "01201303",
       name: "Pepsi",
       brand: "Pepsi",
-      imageUrl: "https://images.openfoodfacts.org/images/products/350/211/000/8329/front_fr.111.400.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/000/000/120/1303/front_en.68.400.jpg",
       leaf: "soda",
     },
     {
@@ -275,17 +272,17 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       leaf: "soda",
     },
     {
-      barcode: "9002490205973",
+      barcode: "0611269991000",
       name: "Red Bull Energy Drink",
       brand: "Red Bull",
-      imageUrl: "https://images.openfoodfacts.org/images/products/900/249/020/5973/front_en.104.400.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/061/126/999/1000/front_en.108.200.jpg",
       leaf: "energyDrinks",
     },
     {
-      barcode: "5060335635808",
-      name: "Monster Ultra White",
+      barcode: "0070847012474",
+      name: "Monster Zero Ultra",
       brand: "Monster Energy",
-      imageUrl: "https://images.openfoodfacts.org/images/products/506/033/563/5808/front_fr.62.400.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/007/084/701/2474/front_en.272.400.jpg",
       leaf: "energyDrinks",
     },
     {
@@ -296,10 +293,10 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       leaf: "sportsDrinks",
     },
     {
-      barcode: "3502110009449",
+      barcode: "0048500202746",
       name: "Tropicana Orange Juice",
       brand: "Tropicana",
-      imageUrl: "https://images.openfoodfacts.org/images/products/350/211/000/9449/front_en.151.400.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/004/850/020/2746/front_en.11.400.jpg",
       leaf: "juice",
     },
     {
@@ -380,18 +377,18 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       imageUrl: "https://images.openfoodfacts.org/images/products/003/450/015/1818/front_en.28.200.jpg",
     },
     {
-      barcode: "5000165024014",
+      barcode: "0767707001067",
       name: "Pure Irish Butter",
       brand: "Kerrygold",
-      imageUrl: "https://images.openfoodfacts.org/images/products/500/016/502/4014/front_en.20.200.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/076/770/700/1067/front_en.83.400.jpg",
     },
   ],
   "noodles-pasta": [
     {
-      barcode: "8801043150620",
+      barcode: "0031146150601",
       name: "Shin Ramyun Noodle Soup",
       brand: "Nongshim",
-      imageUrl: "https://images.openfoodfacts.org/images/products/880/104/315/0620/front_en.182.200.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/003/114/615/0601/front_en.297.400.jpg",
     },
     {
       barcode: "0070662026038",
@@ -430,10 +427,10 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       imageUrl: "https://images.openfoodfacts.org/images/products/807/680/952/9419/front_fr.1666.200.jpg",
     },
     {
-      barcode: "8076809529433",
-      name: "Whole Wheat Penne Rigate",
+      barcode: "0076808005851",
+      name: "Whole Grain Penne",
       brand: "Barilla",
-      imageUrl: "https://images.openfoodfacts.org/images/products/807/680/952/9433/front_en.451.200.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/007/680/800/5851/front_en.62.400.jpg",
     },
     {
       barcode: "0076808518290",
@@ -512,10 +509,10 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
   ],
   "condiments-sauces": [
     {
-      barcode: "8715700421353",
+      barcode: "0013000006057",
       name: "Tomato Ketchup",
       brand: "Heinz",
-      imageUrl: "https://images.openfoodfacts.org/images/products/871/570/042/1353/front_en.88.200.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/001/300/000/6057/front_en.98.400.jpg",
     },
     {
       barcode: "0041500007229",
@@ -524,10 +521,10 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       imageUrl: "https://images.openfoodfacts.org/images/products/004/150/000/7229/front_en.26.200.jpg",
     },
     {
-      barcode: "8901030898105",
+      barcode: "0048001213487",
       name: "Real Mayonnaise",
       brand: "Hellmann's",
-      imageUrl: "https://images.openfoodfacts.org/images/products/890/103/089/8105/front_en.3.200.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/004/800/121/3487/front_en.105.400.jpg",
     },
     {
       barcode: "0071100005783",
@@ -560,10 +557,10 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       imageUrl: "https://images.openfoodfacts.org/images/products/073/475/601/0098/front_en.20.200.jpg",
     },
     {
-      barcode: "8715035110809",
+      barcode: "0041390000904",
       name: "Soy Sauce",
       brand: "Kikkoman",
-      imageUrl: "https://images.openfoodfacts.org/images/products/871/503/511/0809/front_en.194.200.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/004/139/000/0904/front_en.31.400.jpg",
     },
     {
       barcode: "0041500951249",
@@ -592,10 +589,10 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       imageUrl: "https://images.openfoodfacts.org/images/products/005/150/001/6671/front_en.3.200.jpg",
     },
     {
-      barcode: "3045320094008",
-      name: "Strawberry Conserve",
+      barcode: "0088702108347",
+      name: "Strawberry Fruit Spread",
       brand: "Bonne Maman",
-      imageUrl: "https://images.openfoodfacts.org/images/products/304/532/009/4008/front_en.14.200.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/008/870/210/8347/front_en.11.400.jpg",
     },
     {
       barcode: "0051500023259",
@@ -622,10 +619,10 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       imageUrl: "https://images.openfoodfacts.org/images/products/004/411/501/6013/front_en.3.200.jpg",
     },
     {
-      barcode: "8000500082379",
+      barcode: "0009800895007",
       name: "Nutella Hazelnut Spread",
       brand: "Nutella",
-      imageUrl: "https://images.openfoodfacts.org/images/products/800/050/008/2379/front_en.167.200.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/000/980/089/5007/front_en.106.400.jpg",
     },
     {
       barcode: "0021788506959",
@@ -678,10 +675,10 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       imageUrl: "https://images.openfoodfacts.org/images/products/001/312/000/2861/front_en.58.200.jpg",
     },
     {
-      barcode: "5010228006963",
-      name: "Air Fryer Deep Ridge Crinkle Fries",
-      brand: "McCain",
-      imageUrl: "https://images.openfoodfacts.org/images/products/501/022/800/6963/front_en.4.200.jpg",
+      barcode: "0013120085727",
+      name: "Golden Crinkles Fries",
+      brand: "Ore-Ida",
+      imageUrl: "https://images.openfoodfacts.org/images/products/001/312/008/5727/front_en.20.400.jpg",
     },
     {
       barcode: "0013120000829",
@@ -710,10 +707,10 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       imageUrl: "https://images.openfoodfacts.org/images/products/005/100/005/8874/front_en.32.200.jpg",
     },
     {
-      barcode: "5010046001003",
-      name: "Naturally Sweet Corn",
+      barcode: "0020000104737",
+      name: "Whole Kernel Sweet Corn",
       brand: "Green Giant",
-      imageUrl: "https://images.openfoodfacts.org/images/products/501/004/600/1003/front_en.19.200.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/002/000/010/4737/front_en.12.400.jpg",
     },
     {
       barcode: "0024000162872",
@@ -865,10 +862,10 @@ const CATEGORY_PRODUCTS: Record<string, CategoryCuratedProduct[]> = {
       leaf: "proteinBars",
     },
     {
-      barcode: "5060469988573",
+      barcode: "0748927052404",
       name: "Gold Standard 100% Whey",
       brand: "Optimum Nutrition",
-      imageUrl: "https://images.openfoodfacts.org/images/products/506/046/998/8573/front_en.39.400.jpg",
+      imageUrl: "https://images.openfoodfacts.org/images/products/074/892/705/2404/front_en.4.400.jpg",
       leaf: "proteinBars",
     },
     {
@@ -976,12 +973,6 @@ const LEAF_EXTRA: Partial<Record<string, CategoryCuratedProduct[]>> = {
       name: "Raisin Bran",
       brand: "Kellogg's",
       imageUrl: "https://images.openfoodfacts.org/images/products/004/119/210/2431/front_en.39.200.jpg",
-    },
-    {
-      barcode: "5059319023533",
-      name: "Rice Krispies",
-      brand: "Kellogg's",
-      imageUrl: "https://images.openfoodfacts.org/images/products/505/931/902/3533/front_fr.16.200.jpg",
     },
   ],
   get soda() {
@@ -1552,7 +1543,7 @@ function buildLeafPool(): Record<string, CategoryCuratedProduct[]> {
 
   const addProduct = (leaf: string, product: CategoryCuratedProduct) => {
     const key = canonicalBarcodeKey(product.barcode);
-    if (!key) return;
+    if (!key || !isSeedInMarket(product, getActiveMarket())) return;
     if (!pool[leaf]) pool[leaf] = [];
     if (pool[leaf].some((p) => canonicalBarcodeKey(p.barcode) === key)) return;
     pool[leaf].push(product);
@@ -1610,7 +1601,9 @@ export function getDiscoverCategoryProducts(subcategoryId: string): CategoryCura
   // and ARCHETYPE_EXTRA products and changes what's shown via fame sorting).
   const legacyGroupId = LEAF_TO_LEGACY_GROUP[leafId] ?? LEAF_TO_LEGACY_GROUP[subcategoryId];
   if (legacyGroupId && CATEGORY_PRODUCTS[legacyGroupId]) {
-    return dedupeCuratedProducts(CATEGORY_PRODUCTS[legacyGroupId]).slice(0, DISCOVER_CATEGORY_PRODUCT_COUNT);
+    return dedupeCuratedProducts(CATEGORY_PRODUCTS[legacyGroupId])
+      .filter((product) => isSeedInMarket(product, getActiveMarket()))
+      .slice(0, DISCOVER_CATEGORY_PRODUCT_COUNT);
   }
   return (getLeafPool()[leafId] ?? []).slice(0, DISCOVER_CATEGORY_PRODUCT_COUNT);
 }
@@ -1651,7 +1644,22 @@ export function getCuratedAlternativesForArchetype(
       });
     return tier === archetypeId;
   });
-  return dedupeCuratedProducts([...direct, ...fromLeaf]);
+  return dedupeCuratedProducts([...direct, ...fromLeaf])
+    // Placeholder seeds never resolve to a real product; looking them up only burns OFF quota.
+    .filter((product) => !isPlaceholderSeed(product) && isSeedInMarket(product, getActiveMarket()))
+    .map(withBakedSeedData);
+}
+
+/** Fill nutrition/ingredients from the baked record so the seed can be scored offline. */
+function withBakedSeedData(product: CategoryCuratedProduct): CategoryCuratedProduct {
+  const baked = getBakedSeedProduct(product.barcode);
+  if (!baked) return product;
+  return {
+    ...product,
+    imageUrl: product.imageUrl ?? baked.imageUrl,
+    nutrition: { ...baked.nutrition },
+    ingredients: baked.ingredients ?? product.ingredients,
+  };
 }
 
 export function getAllDiscoverCategoryProducts(): CategoryCuratedProduct[] {
@@ -1706,4 +1714,20 @@ export function getDiscoverCategoryProductBarcodes(groupId: string): string[] {
 /** @deprecated */
 export function getDiscoverCategoryStapleBarcodes(groupId: string): string[] {
   return getDiscoverCategoryProductBarcodes(groupId);
+}
+
+/**
+ * True when the barcode is hand-curated for this specific archetype (not just
+ * inherited from a legacy Discover group pool). Curated cross-category picks —
+ * e.g. yerba mate as an energy-drink alternative — are intentional.
+ */
+export function isDirectSeedForArchetype(
+  archetypeId: AlternativeArchetypeId,
+  barcode: string | null | undefined,
+): boolean {
+  const key = canonicalBarcodeKey(barcode ?? "");
+  if (!key) return false;
+  return [...(ARCHETYPE_EXTRA[archetypeId] ?? []), ...getAlternativesSeedsForArchetype(archetypeId)].some(
+    (seed) => canonicalBarcodeKey(seed.barcode) === key,
+  );
 }

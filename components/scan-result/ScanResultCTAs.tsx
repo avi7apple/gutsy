@@ -1,19 +1,21 @@
-import { ScanResultColors } from "@/constants/theme";
-import { Ionicons } from "@expo/vector-icons";
+import { Fonts, ScanResultColors } from "@/constants/theme";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { DesignIcon } from "./DesignIcons";
+import { rf, rs } from "@/lib/hooks/use-responsive";
 
 interface ScanResultCTAsProps {
   onScanAgain?: () => void;
   onContinue?: () => void;
 }
 
+/** The main action of the page: a filled green pill (also used as the sticky bottom bar). */
 export function ScanResultCTAs({ onScanAgain, onContinue }: ScanResultCTAsProps) {
   if (onContinue) {
     return (
       <View style={styles.wrap}>
-        <Pressable style={[styles.btn, styles.primaryBtn]} onPress={onContinue}>
-          <Text style={styles.primaryText}>Continue</Text>
+        <Pressable style={styles.btn} onPress={onContinue} accessibilityRole="button">
+          <Text style={styles.text}>Continue</Text>
         </Pressable>
       </View>
     );
@@ -23,31 +25,28 @@ export function ScanResultCTAs({ onScanAgain, onContinue }: ScanResultCTAsProps)
 
   return (
     <View style={styles.wrap}>
-      <Pressable style={[styles.btn, styles.scanBtn]} onPress={onScanAgain}>
-        <Ionicons name="scan-outline" size={20} color={ScanResultColors.primary} />
-        <Text style={styles.scanText}>Scan another product</Text>
+      <Pressable style={styles.btn} onPress={onScanAgain} accessibilityRole="button">
+        <DesignIcon name="scan" color="#FFFFFF" size={20} strokeWidth={2.2} />
+        <Text style={styles.text}>Scan next product</Text>
       </Pressable>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: 10 },
+  wrap: { gap: rs(10), width: "100%", maxWidth: 640 },
   btn: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    height: 60,
-    borderRadius: 14,
-    minHeight: 44,
+    gap: rs(8),
+    height: rs(54),
+    borderRadius: rs(27),
+    backgroundColor: ScanResultColors.primary,
+    shadowColor: ScanResultColors.primary,
+    shadowOpacity: 0.3,
+    shadowRadius: 12,
+    shadowOffset: { width: rs(0), height: rs(8) },
   },
-  primaryBtn: { backgroundColor: ScanResultColors.primary },
-  primaryText: { fontSize: 15, fontWeight: "600", color: "#FFFFFF" },
-  scanBtn: {
-    backgroundColor: ScanResultColors.card,
-    borderWidth: 1.5,
-    borderColor: ScanResultColors.primary,
-  },
-  scanText: { fontSize: 15, fontWeight: "600", color: ScanResultColors.primary },
+  text: { fontFamily: Fonts.scoreNumber, fontSize: rf(16), color: "#FFFFFF" },
 });

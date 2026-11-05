@@ -1,7 +1,6 @@
-import {
-  ProductScanResultScreen,
-} from "@/components/scan-result/ProductScanResultScreen";
+import { ProductScanResultScreen } from "@/components/scan-result/ProductScanResultScreen";
 import type { AdditiveRouteParams } from "@/components/scan-result/AtAGlanceCard";
+import type { AlternativeSwapControls } from "@/components/scan-result/BetterAlternativesCard";
 import type { IngredientRouteParams } from "@/components/scan-result/IngredientAnalysisCard";
 import type { RecallRouteParams } from "@/components/scan-result/ProductInfoCard";
 import { ScanResultColors } from "@/constants/theme";
@@ -13,14 +12,7 @@ import type { ProductAlternative } from "@/types/product-scan";
 import type { ScanResult } from "@/types/scan";
 import { useRouter } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  Alert,
-  Animated,
-  Dimensions,
-  PanResponder,
-  StyleSheet,
-  View,
-} from "react-native";
+import { Alert, Animated, Dimensions, PanResponder, StyleSheet, View } from "react-native";
 import { usePaidAccess } from "@/lib/hooks/use-paid-access";
 import { ScanResultSheetChrome } from "@/components/scan-result/ScanResultSheetChrome";
 
@@ -37,6 +29,12 @@ export interface ScanResultSheetProps {
   hookIngredient?: string;
   savedAlternatives: AlternativeProduct[] | null;
   alternativesLoading?: boolean;
+  /**
+   * Height of a footer overlaid on the bottom of the sheet (e.g. the shopping
+   * trip bar). Raises the collapsed peek so content isn't hidden behind it,
+   * and pads the end of the scroll.
+   */
+  footerOverlayHeight?: number;
   sheetHeightAnim?: Animated.Value;
   onSheetStateChange?: (fullScreen: boolean) => void;
   /** Parent stops entry translateY animation when the user begins dragging the sheet. */
@@ -52,6 +50,34 @@ export interface ScanResultSheetProps {
   onWillNavigateToAlternative?: () => void;
   /** When true, the sheet mounts already in full-screen/scroll-enabled state. */
   initialFullScreen?: boolean;
+  /**
+   * Shopping trip only. Swap buttons in the alternatives dropdowns, and
+   * `original` (the scanned product) is sent along when an alternative's page
+   * is opened so that page can offer "Swap … for this" too.
+   */
+  alternativeSwap?: AlternativeSwapControls & { original: SwapOriginal };
+  /** Passed to the result screen: a card above the product card. */
+  topSlot?: React.ReactNode;
+  /** Passed to the result screen: a card right under the product card. */
+  afterScoreSlot?: React.ReactNode;
+  /** Passed to the result screen: show only the product card and slots. */
+  hideDetails?: boolean;
+  /** Onboarding demo scan (see ProductScanResultScreen). */
+  demo?: boolean;
+  /** Collapsed height override (defaults to a quarter of the screen plus the footer overlay). */
+  peekHeight?: number;
+}
+
+export type SwapOriginal = { name: string; brand: string | null; barcode: string | null; score: number | null };
+
+/** Route params that tell an alternative's scan result page what it would replace. */
+export function swapFromParams(original: SwapOriginal): Record<string, string> {
+  return {
+    swapFromName: original.name,
+    swapFromBrand: original.brand ?? "",
+    swapFromBarcode: original.barcode ?? "",
+    swapFromScore: original.score === null ? "" : String(original.score),
+  };
 }
 
 export const ScanResultSheet = React.memo(function ScanResultSheet(props: ScanResultSheetProps) {
@@ -65,8 +91,10 @@ function ProductScanResultSheet({
   onDismiss,
   onContinue,
   onScanAgain,
+  savedScanId,
   savedAlternatives,
   alternativesLoading,
+  footerOverlayHeight = 0,
   sheetHeightAnim,
   onSheetStateChange,
   onSheetDragStart,
@@ -78,6 +106,12 @@ function ProductScanResultSheet({
   hookIngredient,
   fromOnboarding,
   initialFullScreen,
+  alternativeSwap,
+  topSlot,
+  afterScoreSlot,
+  hideDetails,
+  demo,
+  peekHeight,
 }: ScanResultSheetProps) {
   const router = useRouter();
   const { hasPaidAccess, isLoading: paidAccessResolving } = usePaidAccess();
@@ -89,7 +123,7 @@ function ProductScanResultSheet({
     accessResolving: paidAccessResolving,
   });
   const { height: windowHeight } = Dimensions.get("window");
-  const collapsedHeight = Math.max(200, windowHeight * 0.25);
+  const collapsedHeight = peekHeight ?? Math.max(200, windowHeight * 0.25) + footerOverlayHeight;
   const fullHeight = windowHeight;
 
   const startFullScreen = variant === "page" || (variant === "sheet" && !!initialFullScreen);
@@ -225,19 +259,22 @@ function ProductScanResultSheet({
       if (variant === "sheet") onDismiss();
       router.push({
         pathname: "/scan-result",
-        params: buildDiscoverScanParams(
-          {
-            barcode: alt.barcode,
-            name: alt.productName,
-            brand: alt.brandName,
-            imageUrl: alt.imageUrl,
-            gutScore: alt.gutsyScore,
-          },
-          { viewOnly: true },
-        ),
+        params: {
+          ...buildDiscoverScanParams(
+            {
+              barcode: alt.barcode,
+              name: alt.productName,
+              brand: alt.brandName,
+              imageUrl: alt.imageUrl,
+              gutScore: alt.gutsyScore,
+            },
+            { viewOnly: true },
+          ),
+          ...(alternativeSwap ? swapFromParams(alternativeSwap.original) : {}),
+        },
       });
     },
-    [alternativesLocked, paidAccessResolving, onDismiss, onWillNavigateToAlternative, router, variant],
+    [alternativesLocked, paidAccessResolving, onDismiss, onWillNavigateToAlternative, router, variant, alternativeSwap],
   );
 
   const handleLockedAlternativePress = useCallback(() => {
@@ -290,6 +327,7 @@ function ProductScanResultSheet({
       result={result}
       profile={profile}
       hookIngredient={hookIngredient}
+      savedScanId={savedScanId}
       savedAlternatives={savedAlternatives}
       alternativesLoading={alternativesLoading}
       scrollEnabled={scrollEnabled}
@@ -305,6 +343,12 @@ function ProductScanResultSheet({
       onRecallPress={handleOpenRecall}
       onAdditivePress={handleOpenAdditive}
       onIngredientPress={handleOpenIngredient}
+      extraBottomPadding={footerOverlayHeight}
+      alternativeSwap={alternativeSwap}
+      topSlot={topSlot}
+      afterScoreSlot={afterScoreSlot}
+      hideDetails={hideDetails}
+      demo={demo}
     />
   );
 

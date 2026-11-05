@@ -1,5 +1,7 @@
 import { FadeIn, ProfileSkeleton, Shimmer, ShimmerCircle } from "@/components/SkeletonCard";
 import { AnimatedNumber, SmoothScale } from "@/components/SmoothUpdate";
+import { DeleteAccountSheet } from "@/components/profile/DeleteAccountSheet";
+import { SignOutSheet } from "@/components/profile/SignOutSheet";
 import {
     BorderRadius,
     Colors,
@@ -13,7 +15,6 @@ import { useRestorePurchases } from "@/lib/hooks/use-restore-purchases";
 import { shouldRetryQuery } from "@/lib/network-errors";
 import { clearOnboardingProfile, getOnboardingProfile } from "@/lib/onboarding-storage";
 import { clearOnboardingProgress } from "@/lib/onboarding-progress";
-import { clearOnboardingNotificationPreferences } from "@/lib/onboarding-notification-preferences";
 import {
   clearDeviceSignedInFlag,
   clearLocalPaywallFunnelStep,
@@ -22,11 +23,13 @@ import { logOutRevenueCatUser } from "@/lib/revenuecat";
 import { supabase } from "@/lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
+import Constants from "expo-constants";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
 import {
     Alert,
+    Linking,
     RefreshControl,
     ScrollView,
     StyleSheet,
@@ -37,10 +40,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface UserProfile {
-  primary_goal: string | null;
-  skin_type: string | null;
-  trigger_foods: string[] | null;
-  water_intake: string | null;
   subscription_tier: string | null;
   total_scans: number | null;
   current_streak: number | null;
@@ -89,16 +88,17 @@ export default function ProfileScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, profile: authProfile, isLoading: isAuthLoading } = useAuthUserQuery();
-  
-  const { data: profile, refetch: refetchProfile } = useQuery({
+
+  const { data: profile, refetch: refetchProfile, isFetched: isProfileFetched } = useQuery({
     queryKey: ["userProfile", user?.id ?? "anon"],
     queryFn: () => fetchProfile(user!.id),
     enabled: Boolean(user?.id),
-    staleTime: 1000 * 60 * 10,
+    // A missing profile row isn't kept as fresh, so it is asked for again.
+    staleTime: (query) => (query.state.data ? 1000 * 60 * 10 : 0),
     gcTime: 1000 * 60 * 60,
     retry: shouldRetryQuery,
     refetchOnWindowFocus: false,
-    refetchOnMount: false,
+    refetchOnMount: true,
     refetchOnReconnect: true,
     refetchInterval: 1000 * 60 * 5,
   });
@@ -117,6 +117,9 @@ export default function ProfileScreen() {
 
   const [onboardingProfile, setOnboardingProfile] = useState<any>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [signOutVisible, setSignOutVisible] = useState(false);
+  const [deleteVisible, setDeleteVisible] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const showInitialSkeleton = isAuthLoading && !userData;
   const { restoring, handleRestore } = useRestorePurchases(router);
 
@@ -130,176 +133,105 @@ export default function ProfileScreen() {
     setIsRefreshing(false);
   }
 
-  async function handleDeleteAccount() {
-    Alert.alert(
-      "Delete Account",
-      "Are you sure you want to delete your account? This action cannot be undone and will permanently delete:\n\n• Your profile information\n• All scan history\n• Achievement progress\n• Personalized recommendations\n\nThis action is irreversible.",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Delete Account",
-          style: "destructive",
-          onPress: async () => {
-            // Show confirmation dialog
-            Alert.alert(
-              "Final Confirmation",
-              "This is your last chance to cancel. Tap \"Delete Forever\" to permanently delete your account.",
-              [
-                { text: "Cancel", style: "cancel" },
-                {
-                  text: "Delete Forever",
-                  style: "destructive",
-                  onPress: async () => {
-                    try {
-                      const { data: { user } } = await supabase.auth.getUser();
-                      if (!user) {
-                        throw new Error("No user found");
-                      }
+  async function confirmDeleteAccount() {
+    try {
+      setDeleting(true);
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) {
+        throw new Error("No user found");
+      }
 
-                      // Hand off to the `delete-account` Edge Function so it
-                      // can use the service-role key to actually delete the
-                      // auth.users row (the anon key cannot). FK cascades
-                      // wipe user_profiles + meal_scans + everything else.
-                      const { data, error: fnError } = await supabase.functions.invoke(
-                        "delete-account",
-                        { method: "POST" },
-                      );
+      // Hand off to the `delete-account` Edge Function so it
+      // can use the service-role key to actually delete the
+      // auth.users row (the anon key cannot). FK cascades
+      // wipe user_profiles + meal_scans + everything else.
+      const { data, error: fnError } = await supabase.functions.invoke(
+        "delete-account",
+        { method: "POST" },
+      );
 
-                      if (fnError || (data && (data as any).error)) {
-                        const message =
-                          fnError?.message ??
-                          (data as any)?.error ??
-                          "Unknown error";
-                        throw new Error(message);
-                      }
+      if (fnError || (data && (data as any).error)) {
+        const message =
+          fnError?.message ??
+          (data as any)?.error ??
+          "Unknown error";
+        throw new Error(message);
+      }
 
-                      await logOutRevenueCatUser();
-                      await clearDeviceSignedInFlag();
-                      await clearLocalPaywallFunnelStep();
-                      await supabase.auth.signOut();
+      await logOutRevenueCatUser();
+      await clearDeviceSignedInFlag();
+      await clearLocalPaywallFunnelStep();
+      await supabase.auth.signOut();
 
-                      Alert.alert(
-                        "Account Deleted",
-                        "Your account and all associated data have been permanently deleted.",
-                      );
-
-                      router.replace("/onboarding/welcome");
-                    } catch (error) {
-                      console.error("Error deleting account:", error);
-                      Alert.alert(
-                        "Error",
-                        "We couldn't delete your account. Please contact support for assistance.",
-                      );
-                    }
-                  },
-                },
-              ]
-            );
-          },
-        },
-      ]
-    );
+      setDeleteVisible(false);
+      router.replace("/onboarding/welcome");
+    } catch (error) {
+      console.error("Error deleting account:", error);
+      Alert.alert(
+        "Error",
+        "We couldn't delete your account. Please contact support for assistance.",
+      );
+    } finally {
+      setDeleting(false);
+    }
   }
 
-  async function handleSignOut() {
-    Alert.alert(
-      "Sign Out",
-      "Are you sure you want to sign out?",
-      [
-        { text: "Cancel", style: "cancel" },
-        {
-          text: "Sign Out",
-          style: "destructive",
-          onPress: async () => {
-            await supabase.auth.signOut();
-            await logOutRevenueCatUser();
-            // Deliberately keep the "has signed in before" / funnel-step flags —
-            // those exist so a returning user goes straight to sign-in instead of
-            // replaying the trial funnel. Only wipe per-user profile data so the
-            // next person on a shared device doesn't inherit this user's answers.
-            await clearOnboardingProfile();
-            await clearOnboardingProgress();
-            await clearOnboardingNotificationPreferences();
-            router.replace("/onboarding/welcome");
-          },
-        },
-      ]
-    );
+  async function confirmSignOut() {
+    setSignOutVisible(false);
+    await supabase.auth.signOut();
+    await logOutRevenueCatUser();
+    // Deliberately keep the "has signed in before" / funnel-step flags —
+    // those exist so a returning user goes straight to sign-in instead of
+    // replaying the trial funnel. Only wipe per-user profile data so the
+    // next person on a shared device doesn't inherit this user's answers.
+    await clearOnboardingProfile();
+    await clearOnboardingProgress();
+    router.replace("/onboarding/welcome");
   }
 
-  function renderProfileRow(emoji: string, label: string, value: string | null) {
-    return (
-      <View style={styles.profileRow}>
-        <Text style={styles.profileRowEmoji}>{emoji}</Text>
-        <Text style={styles.profileRowLabel}>{label}</Text>
-        <Text style={styles.profileRowValue} numberOfLines={1}>
-          {value || "Not set"}
-        </Text>
-      </View>
-    );
-  }
-
-  function renderSettingItem({
+  function renderNavRow({
     icon,
     label,
     value,
     onPress,
     showChevron = true,
-    destructive = false,
+    isFirst = false,
   }: {
     icon: string;
     label: string;
     value?: string;
     onPress?: () => void;
     showChevron?: boolean;
-    destructive?: boolean;
+    isFirst?: boolean;
   }) {
     return (
       <TouchableOpacity
-        style={[
-          styles.settingItem,
-          destructive && styles.destructiveSettingItem
-        ]}
+        style={[styles.navRow, !isFirst && styles.navRowDivider]}
         onPress={onPress}
         disabled={!onPress}
+        activeOpacity={0.6}
       >
-        <View style={[
-          styles.settingIcon,
-          destructive && styles.destructiveSettingIcon
-        ]}>
-          <Ionicons 
-            name={icon as any} 
-            size={20} 
-            color={destructive ? Colors.error : Colors.primary} 
-          />
+        <View style={styles.navIcon}>
+          <Ionicons name={icon as any} size={18} color={Colors.primary} />
         </View>
-        <View style={styles.settingContent}>
-          <Text style={[
-            styles.settingLabel,
-            destructive && styles.destructiveSettingLabel
-          ]}>
-            {label}
-          </Text>
-          {value && <Text style={styles.settingValue}>{value}</Text>}
-        </View>
+        <Text style={styles.navLabel}>{label}</Text>
+        {value ? <Text style={styles.navValue}>{value}</Text> : null}
         {showChevron && (
-          <Ionicons 
-            name="chevron-forward" 
-            size={20} 
-            color={destructive ? Colors.error : Colors.textMuted} 
-          />
+          <Ionicons name="chevron-forward" size={16} color="#9AA89D" />
         )}
       </TouchableOpacity>
     );
   }
 
+  const hasGutProfile = Boolean(onboardingProfile?.goal || onboardingProfile?.trigger);
+
   return (
-    <View style={[styles.container, { paddingTop: insets.top }]} > 
+    <View style={[styles.container, { paddingTop: insets.top }]} >
       <StatusBar style="dark" />
       {showInitialSkeleton ? (
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.massive + insets.bottom + 68 }]}
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.header}>
@@ -310,7 +242,7 @@ export default function ProfileScreen() {
       ) : (
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.massive + insets.bottom + 68 }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -325,66 +257,73 @@ export default function ProfileScreen() {
           <Text style={styles.headerTitle}>Profile</Text>
         </View>
 
-        {/* Personal Info Header Section */}
-        <View style={styles.personalInfoContainer}>
-          {userData?.email ? (
-            <FadeIn visible={true}>
-              <View style={styles.avatarContainer}>
-                <Text style={styles.avatarText}>
-                  {userData.email.charAt(0).toUpperCase()}
-                </Text>
-              </View>
-            </FadeIn>
-          ) : (
-            <ShimmerCircle size={72} />
-          )}
-          <View style={styles.personalInfoText}>
-            {userData?.userName || onboardingProfile?.name ? (
+        {/* You card: avatar/name/stats */}
+        <View style={styles.youCard}>
+          <View style={styles.personalInfoContainer}>
+            {userData?.email ? (
               <FadeIn visible={true}>
-                <Text style={styles.userName} numberOfLines={1}>
-                  {userData?.userName || onboardingProfile?.name}
-                </Text>
+                <View style={styles.avatarContainer}>
+                  <Text style={styles.avatarText}>
+                    {userData.email.charAt(0).toUpperCase()}
+                  </Text>
+                </View>
               </FadeIn>
             ) : (
-              <Shimmer width={150} height={22} style={{ marginBottom: 6 }} />
+              <ShimmerCircle size={rs(60)} />
             )}
-            {userData?.memberSince ? (
-              <FadeIn visible={true}>
-                <Text style={styles.membershipInfo}>
-                  Member since {userData?.memberSince}
-                </Text>
-              </FadeIn>
-            ) : (
-              <Shimmer width={100} height={14} />
-            )}
+            <View style={styles.personalInfoText}>
+              {userData?.userName || onboardingProfile?.name ? (
+                <FadeIn visible={true}>
+                  <Text style={styles.userName} numberOfLines={1}>
+                    {userData?.userName || onboardingProfile?.name}
+                  </Text>
+                </FadeIn>
+              ) : (
+                <Shimmer width={rs(150)} height={rs(21)} style={{ marginBottom: rs(6) }} />
+              )}
+              {userData?.memberSince ? (
+                <FadeIn visible={true}>
+                  <Text style={styles.membershipInfo}>
+                    Member since {userData?.memberSince}
+                  </Text>
+                </FadeIn>
+              ) : (
+                <Shimmer width={rs(100)} height={rs(14)} />
+              )}
+            </View>
+            <TouchableOpacity
+              style={styles.editButton}
+              onPress={() => router.push("/profile/edit-profile")}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.editButtonText}>Edit</Text>
+            </TouchableOpacity>
           </View>
-        </View>
 
-        {/* Stats Overview */}
-        <View style={styles.statsCard}>
-          <Text style={styles.sectionTitle}>Your Stats</Text>
-          {profile ? (
+          <View style={styles.statsDivider} />
+
+          {profile || isProfileFetched ? (
             <FadeIn visible={true}>
               <View style={styles.statsGrid}>
                 <View style={styles.statItem}>
                   <SmoothScale trigger={profile?.total_scans}>
                     <AnimatedNumber value={profile?.total_scans ?? 0} style={styles.statValue} />
                   </SmoothScale>
-                  <Text style={styles.statLabel}>Total Scans</Text>
+                  <Text style={styles.statLabel}>Scans</Text>
                 </View>
-                <View style={styles.statItem}>
+                <View style={[styles.statItem, styles.statItemBordered]}>
                   <SmoothScale trigger={profile?.current_streak}>
                     <AnimatedNumber value={profile?.current_streak ?? 0} style={styles.statValue} />
                   </SmoothScale>
-                  <Text style={styles.statLabel}>Current Streak</Text>
+                  <Text style={styles.statLabel}>Streak</Text>
                 </View>
-                <View style={styles.statItem}>
+                <View style={[styles.statItem, styles.statItemBordered]}>
                   <SmoothScale trigger={(profile?.scan_stats as any)?.average_score}>
                     <Text style={styles.statValue}>
                       {((profile?.scan_stats as any)?.average_score ?? 0).toFixed(1)}
                     </Text>
                   </SmoothScale>
-                  <Text style={styles.statLabel}>Average Score</Text>
+                  <Text style={styles.statLabel}>Avg. score</Text>
                 </View>
               </View>
             </FadeIn>
@@ -392,65 +331,131 @@ export default function ProfileScreen() {
             <View style={styles.statsGrid}>
               {[1, 2, 3].map((index) => (
                 <View key={index} style={styles.statItem}>
-                  <Shimmer width={48} height={28} borderRadius={8} />
-                  <Shimmer width={56} height={12} style={{ marginTop: 6 }} />
+                  <Shimmer width={rs(48)} height={rs(26)} borderRadius={rs(8)} />
+                  <Shimmer width={rs(56)} height={rs(12)} style={{ marginTop: rs(6) }} />
                 </View>
               ))}
             </View>
           )}
         </View>
 
-            {/* Settings */}
-            <View style={styles.settingsCard}>
-              <Text style={styles.sectionTitle}>Settings</Text>
-              {renderSettingItem({
-                icon: "person-outline",
-                label: "Edit Profile",
-                onPress: () => router.push("/profile/edit-profile"),
-              })}
-              {renderSettingItem({
-                icon: "notifications-outline",
-                label: "Notifications",
-                onPress: () => router.push("/profile/notifications"),
-              })}
-              {renderSettingItem({
-                icon: "lock-closed-outline",
-                label: "Privacy Policy",
-                onPress: () => router.push("/profile/privacy"),
-              })}
-              {renderSettingItem({
-                icon: "document-text-outline",
-                label: "Terms of Use",
-                onPress: () => router.push("/profile/terms-of-use"),
-              })}
-              {renderSettingItem({
-                icon: "refresh-outline",
-                label: "Restore Purchases",
-                onPress: handleRestore,
-                value: restoring ? "Restoring…" : undefined,
-                showChevron: false,
-              })}
-            </View>
+        {/* Your gut profile */}
+        <View style={styles.gutProfileCard}>
+          <View style={styles.gutProfileHeader}>
+            <Text style={styles.sectionTitle}>Your gut profile</Text>
+            <TouchableOpacity onPress={() => router.push("/profile/edit-profile")} activeOpacity={0.7}>
+              <Text style={styles.changeLink}>{hasGutProfile ? "Change" : "Set up"}</Text>
+            </TouchableOpacity>
+          </View>
 
-            {/* Account Actions */}
-            <View style={styles.accountCard}>
-              <Text style={styles.sectionTitle}>Account</Text>
-              {renderSettingItem({
-                icon: "log-out-outline",
-                label: "Sign Out",
-                onPress: handleSignOut,
-                showChevron: false,
-              })}
-              {renderSettingItem({
-                icon: "trash-outline",
-                label: "Delete Account",
-                onPress: handleDeleteAccount,
-                showChevron: false,
-                destructive: true,
-              })}
+          {hasGutProfile ? (
+            <View style={styles.gutProfileBody}>
+              {onboardingProfile?.goal ? (
+                <View style={styles.gutProfileRow}>
+                  <View style={styles.gutProfileIconGoal}>
+                    <Ionicons name="locate-outline" size={18} color="#27500A" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.gutProfileLabel}>GOAL</Text>
+                    <Text style={styles.gutProfileValue}>{onboardingProfile.goal}</Text>
+                  </View>
+                </View>
+              ) : null}
+              {onboardingProfile?.trigger ? (
+                <View style={styles.gutProfileRow}>
+                  <View style={styles.gutProfileIconTrigger}>
+                    <Ionicons name="warning-outline" size={18} color="#633806" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.gutProfileLabel}>FOOD YOU WATCH</Text>
+                    <View style={styles.chipRow}>
+                      <Text style={styles.chip}>{onboardingProfile.trigger}</Text>
+                    </View>
+                  </View>
+                </View>
+              ) : null}
+              <Text style={styles.gutProfileHint}>Used to personalize your results. Change it anytime.</Text>
             </View>
+          ) : (
+            <Text style={styles.gutProfileEmptyText}>
+              Tell us your goal and what bothers your gut so we can personalize your results.
+            </Text>
+          )}
+        </View>
+
+        {/* Preferences */}
+        <Text style={styles.groupLabel}>PREFERENCES</Text>
+        <View style={styles.navCard}>
+          {renderNavRow({
+            icon: "notifications-outline",
+            label: "Notifications",
+            onPress: () => router.push("/profile/notifications"),
+            isFirst: true,
+          })}
+          {renderNavRow({
+            icon: "person-outline",
+            label: "Name and email",
+            onPress: () => router.push("/profile/edit-profile"),
+          })}
+          {renderNavRow({
+            icon: "refresh-outline",
+            label: "Restore purchases",
+            onPress: handleRestore,
+            value: restoring ? "Restoring…" : undefined,
+            showChevron: false,
+          })}
+        </View>
+
+        {/* Help and legal */}
+        <Text style={styles.groupLabel}>HELP AND LEGAL</Text>
+        <View style={styles.navCard}>
+          {renderNavRow({
+            icon: "mail-outline",
+            label: "Contact support",
+            onPress: () => Linking.openURL("mailto:gutsyai.app@gmail.com"),
+            isFirst: true,
+          })}
+          {renderNavRow({
+            icon: "lock-closed-outline",
+            label: "Privacy policy",
+            onPress: () => router.push("/profile/privacy"),
+          })}
+          {renderNavRow({
+            icon: "document-text-outline",
+            label: "Terms of use",
+            onPress: () => router.push("/profile/terms-of-use"),
+          })}
+        </View>
+
+        <TouchableOpacity
+          style={styles.signOutButton}
+          onPress={() => setSignOutVisible(true)}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="log-out-outline" size={18} color="#1A1A1A" />
+          <Text style={styles.signOutText}>Sign out</Text>
+        </TouchableOpacity>
+
+        <View style={styles.footer}>
+          <TouchableOpacity onPress={() => setDeleteVisible(true)} activeOpacity={0.7}>
+            <Text style={styles.deleteLink}>Delete account</Text>
+          </TouchableOpacity>
+          <Text style={styles.versionText}>Gutsy {Constants.expoConfig?.version ?? ""}</Text>
+        </View>
       </ScrollView>
       )}
+
+      <SignOutSheet
+        visible={signOutVisible}
+        onCancel={() => setSignOutVisible(false)}
+        onConfirm={confirmSignOut}
+      />
+      <DeleteAccountSheet
+        visible={deleteVisible}
+        deleting={deleting}
+        onCancel={() => setDeleteVisible(false)}
+        onConfirm={confirmDeleteAccount}
+      />
     </View>
   );
 }
@@ -476,107 +481,91 @@ const styles = StyleSheet.create({
     fontSize: rf(28),
     color: Colors.text,
   },
+  youCard: {
+    backgroundColor: Colors.surface,
+    borderRadius: BorderRadius.xxl,
+    padding: Spacing.xl,
+    marginTop: rs(4),
+    marginBottom: rs(16),
+    borderWidth: 1,
+    borderColor: Colors.border,
+    ...Shadows.sm,
+  },
   personalInfoContainer: {
     flexDirection: "row",
     alignItems: "center",
-    paddingTop: rs(24),
-    paddingBottom: rs(20),
-    marginBottom: rs(4),
-    gap: rs(16),
+    gap: rs(14),
   },
   avatarContainer: {
-    width: rs(72),
-    height: rs(72),
-    borderRadius: rs(36),
+    width: rs(60),
+    height: rs(60),
+    borderRadius: rs(30),
     backgroundColor: Colors.primary,
-    borderWidth: 3,
-    borderColor: "#FFFFFF",
-    shadowColor: "rgba(45,106,79,0.2)",
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 1,
-    shadowRadius: 12,
-    elevation: 8,
     justifyContent: "center",
     alignItems: "center",
     flexShrink: 0,
   },
   avatarText: {
-    fontSize: rf(28),
+    fontSize: rf(24),
     fontWeight: "800",
     color: "#FFFFFF",
     fontFamily: Fonts.body,
   },
   personalInfoText: {
     flex: 1,
+    minWidth: 0,
   },
   userName: {
     fontFamily: Fonts.pageTitle,
-    fontSize: rf(24),
+    fontSize: rf(21),
     fontWeight: "800",
     color: "#1A1A1A",
-    marginBottom: rs(4),
-    letterSpacing: 0,
+    letterSpacing: -0.3,
     maxWidth: "100%",
   },
   membershipInfo: {
     fontFamily: Fonts.body,
     fontSize: rf(14),
     fontWeight: "500",
-    color: "#95918A",
+    color: Colors.textSecondary,
+    marginTop: rs(2),
   },
-  profileRow: {
-    flexDirection: "row",
+  editButton: {
+    minHeight: rs(40),
+    paddingHorizontal: rs(14),
+    borderRadius: 999,
+    backgroundColor: "#F0F4EE",
     alignItems: "center",
-    gap: Spacing.sm,
+    justifyContent: "center",
   },
-  profileRowEmoji: {
-    fontSize: rf(18),
+  editButtonText: {
+    fontFamily: Fonts.cardTitle,
+    fontSize: rf(14),
+    color: Colors.primary,
   },
-  profileRowLabel: {
-    fontFamily: Fonts.smallLabel,
-    fontSize: rf(15),
-    color: Colors.text,
-    minWidth: rs(100),
-  },
-  profileRowValue: {
-    flex: 1,
-    fontFamily: Fonts.body,
-    fontSize: rf(15),
-    color: Colors.text,
-  },
-  profileCardDivider: {
+  statsDivider: {
     height: 1,
-    backgroundColor: Colors.border,
-    marginVertical: Spacing.sm,
-    opacity: 0.5,
-  },
-  statsCard: {
-    backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.xxl,
-    marginBottom: Spacing.lg,
-    borderWidth: 1,
-    borderColor: Colors.border,
-    ...Shadows.sm,
-  },
-  sectionTitle: {
-    fontFamily: Fonts.sectionHeader,
-    fontSize: rf(18),
-    color: Colors.text,
-    marginBottom: Spacing.md,
+    backgroundColor: "#EEF2EF",
+    marginTop: rs(18),
+    marginBottom: rs(4),
   },
   statsGrid: {
     flexDirection: "row",
-    justifyContent: "space-around",
+    paddingTop: rs(14),
   },
   statItem: {
+    flex: 1,
     alignItems: "center",
+  },
+  statItemBordered: {
+    borderLeftWidth: 1,
+    borderLeftColor: "#EEF2EF",
   },
   statValue: {
     fontFamily: Fonts.statsGridValue,
-    fontSize: rf(24),
+    fontSize: rf(22),
     color: Colors.text,
-    marginBottom: Spacing.xs,
+    marginBottom: rs(2),
   },
   statLabel: {
     fontFamily: Fonts.statsGridLabel,
@@ -584,64 +573,176 @@ const styles = StyleSheet.create({
     color: Colors.textSecondary,
     textAlign: "center",
   },
-  settingsCard: {
+  gutProfileCard: {
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.xxl,
-    marginBottom: Spacing.lg,
+    borderRadius: BorderRadius.xxl,
+    padding: Spacing.xl,
+    marginBottom: rs(16),
     borderWidth: 1,
     borderColor: Colors.border,
     ...Shadows.sm,
   },
-  settingItem: {
+  gutProfileHeader: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: Spacing.md,
-    borderBottomWidth: 1,
-    borderBottomColor: Colors.border,
+    justifyContent: "space-between",
   },
-  settingIcon: {
-    width: rs(32),
-    height: rs(32),
-    borderRadius: rs(16),
-    backgroundColor: Colors.background,
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: Spacing.md,
-  },
-  settingContent: {
-    flex: 1,
-  },
-  settingLabel: {
-    fontFamily: Fonts.smallLabel,
-    fontSize: rf(15),
+  sectionTitle: {
+    fontFamily: Fonts.cardTitle,
+    fontSize: rf(17),
     color: Colors.text,
   },
-  settingValue: {
-    fontFamily: Fonts.body,
-    fontSize: rf(13),
+  changeLink: {
+    fontFamily: Fonts.cardTitle,
+    fontSize: rf(14),
+    color: Colors.primary,
+  },
+  gutProfileBody: {
+    marginTop: rs(12),
+    gap: rs(14),
+  },
+  gutProfileRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: rs(12),
+  },
+  gutProfileIconGoal: {
+    width: rs(40),
+    height: rs(40),
+    borderRadius: rs(12),
+    backgroundColor: "#EAF3DE",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  gutProfileIconTrigger: {
+    width: rs(40),
+    height: rs(40),
+    borderRadius: rs(12),
+    backgroundColor: "#FAEEDA",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  gutProfileLabel: {
+    fontFamily: Fonts.sectionHeader,
+    fontSize: rf(11),
+    letterSpacing: 0.3,
     color: Colors.textSecondary,
+  },
+  gutProfileValue: {
+    fontFamily: Fonts.cardTitle,
+    fontSize: rf(16),
+    color: Colors.text,
     marginTop: rs(2),
   },
-  accountCard: {
+  chipRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: rs(6),
+    marginTop: rs(6),
+  },
+  chip: {
+    fontFamily: Fonts.smallLabel,
+    fontSize: rf(13),
+    color: Colors.text,
+    backgroundColor: "#F4F7F4",
+    borderWidth: 1,
+    borderColor: "#E8EDEA",
+    paddingHorizontal: rs(10),
+    paddingVertical: rs(6),
+    borderRadius: 999,
+  },
+  gutProfileHint: {
+    fontFamily: Fonts.body,
+    fontSize: rf(13),
+    lineHeight: rf(18),
+    color: Colors.textSecondary,
+  },
+  gutProfileEmptyText: {
+    marginTop: rs(10),
+    fontFamily: Fonts.body,
+    fontSize: rf(14),
+    lineHeight: rf(20),
+    color: Colors.textSecondary,
+  },
+  groupLabel: {
+    fontFamily: Fonts.sectionHeader,
+    fontSize: rf(13),
+    letterSpacing: 0.4,
+    color: Colors.textSecondary,
+    marginHorizontal: rs(4),
+    marginBottom: rs(8),
+  },
+  navCard: {
     backgroundColor: Colors.surface,
-    borderRadius: BorderRadius.lg,
-    padding: Spacing.xxl,
-    marginBottom: 120,
+    borderRadius: BorderRadius.xxl,
+    marginBottom: rs(24),
+    overflow: "hidden",
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  navRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: rs(14),
+    minHeight: rs(56),
+    paddingHorizontal: rs(16),
+  },
+  navRowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: "#EEF2EF",
+  },
+  navIcon: {
+    width: rs(32),
+    height: rs(32),
+    borderRadius: rs(9),
+    backgroundColor: "#F0F4EE",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  navLabel: {
+    flex: 1,
+    fontFamily: Fonts.smallLabel,
+    fontSize: rf(16),
+    color: Colors.text,
+  },
+  navValue: {
+    fontFamily: Fonts.body,
+    fontSize: rf(14),
+    color: Colors.textSecondary,
+  },
+  signOutButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: rs(8),
+    minHeight: rs(52),
+    backgroundColor: Colors.surface,
+    borderRadius: 999,
     borderWidth: 1,
     borderColor: Colors.border,
     ...Shadows.sm,
   },
-  // Destructive styles for delete account
-  destructiveSettingItem: {
-    // Remove the red bottom border to match other items
+  signOutText: {
+    fontFamily: Fonts.cardTitle,
+    fontSize: rf(16),
+    color: "#1A1A1A",
   },
-  destructiveSettingIcon: {
-    backgroundColor: "#FEF2F2",
+  footer: {
+    alignItems: "center",
+    gap: rs(6),
+    marginTop: rs(12),
   },
-  destructiveSettingLabel: {
+  deleteLink: {
+    fontFamily: Fonts.smallLabel,
+    fontSize: rf(14),
     color: Colors.error,
+    minHeight: 44,
+    textAlignVertical: "center",
+    paddingVertical: rs(10),
+  },
+  versionText: {
+    fontFamily: Fonts.body,
+    fontSize: rf(12),
+    color: Colors.textSecondary,
   },
 });
-
-

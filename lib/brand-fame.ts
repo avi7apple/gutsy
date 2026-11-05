@@ -297,3 +297,88 @@ export function selectFamousBrandReports(
   const pool = famous.length >= clamped ? famous : ranked;
   return pool.slice(0, clamped);
 }
+
+/** Big US retail/store and grocery brands people buy weekly — "popular" for recall stories. */
+const POPULAR_US_RETAIL_TOKENS: { token: string; score: number }[] = [
+  { token: "gatorade", score: 95 },
+  { token: "quaker", score: 90 },
+  { token: "tropicana", score: 90 },
+  { token: "starbucks", score: 90 },
+  { token: "chobani", score: 85 },
+  { token: "sargento", score: 80 },
+  { token: "jif", score: 90 },
+  { token: "smucker", score: 85 },
+  { token: "conagra", score: 85 },
+  { token: "birds eye", score: 80 },
+  { token: "dole", score: 85 },
+  { token: "fresh express", score: 80 },
+  { token: "boar's head", score: 85 },
+  { token: "almond joy", score: 85 },
+  { token: "so delicious", score: 75 },
+  { token: "kirkland", score: 90 },
+  { token: "costco", score: 90 },
+  { token: "great value", score: 90 },
+  { token: "walmart", score: 90 },
+  { token: "trader joe", score: 90 },
+  { token: "whole foods", score: 90 },
+  { token: "365 by whole foods", score: 80 },
+  { token: "365 everyday value", score: 80 },
+  { token: "kroger", score: 85 },
+  { token: "good & gather", score: 80 },
+  { token: "publix", score: 75 },
+  { token: "h-e-b", score: 75 },
+  { token: "heb", score: 75 },
+  { token: "aldi", score: 75 },
+  { token: "safeway", score: 75 },
+  { token: "signature select", score: 70 },
+  { token: "blue bell", score: 75 },
+  { token: "clif", score: 75 },
+];
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * How recognizable a US brand named in `text` is (0 = unknown), matching whole
+ * words only — "mars" must not match "marshmallow". Pass brand and product
+ * name text, never an ingredient list.
+ */
+export function popularBrandScore(text: string): number {
+  return matchPopularBrand(text)?.score ?? 0;
+}
+
+/** Brand names that are also everyday words ("one of a kind") — never matched alone. */
+const AMBIGUOUS_TOKENS = new Set(["kind", "rebel", "enlightened"]);
+
+function matchPopularBrand(text: string): { token: string; score: number } | null {
+  const lower = text.toLowerCase();
+  let best: { token: string; score: number } | null = null;
+  for (const entry of [...FAMOUS_BRAND_TOKENS, ...WELLNESS_BRAND_TOKENS, ...POPULAR_US_RETAIL_TOKENS]) {
+    if (AMBIGUOUS_TOKENS.has(entry.token) || (best && entry.score <= best.score)) continue;
+    if (new RegExp(`(^|[^a-z0-9])${escapeRegExp(entry.token)}($|[^a-z0-9])`).test(lower)) best = entry;
+  }
+  return best;
+}
+
+/** The popular brand named in `text`, title-cased ("almond joy" → "Almond Joy"), or null. */
+const BRAND_DISPLAY: Record<string, string> = {
+  "trader joe": "Trader Joe's",
+  "ben & jerry": "Ben & Jerry's",
+  "boar's head": "Boar's Head",
+  "h-e-b": "H-E-B",
+  heb: "H-E-B",
+  pepsico: "PepsiCo",
+  "m&m": "M&M's",
+  reeses: "Reese's",
+  "haagen-dazs": "Häagen-Dazs",
+  "365 by whole foods": "365 by Whole Foods",
+  "365 everyday value": "365",
+  "good & gather": "Good & Gather",
+  aldi: "ALDI",
+};
+
+export function popularBrandLabel(text: string): string | null {
+  const match = matchPopularBrand(text);
+  return match ? (BRAND_DISPLAY[match.token] ?? titleCaseToken(match.token)) : null;
+}

@@ -12,6 +12,8 @@ export interface RecentScan {
   barcode?: string | null;
   bloat_score: number | null;
   gut_score?: number | null;
+  /** Brand as saved with the scan (analysis.manufacturer), when known. */
+  brand?: string | null;
   created_at: string;
   scan_type: "photo" | "barcode" | "manual";
 }
@@ -37,9 +39,12 @@ async function fetchRecentScans(limit: number = 5): Promise<RecentScan[]> {
       (scan.analysis && typeof scan.analysis === "object"
         ? (scan.analysis as any).gut_score ?? scan.bloat_score ?? null
         : scan.bloat_score ?? null);
+    const manufacturer =
+      scan.analysis && typeof scan.analysis === "object" ? (scan.analysis as any).manufacturer : null;
     return {
       ...scan,
       gut_score: gutScore,
+      brand: typeof manufacturer === "string" && manufacturer.trim() ? manufacturer.trim() : null,
     } as RecentScan;
   });
 

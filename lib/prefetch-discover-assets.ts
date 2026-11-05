@@ -13,6 +13,8 @@ const prefetchedChains = new Set<string>();
 const prefetchedRetailers = new Set<string>();
 
 function prefetchSources(sources: Parameters<typeof RNImage.resolveAssetSource>[0][]): void {
+  // react-native-web has no resolveAssetSource; bundled assets are already local there.
+  if (typeof RNImage.resolveAssetSource !== "function") return;
   for (const source of sources) {
     const resolved = RNImage.resolveAssetSource(source);
     if (resolved?.uri) {

@@ -18,6 +18,12 @@ const CLASSIFICATION_SUMMARIES: Record<string, string> = {
 };
 
 const REASON_PATTERNS: { pattern: RegExp; summary: string }[] = [
+  // Before the allergen patterns: "undeclared Yellow No. 5" is a dye, not an allergen.
+  {
+    pattern: /yellow\s*(no\.?)?\s*[56]\b|red\s*(no\.?)?\s*40|blue\s*(no\.?)?\s*[12]\b|\bFD&C\b|\bdye\b/i,
+    summary:
+      "Some people are sensitive to certain food dyes, such as Yellow No. 5 and No. 6. When a dye isn't listed on the label, they can't avoid it, and it may cause reactions like hives or itching. For most people the risk is low.",
+  },
   {
     pattern: /salmonella/i,
     summary:

@@ -1,0 +1,64 @@
+{
+ "_comment": "Manual review of build-alternative-catalog output (Oct 20 2026). Each entry: category -> name substrings (case-insensitive) that are not genuine swaps. Applied on every rebuild.",
+ "candy": [
+  "Danimals",
+  "Probiotic",
+  "Supplement",
+  "Vitamin",
+  "Fiber Plus"
+ ],
+ "cheese": [
+  "Mattar Paneer"
+ ],
+ "chocolate": [
+  "Twix",
+  "Unsweetened Chocolate Baking Bar",
+  "Cocoa Butter"
+ ],
+ "milk": [
+  "Yogurt",
+  "Soy Milk",
+  "Ryazhenka"
+ ],
+ "nuts": [
+  "Greek style yogurt"
+ ],
+ "honey": [
+  "maple syrup"
+ ],
+ "rice": [
+  "Rice Vinegar"
+ ],
+ "juice": [
+  "Lime Juice"
+ ],
+ "pancakeMix": [
+  "waffles",
+  "Mini Banana Protein Pancakes",
+  "Mini Pancakes"
+ ],
+ "butter": [
+  "Coconut Butter",
+  "Seed Butter"
+ ],
+ "sweeteners": [
+  "Cane Sugar",
+  "Coconut Sugar",
+  "Coconut Palm Sugar",
+  "Raw Sugar",
+  "Brown Sugar",
+  "Powdered Sugar",
+  "Granulated Sugar",
+  "Turbinado",
+  "Demerara",
+  "Pure Sugar",
+  "Liquid I.V.",
+  "Ring Pop",
+  "Drink Mix",
+  "Electrolyte"
+ ],
+ "chips": [
+  "Breton",
+  "Miss Vicky’s"
+ ]
+}

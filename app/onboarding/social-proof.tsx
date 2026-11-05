@@ -1,11 +1,27 @@
-import OnboardingButton from "@/components/onboarding/OnboardingButton";
-import { Fonts, OnboardingButtonBar, Shadows, Spacing } from "@/constants/theme";
-import { rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
-import { getOnboardingProfile } from "@/lib/onboarding-storage";
+import BloatingGoalChart from "@/components/onboarding/BloatingGoalChart";
+import OnboardingCTA from "@/components/onboarding/OnboardingCTA";
+import { track, useTrackScreen } from "@/lib/analytics";
+import { Fonts, ScanResultColors, Spacing } from "@/constants/theme";
+import { rf, rs } from "@/lib/hooks/use-responsive";
+import {
+  adjustmentAnswerLabel,
+  getDemoAdjustments,
+  getDemoScores,
+  getDemoSwap,
+} from "@/lib/onboarding-demo-scan";
+import {
+  getOnboardingProfile,
+  type OnboardingProfile,
+} from "@/lib/onboarding-storage";
 import { saveLocalPaywallFunnelStep } from "@/lib/paywall-funnel-storage";
-import { Ionicons } from "@expo/vector-icons";
-import { useRouter, type Href } from "expo-router";
-import React, { useEffect, useState } from "react";
+import {
+  SCORE_TIER_ACCENT,
+  SCORE_TIER_INK,
+  getScoreTierKey,
+} from "@/lib/scan-result/score-tiers";
+import { LinearGradient } from "expo-linear-gradient";
+import { useFocusEffect, useRouter, type Href } from "expo-router";
+import React, { useCallback, useMemo, useState } from "react";
 import {
   SafeAreaView,
   ScrollView,
@@ -14,139 +30,102 @@ import {
   Text,
   View,
 } from "react-native";
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withTiming,
-} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const PRIMARY = "#325C3A";
+const BG = ScanResultColors.background;
 
-type ValueCard = {
-  icon: React.ComponentProps<typeof Ionicons>["name"];
-  headline: string;
-  body: string;
+/** Goal answer → how the title reads ("Less bloating, in 14 days"). */
+const GOAL_PHRASES: Record<string, string> = {
+  "Less bloating": "Less bloating",
+  "Better digestion": "Better digestion",
+  "Steadier energy": "Steadier energy",
+  "Clearer skin": "Clearer skin",
+  "Fewer additives": "Fewer additives",
 };
 
-const DEFAULT_CARDS: ValueCard[] = [
-  {
-    icon: "flask-outline",
-    headline: "14,000+ additives decoded",
-    body: "Every ingredient on the label is cross-referenced against a comprehensive additive database — not just the ones with scary names.",
-  },
-  {
-    icon: "person-outline",
-    headline: "Personalized to your body",
-    body: "Your goal, your triggers, your digestion profile. Every scan score is calculated for you, not for the average person.",
-  },
-  {
-    icon: "swap-horizontal-outline",
-    headline: "Better alternatives, instantly",
-    body: "When a product doesn't score well, Gutsy finds a cleaner swap in the same category — so you never have to guess.",
-  },
-];
-
-const GOAL_CARDS: Record<string, ValueCard[]> = {
-  "Reduce bloating": [
-    {
-      icon: "alert-circle-outline",
-      headline: "Bloat triggers flagged automatically",
-      body: "Emulsifiers, gums, and seed oils are highlighted on every scan — the ones most commonly linked to bloating.",
-    },
-    ...DEFAULT_CARDS.slice(1),
-  ],
-  "More energy": [
-    {
-      icon: "flash-outline",
-      headline: "Hidden sugar spikes exposed",
-      body: "Maltodextrin, HFCS, and high-glycemic fillers are flagged so you can avoid the post-meal crash cycle.",
-    },
-    ...DEFAULT_CARDS.slice(1),
-  ],
-  "Clear skin": [
-    {
-      icon: "sunny-outline",
-      headline: "Inflammatory additives highlighted",
-      body: "Artificial dyes, carrageenan, and other additives linked to inflammatory responses are surfaced first.",
-    },
-    ...DEFAULT_CARDS.slice(1),
-  ],
+/** Bloating answer label → the chart's starting level (matches app/onboarding/bloating.tsx). */
+const BLOATING_LEVEL: Record<string, number> = {
+  "After most meals": 4,
+  "A few times a week": 3,
+  "A few times a month": 2,
+  Rarely: 1,
 };
 
-function getCards(goal: string | null | undefined): ValueCard[] {
-  if (!goal) return DEFAULT_CARDS;
-  for (const [key, cards] of Object.entries(GOAL_CARDS)) {
-    if (goal.toLowerCase().includes(key.toLowerCase().split(" ")[0])) {
-      return cards;
-    }
-  }
-  return DEFAULT_CARDS;
-}
-
-function ValuePropCard({ card, delay }: { card: ValueCard; delay: number }) {
-  const opacity = useSharedValue(0);
-  const translateY = useSharedValue(18);
-
-  useEffect(() => {
-    opacity.value = withDelay(delay, withTiming(1, { duration: 500, easing: Easing.out(Easing.cubic) }));
-    translateY.value = withDelay(delay, withTiming(0, { duration: 500, easing: Easing.out(Easing.cubic) }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const animStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    transform: [{ translateY: translateY.value }],
-  }));
-
+/** Colored by the same score tiers every other screen uses — a 70 reads as good here too, not always red. */
+function ScoreBar({ label, score }: { label: string; score: number }) {
+  const tier = getScoreTierKey(score);
   return (
-    <Animated.View style={[styles.card, animStyle]}>
-      <View style={styles.cardIcon}>
-        <Ionicons name={card.icon} size={rf(18)} color={PRIMARY} />
+    <View style={styles.barRow}>
+      <Text style={styles.barLabel} numberOfLines={1}>
+        {label}
+      </Text>
+      <View style={styles.barTrack}>
+        <View
+          style={[
+            styles.barFill,
+            {
+              width: `${Math.max(score, 4)}%`,
+              backgroundColor: SCORE_TIER_ACCENT[tier],
+            },
+          ]}
+        />
       </View>
-      <View style={styles.cardBody}>
-        <Text style={styles.cardHeadline}>{card.headline}</Text>
-        <Text style={styles.cardText}>{card.body}</Text>
-      </View>
-    </Animated.View>
+      <Text style={[styles.barScore, { color: SCORE_TIER_INK[tier] }]}>
+        {score}
+      </Text>
+    </View>
   );
 }
 
+/**
+ * "Your plan": two graphs instead of a wall of cards — a goal line from the
+ * user's own bloating answer, and a bar chart of the bar they scanned, before
+ * and after their plan. Everything on it traces back to their own answers.
+ */
 export default function SocialProofScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const breakpoint = useBreakpoint();
-  const isSmallScreen = breakpoint === "small";
-  const [goal, setGoal] = useState<string | null>(null);
+  const [profile, setProfile] = useState<OnboardingProfile | null>(null);
 
-  useEffect(() => {
-    getOnboardingProfile().then((p) => {
-      if (p?.goal) setGoal(p.goal);
-    });
-  }, []);
+  useTrackScreen("onboarding_social_proof");
 
-  const cards = getCards(goal);
+  // Re-read on every focus, not just first mount: expo-router can keep this
+  // screen's instance alive in the stack, so going back to change an earlier
+  // answer and returning here must not show a stale, pre-edit profile/score.
+  useFocusEffect(
+    useCallback(() => {
+      getOnboardingProfile().then(setProfile);
+    }, []),
+  );
 
-  const headerOpacity = useSharedValue(0);
-  const headerY = useSharedValue(16);
-  const ctaOpacity = useSharedValue(0);
+  const goalPhrase =
+    (profile?.goal && GOAL_PHRASES[profile.goal]) || "A healthier gut";
+  const startLevel =
+    (profile?.bloating && BLOATING_LEVEL[profile.bloating]) || 3;
+  const demoScores = useMemo(() => getDemoScores(profile), [profile]);
+  const swap = useMemo(
+    () => (profile ? getDemoSwap(profile) : null),
+    [profile],
+  );
+  const swapScore = swap ? Math.round(swap.scores.gut_score) : null;
+  const adjustments = useMemo(() => getDemoAdjustments(profile), [profile]);
 
-  useEffect(() => {
-    headerOpacity.value = withTiming(1, { duration: 480, easing: Easing.out(Easing.ease) });
-    headerY.value = withTiming(0, { duration: 480, easing: Easing.out(Easing.ease) });
-    ctaOpacity.value = withDelay(900, withTiming(1, { duration: 460 }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const headerStyle = useAnimatedStyle(() => ({
-    opacity: headerOpacity.value,
-    transform: [{ translateY: headerY.value }],
-  }));
-  const ctaStyle = useAnimatedStyle(() => ({ opacity: ctaOpacity.value }));
+  // Real "what to do" list: the exact ingredients that hit the user's own
+  // allergy/sensitivity list, never a generic claim the bar doesn't back up.
+  const avoidItems = useMemo(
+    () =>
+      adjustments
+        .slice(0, 2)
+        .map((a) =>
+          a.matched
+            ? `${a.matched} — ${adjustmentAnswerLabel(a)}`
+            : adjustmentAnswerLabel(a),
+        ),
+    [adjustments],
+  );
 
   const handleContinue = () => {
+    track("onboarding_social_proof_continue", { goal: profile?.goal ?? null });
     void saveLocalPaywallFunnelStep("try_free");
     router.push("/try-free" as Href);
   };
@@ -160,39 +139,65 @@ export default function SocialProofScreen() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-          <Animated.View style={[styles.headerBlock, headerStyle]}>
-            <Text style={styles.eyebrow}>WHAT YOU GET</Text>
-            <Text style={[styles.title, isSmallScreen && styles.titleTight]}>
-              {goal
-                ? `Built for your goal: ${goal.toLowerCase()}.`
-                : "Everything in one scan."}
-            </Text>
-          </Animated.View>
+          <Text style={styles.eyebrow}>YOUR PLAN IS READY</Text>
+          <Text style={styles.title}>{goalPhrase}, in 14 days</Text>
 
-          <View style={styles.cards}>
-            {cards.map((card, i) => (
-              <ValuePropCard key={card.headline} card={card} delay={120 + i * 180} />
-            ))}
+          <BloatingGoalChart
+            startLevel={startLevel}
+            goalLabel={profile?.goal}
+          />
+
+          <View style={styles.barsCard}>
+            <Text style={styles.barsTitle}>Your bar, through your plan</Text>
+            <ScoreBar label="Most people" score={demoScores.generic} />
+            <ScoreBar label="You" score={demoScores.personal} />
+            {swapScore !== null ? (
+              <ScoreBar label="Your swap" score={swapScore} />
+            ) : null}
           </View>
 
-          <View style={styles.trialStrip}>
-            <Text style={styles.trialText}>{"Free for 3 days. No payment due now."}</Text>
+          <View style={styles.weekCard}>
+            <Text style={styles.barsTitle}>Your first week</Text>
+            {avoidItems.length > 0 ? (
+              <View style={styles.weekRow}>
+                <Text style={styles.weekRowLabel}>Avoid</Text>
+                <Text style={styles.weekRowDetail}>
+                  {avoidItems.join(" · ")}
+                </Text>
+              </View>
+            ) : null}
+            {swap ? (
+              <View style={styles.weekRow}>
+                <Text style={styles.weekRowLabel}>Try</Text>
+                <Text style={styles.weekRowDetail}>
+                  {swap.product.name}
+                  {swap.whyBetter
+                    ? ` — ${swap.whyBetter.replace(/\.$/, "")}`
+                    : ""}
+                </Text>
+              </View>
+            ) : null}
+            <View style={styles.weekRow}>
+              <Text style={styles.weekRowLabel}>Do</Text>
+              <Text style={styles.weekRowDetail}>
+                Scan your own pantry — your plan sharpens with every scan.
+              </Text>
+            </View>
           </View>
         </ScrollView>
 
-        <Animated.View
-          style={[
-            styles.footer,
-            { paddingBottom: Math.max(insets.bottom, rs(OnboardingButtonBar.paddingBottom)) },
-            ctaStyle,
-          ]}
+        <LinearGradient
+          colors={["rgba(248,249,246,0)", BG]}
+          locations={[0, 0.3]}
+          style={[styles.stickyBar, { paddingBottom: rs(16) + insets.bottom }]}
+          pointerEvents="box-none"
         >
-          <OnboardingButton
-            title="Start my free trial"
+          <OnboardingCTA
+            title="Start my plan"
+            caption="3 days free · we remind you before it ends"
             onPress={handleContinue}
-            style={styles.cta}
           />
-        </Animated.View>
+        </LinearGradient>
       </SafeAreaView>
     </View>
   );
@@ -201,7 +206,7 @@ export default function SocialProofScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#FAF8F3",
+    backgroundColor: BG,
   },
   safeArea: {
     flex: 1,
@@ -210,87 +215,103 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: rs(Spacing.xxl),
-    paddingTop: rs(Spacing.xxxl),
-    paddingBottom: rs(Spacing.xl),
-  },
-  headerBlock: {
-    marginBottom: rs(Spacing.xxl),
+    paddingHorizontal: rs(Spacing.lg),
+    paddingTop: rs(Spacing.xl),
+    paddingBottom: rs(Spacing.massive) * 2,
+    gap: rs(Spacing.lg),
   },
   eyebrow: {
     fontFamily: Fonts.sectionHeader,
-    fontSize: rf(12),
-    color: PRIMARY,
-    letterSpacing: 1.5,
+    fontSize: rf(11),
+    letterSpacing: 1,
     textTransform: "uppercase",
-    marginBottom: rs(Spacing.sm),
-    textAlign: "center",
+    color: ScanResultColors.riskGreenDark,
   },
   title: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: rf(26),
-    color: "#2E2E2E",
+    fontFamily: Fonts.pageTitle,
+    fontSize: rf(28),
     lineHeight: rf(34),
-    textAlign: "center",
+    color: ScanResultColors.textPrimary,
+    letterSpacing: -0.6,
+    marginTop: rs(4),
   },
-  titleTight: {
-    fontSize: rf(22),
-    lineHeight: rf(30),
-  },
-  cards: {
-    gap: rs(Spacing.lg),
-    marginBottom: rs(Spacing.xxl),
-  },
-  card: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: rs(Spacing.lg),
+  barsCard: {
     backgroundColor: "#FFFFFF",
-    borderRadius: rs(16),
-    padding: rs(Spacing.xl),
     borderWidth: 1,
-    borderColor: "#ECE7DD",
-    ...Shadows.sm,
+    borderColor: ScanResultColors.border,
+    borderRadius: rs(22),
+    padding: rs(16),
+    gap: rs(12),
   },
-  cardIcon: {
-    width: rs(36),
-    height: rs(36),
-    borderRadius: rs(18),
-    backgroundColor: "#EAF3DE",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  cardBody: {
-    flex: 1,
-  },
-  cardHeadline: {
+  barsTitle: {
     fontFamily: Fonts.cardTitle,
     fontSize: rf(15),
-    color: "#2E2E2E",
-    marginBottom: rs(Spacing.xs),
-    lineHeight: rf(21),
+    color: ScanResultColors.textPrimary,
   },
-  cardText: {
+  weekCard: {
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: ScanResultColors.border,
+    borderRadius: rs(22),
+    padding: rs(16),
+    gap: rs(12),
+  },
+  weekRow: {
+    flexDirection: "row",
+    gap: rs(10),
+  },
+  weekRowLabel: {
+    flexShrink: 0,
+    width: rs(48),
+    fontFamily: Fonts.body,
+    fontSize: rf(12),
+    fontWeight: "700",
+    color: ScanResultColors.riskGreenDark,
+  },
+  weekRowDetail: {
+    flex: 1,
     fontFamily: Fonts.body,
     fontSize: rf(13),
-    color: "#6B7280",
-    lineHeight: rf(20),
+    lineHeight: rf(18),
+    color: ScanResultColors.textSecondary,
   },
-  trialStrip: {
+  barRow: {
+    flexDirection: "row",
     alignItems: "center",
-    paddingVertical: rs(Spacing.md),
+    gap: rs(10),
   },
-  trialText: {
+  barLabel: {
+    flexShrink: 0,
+    width: rs(82),
     fontFamily: Fonts.body,
-    fontSize: rf(13),
-    color: "#6B7280",
-    textAlign: "center",
+    fontSize: rf(12),
+    fontWeight: "700",
+    color: ScanResultColors.textSecondary,
   },
-  footer: {
-    paddingTop: rs(OnboardingButtonBar.paddingTop),
-    paddingHorizontal: rs(OnboardingButtonBar.paddingHorizontal),
+  barTrack: {
+    flex: 1,
+    height: rs(14),
+    borderRadius: rs(7),
+    backgroundColor: "#F1F4F1",
+    overflow: "hidden",
   },
-  cta: {
-    ...Shadows.md,
+  barFill: {
+    height: "100%",
+    borderRadius: rs(7),
+  },
+  barScore: {
+    flexShrink: 0,
+    width: rs(26),
+    textAlign: "right",
+    fontFamily: Fonts.pageTitle,
+    fontSize: rf(15),
+  },
+  stickyBar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: rs(Spacing.lg),
+    paddingTop: rs(28),
   },
 });

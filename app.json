@@ -77,7 +77,10 @@
         }
       ],
       "expo-font",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-sharing",
+      "expo-localization",
+      "@sentry/react-native/expo"
     ],
     "experiments": {
       "typedRoutes": true,

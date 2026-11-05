@@ -166,6 +166,7 @@ export function IngredientAnalysisCard({
 const styles = StyleSheet.create({
   summary: {
     fontSize: 13,
+    fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textMuted,
     marginBottom: 4,
   },
@@ -189,10 +190,10 @@ const styles = StyleSheet.create({
     backgroundColor: ScanResultColors.primary,
     borderColor: ScanResultColors.primary,
   },
-  filterText: { fontSize: 13, fontWeight: "500", color: ScanResultColors.textSecondary },
+  filterText: { fontSize: 13, fontFamily: "Manrope_500Medium", color: ScanResultColors.textSecondary },
   filterTextActive: { color: "#FFFFFF" },
   list: { gap: 8 },
-  empty: { fontSize: 13, color: ScanResultColors.textMuted, textAlign: "center", padding: 12 },
+  empty: { fontFamily: "Manrope_400Regular", fontSize: 13, color: ScanResultColors.textMuted, textAlign: "center", padding: 12 },
   labelSection: {
     borderTopWidth: 1,
     borderTopColor: ScanResultColors.divider,
@@ -209,11 +210,12 @@ const styles = StyleSheet.create({
   },
   labelTitle: {
     fontSize: 14,
-    fontWeight: "600",
+    fontFamily: "Manrope_600SemiBold",
     color: ScanResultColors.textPrimary,
   },
   labelBody: {
     fontSize: 13,
+    fontFamily: "Manrope_400Regular",
     lineHeight: 20,
     color: ScanResultColors.textBody,
     paddingBottom: 4,

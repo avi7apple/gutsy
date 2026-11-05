@@ -40,9 +40,11 @@ const CATEGORY_PRIORITY: Record<AdditiveCategory, number> = {
   other: 7,
 };
 
+const GENERIC_E_CODE_NAME = "Food additive (E-code)";
+
 const ADDITIVE_PATTERNS: AdditivePattern[] = [
   // E-codes / INS codes (generic — resolved to category via name when possible)
-  { pattern: /\b(?:e|ins)[\s-]?(\d{3,4}[a-z]?)\b/i, name: "Food additive (E-code)", category: "other", priority: 3 },
+  { pattern: /\b(?:e|ins)[\s-]?(\d{3,4}[a-z]?)\b/i, name: GENERIC_E_CODE_NAME, category: "other", priority: 3 },
 
   // Preservatives
   { pattern: /\bbha\b|butylated hydroxyanisole/i, name: "BHA", category: "preservative", priority: 1 },
@@ -78,7 +80,7 @@ const ADDITIVE_PATTERNS: AdditivePattern[] = [
   { pattern: /\bmsg\b|monosodium glutamate/i, name: "MSG", category: "flavor_enhancer", priority: 2 },
   { pattern: /disodium inosinate|disodium guanylate|\bi\+g\b/i, name: "Flavor enhancers (I+G)", category: "flavor_enhancer", priority: 3 },
   { pattern: /autolyzed yeast(?: extract)?|yeast extract|hydrolyzed (?:vegetable|soy|corn|wheat|plant) protein/i, name: "Hydrolyzed protein / yeast extract", category: "flavor_enhancer", priority: 2 },
-  { pattern: /artificial flavou?r/i, name: "Artificial flavors", category: "flavor_enhancer", priority: 3 },
+  { pattern: /artificial flavou?r|nature[\s-]identical flavou?r/i, name: "Artificial flavors", category: "flavor_enhancer", priority: 3 },
   { pattern: /natural flavou?r/i, name: "Natural flavors", category: "flavor_enhancer", priority: 4 },
 
   // Emulsifiers
@@ -107,11 +109,52 @@ const E_CODE_MAP: Array<{ pattern: RegExp; name: string; category: AdditiveCateg
   { pattern: /\be(?:200|201|202|203|210|211|212|220|221|222|223|224|228)\b/i, name: "Preservatives (E200–228)", category: "preservative" },
   { pattern: /\be(?:250|251|252)\b/i, name: "Nitrites / Nitrates", category: "preservative" },
   { pattern: /\be(?:320|321)\b/i, name: "BHA / BHT", category: "preservative" },
+  // Names match the ADDITIVE_PATTERNS entries so a code and its spelled-out name count once.
+  { pattern: /\be322\b/i, name: "Lecithin", category: "emulsifier" },
+  { pattern: /\be(?:330|331|332|333)\b/i, name: "Citrates", category: "stabilizer" },
+  { pattern: /\be(?:338|339|340|341|450|451|452)\b/i, name: "Added phosphates", category: "stabilizer" },
   { pattern: /\be(?:407|410|412|415|417|418|440|466)\b/i, name: "Gums / thickeners", category: "stabilizer" },
   { pattern: /\be(?:471|472[abcde]?|481|482)\b/i, name: "Emulsifiers (E471–482)", category: "emulsifier" },
   { pattern: /\be(?:621|627|631)\b/i, name: "Flavor enhancers (E621–631)", category: "flavor_enhancer" },
   { pattern: /\be(?:950|951|952|954|955|961|962)\b/i, name: "Artificial sweeteners", category: "sweetener" },
 ];
+
+/**
+ * Codes that are plain kitchen chemistry (baking soda, ammonium carbonate,
+ * calcium carbonate, ascorbic acid, CO2…). Labels that spell these out by name
+ * aren't counted as additives, so their bare codes aren't either.
+ */
+const BENIGN_ADDITIVE_CODES = new Set(["170", "290", "300", "301", "304", "306", "307", "500", "501", "503", "504", "941", "948"]);
+
+/** Additive class names that Indian/EU labels follow with bare INS numbers. */
+const ADDITIVE_CLASS_PREFIX =
+  /\b(?:emulsifiers?|leavening agents?|raising agents?|acidity regulators?|acidulants?|stabili[sz]ers?|thickeners?|thickening agents?|preservatives?|antioxidants?|colou?rs?|sweeteners?|flavou?r enhancers?|humectants?|firming agents?|anti-?caking agents?|gelling agents?|glazing agents?)\s*[([]/gi;
+
+/**
+ * "Emulsifier (322)" and "Leavening Agents (500(ii), 503(ii))" list INS codes
+ * without an E prefix, so the E-code patterns never saw them. Rewrites the codes
+ * inside each class's bracket group as "e322" so they resolve like any E-code.
+ */
+export function expandBareAdditiveCodes(text: string): string {
+  let out = "";
+  let cursor = 0;
+  for (const match of text.matchAll(ADDITIVE_CLASS_PREFIX)) {
+    const groupStart = (match.index ?? 0) + match[0].length;
+    if (groupStart <= cursor) continue;
+    let depth = 1;
+    let end = groupStart;
+    while (end < text.length && depth > 0) {
+      const ch = text[end];
+      if (ch === "(" || ch === "[") depth += 1;
+      else if (ch === ")" || ch === "]") depth -= 1;
+      end += 1;
+    }
+    const group = text.slice(groupStart, end);
+    out += text.slice(cursor, groupStart) + group.replace(/(^|[^\w])(\d{3,4})(?=[a-z]?\b|\s*\()/gi, "$1e$2");
+    cursor = end;
+  }
+  return out + text.slice(cursor);
+}
 
 function normalizeForMatch(text: string): string {
   return text.toLowerCase().replace(/\s+/g, " ").trim();
@@ -130,6 +173,7 @@ function matchPatterns(text: string, seen: Map<string, DetectedAdditive>): void 
   const lower = normalizeForMatch(text);
 
   for (const entry of ADDITIVE_PATTERNS) {
+    if (entry.name === GENERIC_E_CODE_NAME) continue; // handled per code below
     if (!entry.pattern.test(lower)) continue;
     const key = entry.name.toLowerCase();
     if (seen.has(key)) continue;
@@ -151,20 +195,21 @@ function matchPatterns(text: string, seen: Map<string, DetectedAdditive>): void 
     });
   }
 
-  // Resolve generic E-code hits to specific names when possible
-  const eCodeMatch = lower.match(/\b(?:e|ins)[\s-]?(\d{3,4}[a-z]?)\b/i);
-  if (eCodeMatch) {
-    const code = eCodeMatch[1].toLowerCase();
-    for (const entry of E_CODE_MAP) {
-      if (entry.pattern.test(`e${code}`)) {
-        const key = entry.name.toLowerCase();
-        if (!seen.has(key)) {
-          seen.set(key, { name: entry.name, category: entry.category, matchedFrom: `E${code.toUpperCase()}` });
-        }
-        seen.delete("food additive (e-code)");
-        break;
-      }
-    }
+  // Resolve every E/INS code to a specific name; codes we can't name count once
+  // as a generic additive, and benign codes (baking soda etc.) don't count.
+  for (const eCodeMatch of lower.matchAll(/\b(?:e|ins)[\s-]?(\d{3,4})([a-z]?)\b/gi)) {
+    const digits = eCodeMatch[1];
+    if (BENIGN_ADDITIVE_CODES.has(digits)) continue;
+    const code = `${digits}${eCodeMatch[2]}`.toLowerCase();
+    const named = E_CODE_MAP.find((entry) => entry.pattern.test(`e${code}`) || entry.pattern.test(`e${digits}`));
+    const name = named?.name ?? GENERIC_E_CODE_NAME;
+    const key = name.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.set(key, {
+      name,
+      category: named?.category ?? "other",
+      matchedFrom: `E${code.toUpperCase()}`,
+    });
   }
 }
 
@@ -207,7 +252,7 @@ export function detectAdditives(
   const items = ingredientTokens?.length ? ingredientTokens : splitIngredientList(rawText);
   const seen = new Map<string, DetectedAdditive>();
 
-  matchPatterns(rawText, seen);
+  matchPatterns(expandBareAdditiveCodes(rawText), seen);
   for (const token of items) {
     matchPatterns(token, seen);
   }

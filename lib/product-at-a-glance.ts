@@ -29,9 +29,10 @@ export function buildAtAGlance(product: ProductInfo, ingredientList?: string[]):
 }
 
 export function gutsyScoreToHealthGrade(score: number): import("@/types/product-scan").HealthGrade {
+  // Same cut-offs as the score tiers (Great / Good / Okay / Poor), with "Avoid" for the very lowest.
   if (score >= 80) return "Excellent";
-  if (score >= 65) return "Good";
-  if (score >= 50) return "Okay";
-  if (score >= 35) return "Poor";
+  if (score >= 60) return "Good";
+  if (score >= 40) return "Okay";
+  if (score >= 20) return "Poor";
   return "Avoid";
 }

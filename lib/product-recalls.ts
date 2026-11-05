@@ -20,6 +20,7 @@
 
 import { buildRecallHealthCopy } from "@/lib/recall-health-copy";
 import { canonicalBarcodeKey } from "@/lib/barcode-normalize";
+import { compareProduct } from "@/lib/recall-detail-model";
 import {
   getFirmSearchTermsForBrand,
   normalizeFirmKey,
@@ -63,6 +64,8 @@ export interface RecallDetails {
   productQuantity: string;
   voluntaryMandated: string;
   reportDate: string;
+  /** When the FDA closed the recall (formatted like date); empty while it is ongoing. */
+  terminationDate?: string;
   healthRiskSummary: string;
   classificationSummary: string;
   sourceUrl: string;
@@ -77,6 +80,12 @@ export interface RecallCheckResult {
    * active recall, but recalled before" instead of implying a clean history.
    */
   history?: RecallDetails;
+  /**
+   * Present only when status is "found": how the match was made.
+   *   "upc"  → the scanned barcode appears in the FDA recall record (exact product)
+   *   "name" → matched by brand/product name (same product family, not a confirmed unit match)
+   */
+  matchKind?: "upc" | "name";
 }
 
 export interface RecallCheckParams {
@@ -87,6 +96,12 @@ export interface RecallCheckParams {
 
 const recallCache = new Map<string, { result: RecallCheckResult; ts: number }>();
 const RECALL_CACHE_TTL_MS = 30 * 60 * 1000;
+/**
+ * Bump this when matching logic changes so:
+ *   - in-memory cached results from the old version are dropped (different cache key)
+ *   - stored productInsight recall fields in the DB are ignored and re-checked live
+ */
+export const RECALL_MATCH_VERSION = 2;
 
 function rememberRecall(key: string, result: RecallCheckResult): RecallCheckResult {
   if (key) recallCache.set(key, { result, ts: Date.now() });
@@ -107,6 +122,7 @@ interface EnforcementRecord {
   recall_number?: string;
   recall_initiation_date?: string;
   report_date?: string;
+  termination_date?: string;
   code_info?: string;
   distribution_pattern?: string;
   product_quantity?: string;
@@ -240,6 +256,7 @@ function recordToDetails(record: EnforcementRecord): RecallDetails {
     productQuantity: record.product_quantity ?? "",
     voluntaryMandated: record.voluntary_mandated ?? "",
     reportDate: formatDate(record.report_date),
+    terminationDate: formatDate(record.termination_date),
     healthRiskSummary,
     classificationSummary,
     sourceUrl: FDA_RECALLS_PAGE,
@@ -275,8 +292,9 @@ export async function checkProductRecall(
   if (!OPENFDA_KEY) return { status: "unknown" };
 
   const cacheKey =
-    canonicalBarcodeKey(params.barcode ?? "") ||
-    `${params.productName?.trim() ?? ""}|${params.brandName?.trim() ?? ""}`;
+    (canonicalBarcodeKey(params.barcode ?? "") ||
+    `${params.productName?.trim() ?? ""}|${params.brandName?.trim() ?? ""}`) +
+    `:v${RECALL_MATCH_VERSION}`;
   const cached = recallCache.get(cacheKey);
   if (cached && Date.now() - cached.ts < RECALL_CACHE_TTL_MS) {
     return cached.result;
@@ -306,17 +324,36 @@ export async function checkProductRecall(
         ? queryEnforcement(
             `(${getFirmSearchTermsForBrand(brand)
               .map((t) => `recalling_firm:%22${encodeURIComponent(t)}%22`)
+              // The brand may be named only in the product text (Gatorade is recalled by PepsiCo).
+              .concat(`product_description:%22${encodeURIComponent(brand)}%22`)
               .join("+OR+")})+AND+product_description:(${tokens
               .map(encodeURIComponent)
               .join("+OR+")})`,
+            // Newest first and a wider net: the product check below drops other products, so the
+            // latest recall isn't lost behind five older ones.
+            25,
+            "report_date:desc",
           )
         : Promise.resolve([] as EnforcementRecord[]),
     ]);
 
-    const allRecords = [...byUpcRecords, ...byNameRecords];
+    // A UPC hit is the exact product. A name/brand hit only shares a company and a word or two,
+    // so it must also be the same product: a Mars bar is not a recalled Combos snack.
+    const sameProductByName = byNameRecords.filter(
+      (r) => compareProduct(params.productName, brand, r.product_description ?? "", r.recalling_firm) === "same",
+    );
 
-    const active = pickActive(allRecords);
-    if (active) return rememberRecall(cacheKey, toResult(active));
+    const activeByUpc = pickActive(byUpcRecords);
+    if (activeByUpc) {
+      return rememberRecall(cacheKey, { ...toResult(activeByUpc), matchKind: "upc" });
+    }
+
+    const activeByName = pickActive(sameProductByName);
+    if (activeByName) {
+      return rememberRecall(cacheKey, { ...toResult(activeByName), matchKind: "name" });
+    }
+
+    const allRecords = [...byUpcRecords, ...sameProductByName];
 
     // No active recall — but check whether this exact product/brand has a
     // resolved recall on file so we can still tell the user about it.
@@ -557,4 +594,46 @@ export async function fetchHomeBrandReports(
   } catch {
     return enrichBrandReportsWithProductImages(curated);
   }
+}
+
+function yyyymmdd(date: Date): string {
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}${m}${d}`;
+}
+
+const CLASS_RANK: Record<string, number> = { "Class I": 0, "Class II": 1, "Class III": 2 };
+
+/**
+ * Real ongoing food recalls the FDA reported in the last `days` days, one per
+ * recalling firm (its most serious, then most recent). No curated fallbacks:
+ * an empty list means nothing to show.
+ */
+// openFDA's max page size. The FDA reports ~90–110 food recalls a month, so one
+// page always covers a 30-day window.
+export async function fetchRecentRecallReports(days = 30, limit = 1000): Promise<BrandReport[]> {
+  if (!OPENFDA_KEY) return [];
+  const end = new Date();
+  const start = new Date(end.getTime() - days * 24 * 60 * 60 * 1000);
+  const records = await queryEnforcement(
+    `report_date:[${yyyymmdd(start)}+TO+${yyyymmdd(end)}]`,
+    limit,
+    "report_date:desc",
+  );
+
+  const byFirm = new Map<string, BrandReport>();
+  for (const record of records) {
+    const report = recordToBrandReport(record);
+    if (!report) continue;
+    const existing = byFirm.get(report.id);
+    const rank = (r: BrandReport) => CLASS_RANK[r.classification] ?? 3;
+    if (
+      !existing ||
+      rank(report) < rank(existing) ||
+      (rank(report) === rank(existing) && report.details.reportDate > existing.details.reportDate)
+    ) {
+      byFirm.set(report.id, report);
+    }
+  }
+  return [...byFirm.values()];
 }

@@ -44,6 +44,8 @@ export type AlternativeComparison = {
 };
 
 /** Block swaps that are materially worse on sugar/fiber despite score quirks. */
+const SUGAR_DOWNGRADE_MARGIN_G = 4;
+
 export function failsNutritionDowngradeGuard(
   current: AlternativeComparison,
   candidate: ProductInfo,
@@ -53,12 +55,15 @@ export function failsNutritionDowngradeGuard(
 
   const curSugar = curNut.sugar_g ?? 0;
   const altSugar = altNut.sugar_g ?? 0;
-  if (curSugar <= 8 && altSugar > curSugar + 2) return true;
+  // Per 100 g. +4 g still blocks plain → sweetened swaps (flavored yogurt is
+  // 10 g+), but not chips with 3.6 g (≈1 g a serving) for a 0 g chip.
+  if (curSugar <= 8 && altSugar > curSugar + SUGAR_DOWNGRADE_MARGIN_G) return true;
 
+  // Unknown fiber isn't low fiber: only compare when the candidate reports it.
   const curFiber = curNut.fiber_g ?? 0;
-  const altFiber = altNut.fiber_g ?? 0;
+  const altFiber = altNut.fiber_g;
   // Only block fiber downgrade when sugar is not clearly improved (e.g. zero-sugar swaps).
-  if (curFiber >= 5 && altFiber + 2 < curFiber && altSugar >= curSugar) return true;
+  if (typeof altFiber === "number" && curFiber >= 5 && altFiber + 2 < curFiber && altSugar >= curSugar) return true;
 
   return false;
 }

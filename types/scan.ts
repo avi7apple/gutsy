@@ -8,7 +8,39 @@ import type { ChainAllergen } from "@/lib/discover-menus/types";
 
 export type ScanType = "photo" | "barcode" | "manual" | "chain_menu";
 
-export type ProductPhotoCaptureMethod = "multi_step_product";
+export type ProductPhotoCaptureMethod = "multi_step_product" | "instant_photo";
+
+/**
+ * One live camera frame read by the vision model in instant photo mode.
+ * Fields are empty when that part of the package isn't visible in the frame.
+ */
+export interface InstantProductFrame {
+  is_product: boolean;
+  product_name: string;
+  brand?: string;
+  ingredients?: string;
+  serving_size_g?: number;
+  serving_size_display?: string;
+  servings_per_container?: number;
+  nutrition?: {
+    calories?: number;
+    protein_g?: number;
+    carbs_g?: number;
+    fat_g?: number;
+    fiber_g?: number;
+    sugar_g?: number;
+    sodium_mg?: number;
+    saturated_fat_g?: number;
+  };
+}
+
+/** Instant photo mode: what the frames read so far, plus the frame used as the product photo. */
+export interface InstantProductCapturePayload {
+  frame: InstantProductFrame;
+  image_url?: string;
+  /** Set once Open Food Facts had no match for this name, so retries skip the lookup. */
+  skip_db_match?: boolean;
+}
 
 export interface ProductPhotoCaptureImages {
   front?: string;
@@ -175,6 +207,8 @@ export interface AnalyzeScanRequest {
   image_base64?: string;
   /** Multi-step packaged product photo capture */
   productPhotoCapture?: ProductPhotoCapturePayload;
+  /** Instant (no-button) photo capture — takes priority over productPhotoCapture */
+  productInstantCapture?: InstantProductCapturePayload;
   barcode?: string;
   /** Curated Discover product identity — pins name/brand when barcode maps to the wrong OFF item */
   curated_product?: {

@@ -1,32 +1,16 @@
 import { BorderRadius, Colors, Fonts } from "@/constants/theme";
 import { rf, rs } from "@/lib/hooks/use-responsive";
+import { SCORE_TIER_ACCENT, SCORE_TIER_LABEL, type ScoreTierKey } from "@/lib/scan-result/score-tiers";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-export type ScoreFilter = "all" | "green" | "yellow" | "red";
+export type ScoreFilter = "all" | ScoreTierKey;
 
-const TIER_DOT_COLOR: Record<ScoreFilter, string> = {
-  all: Colors.primary,
-  green: "#4A9B3A",
-  yellow: "#D48B1A",
-  red: "#C94040",
-};
+const TIER_COLOR: Record<ScoreFilter, string> = { all: Colors.primary, ...SCORE_TIER_ACCENT };
 
-const TIER_ACTIVE_BG: Record<ScoreFilter, string> = {
-  all: Colors.primary,
-  green: "#4A9B3A",
-  yellow: "#D48B1A",
-  red: "#C94040",
-};
+const TIER_LABEL: Record<ScoreFilter, string> = { all: "All", ...SCORE_TIER_LABEL };
 
-const TIER_LABEL: Record<ScoreFilter, string> = {
-  all: "All",
-  green: "Good",
-  yellow: "Fair",
-  red: "Poor",
-};
-
-const CHIP_KEYS: ScoreFilter[] = ["all", "green", "yellow", "red"];
+const CHIP_KEYS: ScoreFilter[] = ["all", "great", "good", "okay", "poor"];
 
 type Props = {
   active: ScoreFilter;
@@ -45,8 +29,8 @@ export function DiscoverSearchScoreFilter({ active, onChange, counts }: Props) {
       {CHIP_KEYS.map((key) => {
         const isActive = active === key;
         const count = counts[key];
-        const dotColor = TIER_DOT_COLOR[key];
-        const activeBg = TIER_ACTIVE_BG[key];
+        const dotColor = TIER_COLOR[key];
+        const activeBg = TIER_COLOR[key];
 
         return (
           <Pressable

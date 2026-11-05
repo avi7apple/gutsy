@@ -1,8 +1,8 @@
-import { Colors, Fonts, Shadows, Spacing } from "@/constants/theme";
+import { Colors, Fonts } from "@/constants/theme";
 import { CachedImage } from "@/components/ui/CachedImage";
-import { DiscoverGutsyScoreBadge } from "@/components/discover/DiscoverGutsyScoreBadge";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rf } from "@/lib/hooks/use-responsive";
 import { resolveProductImageUrl } from "@/lib/product-image-recovery";
+import { getScoreRiskBadgeStyles } from "@/lib/scan-result/risk-colors";
 import { capitalizeWords } from "@/lib/utils/text-formatting";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef, useState } from "react";
@@ -22,6 +22,7 @@ export type RecentProductScan = {
   image_url: string | null;
   barcode?: string | null;
   gut_score?: number | null;
+  brand?: string | null;
   created_at: string;
 };
 
@@ -37,6 +38,7 @@ function getTimeAgo(dateString: string): string {
   if (diffMins < 1) return "Just now";
   if (diffMins < 60) return `${diffMins}m ago`;
   if (diffHours < 24) return `${diffHours}h ago`;
+  if (diffDays === 1) return "Yesterday";
   if (diffDays < 7) return `${diffDays}d ago`;
   return date.toLocaleDateString();
 }
@@ -45,12 +47,16 @@ interface RecentProductCardProps {
   scan: RecentProductScan;
   onPress: () => void;
   delayMs?: number;
+  /** Last row in the card: no divider under it. */
+  last?: boolean;
 }
 
-export function RecentProductCard({ scan, onPress, delayMs = 0 }: RecentProductCardProps) {
+export function RecentProductCard({ scan, onPress, delayMs = 0, last = false }: RecentProductCardProps) {
   const score = scan.gut_score ?? null;
   const timeAgo = getTimeAgo(scan.created_at);
   const displayName = capitalizeWords(scan.product_name ?? scan.food_name);
+  const subtitle = scan.brand ? `${scan.brand} · ${timeAgo}` : timeAgo;
+  const badge = score !== null ? getScoreRiskBadgeStyles(score) : null;
 
   const [imageUri, setImageUri] = useState<string | null>(scan.image_url);
   const recoveryAttemptedRef = useRef(false);
@@ -105,73 +111,57 @@ export function RecentProductCard({ scan, onPress, delayMs = 0 }: RecentProductC
 
   return (
     <Animated.View style={animatedStyle}>
-      <TouchableOpacity style={styles.card} onPress={onPress} activeOpacity={0.9}>
-        {imageUri ? (
-          <View style={styles.imagePlaceholder}>
-            <Ionicons name="barcode-outline" size={20} color={Colors.textMuted} />
+      <TouchableOpacity style={[styles.row, !last && styles.divider]} onPress={onPress} activeOpacity={0.7}>
+        <View style={styles.thumb}>
+          {imageUri ? (
             <CachedImage
               source={{ uri: imageUri }}
-              style={StyleSheet.absoluteFill}
-              contentFit="cover"
+              style={styles.thumbImage}
+              contentFit="contain"
               recyclingKey={scan.id}
               priority="high"
               onError={handleImageError}
             />
-          </View>
-        ) : (
-          <View style={styles.imagePlaceholder}>
+          ) : (
             <Ionicons name="barcode-outline" size={20} color={Colors.textMuted} />
-          </View>
-        )}
+          )}
+        </View>
         <View style={styles.content}>
           <Text style={styles.name} numberOfLines={1}>
             {displayName}
           </Text>
-          <Text style={styles.time}>{timeAgo}</Text>
+          <Text style={styles.sub} numberOfLines={1}>
+            {subtitle}
+          </Text>
         </View>
-        {score !== null && (
-          <DiscoverGutsyScoreBadge score={Math.round(score)} />
-        )}
-        <Ionicons name="chevron-forward" size={20} color={Colors.textMuted} />
+        {badge && score !== null ? (
+          <View style={[styles.pill, { backgroundColor: badge.bg }]}>
+            <View style={[styles.pillDot, { backgroundColor: badge.accent }]} />
+            <Text style={[styles.pillText, { color: badge.text }]}>{Math.round(score)}</Text>
+          </View>
+        ) : null}
       </TouchableOpacity>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  card: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: "#FFFFFF",
-    borderRadius: rs(16),
-    padding: rs(12),
-    borderWidth: 1,
-    borderColor: "rgba(0,0,0,0.06)",
-    gap: rs(12),
-    ...Shadows.sm,
-  },
-  imagePlaceholder: {
-    width: rs(48),
-    height: rs(48),
-    borderRadius: rs(12),
-    backgroundColor: "#EAF3DE",
+  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
+  divider: { borderBottomWidth: 1, borderBottomColor: "#EEF2EF" },
+  thumb: {
+    width: 52,
+    height: 52,
+    borderRadius: 12,
+    backgroundColor: "#F4F7F4",
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
-  content: {
-    flex: 1,
-    minWidth: 0,
-  },
-  name: {
-    fontFamily: Fonts.productName,
-    fontSize: rf(15),
-    color: "#1A1A1A",
-    marginBottom: rs(2),
-  },
-  time: {
-    fontFamily: Fonts.timestamp,
-    fontSize: rf(12),
-    color: Colors.textMuted,
-  },
+  thumbImage: { width: "86%", height: "86%", backgroundColor: "transparent" },
+  content: { flex: 1, minWidth: 0 },
+  name: { fontFamily: Fonts.button, fontSize: rf(15), lineHeight: rf(19), color: Colors.text },
+  sub: { fontFamily: Fonts.body, fontSize: rf(12), color: "#6B7A6D", marginTop: 1 },
+  pill: { flexDirection: "row", alignItems: "center", gap: 5, height: 24, paddingHorizontal: 9, borderRadius: 999 },
+  pillDot: { width: 7, height: 7, borderRadius: 4 },
+  pillText: { fontFamily: Fonts.scoreNumber, fontSize: 12 },
 });

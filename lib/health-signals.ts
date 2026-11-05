@@ -39,6 +39,7 @@ const SEED_OIL_PATTERNS: Array<{ pattern: RegExp; name: string }> = [
   { pattern: /safflower oil/i, name: "Safflower oil" },
   { pattern: /cottonseed oil/i, name: "Cottonseed oil" },
   { pattern: /vegetable oil/i, name: "Vegetable oil" },
+  { pattern: /vegetable (?:fat|shortening)/i, name: "Vegetable fat" },
   { pattern: /grapeseed oil/i, name: "Grapeseed oil" },
 ];
 
@@ -63,6 +64,8 @@ const ALLERGEN_PATTERNS: Array<{ pattern: RegExp; label: string }> = [
 const ULTRA_PROCESSED_SIGNALS = [
   "artificial", "hydrogenated", "maltodextrin", "high fructose", "e1", "e2",
   "modified starch", "emulsifier", "flavor enhancer", "corn syrup",
+  // NOVA 4 markers as Indian/UK/EU labels spell them
+  "flavour", "flavor", "nature identical", "invert sugar", "interesterified",
 ];
 
 export function splitIngredientList(raw?: string): string[] {

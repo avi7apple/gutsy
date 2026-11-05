@@ -16,12 +16,14 @@ export type RecallDetailRouteParams = {
   logoKey?: string;
   entityId?: string;
   details: string;
+  /** The photo already shown for this recall (e.g. in a story), so the page opens with it. */
+  photoUrl?: string;
 };
 
 /** Route params for `/recall-detail` from a brand report. */
 export function buildRecallDetailRouteParams(
   report: BrandReport,
-  options?: { entityId?: string },
+  options?: { entityId?: string; photoUrl?: string | null },
 ): RecallDetailRouteParams {
   return {
     recallNumber: report.recallNumber,
@@ -30,6 +32,7 @@ export function buildRecallDetailRouteParams(
     ...(report.productImageKey ? { productImageKey: report.productImageKey } : {}),
     ...(report.logoKey ? { logoKey: report.logoKey } : {}),
     ...(options?.entityId ? { entityId: options.entityId } : {}),
+    ...(options?.photoUrl ? { photoUrl: options.photoUrl } : {}),
     details: JSON.stringify(report.details),
   };
 }
@@ -41,7 +44,9 @@ export function extractBarcodesFromRecallText(...texts: Array<string | undefined
 
   for (const text of texts) {
     if (!text?.trim()) continue;
-    const matches = text.match(/\b\d{8,14}\b/g) ?? [];
+    // UPCs are often printed with spaces: "UPC 8 91551 00092 1".
+    const spaced = (text.match(/\b\d(?:[\s-]?\d){10,13}\b/g) ?? []).filter((m) => /[\s-]/.test(m));
+    const matches = [...(text.match(/\b\d{8,14}\b/g) ?? []), ...spaced];
     for (const match of matches) {
       const digits = match.replace(/\D/g, "");
       if (digits.length < 8 || seen.has(digits)) continue;

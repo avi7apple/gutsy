@@ -1,17 +1,71 @@
 import { CachedImage } from "@/components/ui/CachedImage";
 import { Shimmer } from "@/components/SkeletonCard";
-import { DiscoverGutsyScoreBadge } from "@/components/discover/DiscoverGutsyScoreBadge";
-import { ScanResultColors } from "@/constants/theme";
-import { getAlternativesEmptyMessage, MIN_GUT_DELTA } from "@/lib/alternative-archetypes";
+import { Fonts, ScanResultColors } from "@/constants/theme";
+import { getAlternativesEmptyMessage } from "@/lib/alternative-archetypes";
+import { getCachedCanonicalProduct } from "@/lib/canonical-product";
+import type { ProductInfo } from "@/lib/product-lookup";
+import { compareForSwap, swapComparisonSummary, type SwapComparison } from "@/lib/swap-compare";
 import { isHeuristicOffImageUrl, normalizeOffImageUrl } from "@/lib/off-image";
 import { getCuratedSeedImageUrl, pickBestAlternativeImage, resolveProductImageUrl } from "@/lib/product-image-recovery";
-import { getScoreRiskBadgeStyles } from "@/lib/scan-result/risk-colors";
+import { getScoreRiskColor } from "@/lib/scan-result/risk-colors";
 import type { ProductAlternative } from "@/types/product-scan";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import Svg, { Circle } from "react-native-svg";
 import { cardStyles } from "./scan-result-styles";
+
+/** Present only during a shopping trip: lets an alternative replace the scanned product in the cart. */
+export type AlternativeSwapControls = {
+  /** Short name of the scanned product for labels ("Lay's"). */
+  scannedShortName: string;
+  /** Barcode of the alternative currently swapped in, if any. */
+  swappedBarcode: string | null;
+  onSwap: (alt: ProductAlternative) => void;
+  /** Missing when the swap can no longer be undone. */
+  onUndo?: () => void;
+};
+
+/** Soft green behind the open row, so it's clear which product is being compared. */
+const OPEN_ROW_TINT = "#F3F8EC";
+
+const MINI_RING = 38;
+const MINI_STROKE = 3.5;
+
+/** Compact score ring for alternative rows: the arc shows the score out of 100. */
+function MiniScoreRing({ score }: { score: number }) {
+  const color = getScoreRiskColor(score);
+  const radius = (MINI_RING - MINI_STROKE) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const progress = Math.min(100, Math.max(0, score)) / 100;
+  const c = MINI_RING / 2;
+  return (
+    <View style={styles.miniRing}>
+      <Svg width={MINI_RING} height={MINI_RING}>
+        <Circle cx={c} cy={c} r={radius} stroke={color} strokeOpacity={0.15} strokeWidth={MINI_STROKE} fill="none" />
+        <Circle
+          cx={c}
+          cy={c}
+          r={radius}
+          stroke={color}
+          strokeWidth={MINI_STROKE}
+          fill="none"
+          strokeDasharray={`${circumference} ${circumference}`}
+          strokeDashoffset={circumference - progress * circumference}
+          strokeLinecap="round"
+          rotation="-90"
+          origin={`${c}, ${c}`}
+        />
+      </Svg>
+      <View style={styles.miniRingCenter} pointerEvents="none">
+        <Text style={[styles.miniRingScore, { color }]} {...({ includeFontPadding: false } as object)}>
+          {Math.round(score)}
+        </Text>
+      </View>
+    </View>
+  );
+}
 
 function AlternativeRow({
   alt,
@@ -19,12 +73,23 @@ function AlternativeRow({
   onSelect,
   locked,
   onLockedPress,
+  expandable,
+  expanded,
+  onToggle,
+  badge,
+  children,
 }: {
   alt: ProductAlternative;
   delta: number | null;
   onSelect: () => void;
   locked?: boolean;
   onLockedPress?: () => void;
+  expandable?: boolean;
+  expanded?: boolean;
+  onToggle?: () => void;
+  /** Small label above the name ("Best match"). */
+  badge?: string;
+  children?: React.ReactNode;
 }) {
   const initialImageUri = (() => {
     const best = pickBestAlternativeImage(
@@ -37,7 +102,12 @@ function AlternativeRow({
 
   const [imageUri, setImageUri] = useState(initialImageUri);
   const [imageFailed, setImageFailed] = useState(false);
+  const [imageLoaded, setImageLoaded] = useState(false);
   const [imageRecovering, setImageRecovering] = useState(() => !initialImageUri);
+
+  useEffect(() => {
+    setImageLoaded(false);
+  }, [imageUri]);
 
   useEffect(() => {
     setImageFailed(false);
@@ -93,55 +163,183 @@ function AlternativeRow({
       onLockedPress?.();
       return;
     }
-    onSelect();
+    // Rows with a comparison open in place; the dropdown links to the full page.
+    if (expandable) onToggle?.();
+    else onSelect();
   };
 
+  const scoreLabel = `Gutsy score ${Math.round(alt.gutsyScore)}`;
   return (
-    <Pressable
-      style={({ pressed }) => [
-        styles.altCard,
-        locked && styles.altCardLocked,
-        pressed && styles.altCardPressed,
-      ]}
-      onPress={handlePress}
-    >
-      <View style={styles.altImage}>
-        {showImage ? (
-          <CachedImage
-            source={{ uri: imageUri! }}
-            style={styles.altImg}
-            onError={handleImageError}
-          />
-        ) : imageRecovering ? (
-          <Shimmer width={48} height={48} borderRadius={11} />
-        ) : (
-          <Ionicons name="nutrition-outline" size={24} color={ScanResultColors.riskGreen} />
-        )}
-      </View>
-      <View style={styles.altMeta}>
-        <Text style={styles.altName} numberOfLines={2}>
-          {alt.productName}
-        </Text>
-        {alt.brandName ? (
-          <Text style={styles.altBrand} numberOfLines={1}>
-            {alt.brandName}
+    <View style={[styles.altCard, expanded && styles.altCardExpanded, locked && styles.altCardLocked]}>
+      <Pressable
+        style={({ pressed }) => [styles.altRow, pressed && styles.altCardPressed]}
+        onPress={handlePress}
+        accessibilityRole="button"
+        accessibilityState={expandable ? { expanded: !!expanded } : undefined}
+        accessibilityLabel={`${alt.productName}${alt.brandName ? `, ${alt.brandName}` : ""}. ${scoreLabel}. ${
+          locked ? "Upgrade to view" : expandable ? (expanded ? "Hide comparison" : "Show comparison") : "Open product"
+        }`}
+      >
+        <View style={styles.altImage}>
+          {showImage ? (
+            <>
+              {!imageLoaded ? (
+                <View style={StyleSheet.absoluteFill}>
+                  <Shimmer width={60} height={60} borderRadius={14} />
+                </View>
+              ) : null}
+              <CachedImage
+                source={{ uri: imageUri! }}
+                style={styles.altImg}
+                onLoad={() => setImageLoaded(true)}
+                onError={handleImageError}
+              />
+            </>
+          ) : imageRecovering ? (
+            <Shimmer width={60} height={60} borderRadius={14} />
+          ) : (
+            <Ionicons name="nutrition-outline" size={24} color={ScanResultColors.riskGreen} />
+          )}
+        </View>
+        <View style={styles.altMeta}>
+          {badge ? <Text style={styles.altBadge}>{badge}</Text> : null}
+          <Text style={styles.altName} numberOfLines={2}>
+            {alt.productName}
           </Text>
-        ) : null}
-        {locked ? (
-          <View style={styles.lockedReasonRow}>
-            <Ionicons name="lock-closed" size={12} color={ScanResultColors.textMuted} />
-            <Text style={styles.lockedReason}>Upgrade to view</Text>
-          </View>
-        ) : delta != null && delta > 0 ? (
-          <View style={[styles.deltaBadge, { backgroundColor: getScoreRiskBadgeStyles(delta).bg }]}>
-            <Text style={[styles.deltaText, { color: getScoreRiskBadgeStyles(delta).text }]}>
-              {delta >= MIN_GUT_DELTA ? `+${delta} pts` : `+${delta}`}
+          {alt.brandName ? (
+            <Text style={styles.altBrand} numberOfLines={1}>
+              {alt.brandName}
+            </Text>
+          ) : null}
+          {locked ? (
+            <View style={styles.lockedReasonRow}>
+              <Ionicons name="lock-closed" size={12} color={ScanResultColors.textMuted} />
+              <Text style={styles.lockedReason}>Upgrade to view</Text>
+            </View>
+          ) : delta != null && delta > 0 ? (
+            <View style={styles.deltaRow}>
+              <Ionicons name="caret-up" size={11} color={ScanResultColors.riskGreenDark} />
+              <Text style={styles.deltaText}>{`${delta} pts better`}</Text>
+            </View>
+          ) : null}
+        </View>
+        <View style={styles.scoreCol}>
+          <MiniScoreRing score={alt.gutsyScore} />
+          {expandable ? (
+            <Ionicons
+              name={expanded ? "chevron-up" : "chevron-down"}
+              size={14}
+              color={expanded ? ScanResultColors.primary : ScanResultColors.textMuted}
+              style={styles.scoreChevron}
+            />
+          ) : null}
+        </View>
+      </Pressable>
+      {expanded ? children : null}
+    </View>
+  );
+}
+
+export function SwapComparePanel({
+  comparison,
+  alt,
+  scannedShortName,
+  scannedScore,
+  swap,
+  onOpenDetails,
+}: {
+  comparison: SwapComparison;
+  alt: ProductAlternative;
+  scannedShortName: string;
+  scannedScore: number;
+  swap?: AlternativeSwapControls;
+  onOpenDetails: () => void;
+}) {
+  const altShort = alt.brandName || alt.productName;
+  const isSwapped = !!swap && !!alt.barcode && swap.swappedBarcode === alt.barcode;
+  const enoughFacts = comparison.rows.length >= 2;
+  const gain = Math.round(alt.gutsyScore - scannedScore);
+  return (
+    <View style={styles.panel}>
+      {enoughFacts ? (
+        <View style={styles.factsBox}>
+          <View style={styles.factsRow}>
+            <Text style={[styles.factsHead, styles.factsLabelCol]}>{comparison.per100g ? "PER 100 G" : "VS"}</Text>
+            <Text style={[styles.factsHead, styles.factsValueCol]} numberOfLines={1}>
+              {scannedShortName.toUpperCase()}
+            </Text>
+            <Text style={[styles.factsHead, styles.factsValueCol, styles.factsHeadAlt]} numberOfLines={1}>
+              {altShort.toUpperCase()}
             </Text>
           </View>
+          {comparison.rows.map((row) => {
+            const altWins = row.winner === "alternative";
+            return (
+              <View key={row.key} style={[styles.factsRow, styles.factsRowDivider]}>
+                <Text style={[styles.factsLabel, styles.factsLabelCol]}>{row.label}</Text>
+                <Text
+                  style={[styles.factsValue, styles.factsValueCol, !altWins && styles.factsValueScannedWin]}
+                  numberOfLines={1}
+                >
+                  {!altWins ? "✓ " : ""}
+                  {row.scanned}
+                </Text>
+                <Text
+                  style={[styles.factsValue, styles.factsValueCol, altWins && styles.factsValueAltWin]}
+                  numberOfLines={1}
+                >
+                  {altWins ? "✓ " : ""}
+                  {row.alternative}
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+      <Text style={styles.summary}>
+        {enoughFacts
+          ? swapComparisonSummary(comparison, scannedShortName)
+          : `Scores ${gain > 0 ? `${gain} points higher` : "about the same"} than ${scannedShortName}.`}
+      </Text>
+      {swap && isSwapped ? (
+        <View style={styles.swappedRow}>
+          <Ionicons name="checkmark-circle" size={18} color={ScanResultColors.riskGreenDark} />
+          <Text style={styles.swappedText}>Swapped. It&apos;s in your cart.</Text>
+          {swap.onUndo ? (
+            <Pressable onPress={swap.onUndo} style={styles.undoBtn} accessibilityRole="button" accessibilityLabel="Undo swap">
+              <Text style={styles.undoText}>Undo</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      <View style={styles.panelActions}>
+        <Pressable
+          style={({ pressed }) => [styles.detailsBtn, pressed && styles.altCardPressed]}
+          onPress={onOpenDetails}
+          accessibilityRole="link"
+          accessibilityLabel={`See full details for ${alt.productName}`}
+        >
+          <Text style={styles.detailsBtnText} numberOfLines={1}>
+            {swap && !isSwapped ? "Full details" : "See full product details"}
+          </Text>
+          <Ionicons name="chevron-forward" size={15} color={ScanResultColors.primary} />
+        </Pressable>
+        {swap && !isSwapped ? (
+          <Pressable
+            style={({ pressed }) => [styles.swapBtn, pressed && styles.altCardPressed]}
+            onPress={() => {
+              if (process.env.EXPO_OS === "ios") void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+              swap.onSwap(alt);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel={`Swap ${scannedShortName} for ${alt.productName}`}
+          >
+            <Ionicons name="swap-horizontal" size={17} color="#FFFFFF" />
+            <Text style={styles.swapBtnText} numberOfLines={1}>Swap {scannedShortName}</Text>
+          </Pressable>
         ) : null}
       </View>
-      <DiscoverGutsyScoreBadge score={alt.gutsyScore} size="sm" />
-    </Pressable>
+    </View>
   );
 }
 
@@ -152,6 +350,16 @@ interface BetterAlternativesCardProps {
   alternativesLocked?: boolean;
   onSelectAlternative: (alt: ProductAlternative) => void;
   onLockedAlternativePress?: () => void;
+  /** The scanned product's record, for the "vs" facts. No dropdowns without it. */
+  scannedProduct?: ProductInfo | null;
+  /** Short name of the scanned product ("Lay's"). */
+  scannedShortName?: string;
+  /** Only during a shopping trip. */
+  swap?: AlternativeSwapControls;
+}
+
+function keyFor(alt: ProductAlternative): string {
+  return alt.barcode ? `${alt.barcode}-${alt.productName}` : `${alt.productName}-${alt.brandName}`;
 }
 
 export function BetterAlternativesCard({
@@ -161,8 +369,24 @@ export function BetterAlternativesCard({
   alternativesLocked,
   onSelectAlternative,
   onLockedAlternativePress,
+  scannedProduct,
+  scannedShortName,
+  swap,
 }: BetterAlternativesCardProps) {
-  const visible = alternatives.slice(0, 6);
+  const visible = useMemo(() => alternatives.slice(0, 6), [alternatives]);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  const shortName = swap?.scannedShortName || scannedShortName || "This one";
+
+  // One comparison per alternative, from the same records their scores come from.
+  const comparisons = useMemo(() => {
+    const map = new Map<string, SwapComparison>();
+    if (!scannedProduct || alternativesLocked) return map;
+    for (const alt of visible) {
+      const record = alt.barcode ? getCachedCanonicalProduct(alt.barcode) : null;
+      if (alt.barcode) map.set(alt.barcode, record ? compareForSwap(scannedProduct, record) : { rows: [], per100g: false, alternativeWins: 0 });
+    }
+    return map;
+  }, [scannedProduct, alternativesLocked, visible]);
 
   if (loading) {
     return (
@@ -192,20 +416,39 @@ export function BetterAlternativesCard({
     <View style={cardStyles.card}>
       <Text style={styles.title}>Better alternatives</Text>
       <View style={styles.list}>
-        {visible.map((alt) => {
+        {visible.map((alt, index) => {
           const delta =
             typeof alt.gutsyScore === "number"
               ? Math.round(alt.gutsyScore - currentScore)
               : null;
+          const rowKey = keyFor(alt);
+          const comparison = alt.barcode ? comparisons.get(alt.barcode) : undefined;
+          const expanded = openKey === rowKey;
           return (
-            <AlternativeRow
-              key={alt.barcode ? `${alt.barcode}-${alt.productName}` : `${alt.productName}-${alt.brandName}`}
-              alt={alt}
-              delta={delta}
-              locked={alternativesLocked}
-              onLockedPress={onLockedAlternativePress}
-              onSelect={() => onSelectAlternative(alt)}
-            />
+            <React.Fragment key={rowKey}>
+              <AlternativeRow
+                badge={index === 0 && !alternativesLocked ? "Best match" : undefined}
+                alt={alt}
+                delta={delta}
+                locked={alternativesLocked}
+                onLockedPress={onLockedAlternativePress}
+                onSelect={() => onSelectAlternative(alt)}
+                expandable={!!comparison}
+                expanded={expanded}
+                onToggle={() => setOpenKey(expanded ? null : rowKey)}
+              >
+                {comparison ? (
+                  <SwapComparePanel
+                    comparison={comparison}
+                    alt={alt}
+                    scannedShortName={shortName}
+                    scannedScore={currentScore}
+                    swap={swap}
+                    onOpenDetails={() => onSelectAlternative(alt)}
+                  />
+                ) : null}
+              </AlternativeRow>
+            </React.Fragment>
           );
         })}
       </View>
@@ -222,12 +465,193 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   altCard: {
+    borderRadius: 18,
+    backgroundColor: ScanResultColors.card,
+    borderWidth: 1,
+    borderColor: "#EDF1EE",
+    shadowColor: "#1F3A24",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 10,
+    elevation: 2,
+  },
+  altCardExpanded: {
+    borderColor: "#CFE3BC",
+    backgroundColor: OPEN_ROW_TINT,
+    shadowOpacity: 0.1,
+  },
+  altRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    padding: 10,
+    paddingVertical: 12,
+    paddingLeft: 12,
+    paddingRight: 8,
+  },
+  altBadge: {
+    alignSelf: "flex-start",
+    fontFamily: Fonts.smallLabel,
+    fontSize: 10,
+    letterSpacing: 0.8,
+    textTransform: "uppercase",
+    color: ScanResultColors.riskGreenDark,
+    marginBottom: 2,
+  },
+  deltaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 2,
+    marginTop: 4,
+  },
+  panelActions: {
+    flexDirection: "row",
+    gap: 8,
+  },
+  detailsBtn: {
+    flex: 1,
+    height: 46,
     borderRadius: 14,
-    backgroundColor: ScanResultColors.neutralBg,
+    borderWidth: 1.5,
+    borderColor: ScanResultColors.primary,
+    backgroundColor: ScanResultColors.card,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 2,
+    paddingHorizontal: 8,
+  },
+  detailsBtnText: {
+    fontFamily: Fonts.button,
+    fontSize: 14,
+    color: ScanResultColors.primary,
+  },
+  scoreCol: {
+    width: 50,
+    minHeight: 52,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 6,
+  },
+  scoreChevron: {
+    marginTop: 1,
+  },
+  miniRing: {
+    width: MINI_RING,
+    height: MINI_RING,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  miniRingCenter: {
+    ...StyleSheet.absoluteFill,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  miniRingScore: {
+    fontFamily: Fonts.scoreNumber,
+    fontSize: 13,
+    lineHeight: 15,
+  },
+  panel: {
+    paddingHorizontal: 12,
+    paddingBottom: 12,
+    gap: 10,
+  },
+  factsBox: {
+    backgroundColor: ScanResultColors.card,
+    borderRadius: 12,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  factsRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingVertical: 7,
+    gap: 6,
+  },
+  factsRowDivider: {
+    borderTopWidth: 1,
+    borderTopColor: ScanResultColors.divider,
+  },
+  factsLabelCol: {
+    flex: 1.1,
+  },
+  factsValueCol: {
+    flex: 1,
+  },
+  factsHead: {
+    fontSize: 10,
+    fontFamily: "Manrope_800ExtraBold",
+    letterSpacing: 0.6,
+    color: ScanResultColors.textMuted,
+  },
+  factsHeadAlt: {
+    color: ScanResultColors.riskGreenText,
+  },
+  factsLabel: {
+    fontSize: 13,
+    fontFamily: "Manrope_600SemiBold",
+    color: ScanResultColors.textBody,
+  },
+  factsValue: {
+    fontSize: 13,
+    fontFamily: "Manrope_400Regular",
+    color: ScanResultColors.textSecondary,
+  },
+  factsValueAltWin: {
+    fontWeight: "800",
+    color: ScanResultColors.riskGreenText,
+  },
+  factsValueScannedWin: {
+    fontWeight: "800",
+    color: ScanResultColors.riskAmberText,
+  },
+  summary: {
+    fontSize: 12,
+    fontFamily: "Manrope_600SemiBold",
+    color: ScanResultColors.textBody,
+    paddingHorizontal: 2,
+  },
+  swapBtn: {
+    flex: 1.3,
+    height: 46,
+    borderRadius: 14,
+    paddingHorizontal: 8,
+    backgroundColor: ScanResultColors.primary,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  swapBtnText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontFamily: "Manrope_700Bold",
+  },
+  swappedRow: {
+    minHeight: 48,
+    borderRadius: 14,
+    backgroundColor: ScanResultColors.riskGreenBg,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingLeft: 12,
+    paddingRight: 4,
+  },
+  swappedText: {
+    flex: 1,
+    fontSize: 14,
+    fontFamily: "Manrope_700Bold",
+    color: ScanResultColors.riskGreenText,
+  },
+  undoBtn: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    justifyContent: "center",
+  },
+  undoText: {
+    fontSize: 14,
+    fontFamily: "Manrope_800ExtraBold",
+    color: ScanResultColors.primary,
   },
   altCardLocked: {
     opacity: 0.72,
@@ -236,41 +660,39 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   altImage: {
-    width: 48,
-    height: 48,
-    borderRadius: 11,
-    backgroundColor: ScanResultColors.imageBg,
+    width: 60,
+    height: 60,
+    borderRadius: 14,
+    backgroundColor: ScanResultColors.card,
+    borderWidth: 1,
+    borderColor: "#EDF1EE",
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
   altImg: {
-    width: 48,
-    height: 48,
+    width: 60,
+    height: 60,
   },
   altMeta: {
     flex: 1,
-    gap: 2,
+    gap: 1,
   },
   altName: {
-    fontSize: 14,
-    fontWeight: "600",
+    fontFamily: Fonts.productName,
+    fontSize: 15,
+    lineHeight: 19,
     color: ScanResultColors.textPrimary,
   },
   altBrand: {
+    fontFamily: Fonts.body,
     fontSize: 12,
     color: ScanResultColors.textMuted,
   },
-  deltaBadge: {
-    alignSelf: "flex-start",
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 8,
-    marginTop: 4,
-  },
   deltaText: {
-    fontSize: 11,
-    fontWeight: "600",
+    fontFamily: Fonts.smallLabel,
+    fontSize: 12,
+    color: ScanResultColors.riskGreenDark,
   },
   lockedReasonRow: {
     flexDirection: "row",
@@ -280,10 +702,12 @@ const styles = StyleSheet.create({
   },
   lockedReason: {
     fontSize: 11,
+    fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textMuted,
   },
   emptyText: {
     fontSize: 14,
+    fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textMuted,
     lineHeight: 20,
   },

@@ -1,4 +1,11 @@
-import { BorderRadius, Colors, Fonts, Shadows, Spacing } from "@/constants/theme";
+import {
+  BorderRadius,
+  Colors,
+  Fonts,
+  Shadows,
+  Spacing,
+} from "@/constants/theme";
+import { track, useTrackScreen } from "@/lib/analytics";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
 import { usePaywallFunnelAccessGuard } from "@/lib/hooks/use-paywall-funnel-access-guard";
 import { saveLocalPaywallFunnelStep } from "@/lib/paywall-funnel-storage";
@@ -11,21 +18,21 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import {
-    SafeAreaView,
-    StatusBar,
-    StyleSheet,
-    Text,
-    TouchableOpacity,
-    useWindowDimensions,
-    View
+  SafeAreaView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  TouchableOpacity,
+  useWindowDimensions,
+  View,
 } from "react-native";
 import Animated, {
-    Easing,
-    interpolate,
-    useAnimatedStyle,
-    useSharedValue,
-    withRepeat,
-    withTiming,
+  Easing,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
 } from "react-native-reanimated";
 
 const PHONE_HEIGHT_RATIO = 0.4;
@@ -34,7 +41,7 @@ const NOTCH_WIDTH = 100;
 const NOTCH_HEIGHT = 28;
 // Space consumed inside the phone frame by everything except the viewfinder:
 // paddingTop(notch+16) + viewfinder gap + toolbarPill + shutterBtn + paddingBottom
-const PHONE_INNER_RESERVED = (NOTCH_HEIGHT + 16) + 12 + 28 + 8 + 40 + 16;
+const PHONE_INNER_RESERVED = NOTCH_HEIGHT + 16 + 12 + 28 + 8 + 40 + 16;
 
 export default function TryFreeScreen() {
   const router = useRouter();
@@ -45,6 +52,7 @@ export default function TryFreeScreen() {
   const checkingAccess = usePaywallFunnelAccessGuard();
   const [goal, setGoal] = useState<string | null>(null);
   useBlockBack();
+  useTrackScreen("try_free");
 
   useEffect(() => {
     getOnboardingProfile().then((p) => {
@@ -55,7 +63,10 @@ export default function TryFreeScreen() {
   // Compute sizes first — used in animated styles below
   const phoneHeight = winHeight * PHONE_HEIGHT_RATIO;
   const phoneWidth = Math.min(phoneHeight * 0.52, winWidth * 0.7);
-  const viewfinderSize = Math.min(130, Math.max(72, phoneHeight - PHONE_INNER_RESERVED));
+  const viewfinderSize = Math.min(
+    130,
+    Math.max(72, phoneHeight - PHONE_INNER_RESERVED),
+  );
   const cornerSize = Math.max(12, viewfinderSize * 0.16);
 
   useEffect(() => {
@@ -112,7 +123,10 @@ export default function TryFreeScreen() {
     ],
   }));
 
-  const handleTryFree = () => router.push("/reminder-promise");
+  const handleTryFree = () => {
+    track("try_free_continue");
+    router.push("/reminder-promise");
+  };
 
   if (checkingAccess) {
     return <View style={styles.accessCheck} />;
@@ -122,21 +136,44 @@ export default function TryFreeScreen() {
     <SafeAreaView style={styles.container}>
       <StatusBar barStyle="dark-content" />
 
-
       <View style={[styles.topBar, isCompactScreen && styles.topBarCompact]}>
         <TouchableOpacity
           style={styles.signInBtn}
-          onPress={() => router.push("/create-account")}
+          onPress={() => {
+            track("try_free_sign_in_clicked");
+            router.push("/create-account");
+          }}
           hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
         >
-          <Text style={styles.signInText}>Already have an account? Sign in</Text>
+          <Text style={styles.signInText}>
+            Already have an account? Sign in
+          </Text>
         </TouchableOpacity>
       </View>
 
       {/* Headline */}
-      <View style={[styles.headlineBlock, isCompactScreen && styles.headlineBlockCompact]}>
-        <Text style={[styles.headlineLine1, isSmallScreen && styles.headlineLineTight]}>We want you to</Text>
-        <Text style={[styles.headlineLine2, isSmallScreen && styles.headlineLineTight]}>try Gutsy for free.</Text>
+      <View
+        style={[
+          styles.headlineBlock,
+          isCompactScreen && styles.headlineBlockCompact,
+        ]}
+      >
+        <Text
+          style={[
+            styles.headlineLine1,
+            isSmallScreen && styles.headlineLineTight,
+          ]}
+        >
+          We want you to
+        </Text>
+        <Text
+          style={[
+            styles.headlineLine2,
+            isSmallScreen && styles.headlineLineTight,
+          ]}
+        >
+          try Gutsy for free.
+        </Text>
       </View>
 
       {/* Phone mockup */}
@@ -169,16 +206,43 @@ export default function TryFreeScreen() {
             {/* Viewfinder box */}
             <View style={{ width: viewfinderSize, height: viewfinderSize }}>
               {/* L-shaped corner brackets */}
-              <View style={[styles.corner, styles.cornerTL, { width: cornerSize, height: cornerSize }]} />
-              <View style={[styles.corner, styles.cornerTR, { width: cornerSize, height: cornerSize }]} />
-              <View style={[styles.corner, styles.cornerBL, { width: cornerSize, height: cornerSize }]} />
-              <View style={[styles.corner, styles.cornerBR, { width: cornerSize, height: cornerSize }]} />
+              <View
+                style={[
+                  styles.corner,
+                  styles.cornerTL,
+                  { width: cornerSize, height: cornerSize },
+                ]}
+              />
+              <View
+                style={[
+                  styles.corner,
+                  styles.cornerTR,
+                  { width: cornerSize, height: cornerSize },
+                ]}
+              />
+              <View
+                style={[
+                  styles.corner,
+                  styles.cornerBL,
+                  { width: cornerSize, height: cornerSize },
+                ]}
+              />
+              <View
+                style={[
+                  styles.corner,
+                  styles.cornerBR,
+                  { width: cornerSize, height: cornerSize },
+                ]}
+              />
               {/* Product silhouette */}
               <Ionicons
                 name="cube-outline"
                 size={viewfinderSize * 0.35}
                 color="rgba(255,255,255,0.75)"
-                style={[styles.emoji, { marginTop: -(viewfinderSize * 0.35) / 2 }]}
+                style={[
+                  styles.emoji,
+                  { marginTop: -(viewfinderSize * 0.35) / 2 },
+                ]}
               />
               {/* Scan line — absolutely positioned inside viewfinder */}
               <Animated.View
@@ -214,8 +278,14 @@ export default function TryFreeScreen() {
       </View>
 
       {/* Bottom action zone */}
-      <View style={[styles.bottomZone, isCompactScreen && styles.bottomZoneCompact]}>
-        <Text style={[styles.noPayment, isSmallScreen && styles.noPaymentTight]}>No Payment Due Now.</Text>
+      <View
+        style={[styles.bottomZone, isCompactScreen && styles.bottomZoneCompact]}
+      >
+        <Text
+          style={[styles.noPayment, isSmallScreen && styles.noPaymentTight]}
+        >
+          No Payment Due Now.
+        </Text>
         {goal ? (
           <View style={styles.goalChip}>
             <Text style={styles.goalChipText}>Built for your goal: {goal}</Text>
@@ -228,7 +298,11 @@ export default function TryFreeScreen() {
         >
           <Text style={styles.primaryBtnText}>Try for $0.00</Text>
         </TouchableOpacity>
-        <Text style={[styles.pricing, isSmallScreen && styles.pricingTight]}>Less than $1/week after trial. Cancel anytime.</Text>
+        <Text style={[styles.pricing, isSmallScreen && styles.pricingTight]}>
+          {/* The real, final price shows on the next screen before you're ever charged — never hardcoded here. */}
+          You&apos;ll see the exact price before you&apos;re charged. Cancel
+          anytime.
+        </Text>
       </View>
     </SafeAreaView>
   );
