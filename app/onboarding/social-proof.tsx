@@ -132,8 +132,8 @@ export default function SocialProofScreen() {
 
   const handleContinue = () => {
     track("onboarding_social_proof_continue", { goal: profile?.goal ?? null });
-    void saveLocalPaywallFunnelStep("reminder_promise");
-    router.push("/reminder-promise" as Href);
+    void saveLocalPaywallFunnelStep("try_free");
+    router.push("/try-free" as Href);
   };
 
   return (

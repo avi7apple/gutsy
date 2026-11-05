@@ -789,7 +789,7 @@ export async function recordPaywallFunnelStep(
     updated_at: nowIso,
   };
 
-  if (step === "try_free" || step === "reminder_promise") {
+  if (step === "try_free") {
     patch.onboarding_started_at = nowIso;
   }
 

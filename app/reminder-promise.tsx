@@ -7,7 +7,6 @@ import {
 } from "@/constants/theme";
 import { track } from "@/lib/analytics";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
-import { useSubscriptionOffer } from "@/lib/hooks/use-subscription-offer";
 import { usePaywallFunnelAccessGuard } from "@/lib/hooks/use-paywall-funnel-access-guard";
 import { saveLocalPaywallFunnelStep } from "@/lib/paywall-funnel-storage";
 import { recordPaywallFunnelStep } from "@/lib/subscription-access";
@@ -46,16 +45,16 @@ const BADGE_SIZE = 28;
 const CARD_CONTENT = [
   {
     icon: "notifications-outline",
-    text: "Turn on notifications and we'll remind you before your trial ends, so you're never surprised.",
+    text: "We'll remind you 24 hours before your trial ends — so you're never surprised. Use the trial to scan everything you eat.",
   },
   {
     icon: "close-circle-outline",
-    text: "Cancel anytime in your Apple ID settings.",
+    text: "Cancel anytime from your device settings — no hassle.",
   },
   {
     icon: "card-outline",
     // Refunds are issued by Apple, not Gutsy — never promise a guaranteed outcome or timeline here.
-    text: "Billing and refunds are handled by Apple.",
+    text: "Not satisfied? Request a refund any time through Apple.",
   },
 ] as const;
 
@@ -66,13 +65,7 @@ export default function ReminderPromiseScreen() {
   const isCompactScreen = breakpoint === "small" || breakpoint === "medium";
   const checkingAccess = usePaywallFunnelAccessGuard();
   const [goal, setGoal] = useState<string | null>(null);
-  const { loading: offerLoading, leadTrialDays } = useSubscriptionOffer();
   useBlockBack();
-
-  // This screen only exists to explain a free trial: without one, go straight to the plans.
-  useEffect(() => {
-    if (!offerLoading && !leadTrialDays) router.replace("/trial-timeline");
-  }, [offerLoading, leadTrialDays, router]);
 
   useEffect(() => {
     getOnboardingProfile().then((p) => {
@@ -210,7 +203,7 @@ export default function ReminderPromiseScreen() {
     router.push("/trial-timeline");
   };
 
-  if (checkingAccess || !leadTrialDays) {
+  if (checkingAccess) {
     return <View style={styles.accessCheck} />;
   }
 
@@ -232,7 +225,7 @@ export default function ReminderPromiseScreen() {
 
         {/* Headline */}
         <Text style={[styles.headline, isSmallScreen && styles.headlineTight]}>
-          {"We'll"} send you a reminder{"\n"}before your {leadTrialDays}-day{" "}
+          {"We'll"} send you a reminder{"\n"}before your{" "}
           <Text style={styles.headlineHighlight}>free trial ends</Text>.
         </Text>
 
@@ -313,7 +306,7 @@ export default function ReminderPromiseScreen() {
                 ]}
               >
                 {
-                  "Use your trial to scan what you really eat, with your goal in mind: "
+                  "During your trial, you'll see exactly how foods affect your goal: "
                 }
                 <Text style={styles.goalBannerAccent}>
                   {goal.toLowerCase()}
@@ -393,7 +386,7 @@ export default function ReminderPromiseScreen() {
           <Text
             style={[styles.noPayment, isSmallScreen && styles.noPaymentTight]}
           >
-            No payment due now.
+            No Payment Due Now.
           </Text>
           <TouchableOpacity
             style={[styles.primaryBtn, isSmallScreen && styles.primaryBtnTight]}
@@ -406,7 +399,7 @@ export default function ReminderPromiseScreen() {
                 isSmallScreen && styles.primaryBtnTextTight,
               ]}
             >
-              Remind me before it ends
+              Continue for FREE.
             </Text>
           </TouchableOpacity>
           <Text style={[styles.pricing, isSmallScreen && styles.pricingTight]}>

@@ -19,6 +19,7 @@ const FUNNEL_ROUTES = [
   "/onboarding/building-profile",
   "/onboarding/gut-score",
   "/onboarding/social-proof",
+  "/try-free",
   "/reminder-promise",
   "/trial-timeline",
   "/paywall",
@@ -26,7 +27,11 @@ const FUNNEL_ROUTES = [
 ];
 
 /** Reaching either means the questions and reveal are done, including via a resume. */
-const POST_ONBOARDING_ROUTES = ["/reminder-promise", "/trial-timeline"];
+const POST_ONBOARDING_ROUTES = [
+  "/try-free",
+  "/reminder-promise",
+  "/trial-timeline",
+];
 
 const PAYWALL_ROUTES: Record<string, string> = {
   "/trial-timeline": "onboarding",

@@ -11,7 +11,7 @@ export type LocalPaywallFunnelStep =
   | "create_account";
 
 const STEP_ROUTES: Record<LocalPaywallFunnelStep, string> = {
-  try_free: "/reminder-promise",
+  try_free: "/try-free",
   reminder_promise: "/reminder-promise",
   trial_timeline: "/trial-timeline",
   create_account: "/create-account",
@@ -40,7 +40,7 @@ export function routeForLocalPaywallFunnelStep(
   step: LocalPaywallFunnelStep | null,
 ): string {
   if (step) return STEP_ROUTES[step];
-  return "/reminder-promise";
+  return "/try-free";
 }
 
 /**
