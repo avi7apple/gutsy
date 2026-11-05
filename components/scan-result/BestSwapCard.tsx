@@ -18,6 +18,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { LayoutAnimation, Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 import { SwapComparePanel, type AlternativeSwapControls } from "./BetterAlternativesCard";
 import { DesignIcon } from "./DesignIcons";
+import { BestSwapSkeleton } from "./ScanResultSkeleton";
 import { cardStyles } from "./scan-result-styles";
 import { rf, rs } from "@/lib/hooks/use-responsive";
 
@@ -155,12 +156,7 @@ export function BestSwapCard({
   }, [best, scannedProduct, alternativesLocked]);
 
   if (loading) {
-    return (
-      <View style={[cardStyles.card, styles.card]}>
-        <Text style={styles.title}>Better swap</Text>
-        <Shimmer width="100%" height={rs(150)} borderRadius={rs(14)} />
-      </View>
-    );
+    return <BestSwapSkeleton />;
   }
 
   if (!best) {

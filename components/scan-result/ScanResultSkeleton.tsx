@@ -1,349 +1,341 @@
 import { Shimmer } from "@/components/SkeletonCard";
-import { ScanResultColors } from "@/constants/theme";
+import { Fonts, ScanResultColors } from "@/constants/theme";
+import { rf, rs, screen } from "@/lib/hooks/use-responsive";
+import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { DesignIcon } from "./DesignIcons";
+import { ScanResultCTAs } from "./ScanResultCTAs";
 import { H_PAD, SECTION_GAP, cardStyles } from "./scan-result-styles";
 
-function SectionLabelSkeleton() {
-  return <Shimmer width={92} height={12} borderRadius={4} style={styles.sectionLabel} />;
+const SECONDARY = "#5F6E62";
+const IMPACT_LABELS = ["Bloating", "Skin", "Digestion", "Energy"];
+const METER_LABELS = ["Poor", "Okay", "Good", "Great"];
+
+/** One line of text: the bar sits inside the real line height, so the block keeps its real size. */
+function TextLine({
+  width,
+  barHeight,
+  lineHeight,
+  style,
+}: {
+  width: number | string;
+  barHeight: number;
+  lineHeight: number;
+  style?: object;
+}) {
+  return (
+    <View style={[styles.line, { height: lineHeight }, style]}>
+      <Shimmer width={width} height={barHeight} borderRadius={rs(4)} />
+    </View>
+  );
 }
 
-function ProductInfoCardSkeleton() {
+function ProductCardSkeleton() {
+  const twoPerRow = screen.width < 360;
   return (
-    <View style={cardStyles.card}>
-      <View style={styles.productTopRow}>
-        <Shimmer width={104} height={104} borderRadius={18} />
-        <View style={styles.productMeta}>
-          <Shimmer width="92%" height={17} borderRadius={4} />
-          <Shimmer width="58%" height={13} borderRadius={4} style={{ marginTop: 6 }} />
+    <View style={[cardStyles.card, styles.productCard]}>
+      <View style={styles.topRow}>
+        <Shimmer width={rs(104)} height={rs(104)} borderRadius={rs(18)} />
+        <View style={styles.meta}>
+          <TextLine width="94%" barHeight={rf(19)} lineHeight={rf(29)} />
+          <TextLine width="62%" barHeight={rf(19)} lineHeight={rf(29)} />
+          <TextLine width="46%" barHeight={rf(11)} lineHeight={rf(19)} style={styles.brand} />
           <View style={styles.scoreRow}>
-            <Shimmer width={48} height={32} borderRadius={6} />
-            <View style={{ gap: 4 }}>
-              <Shimmer width={56} height={22} borderRadius={20} />
-              <Shimmer width={64} height={10} borderRadius={4} />
+            <Shimmer width={rs(50)} height={rf(36)} borderRadius={rs(8)} />
+            <View>
+              <Shimmer width={rs(62)} height={rs(26)} borderRadius={rs(13)} />
+              <Text style={styles.scoreCaption}>Gut score</Text>
             </View>
           </View>
         </View>
       </View>
 
-      <View style={styles.meterBar}>
-        <Shimmer width="100%" height={8} borderRadius={4} />
+      <View style={styles.meter}>
+        <View style={styles.meterBar}>
+          {METER_LABELS.map((label) => (
+            <View key={label} style={styles.meterSegment}>
+              <Shimmer height={rs(8)} borderRadius={rs(4)} />
+            </View>
+          ))}
+        </View>
         <View style={styles.meterLabels}>
-          {[1, 2, 3, 4].map((i) => (
-            <Shimmer key={i} width={32} height={9} borderRadius={4} />
+          {METER_LABELS.map((label) => (
+            <Text key={label} style={styles.meterLabel}>
+              {label}
+            </Text>
           ))}
         </View>
       </View>
 
-      <View style={styles.recallRowSkeleton}>
-        <Shimmer width={16} height={16} borderRadius={8} />
-        <Shimmer width="60%" height={13} borderRadius={4} />
+      <View>
+        <TextLine width="100%" barHeight={rf(12)} lineHeight={rf(22)} />
+        <TextLine width="72%" barHeight={rf(12)} lineHeight={rf(22)} />
       </View>
 
-      <Shimmer width="100%" height={13} borderRadius={4} style={{ marginTop: 4 }} />
-      <Shimmer width="78%" height={13} borderRadius={4} style={{ marginTop: 4 }} />
+      <View style={styles.recall}>
+        <Shimmer width={rs(20)} height={rs(20)} borderRadius={rs(10)} />
+        <View style={styles.flex}>
+          <TextLine width="48%" barHeight={rf(12)} lineHeight={rf(18)} />
+          <TextLine width="74%" barHeight={rf(10)} lineHeight={rf(16)} />
+        </View>
+      </View>
 
-      <Shimmer width={70} height={10} borderRadius={4} style={{ marginTop: 12 }} />
-      <View style={styles.impactRow}>
-        {[1, 2, 3, 4].map((i) => (
-          <View key={i} style={styles.impactChip}>
-            <Shimmer width="70%" height={11} borderRadius={4} />
-            <View style={styles.impactPill}>
-              <Shimmer width={6} height={6} borderRadius={3} />
-              <Shimmer width={28} height={10} borderRadius={4} />
+      <View style={styles.impact}>
+        <Text style={styles.impactEyebrow}>For your gut</Text>
+        <View style={[styles.impactRow, twoPerRow && styles.impactRowWrap]}>
+          {IMPACT_LABELS.map((label) => (
+            <View key={label} style={[styles.impactChip, twoPerRow && styles.impactChipHalf]}>
+              <Text style={styles.impactLabel} numberOfLines={1}>
+                {label}
+              </Text>
+              <Shimmer width={rs(50)} height={rs(22)} borderRadius={rs(11)} />
             </View>
+          ))}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function FlagCardSkeleton() {
+  return (
+    <View style={[cardStyles.card, styles.flagCard]}>
+      <View style={styles.flagHeader}>
+        <TextLine width={rs(130)} barHeight={rf(14)} lineHeight={rf(22)} />
+        <Shimmer width={rs(12)} height={rf(12)} borderRadius={rs(4)} />
+      </View>
+      {[0, 1, 2].map((i) => (
+        <View key={i} style={[styles.flagRow, i < 2 && styles.flagRowBorder]}>
+          <Shimmer width={rs(36)} height={rs(36)} borderRadius={rs(12)} />
+          <View style={styles.flex}>
+            <TextLine width="62%" barHeight={rf(13)} lineHeight={rf(19)} />
+            <TextLine width="94%" barHeight={rf(9)} lineHeight={rf(16)} style={styles.flagDetail} />
+            <TextLine width="70%" barHeight={rf(9)} lineHeight={rf(16)} />
           </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-function AtAGlanceRowSkeleton({ isLast }: { isLast?: boolean }) {
-  return (
-    <View style={[styles.atAGlanceRow, isLast && styles.atAGlanceRowLast]}>
-      <View style={styles.atAGlanceIcon}>
-        <Shimmer width={16} height={16} borderRadius={4} />
-      </View>
-      <View style={styles.atAGlanceLabel}>
-        <Shimmer width="72%" height={14} borderRadius={4} />
-      </View>
-      <Shimmer width={52} height={14} borderRadius={4} style={styles.atAGlanceValue} />
-      <Shimmer width={8} height={8} borderRadius={4} />
-      <View style={styles.atAGlanceChevron} />
-    </View>
-  );
-}
-
-function AtAGlanceCardSkeleton() {
-  return (
-    <View style={cardStyles.card}>
-      <SectionLabelSkeleton />
-      {[1, 2, 3, 4, 5, 6, 7].map((i) => (
-        <AtAGlanceRowSkeleton key={i} isLast={i === 7} />
-      ))}
-    </View>
-  );
-}
-
-function IngredientAnalysisCardSkeleton() {
-  return (
-    <View style={cardStyles.card}>
-      <SectionLabelSkeleton />
-      <Shimmer width="72%" height={13} borderRadius={4} />
-      <View style={styles.filterRow}>
-        {[1, 2, 3, 4].map((i) => (
-          <Shimmer key={i} width={i === 1 ? 52 : 78} height={32} borderRadius={20} />
-        ))}
-      </View>
-      <View style={styles.ingredientList}>
-        {[1, 2, 3].map((i) => (
-          <View key={i} style={styles.ingredientRow}>
-            <Shimmer width={10} height={10} borderRadius={5} />
-            <View style={styles.ingredientMeta}>
-              <Shimmer width="68%" height={14} borderRadius={4} />
-              <Shimmer width="42%" height={11} borderRadius={4} style={{ marginTop: 4 }} />
-            </View>
-            <Shimmer width={52} height={22} borderRadius={20} />
-          </View>
-        ))}
-      </View>
-    </View>
-  );
-}
-
-function HealthFlagsCardSkeleton() {
-  return (
-    <View style={cardStyles.card}>
-      <SectionLabelSkeleton />
-      {[1, 2, 3].map((i) => (
-        <View key={i} style={[styles.flagRow, i < 3 && styles.flagRowBorder]}>
-          <Shimmer width={8} height={8} borderRadius={4} />
-          <Shimmer width="48%" height={14} borderRadius={4} style={{ flex: 1 }} />
-          <Shimmer width={56} height={22} borderRadius={20} />
-          <Shimmer width={14} height={14} borderRadius={4} />
+          <Shimmer width={rs(48)} height={rs(24)} borderRadius={rs(12)} />
+          <DesignIcon name="chevron" size={16} color="#D5DBD6" />
         </View>
       ))}
     </View>
   );
 }
 
-function BetterAlternativesCardSkeleton() {
+/** Also shown by BestSwapCard while alternatives load, so the card keeps one shape throughout. */
+export function BestSwapSkeleton() {
   return (
-    <View style={cardStyles.card}>
-      <SectionLabelSkeleton />
-      <View style={styles.altList}>
-        {[1, 2].map((i) => (
-          <View key={i} style={styles.altRow}>
-            <Shimmer width={60} height={60} borderRadius={14} />
-            <View style={styles.altMeta}>
-              <Shimmer width="80%" height={14} borderRadius={4} />
-              <Shimmer width="50%" height={12} borderRadius={4} style={{ marginTop: 4 }} />
+    <View style={[cardStyles.card, styles.swapCard]}>
+      <View style={styles.swapHeader}>
+        <View style={styles.flex}>
+          <TextLine width="46%" barHeight={rf(14)} lineHeight={rf(22)} />
+          <TextLine width="78%" barHeight={rf(10)} lineHeight={rf(16)} style={styles.swapSubtitle} />
+        </View>
+        <Shimmer width={rs(78)} height={rs(24)} borderRadius={rs(12)} />
+      </View>
+      <View style={styles.swapRow}>
+        {[0, 1].map((i) => (
+          <React.Fragment key={i}>
+            {i === 1 ? (
+              <Shimmer width={rs(36)} height={rs(36)} borderRadius={rs(18)} style={styles.swapArrow} />
+            ) : null}
+            <View style={styles.swapHalf}>
+              <Shimmer height={rs(108)} borderRadius={rs(14)} />
+              <View style={styles.swapName}>
+                <Shimmer width={rs(46)} height={rs(24)} borderRadius={rs(12)} />
+                <View style={styles.flex}>
+                  <Shimmer width="86%" height={rf(11)} borderRadius={rs(4)} />
+                </View>
+              </View>
             </View>
-            <Shimmer width={38} height={38} borderRadius={19} />
-          </View>
+          </React.Fragment>
         ))}
+      </View>
+      <Shimmer height={rs(48)} borderRadius={rs(14)} />
+    </View>
+  );
+}
+
+function CollapsedCardSkeleton({ titleWidth, subtitleWidth }: { titleWidth: number; subtitleWidth: number }) {
+  return (
+    <View style={[cardStyles.card, styles.collapsedCard]}>
+      <View style={styles.collapsedRow}>
+        <View style={styles.flex}>
+          <TextLine width={titleWidth} barHeight={rf(13)} lineHeight={rf(20)} />
+          <TextLine width={subtitleWidth} barHeight={rf(10)} lineHeight={rf(16)} style={styles.swapSubtitle} />
+        </View>
+        <DesignIcon name="down" size={18} color="#D5DBD6" />
       </View>
     </View>
   );
 }
 
-function ScanResultCTAsSkeleton() {
-  return (
-    <View style={styles.ctaWrap}>
-      <Shimmer width="100%" height={54} borderRadius={27} />
-    </View>
-  );
-}
-
-export function ScanResultSkeleton() {
+/**
+ * The results page before its data arrives. It copies ProductScanResultScreen
+ * section for section, with the words that never change already in place, so
+ * loading only fills in the blanks. Change the two together.
+ */
+export function ScanResultSkeleton({ onBack, onScanAgain }: { onBack: () => void; onScanAgain?: () => void }) {
   const insets = useSafeAreaInsets();
 
   return (
     <View style={[styles.root, { paddingTop: insets.top || 8 }]}>
       <View style={styles.header}>
-        <Shimmer width={40} height={40} borderRadius={20} />
-        <Text style={styles.headerTitle}>Scan Result</Text>
-        <View style={styles.headerSpacer} />
+        <Pressable
+          style={styles.iconBtn}
+          onPress={onBack}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+        >
+          <DesignIcon name="back" color={ScanResultColors.textPrimary} size={20} />
+        </Pressable>
+        <View style={styles.headerActions}>
+          <View style={styles.iconBtn}>
+            <DesignIcon name="bookmark" color={ScanResultColors.textPrimary} size={19} />
+          </View>
+          <View style={styles.iconBtn}>
+            <DesignIcon name="share" color={ScanResultColors.textPrimary} size={19} />
+          </View>
+        </View>
       </View>
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: 44 + insets.bottom }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: 110 + insets.bottom }]}
         showsVerticalScrollIndicator={false}
         scrollEnabled={false}
       >
-        <ProductInfoCardSkeleton />
-        <View style={styles.gap} />
-        <AtAGlanceCardSkeleton />
-        <View style={styles.gap} />
-        <IngredientAnalysisCardSkeleton />
-        <View style={styles.gap} />
-        <HealthFlagsCardSkeleton />
-        <View style={styles.gap} />
-        <BetterAlternativesCardSkeleton />
-        <View style={styles.gap} />
-        <ScanResultCTAsSkeleton />
+        <View accessible accessibilityLabel="Loading scan result" style={styles.sections}>
+          <ProductCardSkeleton />
+          <FlagCardSkeleton />
+          <BestSwapSkeleton />
+          <CollapsedCardSkeleton titleWidth={rs(88)} subtitleWidth={rs(150)} />
+          <CollapsedCardSkeleton titleWidth={rs(112)} subtitleWidth={rs(130)} />
+        </View>
       </ScrollView>
+
+      {onScanAgain ? (
+        <LinearGradient
+          colors={["rgba(248,249,246,0)", ScanResultColors.background]}
+          locations={[0, 0.35]}
+          style={[styles.stickyBar, { paddingBottom: 14 + insets.bottom }]}
+          pointerEvents="box-none"
+        >
+          <ScanResultCTAs onScanAgain={onScanAgain} />
+        </LinearGradient>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: ScanResultColors.background,
-  },
+  root: { flex: 1, backgroundColor: ScanResultColors.background },
+  flex: { flex: 1, minWidth: rs(0) },
+  line: { justifyContent: "center" },
   header: {
+    width: "100%",
+    maxWidth: 640,
+    alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: H_PAD,
-    paddingBottom: 8,
-    minHeight: 44,
+    paddingBottom: rs(8),
+    minHeight: rs(52),
   },
-  headerTitle: {
-    flex: 1,
-    textAlign: "center",
-    fontSize: 17,
-    fontWeight: "600",
-    color: ScanResultColors.textPrimary,
+  iconBtn: {
+    width: rs(44),
+    height: rs(44),
+    borderRadius: rs(22),
+    backgroundColor: ScanResultColors.card,
+    borderWidth: 1,
+    borderColor: "#E3E8E4",
+    alignItems: "center",
+    justifyContent: "center",
   },
-  headerSpacer: { width: 40 },
+  headerActions: { flex: 1, flexDirection: "row", justifyContent: "flex-end", gap: rs(8) },
   scroll: { flex: 1 },
   scrollContent: {
+    width: "100%",
+    maxWidth: 640,
+    alignSelf: "center",
     paddingHorizontal: H_PAD,
-    paddingTop: 8,
+    paddingTop: rs(8),
   },
-  gap: { height: SECTION_GAP },
-  sectionLabel: { marginBottom: 14 },
-  productTopRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
+  sections: { gap: SECTION_GAP - 6 },
+  stickyBar: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingTop: rs(24),
+    paddingHorizontal: H_PAD,
+    alignItems: "center",
   },
-  productMeta: {
-    flex: 1,
-    minWidth: 0,
-  },
-  scoreRow: {
+
+  productCard: { borderRadius: rs(20), borderColor: "#E8EDEA", gap: rs(16) },
+  topRow: { flexDirection: "row", alignItems: "center", gap: rs(14) },
+  meta: { flex: 1, minWidth: rs(0) },
+  brand: { marginTop: rs(2) },
+  scoreRow: { flexDirection: "row", alignItems: "center", gap: rs(8), marginTop: rs(8) },
+  scoreCaption: { fontFamily: "Manrope_400Regular", fontSize: rf(11), color: SECONDARY, marginTop: rs(3) },
+  meter: { gap: rs(6) },
+  meterBar: { flexDirection: "row", gap: rs(4), height: rs(8) },
+  meterSegment: { flex: 1 },
+  meterLabels: { flexDirection: "row" },
+  meterLabel: { flex: 1, textAlign: "center", fontFamily: Fonts.button, fontSize: rf(11), color: SECONDARY },
+  recall: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
-    marginTop: 8,
+    gap: rs(10),
+    padding: rs(12),
+    borderRadius: rs(14),
+    minHeight: rs(48),
+    backgroundColor: ScanResultColors.neutralBg,
   },
-  meterBar: {
-    marginTop: 14,
+  impact: { gap: rs(8) },
+  impactEyebrow: {
+    fontFamily: Fonts.pageTitle,
+    fontSize: rf(11),
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: SECONDARY,
   },
-  meterLabels: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    marginTop: 6,
-  },
-  recallRowSkeleton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    marginTop: 12,
-  },
-  impactRow: {
-    flexDirection: "row",
-    gap: 6,
-    marginTop: 8,
-  },
+  impactRow: { flexDirection: "row", gap: rs(6) },
+  impactRowWrap: { flexWrap: "wrap" },
   impactChip: {
     flex: 1,
-    alignItems: "center",
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: ScanResultColors.border,
-    backgroundColor: ScanResultColors.card,
+    minWidth: rs(0),
+    gap: rs(5),
+    paddingVertical: rs(10),
+    paddingHorizontal: rs(8),
+    borderRadius: rs(14),
+    backgroundColor: ScanResultColors.neutralBg,
+    minHeight: rs(44),
   },
-  impactPill: {
+  impactChipHalf: { flexBasis: "48%" },
+  impactLabel: { fontFamily: Fonts.button, fontSize: rf(11), color: SECONDARY },
+
+  flagCard: { borderRadius: rs(20), paddingVertical: rs(6), paddingHorizontal: rs(16) },
+  flagHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    justifyContent: "space-between",
+    paddingTop: rs(12),
+    paddingBottom: rs(4),
   },
-  atAGlanceRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 44,
-    borderBottomWidth: 1,
-    borderBottomColor: ScanResultColors.divider,
-  },
-  atAGlanceRowLast: {
-    borderBottomWidth: 0,
-  },
-  atAGlanceIcon: {
-    width: 22,
-    marginRight: 8,
-  },
-  atAGlanceLabel: {
-    flex: 1,
-  },
-  atAGlanceValue: {
-    marginRight: 8,
-  },
-  atAGlanceChevron: {
-    width: 16,
-  },
-  filterRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-    marginTop: 12,
-    marginBottom: 12,
-  },
-  ingredientList: {
-    gap: 8,
-  },
-  ingredientRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 44,
-    backgroundColor: ScanResultColors.card,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: ScanResultColors.border,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    gap: 10,
-  },
-  ingredientMeta: {
-    flex: 1,
-  },
-  flagRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    minHeight: 44,
-    gap: 8,
-  },
-  flagRowBorder: {
-    borderBottomWidth: 1,
-    borderBottomColor: ScanResultColors.divider,
-  },
-  altList: {
-    gap: 8,
-  },
-  altRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    backgroundColor: ScanResultColors.card,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: ScanResultColors.border,
-    padding: 12,
-    gap: 10,
-    minHeight: 44,
-  },
-  altMeta: {
-    flex: 1,
-    minWidth: 0,
-  },
-  ctaWrap: {
-    gap: 10,
-  },
+  flagRow: { flexDirection: "row", alignItems: "center", gap: rs(12), paddingVertical: rs(12) },
+  flagRowBorder: { borderBottomWidth: 1, borderBottomColor: ScanResultColors.divider },
+  flagDetail: { marginTop: rs(2) },
+
+  swapCard: { borderRadius: rs(20), padding: rs(16), gap: rs(14) },
+  swapHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: rs(10) },
+  swapSubtitle: { marginTop: rs(2) },
+  swapRow: { flexDirection: "row", alignItems: "flex-start", gap: rs(10) },
+  swapHalf: { flex: 1, minWidth: rs(0), gap: rs(8) },
+  swapArrow: { marginTop: rs(36) },
+  swapName: { flexDirection: "row", alignItems: "center", gap: rs(6) },
+
+  collapsedCard: { borderRadius: rs(20), paddingVertical: rs(4), paddingHorizontal: rs(16) },
+  collapsedRow: { flexDirection: "row", alignItems: "center", gap: rs(12), minHeight: rs(64), paddingVertical: rs(10) },
 });

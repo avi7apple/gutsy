@@ -566,7 +566,12 @@ export default function ScanResultScreen() {
   }
 
   if (!hasPremiumAccess || loading) {
-    return <ScanResultSkeleton />;
+    return (
+      <ScanResultSkeleton
+        onBack={() => router.back()}
+        onScanAgain={params.swapFromName ? undefined : () => router.push("/(tabs)/scan")}
+      />
+    );
   }
 
   if (!result) {
