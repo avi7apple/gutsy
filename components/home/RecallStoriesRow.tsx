@@ -132,9 +132,11 @@ interface Props {
   stories: RecallStory[];
   loading: boolean;
   onOpen: (index: number) => void;
+  /** Staggers this section's reveal against the other Home sections. */
+  revealDelay?: number;
 }
 
-export function RecallStoriesRow({ stories, loading, onOpen }: Props) {
+export function RecallStoriesRow({ stories, loading, onOpen, revealDelay = 0 }: Props) {
   if (!loading && stories.length === 0) return null;
 
   return (
@@ -154,14 +156,14 @@ export function RecallStoriesRow({ stories, loading, onOpen }: Props) {
         contentContainerStyle={styles.row}
         style={styles.rowScroll}
       >
-        {loading && stories.length === 0
+        {loading
           ? Array.from({ length: 5 }, (_, i) => (
               <View key={i} style={styles.story}>
                 <ShimmerCircle size={72} />
               </View>
             ))
           : (
-            <FadeIn visible={true} style={styles.rowFade}>
+            <FadeIn visible={true} delay={revealDelay} style={styles.rowFade}>
               {stories.map((story, index) => {
                 const colors = SEVERITY_COLORS[story.severity];
                 const tag = story.matchesUser ? "YOU" : story.isNew && !story.seen ? "NEW" : null;

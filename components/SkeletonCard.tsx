@@ -6,6 +6,7 @@ import Animated, {
     interpolate,
     useAnimatedStyle,
     useSharedValue,
+    withDelay,
     withRepeat,
     withTiming,
 } from "react-native-reanimated";
@@ -32,20 +33,24 @@ export function FadeIn({
   children,
   visible,
   duration = 350,
+  /** Staggers several sections revealing together so they read as one deliberate reveal, not a scatter of pops. */
+  delay = 0,
   style,
 }: {
   children: React.ReactNode;
   visible: boolean;
   duration?: number;
+  delay?: number;
   style?: any;
 }) {
   const opacity = useSharedValue(0);
 
   React.useEffect(() => {
-    opacity.value = withTiming(visible ? 1 : 0, {
+    const timing = withTiming(visible ? 1 : 0, {
       duration,
       easing: Easing.out(Easing.ease),
     });
+    opacity.value = visible && delay > 0 ? withDelay(delay, timing) : timing;
   }, [visible]);
 
   const animatedStyle = useAnimatedStyle(() => ({

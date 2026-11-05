@@ -35,6 +35,8 @@ interface Props {
   onOpenSwap: (barcode: string) => void;
   /** Opens the scan result page for an item on the trip. */
   onOpenProduct: (barcode: string) => void;
+  /** Staggers this section's reveal against the other Home sections. */
+  revealDelay?: number;
 }
 
 /**
@@ -52,10 +54,11 @@ export function CartSummaryCard({
   onStartTrip,
   onOpenSwap,
   onOpenProduct,
+  revealDelay = 0,
 }: Props) {
   const tripLabel = tripActive ? "Continue trip" : "Start trip";
 
-  if (loading && !receipt) {
+  if (loading) {
     return (
       <View style={styles.section}>
         <View style={styles.headerRow}>
@@ -77,7 +80,7 @@ export function CartSummaryCard({
         ) : null}
       </View>
 
-      <FadeIn visible={true}>
+      <FadeIn visible={true} delay={revealDelay}>
       {receipt ? (
         <Pressable
           style={styles.card}

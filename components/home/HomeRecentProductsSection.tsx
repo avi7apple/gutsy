@@ -13,6 +13,8 @@ interface HomeRecentProductsSectionProps {
   onPressScan: (id: string) => void;
   onSeeAll: () => void;
   onScanPress: () => void;
+  /** Staggers this section's reveal against the other Home sections. */
+  revealDelay?: number;
 }
 
 export function HomeRecentProductsSection({
@@ -21,6 +23,7 @@ export function HomeRecentProductsSection({
   onPressScan,
   onSeeAll,
   onScanPress,
+  revealDelay = 0,
 }: HomeRecentProductsSectionProps) {
   return (
     <View style={styles.section}>
@@ -36,7 +39,7 @@ export function HomeRecentProductsSection({
       {loading ? (
         <RecentScansSkeleton />
       ) : scans.length === 0 ? (
-        <FadeIn visible={true}>
+        <FadeIn visible={true} delay={revealDelay}>
           <View style={styles.empty}>
             <View style={styles.emptyIconWrap}>
               <Ionicons name="barcode-outline" size={40} color={Colors.primary} />
@@ -58,7 +61,7 @@ export function HomeRecentProductsSection({
           </View>
         </FadeIn>
       ) : (
-        <FadeIn visible={true}>
+        <FadeIn visible={true} delay={revealDelay}>
           <View style={styles.list}>
             {scans.map((scan, index) => (
               <RecentProductCard

@@ -105,6 +105,27 @@ export default function HomeScreen() {
   const showRecentSkeleton =
     isRecentScansLoading || (isRecentScansFetching && scans.length === 0);
 
+  // All four sections load from separate queries that settle at different
+  // times. Gating them on one "everything's in" flag — instead of letting
+  // each reveal the moment its own fetch finishes — keeps the screen from
+  // showing some sections as real content next to others still shimmering.
+  const isHomeReady =
+    !isAuthLoading &&
+    !showRecentSkeleton &&
+    !isRecallStoriesLoading &&
+    !isHaulsLoading &&
+    !(isSwapsLoading && swapCandidates.length > 0);
+
+  // Once the screen has shown real content, later refreshes (pull-to-refresh,
+  // refocus) use the sections' own empty/loaded states and the pull spinner
+  // instead of bringing the full skeleton back — so re-opening the tab never
+  // looks like a first load again.
+  const [hasShownHome, setHasShownHome] = React.useState(false);
+  useEffect(() => {
+    if (isHomeReady) setHasShownHome(true);
+  }, [isHomeReady]);
+  const sectionLoading = !hasShownHome && !isHomeReady;
+
   useFocusEffect(
     useCallback(() => {
       refetchRecentScans();
@@ -187,7 +208,7 @@ export default function HomeScreen() {
         <Animated.View style={[styles.headerRow, headerAnimatedStyle]}>
           <View style={styles.headerLeft}>
             <Text style={styles.greeting}>{getTimeGreeting()}</Text>
-            {isAuthLoading ? (
+            {sectionLoading ? (
               <Shimmer width={rs(120)} height={rf(28)} borderRadius={rs(8)} style={styles.nameShimmer} />
             ) : firstName ? (
               <FadeIn visible={true}>
@@ -201,7 +222,7 @@ export default function HomeScreen() {
             activeOpacity={0.8}
             hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
           >
-            {isAuthLoading ? (
+            {sectionLoading ? (
               <ShimmerCircle size={rs(44)} />
             ) : avatarUrl ? (
               <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
@@ -217,13 +238,14 @@ export default function HomeScreen() {
 
         <RecallStoriesRow
           stories={recallStories}
-          loading={isRecallStoriesLoading}
+          loading={sectionLoading}
           onOpen={openRecallStories}
+          revealDelay={0}
         />
 
         <CartSummaryCard
           receipt={receipt}
-          loading={isHaulsLoading}
+          loading={sectionLoading}
           goalSwap={goalSwap}
           tripActive={Boolean(activeTrip)}
           onOpenTrip={openHaul}
@@ -232,20 +254,23 @@ export default function HomeScreen() {
           onStartTrip={() => void handleTripPress()}
           onOpenSwap={openProduct}
           onOpenProduct={openProduct}
+          revealDelay={60}
         />
 
         <SwapNextTimeSection
           suggestions={swapSuggestions ?? []}
-          loading={isSwapsLoading && swapCandidates.length > 0}
+          loading={sectionLoading}
           onOpenProduct={openProduct}
+          revealDelay={120}
         />
 
         <HomeRecentProductsSection
           scans={scans}
-          loading={showRecentSkeleton}
+          loading={sectionLoading}
           onPressScan={(id) => router.push(`/scan-result?id=${id}`)}
           onSeeAll={goToHistory}
           onScanPress={goToScan}
+          revealDelay={180}
         />
       </ScrollView>
       {user?.id ? (

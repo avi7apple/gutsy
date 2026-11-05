@@ -24,10 +24,12 @@ interface Props {
   suggestions: SwapSuggestion[];
   loading: boolean;
   onOpenProduct: (barcode: string) => void;
+  /** Staggers this section's reveal against the other Home sections. */
+  revealDelay?: number;
 }
 
 /** Low scorers from the user's trips, each paired with its best alternative. */
-export function SwapNextTimeSection({ suggestions, loading, onOpenProduct }: Props) {
+export function SwapNextTimeSection({ suggestions, loading, onOpenProduct, revealDelay = 0 }: Props) {
   if (!loading && suggestions.length === 0) return null;
 
   return (
@@ -38,7 +40,7 @@ export function SwapNextTimeSection({ suggestions, loading, onOpenProduct }: Pro
       <Text style={styles.subtitle}>From your recent trips</Text>
 
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.rowScroll} contentContainerStyle={styles.row}>
-        {loading && suggestions.length === 0
+        {loading
           ? [0, 1].map((i) => (
               <View key={i} style={styles.card}>
                 <View style={styles.halves}>
@@ -49,7 +51,7 @@ export function SwapNextTimeSection({ suggestions, loading, onOpenProduct }: Pro
               </View>
             ))
           : (
-            <FadeIn visible={true} style={styles.rowFade}>
+            <FadeIn visible={true} delay={revealDelay} style={styles.rowFade}>
               {suggestions.map(({ candidate, alternative }) => {
                 const alt = alternative.product;
                 const altScore = alternative.scores.gut_score;
