@@ -3,7 +3,7 @@ import OnboardingChipGrid, {
   type OnboardingChipOption,
 } from "@/components/onboarding/OnboardingChipGrid";
 import OnboardingQuestionLayout from "@/components/onboarding/OnboardingQuestionLayout";
-import { track, useTrackScreen } from "@/lib/analytics";
+import { track } from "@/lib/analytics";
 import {
   getOnboardingProfile,
   saveOnboardingAllergies,
@@ -29,7 +29,6 @@ export default function AllergiesScreen() {
   const [picked, setPicked] = useState<string[]>([]);
   const [goalPill, setGoalPill] = useState<string | null>(null);
 
-  useTrackScreen("onboarding_allergies");
 
   useEffect(() => {
     getOnboardingProfile().then((p) => setGoalPill(p.goal));
@@ -51,7 +50,10 @@ export default function AllergiesScreen() {
 
   const handleContinue = () => {
     const ids = picked.length > 0 ? picked : ["none"];
-    track("onboarding_allergies_selected", { allergies: ids });
+    track("onboarding_question_answered", {
+      question: "allergies",
+      answer_count: ids.filter((id) => id !== "none").length,
+    });
     saveOnboardingAllergies(ids)
       .catch((err) =>
         console.warn("[onboarding] Failed to save allergies:", err),

@@ -1,4 +1,3 @@
-import { useEffect } from "react";
 import PostHog from "posthog-react-native";
 
 const POSTHOG_API_KEY = process.env.EXPO_PUBLIC_POSTHOG_API_KEY ?? "";
@@ -43,6 +42,7 @@ export function isAnalyticsEnabled(): boolean {
 
 /** Fire-and-forget event capture. Safe to call even if init hasn't run yet. */
 export function track(event: string, properties?: AnalyticsProperties): void {
+  if (__DEV__) console.log("[Analytics]", event, properties ?? "");
   if (!isAnalyticsEnabled()) return;
   client?.capture(event, properties);
 }
@@ -60,31 +60,7 @@ export function identify(
   client?.identify(userId, properties);
 }
 
-/** Call once per screen mount (name should match the route, e.g. "onboarding_goal"). */
-export function trackScreen(
-  name: string,
-  properties?: AnalyticsProperties,
-): void {
-  track("$screen", { $screen_name: name, ...properties });
-}
-
 export async function flushAnalytics(): Promise<void> {
   if (!isAnalyticsEnabled()) return;
   await client?.flush();
-}
-
-/**
- * Fires a $screen event once per mount — the one-line way to instrument an
- * onboarding/paywall screen. `properties` is captured once, at mount time
- * (changing it later does not re-fire the event).
- */
-export function useTrackScreen(
-  name: string,
-  properties?: Record<string, unknown>,
-): void {
-  useEffect(() => {
-    trackScreen(name, properties);
-    // Intentionally fire-once-per-mount: `properties` is read at mount time only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [name]);
 }

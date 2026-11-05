@@ -1,6 +1,7 @@
 import BloatingGoalChart from "@/components/onboarding/BloatingGoalChart";
 import OnboardingCTA from "@/components/onboarding/OnboardingCTA";
-import { track, useTrackScreen } from "@/lib/analytics";
+import { track } from "@/lib/analytics";
+import { useSubscriptionOffer } from "@/lib/hooks/use-subscription-offer";
 import { Fonts, ScanResultColors, Spacing } from "@/constants/theme";
 import { rf, rs } from "@/lib/hooks/use-responsive";
 import {
@@ -34,7 +35,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const BG = ScanResultColors.background;
 
-/** Goal answer → how the title reads ("Less bloating, in 14 days"). */
+/** Goal answer → how the title reads ("Your plan: less bloating"). */
 const GOAL_PHRASES: Record<string, string> = {
   "Less bloating": "Less bloating",
   "Better digestion": "Better digestion",
@@ -86,8 +87,7 @@ export default function SocialProofScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [profile, setProfile] = useState<OnboardingProfile | null>(null);
-
-  useTrackScreen("onboarding_social_proof");
+  const { leadTrialDays } = useSubscriptionOffer();
 
   // Re-read on every focus, not just first mount: expo-router can keep this
   // screen's instance alive in the stack, so going back to change an earlier
@@ -112,22 +112,28 @@ export default function SocialProofScreen() {
 
   // Real "what to do" list: the exact ingredients that hit the user's own
   // allergy/sensitivity list, never a generic claim the bar doesn't back up.
-  const avoidItems = useMemo(
-    () =>
-      adjustments
-        .slice(0, 2)
-        .map((a) =>
-          a.matched
-            ? `${a.matched} — ${adjustmentAnswerLabel(a)}`
-            : adjustmentAnswerLabel(a),
-        ),
-    [adjustments],
-  );
+  const avoidItems = useMemo(() => {
+    const answersByIngredient = new Map<string, string[]>();
+    for (const adjustment of adjustments) {
+      const ingredient = adjustment.matched ?? "";
+      answersByIngredient.set(ingredient, [
+        ...(answersByIngredient.get(ingredient) ?? []),
+        adjustmentAnswerLabel(adjustment),
+      ]);
+    }
+    return [...answersByIngredient]
+      .slice(0, 2)
+      .map(([ingredient, answers]) =>
+        ingredient
+          ? `${ingredient} — ${answers.join(", ")}`
+          : answers.join(", "),
+      );
+  }, [adjustments]);
 
   const handleContinue = () => {
     track("onboarding_social_proof_continue", { goal: profile?.goal ?? null });
-    void saveLocalPaywallFunnelStep("try_free");
-    router.push("/try-free" as Href);
+    void saveLocalPaywallFunnelStep("reminder_promise");
+    router.push("/reminder-promise" as Href);
   };
 
   return (
@@ -140,7 +146,7 @@ export default function SocialProofScreen() {
           showsVerticalScrollIndicator={false}
         >
           <Text style={styles.eyebrow}>YOUR PLAN IS READY</Text>
-          <Text style={styles.title}>{goalPhrase}, in 14 days</Text>
+          <Text style={styles.title}>Your plan: {goalPhrase.toLowerCase()}</Text>
 
           <BloatingGoalChart
             startLevel={startLevel}
@@ -180,7 +186,7 @@ export default function SocialProofScreen() {
             <View style={styles.weekRow}>
               <Text style={styles.weekRowLabel}>Do</Text>
               <Text style={styles.weekRowDetail}>
-                Scan your own pantry — your plan sharpens with every scan.
+                Scan your own pantry and see how it scores for you.
               </Text>
             </View>
           </View>
@@ -194,7 +200,11 @@ export default function SocialProofScreen() {
         >
           <OnboardingCTA
             title="Start my plan"
-            caption="3 days free · we remind you before it ends"
+            caption={
+              leadTrialDays
+                ? `${leadTrialDays} days free · we remind you before it ends`
+                : undefined
+            }
             onPress={handleContinue}
           />
         </LinearGradient>

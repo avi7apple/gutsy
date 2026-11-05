@@ -3,7 +3,8 @@ import OnboardingQuestionLayout from "@/components/onboarding/OnboardingQuestion
 import OnboardingRowList, {
   type OnboardingRowOption,
 } from "@/components/onboarding/OnboardingRowList";
-import { track, useTrackScreen } from "@/lib/analytics";
+import { track } from "@/lib/analytics";
+import { markOnboardingQuestionnaireComplete } from "@/lib/onboarding-progress";
 import {
   getOnboardingProfile,
   saveOnboardingDiet,
@@ -25,7 +26,6 @@ export default function DietScreen() {
   const [selectedId, setSelectedId] = useState<string>("none");
   const [goalPill, setGoalPill] = useState<string | null>(null);
 
-  useTrackScreen("onboarding_diet");
 
   useEffect(() => {
     getOnboardingProfile().then((p) => setGoalPill(p.goal));
@@ -37,20 +37,21 @@ export default function DietScreen() {
 
   const handleContinue = () => {
     const label = DIETS.find((d) => d.id === selectedId)?.label ?? selectedId;
-    track("onboarding_diet_selected", { diet: label });
+    track("onboarding_question_answered", { question: "diet", answer: label });
     saveOnboardingDiet(label)
+      .then(() => markOnboardingQuestionnaireComplete())
       .catch((err) => console.warn("[onboarding] Failed to save diet:", err))
-      .finally(() => router.push("/onboarding/household" as Href));
+      .finally(() => router.push("/onboarding/building-profile" as Href));
   };
 
   return (
     <OnboardingQuestionLayout
       step={5}
       title="Do you follow a diet?"
-      subtitle="Swaps and Discover will only suggest foods that fit."
+      subtitle="Last one. It shapes the swaps we suggest."
       contextPill={goalPill ?? undefined}
       onBack={handleBack}
-      footer={<OnboardingCTA title="Continue" onPress={handleContinue} />}
+      footer={<OnboardingCTA title="Build my profile" onPress={handleContinue} />}
     >
       <OnboardingRowList
         options={DIETS}

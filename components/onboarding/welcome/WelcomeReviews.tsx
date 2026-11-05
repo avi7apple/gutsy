@@ -15,7 +15,7 @@ export function WelcomeReviews({ socialProof, compact = false }: WelcomeReviewsP
       <View style={[styles.badgeRow, compact && styles.badgeRowCompact]}>
         <Ionicons name="shield-checkmark-outline" size={compact ? rf(16) : rf(18)} color={Colors.primary} />
         <Text style={[styles.badgeText, compact && styles.badgeTextCompact]}>
-          Science-backed ingredient analysis
+          Every ingredient, explained
         </Text>
       </View>
       <Text style={[styles.socialProof, compact && styles.socialProofCompact]}>

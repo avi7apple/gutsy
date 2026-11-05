@@ -6,7 +6,11 @@ import type {
   PurchasesOfferings,
   PurchasesPackage,
 } from "react-native-purchases";
-import { LOG_LEVEL, PURCHASES_ERROR_CODE } from "react-native-purchases";
+import {
+  INTRO_ELIGIBILITY_STATUS,
+  LOG_LEVEL,
+  PURCHASES_ERROR_CODE,
+} from "react-native-purchases";
 
 type PurchasesType = typeof import("react-native-purchases").default;
 
@@ -193,6 +197,38 @@ export async function getRevenueCatOfferings(): Promise<PurchasesOfferings | nul
   } catch (error) {
     console.warn("[RC] getOfferings failed:", error);
     return null;
+  }
+}
+
+/**
+ * Product id → whether this Apple ID can still redeem the product's intro offer.
+ * "Unknown" counts as eligible: it means the check couldn't finish, not that the
+ * offer was used, and Apple's purchase sheet always shows the true terms.
+ */
+export async function getRevenueCatIntroEligibility(
+  productIds: string[],
+): Promise<Record<string, boolean>> {
+  const allEligible = Object.fromEntries(productIds.map((id) => [id, true]));
+  if (!purchasesModule || productIds.length === 0) return allEligible;
+  const ready = await ensureRevenueCatConfigured();
+  if (!ready) return allEligible;
+  try {
+    const result =
+      await purchasesModule.checkTrialOrIntroductoryPriceEligibility(productIds);
+    return Object.fromEntries(
+      productIds.map((id) => {
+        const status = result[id]?.status;
+        return [
+          id,
+          status !== INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_INELIGIBLE &&
+            status !==
+              INTRO_ELIGIBILITY_STATUS.INTRO_ELIGIBILITY_STATUS_NO_INTRO_OFFER_EXISTS,
+        ];
+      }),
+    );
+  } catch (error) {
+    console.warn("[RC] intro eligibility check failed:", error);
+    return allEligible;
   }
 }
 

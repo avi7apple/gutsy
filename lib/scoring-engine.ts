@@ -1781,7 +1781,10 @@ function applyUserAdjustments(
 
 /** Ingredient-text patterns for each allergy id collected in onboarding/allergies.tsx. */
 const ALLERGEN_INGREDIENT_PATTERNS: Record<string, RegExp[]> = {
-  milk: [/\b(milk|cream|cheese|whey|casein|lactose|butter)\b/],
+  // Plant "butters", "milks" and "creams" (cocoa butter, peanut butter, oat milk) aren't dairy.
+  milk: [
+    /\b(?:whey|casein|caseinates?|lactose|cheese|ghee|buttermilk|milkfat)\b|(?<!\b(?:cocoa|cacao|shea|peanut|almond|cashew|hazelnut|pecan|walnut|pistachio|macadamia|nut|seed|sunflower|sesame|pumpkin|soy|soya|oat|rice|hemp|pea|coconut|apple|mango|kokum|illipe)[ -])\b(?:milk|cream|butter)\b(?! of tartar| thistle)/,
+  ],
   eggs: [/\begg/],
   peanuts: [/\bpeanut/],
   treenuts: [/\b(almond|cashew|walnut|pecan|pistachio|hazelnut|macadamia|tree nut)/],

@@ -49,8 +49,8 @@ export default function ResultPreviewScreen() {
           <Text style={styles.title}>{didScan ? "That score is generic." : "Every score starts generic."}</Text>
           <Text style={styles.subtitle}>
             {didScan
-              ? "What you just saw is what everyone sees. 6 quick questions and we'll re-score it for your body — allergies, sensitivities, and goal included."
-              : "Scores only mean something once they're about you. 6 quick questions and every scan gets re-calculated for your body."}
+              ? "What you just saw is what everyone sees. 5 quick questions and we'll re-score it for your body — allergies, sensitivities, and goal included."
+              : "Scores only mean something once they're about you. 5 quick questions and every scan gets re-calculated for your body."}
           </Text>
 
           <OnboardingFlagList title="This score isn't about you yet" items={LOCKED_FLAGS} />
@@ -64,7 +64,7 @@ export default function ResultPreviewScreen() {
         >
           <OnboardingCTA
             title="Make it about me"
-            caption="6 quick questions · about 40 seconds"
+            caption="5 quick questions · about 40 seconds"
             onPress={() => router.push("/onboarding/goal" as Href)}
           />
         </LinearGradient>

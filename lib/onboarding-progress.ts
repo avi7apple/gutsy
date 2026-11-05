@@ -23,17 +23,16 @@ const PRE_GOAL_ROUTES = [
   "/onboarding/result-preview",
 ] as const;
 
-/** The current 6-question profile block, in order. */
+/** The current 5-question profile block, in order. */
 const QUESTIONNAIRE_STEPS: {
   route: string;
-  field: keyof Pick<OnboardingProfile, "goal" | "bloating" | "allergies" | "sensitivities" | "diet" | "household">;
+  field: keyof Pick<OnboardingProfile, "goal" | "bloating" | "allergies" | "sensitivities" | "diet">;
 }[] = [
   { route: "/onboarding/goal", field: "goal" },
   { route: "/onboarding/bloating", field: "bloating" },
   { route: "/onboarding/allergies", field: "allergies" },
   { route: "/onboarding/triggers", field: "sensitivities" },
   { route: "/onboarding/diet", field: "diet" },
-  { route: "/onboarding/household", field: "household" },
 ];
 
 function fieldIsAnswered(
@@ -155,13 +154,13 @@ export async function resolveOnboardingResumeRoute(userId?: string): Promise<str
   return "/onboarding/building-profile";
 }
 
-/** User is still in the scan-first block before the 6-question profile. */
+/** User is still in the scan-first block before the 5-question profile. */
 export function isInPreQuestionnaireOnboarding(profile: Partial<OnboardingProfile> | null | undefined): boolean {
   return !profile?.goal;
 }
 
 /**
- * True once the 6-question profile block is done and the user reached building-profile.
+ * True once the 5-question profile block is done and the user reached building-profile.
  */
 export async function userHasCompletedQuestionnaire(userId?: string): Promise<boolean> {
   const profile = await getMergedOnboardingProfile(userId);
@@ -178,13 +177,13 @@ export async function userHasCompletedQuestionnaire(userId?: string): Promise<bo
 
   if (hasAllQuestionnaireFields(profile)) {
     const lastRoute = await getOnboardingLastRoute();
-    if (lastRoute === "/onboarding/household" || lastRoute === "/onboarding/building-profile") {
+    if (lastRoute === "/onboarding/diet" || lastRoute === "/onboarding/building-profile") {
       return false;
     }
     // All questionnaire fields are answered and the user has moved past
-    // household (e.g. resumed at gut-score/social-proof) without the
+    // diet (e.g. resumed at gut-score/social-proof) without the
     // completion flag being set — a lost/corrupted flag, or the flag write
-    // at household's Continue tap never landed. Self-heal instead of
+    // at diet's Continue tap never landed. Self-heal instead of
     // replaying the questionnaire resume loop forever.
     await markOnboardingQuestionnaireComplete();
     return true;

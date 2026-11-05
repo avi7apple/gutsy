@@ -1,5 +1,5 @@
 import { BorderRadius, Colors, Fonts, Shadows } from "@/constants/theme";
-import { identify, track, useTrackScreen } from "@/lib/analytics";
+import { identify, track } from "@/lib/analytics";
 import {
   finalizePostAuth,
   getRedirectUri,
@@ -44,7 +44,6 @@ export default function CreateAccountScreen() {
   const [bootstrapping, setBootstrapping] = useState(true);
   const [welcomeBack, setWelcomeBack] = useState(false);
 
-  useTrackScreen("create_account");
 
   const handleOAuthRedirect = useCallback(
     async (url: string) => {

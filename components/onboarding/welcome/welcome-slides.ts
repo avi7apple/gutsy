@@ -25,9 +25,9 @@ export const WELCOME_SLIDES: WelcomeSlideConfig[] = [
   {
     id: "welcome",
     variant: "intro",
-    title: "Know what's in your food.",
+    title: "Your food, scored for your gut.",
     socialProof:
-      "14,000+ additives decoded. Every scan, personalized to you.",
+      "Scan what you buy. See what's in it, checked against you.",
     phoneImage: require("@/assets/images/welcome/slide-1-phone.png"),
     phoneAspect: 340 / 735,
   },
@@ -35,14 +35,14 @@ export const WELCOME_SLIDES: WelcomeSlideConfig[] = [
     id: "analysis",
     variant: "feature",
     line1: "Scan any product.",
-    line2Accent: "Stop eating what's hurting you.",
+    line2Accent: "See what it means for you.",
     phoneImage: require("@/assets/images/welcome/slide-2-phone.png"),
     phoneAspect: 734 / 1456,
   },
   {
     id: "alternatives",
     variant: "feature",
-    line1: "10,000+ products.",
+    line1: "Scored low?",
     line2Accent: "Find your healthier swap.",
     phoneImage: require("@/assets/images/welcome/slide-3-phone.png"),
     phoneAspect: 735 / 1456,

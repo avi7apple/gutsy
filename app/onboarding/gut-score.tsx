@@ -12,6 +12,7 @@ import {
   getOnboardingProfile,
   type OnboardingProfile,
 } from "@/lib/onboarding-storage";
+import { prefetchSubscriptionOffer } from "@/lib/hooks/use-subscription-offer";
 import { getProductInsightFromScan } from "@/lib/scan-result/map-legacy-scan";
 import { useFocusEffect, useRouter, type Href } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -36,6 +37,7 @@ export default function GutScoreScreen() {
   );
 
   useEffect(() => {
+    prefetchSubscriptionOffer();
     return subscribeDemoScanInsights(() => setInsightsVersion((v) => v + 1));
   }, []);
 

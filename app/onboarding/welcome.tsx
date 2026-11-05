@@ -1,5 +1,5 @@
 import OnboardingButton from "@/components/onboarding/OnboardingButton";
-import { identify, track, useTrackScreen } from "@/lib/analytics";
+import { identify, track } from "@/lib/analytics";
 import {
   DEMO_SCAN_PHOTO,
   DEMO_SCAN_SCENE,
@@ -84,7 +84,6 @@ export default function WelcomeScreen() {
 
   const isLastSlide = activeIndex >= LAST_SLIDE_INDEX;
 
-  useTrackScreen("onboarding_welcome");
 
   // Warm the next screen's demo scan (the live AI insight) once a new user is about to start —
   // not on mount, so people only signing in don't trigger it.
@@ -171,17 +170,9 @@ export default function WelcomeScreen() {
   }));
 
   const handleGetStarted = () => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     track("onboarding_get_started_clicked");
     router.push("/onboarding/problem-hook" as Href);
-  };
-
-  const handlePrimaryPress = () => {
-    if (isLastSlide) {
-      handleGetStarted();
-      return;
-    }
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    carouselRef.current?.goToNext();
   };
 
   const handleBackPress = () => {
@@ -330,8 +321,8 @@ export default function WelcomeScreen() {
 
         <Animated.View style={[styles.bottomSection, ctaAnimatedStyle]}>
           <OnboardingButton
-            title={isLastSlide ? "Get Started" : "Continue"}
-            onPress={handlePrimaryPress}
+            title="Get Started"
+            onPress={handleGetStarted}
             style={styles.getStartedButton}
           />
           <OnboardingButton

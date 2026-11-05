@@ -57,7 +57,7 @@ const BLOAT_GOAL_LABEL = "Less bloating";
 
 /**
  * "How often you bloat": a goal line from the user's own starting answer down
- * to Rarely by day 14, with a check-in point on day 7. The curve is a goal,
+ * to Rarely by day 14, with a marker on day 7. The curve is a goal,
  * never claimed as a guaranteed result (see the caption under the chart).
  */
 export default function BloatingGoalChart({
@@ -144,7 +144,7 @@ export default function BloatingGoalChart({
             strokeDasharray="7 6"
           />
 
-          {/* Day 7 check-in marker */}
+          {/* Day 7 marker */}
           <Circle
             cx={X_MID}
             cy={levelY(midLevel)}
@@ -213,7 +213,7 @@ export default function BloatingGoalChart({
             Today
           </Text>
           <Text style={[styles.xAxisLabel, { left: pctX(X_MID) }]}>
-            Day 7 check-in
+            Day 7
           </Text>
           <Text style={[styles.xAxisLabel, { left: pctX(X_GOAL) }]}>
             Day 14
@@ -236,8 +236,8 @@ export default function BloatingGoalChart({
         {alreadyThere
           ? "Already rare — your plan helps keep it that way."
           : isBloatGoal
-            ? "A goal, not a promise. Your check-ins draw the real line."
-            : `A goal, not a promise — tracked from day one as an early signal alongside ${goalLabel?.toLowerCase()}.`}
+            ? "A goal, not a promise. Everyone's gut is different."
+            : `A goal, not a promise. Bloating is one signal to watch alongside ${goalLabel?.toLowerCase()}.`}
       </Text>
     </View>
   );
@@ -322,11 +322,13 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: 0,
     right: 0,
-    bottom: rs(2),
+    bottom: 0,
+    height: rs(16),
   },
   xAxisLabel: {
     position: "absolute",
-    transform: [{ translateX: -24 }],
+    top: 0,
+    transform: [{ translateX: -rs(40) }],
     fontFamily: Fonts.cardTitle,
     fontSize: rf(10),
     fontWeight: "800",

@@ -23,7 +23,7 @@ const BG = ScanResultColors.background;
 const PRIMARY = ScanResultColors.primary;
 
 interface OnboardingQuestionLayoutProps {
-  /** 1-based current question, out of 6. Omit to hide the segmented bar. */
+  /** 1-based current question, out of 5. Omit to hide the segmented bar. */
   step?: number;
   totalSteps?: number;
   title: string;
@@ -44,15 +44,15 @@ const ALLERGIES_STEP = 3;
 const SENSITIVITIES_STEP = 4;
 
 /**
- * Shared scaffold for the 6-question onboarding flow: header (back circle +
- * segmented progress bar + "N of 6"), title/subtitle, scrollable body, and a
+ * Shared scaffold for the 5-question onboarding flow: header (back circle +
+ * segmented progress bar + "N of 5"), title/subtitle, scrollable body, and a
  * sticky gradient footer — matching the real scan-result screen's visual
  * language (same card radius, colors, spacing) instead of the old onboarding
  * look. Pure flexbox + rs()/rf(), so it holds up on any screen size.
  */
 export default function OnboardingQuestionLayout({
   step,
-  totalSteps = 6,
+  totalSteps = 5,
   title,
   subtitle,
   contextPill,

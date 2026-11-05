@@ -1,6 +1,6 @@
 import DemoScanStage from "@/components/onboarding/DemoScanStage";
 import NotAboutYouCard from "@/components/onboarding/NotAboutYouCard";
-import { track, useTrackScreen } from "@/lib/analytics";
+import { track } from "@/lib/analytics";
 import { splitFlags } from "@/components/scan-result/FlagListCard";
 import {
   DEMO_PRODUCT_SHORT_NAME,
@@ -22,7 +22,6 @@ export default function ProblemHookScreen() {
   const router = useRouter();
   const [insightsVersion, setInsightsVersion] = useState(0);
 
-  useTrackScreen("onboarding_problem_hook");
 
   useEffect(() => {
     prefetchDemoScanInsights();
@@ -60,7 +59,7 @@ export default function ProblemHookScreen() {
         />
       }
       ctaTitle="Make it about me"
-      ctaCaption="6 quick questions · about a minute"
+      ctaCaption="5 quick questions · under a minute"
       onContinue={() => {
         track("onboarding_problem_hook_continue", counts);
         router.push("/onboarding/goal" as Href);

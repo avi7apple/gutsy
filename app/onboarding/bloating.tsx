@@ -3,14 +3,13 @@ import OnboardingQuestionLayout from "@/components/onboarding/OnboardingQuestion
 import OnboardingRowList, {
   type OnboardingRowOption,
 } from "@/components/onboarding/OnboardingRowList";
-import { Fonts, ScanResultColors } from "@/constants/theme";
-import { track, useTrackScreen } from "@/lib/analytics";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { ScanResultColors } from "@/constants/theme";
+import { track } from "@/lib/analytics";
+import { rs } from "@/lib/hooks/use-responsive";
 import {
   getOnboardingProfile,
   saveOnboardingBloating,
 } from "@/lib/onboarding-storage";
-import { Ionicons } from "@expo/vector-icons";
 import { useRouter, type Href } from "expo-router";
 import React, { useEffect, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -67,7 +66,6 @@ export default function BloatingScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [goalPill, setGoalPill] = useState<string | null>(null);
 
-  useTrackScreen("onboarding_bloating");
 
   useEffect(() => {
     getOnboardingProfile().then((p) => setGoalPill(p.goal));
@@ -80,7 +78,10 @@ export default function BloatingScreen() {
   const handleContinue = () => {
     if (!selectedId) return;
     const label = OPTIONS.find((o) => o.id === selectedId)?.label ?? selectedId;
-    track("onboarding_bloating_selected", { bloating: label });
+    track("onboarding_question_answered", {
+      question: "bloating",
+      answer: label,
+    });
     saveOnboardingBloating(label)
       .catch((err) =>
         console.warn("[onboarding] Failed to save bloating answer:", err),
@@ -92,7 +93,7 @@ export default function BloatingScreen() {
     <OnboardingQuestionLayout
       step={2}
       title="How often do you feel bloated after eating?"
-      subtitle="This is your starting point. We'll check back on it."
+      subtitle="This is your starting point."
       contextPill={goalPill ?? undefined}
       onBack={handleBack}
       footer={
@@ -108,18 +109,6 @@ export default function BloatingScreen() {
         selectedIds={selectedId ? [selectedId] : []}
         onToggle={(id) => setSelectedId(id)}
       />
-
-      <View style={styles.noteRow}>
-        <Ionicons
-          name="calendar-outline"
-          size={rf(20)}
-          color={ScanResultColors.riskGreenDark}
-        />
-        <Text style={styles.noteText}>
-          In 14 days we&apos;ll ask again, so you can see if things are
-          changing.
-        </Text>
-      </View>
     </OnboardingQuestionLayout>
   );
 }
@@ -136,21 +125,5 @@ const styles = StyleSheet.create({
   tileBar: {
     width: rs(4),
     borderRadius: rs(2),
-  },
-  noteRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: rs(10),
-    padding: rs(12),
-    borderRadius: rs(14),
-    backgroundColor: ScanResultColors.neutralBg,
-  },
-  noteText: {
-    flex: 1,
-    fontFamily: Fonts.body,
-    fontSize: rf(13),
-    lineHeight: rf(18),
-    fontWeight: "600",
-    color: "#3D4D40",
   },
 });

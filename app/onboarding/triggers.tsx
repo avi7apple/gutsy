@@ -3,7 +3,7 @@ import OnboardingQuestionLayout from "@/components/onboarding/OnboardingQuestion
 import OnboardingRowList, {
   type OnboardingRowOption,
 } from "@/components/onboarding/OnboardingRowList";
-import { track, useTrackScreen } from "@/lib/analytics";
+import { track } from "@/lib/analytics";
 import {
   getOnboardingProfile,
   saveOnboardingSensitivities,
@@ -61,7 +61,6 @@ export default function SensitivitiesScreen() {
   const [picked, setPicked] = useState<string[]>([]);
   const [goalPill, setGoalPill] = useState<string | null>(null);
 
-  useTrackScreen("onboarding_sensitivities");
 
   useEffect(() => {
     getOnboardingProfile().then((p) => setGoalPill(p.goal));
@@ -83,7 +82,10 @@ export default function SensitivitiesScreen() {
 
   const handleContinue = () => {
     if (picked.length === 0) return;
-    track("onboarding_sensitivities_selected", { sensitivities: picked });
+    track("onboarding_question_answered", {
+      question: "sensitivities",
+      answer_count: answeredCount,
+    });
     // Save every selected sensitivity — fixes the earlier bug where only the
     // first tap was persisted even though this screen is multi-select.
     saveOnboardingSensitivities(picked)

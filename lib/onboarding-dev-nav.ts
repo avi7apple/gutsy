@@ -14,7 +14,6 @@ export const ONBOARDING_DEV_ROUTE_ORDER = [
   "/onboarding/allergies",
   "/onboarding/triggers",
   "/onboarding/diet",
-  "/onboarding/household",
   "/onboarding/building-profile",
   "/onboarding/gut-score",
   "/onboarding/social-proof",

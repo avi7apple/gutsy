@@ -3,7 +3,7 @@ import OnboardingQuestionLayout from "@/components/onboarding/OnboardingQuestion
 import OnboardingRowList, {
   type OnboardingRowOption,
 } from "@/components/onboarding/OnboardingRowList";
-import { track, useTrackScreen } from "@/lib/analytics";
+import { track } from "@/lib/analytics";
 import { saveOnboardingGoal } from "@/lib/onboarding-storage";
 import { useRouter, type Href } from "expo-router";
 import React, { useState } from "react";
@@ -45,7 +45,6 @@ export default function GoalScreen() {
   const router = useRouter();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  useTrackScreen("onboarding_goal");
 
   const handleBack = () => {
     if (router.canGoBack()) router.back();
@@ -54,7 +53,7 @@ export default function GoalScreen() {
   const handleContinue = () => {
     if (!selectedId) return;
     const label = GOALS.find((g) => g.id === selectedId)?.label ?? selectedId;
-    track("onboarding_goal_selected", { goal: label });
+    track("onboarding_question_answered", { question: "goal", answer: label });
     saveOnboardingGoal(label)
       .catch((err) => console.warn("[onboarding] Failed to save goal:", err))
       .finally(() => router.push("/onboarding/bloating" as Href));

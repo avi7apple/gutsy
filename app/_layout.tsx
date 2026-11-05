@@ -1,5 +1,6 @@
 import { AnimatedSplashScreen } from "@/components/AnimatedSplashScreen";
 import { initAnalytics } from "@/lib/analytics";
+import { useFunnelAnalytics } from "@/lib/hooks/use-funnel-analytics";
 import { useLaunchReady } from "@/lib/app-launch";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Colors } from "@/constants/theme";
@@ -98,6 +99,7 @@ const queryClient = new QueryClient({
 });
 
 function RootLayout() {
+  useFunnelAnalytics();
   const [fontsLoaded, fontError] = useFonts({
     Manrope_400Regular,
     Manrope_500Medium,

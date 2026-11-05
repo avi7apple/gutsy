@@ -1,5 +1,4 @@
 import { Fonts, Shadows, Spacing } from "@/constants/theme";
-import { useTrackScreen } from "@/lib/analytics";
 import { rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
 import {
   getOnboardingProfile,
@@ -32,34 +31,29 @@ const PRIMARY = "#325C3A";
 const MUTED = "#6B7280";
 const TRACK = "#E8E4DC";
 
-const TOTAL_DURATION_MS = 8800;
+const TOTAL_DURATION_MS = 4000;
 const RING_SIZE = 148;
 const RING_STROKE = 7;
 
 const PERSONALIZATION_STEPS = [
   {
-    label: "Reading your goal and baseline",
-    detail: "Tuning every score toward what you chose",
-    completeAt: 20,
+    label: "Saving your goal and baseline",
+    detail: "Your plan starts from where you are",
+    completeAt: 25,
   },
   {
-    label: "Mapping your allergies",
-    detail: "Checked against every scan, first",
-    completeAt: 38,
+    label: "Adding your allergies",
+    detail: "Checked first on every scan",
+    completeAt: 50,
   },
   {
-    label: "Mapping sensitivities and diet",
-    detail: "14,000+ additives cross-referenced",
-    completeAt: 58,
-  },
-  {
-    label: "Calibrating health impact scores",
-    detail: "Tuned to your specific profile",
-    completeAt: 78,
+    label: "Adding sensitivities and diet",
+    detail: "Every label read against your list",
+    completeAt: 75,
   },
   {
     label: "Re-scoring your first scan",
-    detail: "Your gut profile is ready",
+    detail: "Same label, your answers",
     completeAt: 100,
   },
 ] as const;
@@ -212,7 +206,6 @@ export default function BuildingProfileScreen() {
   const completedStepsRef = useRef<Set<number>>(new Set());
   const hasNavigatedRef = useRef(false);
 
-  useTrackScreen("onboarding_building_profile");
 
   const ringSize = isSmallScreen ? rs(RING_SIZE * 0.88) : rs(RING_SIZE);
   const activeStepIndex = getActiveStepIndex(progress);
@@ -220,7 +213,7 @@ export default function BuildingProfileScreen() {
 
   const personalizedSubtitle = useMemo(() => {
     if (profile?.goal) {
-      return `Optimizing every scan for your goal: ${profile.goal.toLowerCase()}.`;
+      return `Setting Gutsy up around your goal: ${profile.goal.toLowerCase()}.`;
     }
     return "Building a personalized experience from your answers.";
   }, [profile?.goal]);

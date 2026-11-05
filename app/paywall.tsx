@@ -6,12 +6,19 @@ import {
   Shadows,
   Spacing,
 } from "@/constants/theme";
-import { track, useTrackScreen } from "@/lib/analytics";
+import LegalLinks from "@/components/paywall/LegalLinks";
+import { track } from "@/lib/analytics";
+import { markFunnelPurchased } from "@/lib/hooks/use-funnel-analytics";
+import {
+  getFreeTrialDays,
+  type IntroEligibility,
+} from "@/lib/subscription-offer";
 import { syncOnboardingToAccount } from "@/lib/auth";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
 import { rf, rs } from "@/lib/hooks/use-responsive";
 import { useRestorePurchases } from "@/lib/hooks/use-restore-purchases";
 import {
+  getRevenueCatIntroEligibility,
   getRevenueCatOfferings,
   isRevenueCatPurchaseCancelled,
   isRevenueCatSupported,
@@ -49,14 +56,16 @@ const REVENUECAT_UNAVAILABLE_MESSAGE =
   "In-app purchases require a development build. Run `npx expo run:ios` or `npx expo run:android`.";
 
 const BENEFITS = [
-  "Unlimited scans — most users scan 12+ products per week",
-  "Personalized scores based on YOUR health goals",
-  "Better alternatives for every product you scan",
+  "Scan anything you buy, by barcode or label",
+  "Every label checked against your allergies and sensitivities",
+  "A better swap when something scores low",
+  "Your grocery trips scored, plus FDA recall checks on your scans",
 ];
 
 export default function PaywallScreen() {
   const router = useRouter();
   const [packages, setPackages] = useState<RevenueCatPackage[]>([]);
+  const [eligibility, setEligibility] = useState<IntroEligibility>({});
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [purchasingId, setPurchasingId] = useState<string | null>(null);
@@ -65,7 +74,6 @@ export default function PaywallScreen() {
   const { restoring, handleRestore } = useRestorePurchases(router);
 
   useBlockBack();
-  useTrackScreen("returning_user_paywall");
 
   const loadOfferings = useCallback(async () => {
     if (!isRevenueCatSupported()) {
@@ -132,9 +140,14 @@ export default function PaywallScreen() {
         return unit === "year" || unit === "annual";
       });
 
-      setPackages(
-        yearlyPackages.length > 0 ? yearlyPackages : availablePackages,
+      const shownPackages =
+        yearlyPackages.length > 0 ? yearlyPackages : availablePackages;
+      setEligibility(
+        await getRevenueCatIntroEligibility(
+          shownPackages.map((pkg) => pkg.product.identifier),
+        ),
       );
+      setPackages(shownPackages);
     } catch (err) {
       setError(
         err instanceof Error
@@ -158,7 +171,7 @@ export default function PaywallScreen() {
       }
       if (purchasingId) return;
       setPurchasingId(selectedPackage.identifier);
-      track("paywall_start_trial_clicked", {
+      track("purchase_started", {
         package_id: selectedPackage.identifier,
         price: selectedPackage.product.price,
         currency: selectedPackage.product.currencyCode,
@@ -193,7 +206,8 @@ export default function PaywallScreen() {
             "We couldn't verify your subscription yet. Please try again or contact support.",
           );
         }
-        track("paywall_purchase_succeeded", {
+        markFunnelPurchased();
+        track("purchase_completed", {
           package_id: selectedPackage.identifier,
           price: selectedPackage.product.price,
           currency: selectedPackage.product.currencyCode,
@@ -203,10 +217,10 @@ export default function PaywallScreen() {
         router.replace("/(tabs)");
       } catch (err) {
         if (isRevenueCatPurchaseCancelled(err)) {
-          track("paywall_purchase_cancelled", { paywall: "returning_user" });
+          track("purchase_cancelled", { paywall: "returning_user" });
           return;
         }
-        track("paywall_purchase_failed", {
+        track("purchase_failed", {
           paywall: "returning_user",
           reason: err instanceof Error ? err.message : String(err),
         });
@@ -221,23 +235,25 @@ export default function PaywallScreen() {
     [purchasingId, router, userId],
   );
 
-  const hasAnyIntroOffer = useMemo(
-    () => packages.some((pkg) => Boolean(pkg.product.introPrice)),
-    [packages],
+  const leadTrialDays = useMemo(
+    () =>
+      packages
+        .map((pkg) => getFreeTrialDays(pkg, eligibility))
+        .find((days) => days !== null) ?? null,
+    [packages, eligibility],
   );
 
   const renderPackages = useMemo(() => {
     return packages.map((pkg) => {
-      const introOffer = pkg.product.introPrice;
-      const hasIntroOffer = Boolean(introOffer);
+      const trialDays = getFreeTrialDays(pkg, eligibility);
       const interval = getSubscriptionInterval(pkg);
       const priceLabel = `${pkg.product.priceString} / ${interval}`;
       const isProcessing = purchasingId === pkg.identifier;
 
-      const subtitle = hasIntroOffer
-        ? `Start with ${introOffer?.priceString ?? "free trial"}`
+      const subtitle = trialDays
+        ? `${trialDays} days free, then ${priceLabel}`
         : `Billed ${priceLabel}`;
-      const buttonLabel = hasIntroOffer ? "Start free trial" : "Subscribe";
+      const buttonLabel = trialDays ? "Start free trial" : "Subscribe";
 
       return (
         <View key={pkg.identifier} style={styles.packageCard}>
@@ -261,7 +277,7 @@ export default function PaywallScreen() {
         </View>
       );
     });
-  }, [packages, purchasingId, handlePurchase, restoring]);
+  }, [packages, eligibility, purchasingId, handlePurchase, restoring]);
 
   if (loading) {
     return (
@@ -363,15 +379,14 @@ export default function PaywallScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {hasAnyIntroOffer ? (
-          <Text style={styles.kicker}>3-day free trial</Text>
+        {leadTrialDays ? (
+          <Text style={styles.kicker}>{leadTrialDays}-day free trial</Text>
         ) : null}
         <Text style={styles.title}>
-          Know exactly what&apos;s hurting your gut.
+          Know what&apos;s in your food, every time you shop.
         </Text>
         <Text style={styles.subtitle}>
-          Scan any food in seconds. Get personalized insight, not generic
-          advice.
+          Scan it, see how it scores for you, and find a better swap.
         </Text>
 
         <View style={styles.benefitsList}>
@@ -381,14 +396,6 @@ export default function PaywallScreen() {
               <Text style={styles.benefitText}>{benefit}</Text>
             </View>
           ))}
-        </View>
-
-        <View style={styles.testimonialCard}>
-          <Text style={styles.testimonialText}>
-            {
-              "14,000+ additives analyzed and decoded. Every scan is personalized to your health goals — not a generic score."
-            }
-          </Text>
         </View>
 
         {renderPackages}
@@ -423,9 +430,9 @@ export default function PaywallScreen() {
           Payment will be charged to your Apple ID account at confirmation of
           purchase. Subscription automatically renews unless cancelled at least
           24 hours before the end of the current period. Manage or cancel
-          anytime in your Apple ID account settings. Prices shown are in USD and
-          may vary by region.
+          anytime in your Apple ID account settings.
         </Text>
+        <LegalLinks />
       </ScrollView>
     </SafeAreaView>
   );
@@ -435,7 +442,16 @@ function getSubscriptionInterval(pkg: RevenueCatPackage): string {
   const period = pkg.product.subscriptionPeriod;
   if (!period) return "period";
   if (typeof period === "string") {
-    return period.toLowerCase();
+    const units: Record<string, string> = {
+      D: "day",
+      W: "week",
+      M: "month",
+      Y: "year",
+    };
+    const match = /^P(\d+)([DWMY])$/i.exec(period);
+    if (!match) return "period";
+    const unit = units[match[2].toUpperCase()];
+    return match[1] === "1" ? unit : `${match[1]} ${unit}s`;
   }
 
   const unit = (period as { unit?: string | null }).unit;
@@ -494,23 +510,6 @@ const styles = StyleSheet.create({
     fontSize: rf(15),
     color: Colors.text,
     flex: 1,
-  },
-  testimonialCard: {
-    marginTop: Spacing.xl,
-    borderRadius: rs(12),
-    backgroundColor: `${Colors.primary}08`,
-    borderWidth: 1,
-    borderColor: `${Colors.primary}18`,
-    paddingVertical: Spacing.md,
-    paddingHorizontal: Spacing.lg,
-  },
-  testimonialText: {
-    fontFamily: Fonts.body,
-    fontSize: rf(13),
-    color: Colors.textSecondary,
-    lineHeight: rf(19),
-    textAlign: "center",
-    fontStyle: "italic",
   },
   packageCard: {
     marginTop: Spacing.xl,
@@ -574,6 +573,7 @@ const styles = StyleSheet.create({
   },
   legalCopy: {
     marginTop: Spacing.lg,
+    marginBottom: Spacing.md,
     fontFamily: Fonts.body,
     fontSize: rf(12),
     color: Colors.textMuted,
