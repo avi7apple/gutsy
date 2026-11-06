@@ -12,7 +12,6 @@ import {
 } from "@/components/recall/RecallSections";
 import { DesignIcon } from "@/components/scan-result/DesignIcons";
 import { Fonts, ScanResultColors } from "@/constants/theme";
-import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { rf, rs } from "@/lib/hooks/use-responsive";
 import {
   FDA_RECALLS_PAGE,
@@ -53,7 +52,6 @@ function parseDetailsParam(raw: string | string[] | undefined): RecallDetails | 
 }
 
 export default function RecallDetailScreen() {
-  const hasPremiumAccess = usePremiumAccessGuard();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
@@ -210,8 +208,6 @@ export default function RecallDetailScreen() {
       // the user closed the share sheet
     }
   }, [details, productName]);
-
-  if (!hasPremiumAccess) return null;
 
   const showCheck = Boolean(details) && isActive && !different;
 
