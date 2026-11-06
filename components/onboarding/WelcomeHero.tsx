@@ -71,13 +71,14 @@ export default function WelcomeHero() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, paddingHorizontal: rs(24), paddingTop: rs(12) },
-  copy: { gap: rs(10) },
+  root: { flex: 1, justifyContent: "center", paddingHorizontal: rs(24), gap: rs(28) },
+  copy: { gap: rs(10), alignItems: "center" },
   title: {
     fontFamily: Fonts.pageTitle,
     fontSize: rf(33),
     lineHeight: rf(39),
     letterSpacing: -1,
+    textAlign: "center",
     color: "#2E2E2E",
   },
   titleAccent: { color: "#325C3A" },
@@ -85,9 +86,10 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.body,
     fontSize: rf(16),
     lineHeight: rf(23),
+    textAlign: "center",
     color: ScanResultColors.textSecondary,
   },
-  stage: { flex: 1, alignItems: "center", justifyContent: "center", paddingBottom: rs(8) },
+  stage: { alignItems: "center" },
   photoCard: {
     borderRadius: rs(20),
     backgroundColor: "#FFFFFF",
