@@ -29,7 +29,7 @@ export default function ProblemHookScreen() {
   }, []);
 
   // insightsVersion re-reads the result once the live AI insight arrives.
-  const result = useMemo(() => getDemoScanResult(null), [insightsVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  const result = useMemo(() => getDemoScanResult(null, { showRecall: true }), [insightsVersion]); // eslint-disable-line react-hooks/exhaustive-deps
   // What the collapsed sheet shows: a short name, and the reason to answer the questions.
   const hookResult = useMemo(() => {
     const hook = "That's for most people. Yours may differ.";

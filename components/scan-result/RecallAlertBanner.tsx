@@ -15,9 +15,13 @@ const AMBER_ICON_BG = "rgba(138,74,0,0.12)";
 export function RecallAlertBanner({
   insight,
   onRecallPress,
+  locked,
+  onLockedPress,
 }: {
   insight: ProductInsight;
   onRecallPress: (params: RecallRouteParams) => void;
+  locked?: boolean;
+  onLockedPress?: () => void;
 }) {
   const recall = insight.recallStatus === "found" ? insight.recallDetails : undefined;
   if (!recall) return null;
@@ -26,6 +30,30 @@ export function RecallAlertBanner({
   const klass = recall.classification?.trim();
   const severity = /class i$/i.test(klass ?? "") ? "Serious" : /class iii/i.test(klass ?? "") ? "Minor" : "Moderate";
   const reason = recall.reason?.trim();
+
+  if (locked) {
+    return (
+      <Pressable
+        style={styles.banner}
+        accessibilityRole="button"
+        accessibilityLabel="Recall record found. Unlocks after a few questions."
+        onPress={onLockedPress}
+      >
+        <View style={styles.iconWrap}>
+          <DesignIcon name="alert" size={22} color="#FFFFFF" strokeWidth={2.2} />
+        </View>
+        <View style={styles.text}>
+          <Text style={styles.title}>Recall on record · {severity}</Text>
+          <Text style={styles.sub} numberOfLines={2}>
+            Gutsy monitors recalls on every product you scan. Unlocks after sign-up.
+          </Text>
+        </View>
+        <View style={styles.lockWrap}>
+          <DesignIcon name="lock" size={16} color="#FFFFFF" strokeWidth={2.2} />
+        </View>
+      </Pressable>
+    );
+  }
 
   if (isNameMatch) {
     return (
@@ -126,6 +154,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   text: { flex: 1, minWidth: rs(0) },
+  lockWrap: { width: rs(28), height: rs(28), borderRadius: rs(14), backgroundColor: "rgba(255,255,255,0.18)", alignItems: "center", justifyContent: "center" },
   title: { fontFamily: Fonts.pageTitle, fontSize: rf(15), color: "#FFFFFF" },
   titleAmber: { fontFamily: Fonts.pageTitle, fontSize: rf(15), color: AMBER },
   sub: { fontFamily: "Manrope_400Regular", fontSize: rf(13), lineHeight: rf(18), color: "#FFE3E2", marginTop: rs(2) },

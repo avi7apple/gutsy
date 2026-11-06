@@ -151,8 +151,12 @@ function personalizedSummary(score: number, baseline: number, adjustments: UserA
  * The demo scan result. With no profile it's the generic scan anyone would
  * get; with the user's answers the scores (and flags, via the result screen)
  * are personalized.
+ *
+ * Pass `showRecall: true` (problem-hook only) to surface the real 2016
+ * Class I recall so the locked banner appears in the first example scan.
+ * The rescored scan (gut-score) omits this flag, so the banner is gone there.
  */
-export function getDemoScanResult(profile: OnboardingProfile | null): ScanResult {
+export function getDemoScanResult(profile: OnboardingProfile | null, { showRecall = false } = {}): ScanResult {
   ensureAdopted();
   const scores = scoreCanonicalProduct(DEMO_PRODUCT, profile);
   const baseline = Math.round(scoreCanonicalProduct(DEMO_PRODUCT, null).gut_score);
@@ -161,6 +165,11 @@ export function getDemoScanResult(profile: OnboardingProfile | null): ScanResult
   const adjustments = profile ? getDemoAdjustments(profile) : [];
   const score = Math.round(scores.gut_score);
   const summary = profile ? personalizedSummary(score, baseline, adjustments) : undefined;
+
+  const demoRecallDetails =
+    showRecall && bakedInsight.recallHistory
+      ? { ...bakedInsight.recallHistory, status: "found" as const }
+      : undefined;
 
   return {
     ...BAKED_RESULT,
@@ -181,10 +190,11 @@ export function getDemoScanResult(profile: OnboardingProfile | null): ScanResult
         : {}),
       productInsight: {
         ...insight,
-        // Recall result comes from the bake: the live re-run can't add or remove a 2016 recall.
-        recallStatus: bakedInsight.recallStatus,
+        recallStatus: demoRecallDetails ? "found" : bakedInsight.recallStatus,
+        recallDetails: demoRecallDetails,
         recallHistory: bakedInsight.recallHistory,
         recallMatchVersion: bakedInsight.recallMatchVersion,
+        recallMatchKind: demoRecallDetails ? "upc" : insight.recallMatchKind,
         productImageSource: DEMO_SCAN_PHOTO,
         gutsyScore: scores.gut_score,
         alternatives: [],
