@@ -289,18 +289,6 @@ function ProductScanResultSheet({
     router.push("/paywall");
   }, [fromOnboarding, router]);
 
-  const handleLockedRecallPress = useCallback(() => {
-    if (fromOnboarding) {
-      Alert.alert(
-        "Recall monitoring",
-        "Gutsy tracks FDA recalls on every product you scan. Finish signup to see the full record.",
-        [{ text: "Got it" }],
-      );
-      return;
-    }
-    router.push("/paywall");
-  }, [fromOnboarding, router]);
-
   const handleOpenRecall = useCallback(
     (params: RecallRouteParams) => {
       if (onOpenRecall) {
@@ -351,7 +339,6 @@ function ProductScanResultSheet({
       fromOnboarding={fromOnboarding}
       alternativesLocked={alternativesLocked}
       onLockedAlternativePress={handleLockedAlternativePress}
-      onLockedRecallPress={handleLockedRecallPress}
       onSelectAlternative={handleSelectAlternative}
       onRecallPress={handleOpenRecall}
       onAdditivePress={handleOpenAdditive}

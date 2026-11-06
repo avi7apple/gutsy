@@ -28,6 +28,8 @@ interface ProductInfoCardProps {
   insight: ProductInsight;
   /** Hides the impact chips, for the short demo card where they'd raise questions it can't answer. */
   hideImpact?: boolean;
+  /** Onboarding's first scan: the recall row shows but can't be opened until after the questions. */
+  recallLocked?: boolean;
   barcode?: string;
   bloatScore: number;
   skinScore: number;
@@ -43,6 +45,7 @@ interface ProductInfoCardProps {
 export function ProductInfoCard({
   insight,
   hideImpact,
+  recallLocked,
   barcode,
   bloatScore,
   skinScore,
@@ -238,7 +241,19 @@ export function ProductInfoCard({
 
       <Text style={styles.healthSummary}>{insight.healthSummary ?? insight.gutReaction}</Text>
 
-      {recallStatus === "found" ? null : recallStatus === "clear" && insight.recallHistory ? (
+      {recallStatus === "found" ? null : recallLocked && recallStatus === "clear" && insight.recallHistory ? (
+        <View style={[styles.recallRow, styles.recallSafe]}>
+          <DesignIcon name="shield" size={20} color={ScanResultColors.riskGreenText} />
+          <View style={styles.recallText}>
+            <Text style={styles.recallTitle}>No active recall</Text>
+            <Text style={styles.recallSub}>
+              Past recall in {insight.recallHistory.date.slice(0, 4) || "the past"}, since resolved. Details unlock after
+              a few quick questions.
+            </Text>
+          </View>
+          <Ionicons name="lock-closed" size={rf(15)} color={ScanResultColors.riskGreenText} />
+        </View>
+      ) : recallStatus === "clear" && insight.recallHistory ? (
         <Pressable
           style={[styles.recallRow, styles.recallSafe]}
           onPress={() =>

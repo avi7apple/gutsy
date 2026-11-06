@@ -55,7 +55,6 @@ interface ProductScanResultScreenProps {
   fromOnboarding?: boolean;
   alternativesLocked?: boolean;
   onLockedAlternativePress?: () => void;
-  onLockedRecallPress?: () => void;
   /** Extra space at the end of the scroll for an overlaid footer (e.g. shopping-trip bar). */
   extraBottomPadding?: number;
   /** Shopping trip only: Swap buttons in the Better Alternatives dropdowns. */
@@ -91,7 +90,6 @@ export function ProductScanResultScreen({
   fromOnboarding = false,
   alternativesLocked = false,
   onLockedAlternativePress,
-  onLockedRecallPress,
   extraBottomPadding = 0,
   alternativeSwap,
   topSlot,
@@ -285,17 +283,13 @@ export function ProductScanResultScreen({
         ) : null}
         {insight.recallStatus === "found" && insight.recallDetails ? (
           <>
-            <RecallAlertBanner
-              insight={insight}
-              onRecallPress={onRecallPress}
-              locked={demo}
-              onLockedPress={onLockedRecallPress}
-            />
+            <RecallAlertBanner insight={insight} onRecallPress={onRecallPress} />
             <View style={styles.gap} />
           </>
         ) : null}
         <ProductInfoCard
           hideImpact={hideDetails}
+          recallLocked={hideDetails}
           insight={insight}
           barcode={result.barcode ?? undefined}
           hookIngredient={hookIngredient}
