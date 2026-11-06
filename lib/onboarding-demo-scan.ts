@@ -162,6 +162,13 @@ export function getDemoScanResult(profile: OnboardingProfile | null): ScanResult
   const score = Math.round(scores.gut_score);
   const summary = profile ? personalizedSummary(score, baseline, adjustments) : undefined;
 
+  // The 2016 Class I recall (Listeria) is real but terminated. Surface it as "found"
+  // so the demo shows the recall feature — the banner renders in a locked state so
+  // users can see Gutsy monitors recalls without reading the full details for free.
+  const demoRecallDetails = bakedInsight.recallHistory
+    ? { ...bakedInsight.recallHistory, status: "found" as const }
+    : undefined;
+
   return {
     ...BAKED_RESULT,
     gut_score: scores.gut_score,
@@ -181,10 +188,11 @@ export function getDemoScanResult(profile: OnboardingProfile | null): ScanResult
         : {}),
       productInsight: {
         ...insight,
-        // Recall result comes from the bake: the live re-run can't add or remove a 2016 recall.
-        recallStatus: bakedInsight.recallStatus,
+        recallStatus: demoRecallDetails ? "found" : bakedInsight.recallStatus,
+        recallDetails: demoRecallDetails,
         recallHistory: bakedInsight.recallHistory,
         recallMatchVersion: bakedInsight.recallMatchVersion,
+        recallMatchKind: "upc",
         productImageSource: DEMO_SCAN_PHOTO,
         gutsyScore: scores.gut_score,
         alternatives: [],
