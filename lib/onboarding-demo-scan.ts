@@ -39,17 +39,13 @@ const BAKED_RESULT = demo.result as unknown as ScanResult;
 export const DEMO_PRODUCT_SHORT_NAME = "Nature Valley Protein bar";
 
 /**
- * Real bars from the baked catalog the demo can swap to. The best one for the
- * user's own answers wins, so the swap respects their allergies and diet.
+ * The one swap everyone sees, like the bar itself: Aloha Blueberry Organic
+ * Protein Bar. Same 25 g protein, a third of the sugar, and none of the demo
+ * bar's allergens; it scores 66 under every answer except a tree-nut allergy
+ * (it has cashews). Picking the best per user meant answers that penalised
+ * every bar got a red "swap".
  */
-const SWAP_POOL_BARCODES = [
-  "0085239121283", // Good & Gather Protein Bars Blueberry
-  "0857777004195", // RXBAR Blueberry
-  "0842096160615", // Aloha Blueberry Organic Protein Bars
-  "0855569110543", // Perfect Bar mini PB&J
-  "0810025670979", // JumpstartBAR Nuts and Seeds
-  "0850004554869", // Quest Chocolate Brownie Protein Bar
-];
+const SWAP_BARCODE = "0842096160615";
 /** Same bar as the app's own fallback-pick threshold: a swap must be clearly better. */
 const MIN_SWAP_GAIN = 8;
 
@@ -218,20 +214,14 @@ function fitsDiet(product: ProductInfo, diet: string | null | undefined): boolea
   return exclude ? !exclude.test(ing) : true;
 }
 
-/** The best real swap for this user: highest score under their answers, fits their diet, clearly better. */
+/** The fixed swap, scored under the user's answers. Never offered when it holds one of their allergens. */
 export function getDemoSwap(profile: OnboardingProfile | null): AlternativeProduct | null {
   const current = scoreCanonicalProduct(DEMO_PRODUCT, profile).gut_score;
-  const seeds = bakedSeeds as unknown as Record<string, ProductInfo>;
-  let best: AlternativeProduct | null = null;
-  for (const barcode of SWAP_POOL_BARCODES) {
-    const product = seeds[barcode];
-    if (!product || !fitsDiet(product, profile?.diet)) continue;
-    const scores = scoreCanonicalProduct(product, profile);
-    if (!best || scores.gut_score > best.scores.gut_score) {
-      best = { product, scores, mode: "better" };
-    }
-  }
-  if (!best || best.scores.gut_score - current < MIN_SWAP_GAIN) return null;
+  const product = (bakedSeeds as unknown as Record<string, ProductInfo>)[SWAP_BARCODE];
+  if (!product || !fitsDiet(product, profile?.diet)) return null;
+  if (profile && getUserAdjustments(product, profile).some((a) => a.kind === "allergy")) return null;
+  const best: AlternativeProduct = { product, scores: scoreCanonicalProduct(product, profile), mode: "better" };
+  if (best.scores.gut_score - current < MIN_SWAP_GAIN) return null;
   // Only claim what the two records actually show.
   const reasons: string[] = [];
   if (profile && getDemoAdjustments(profile).length > 0 && getUserAdjustments(best.product, profile).length === 0) {
