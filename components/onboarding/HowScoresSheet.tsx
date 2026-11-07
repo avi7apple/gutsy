@@ -3,7 +3,15 @@ import { track } from "@/lib/analytics";
 import { rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import Animated, {
+  Easing,
+  runOnJS,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const FACTS = [
@@ -32,23 +40,45 @@ const FACTS = [
 /** Plain facts about the score, for people who want to know before they trust it. */
 export function HowScoresLink({ source, tone = "light" }: { source: string; tone?: "light" | "dark" }) {
   const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const reduceMotion = useReducedMotion();
   const [open, setOpen] = useState(false);
+  const progress = useSharedValue(0);
+
+  // The backdrop fades in place and only the sheet slides; Modal's own "slide" moved the backdrop too.
+  const scrimStyle = useAnimatedStyle(() => ({ opacity: progress.value }));
+  const sheetStyle = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - progress.value) * height }] }));
+
+  const show = () => {
+    track("how_scores_work_opened", { source });
+    progress.value = 0;
+    setOpen(true);
+    progress.value = withTiming(1, {
+      duration: reduceMotion ? 0 : 380,
+      easing: Easing.bezier(0.22, 1, 0.36, 1),
+    });
+  };
+
+  const hide = () => {
+    progress.value = withTiming(
+      0,
+      { duration: reduceMotion ? 0 : 240, easing: Easing.bezier(0.4, 0, 0.6, 1) },
+      (finished) => {
+        if (finished) runOnJS(setOpen)(false);
+      },
+    );
+  };
 
   return (
     <>
-      <Pressable
-        onPress={() => {
-          track("how_scores_work_opened", { source });
-          setOpen(true);
-        }}
-        hitSlop={8}
-        accessibilityRole="button"
-      >
+      <Pressable onPress={show} hitSlop={8} accessibilityRole="button">
         <Text style={[styles.link, tone === "dark" && styles.linkDark]}>How scores work</Text>
       </Pressable>
-      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
-        <Pressable style={styles.scrim} onPress={() => setOpen(false)} accessibilityLabel="Close" />
-        <View style={[styles.sheet, { paddingBottom: rs(20) + insets.bottom }]}>
+      <Modal visible={open} transparent animationType="none" statusBarTranslucent onRequestClose={hide}>
+        <Animated.View style={[styles.scrim, scrimStyle]}>
+          <Pressable style={styles.fill} onPress={hide} accessibilityLabel="Close" />
+        </Animated.View>
+        <Animated.View style={[styles.sheet, { paddingBottom: rs(20) + insets.bottom }, sheetStyle]}>
           <View style={styles.handle} />
           <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.content}>
             <Text style={styles.title}>How your score is made</Text>
@@ -68,10 +98,10 @@ export function HowScoresLink({ source, tone = "light" }: { source: string; tone
               incomplete, so check the package if an allergy is serious.
             </Text>
           </ScrollView>
-          <Pressable style={styles.done} onPress={() => setOpen(false)} accessibilityRole="button">
+          <Pressable style={styles.done} onPress={hide} accessibilityRole="button">
             <Text style={styles.doneText}>Got it</Text>
           </Pressable>
-        </View>
+        </Animated.View>
       </Modal>
     </>
   );
@@ -86,8 +116,13 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   linkDark: { color: "#325C3A" },
-  scrim: { flex: 1, backgroundColor: "rgba(20,28,22,0.45)" },
+  scrim: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(20,28,22,0.45)" },
+  fill: { flex: 1 },
   sheet: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
     maxHeight: "82%",
     backgroundColor: "#FAF8F3",
     borderTopLeftRadius: rs(26),
