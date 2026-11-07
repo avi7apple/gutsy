@@ -1,19 +1,21 @@
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import OnboardingCTA from "@/components/onboarding/OnboardingCTA";
+import { Reveal } from "@/components/onboarding/Reveal";
 import { track } from "@/lib/analytics";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
 import { usePaywallFunnelAccessGuard } from "@/lib/hooks/use-paywall-funnel-access-guard";
 import { rf, rs } from "@/lib/hooks/use-responsive";
 import { useSubscriptionOffer } from "@/lib/hooks/use-subscription-offer";
 import { requestNotificationPermissions } from "@/lib/notification-permissions";
-import { DEMO_SCAN_PHOTO } from "@/lib/onboarding-demo-scan";
+import { DEMO_SCAN_PHOTO, DEMO_SCAN_PHOTO_ASPECT } from "@/lib/onboarding-demo-scan";
 import { saveTrialReminderDeclined } from "@/lib/onboarding-storage";
 import { saveLocalPaywallFunnelStep } from "@/lib/paywall-funnel-storage";
 import { recordPaywallFunnelStep } from "@/lib/subscription-access";
 import { supabase } from "@/lib/supabase";
+import { getTrialSchedule, shortDate } from "@/lib/trial-schedule";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
@@ -24,15 +26,46 @@ import {
   Text,
   View,
 } from "react-native";
-import Animated, { FadeInDown, FadeInUp, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const BG = "#FAF8F3";
+const GREEN = "#325C3A";
+const TINT = "#F0F2E8";
+const INK = "#2E2E2E";
+const LOGO = require("@/assets/images/logo1.png");
 
-/** Same timing as notificationService.scheduleTrialEndReminders: the first reminder lands a third before the end. */
-function reminderLeadLabel(trialDays: number): string {
-  const days = Math.max(1, Math.round(trialDays * 0.33));
+function daysLabel(days: number): string {
   return `${days} day${days === 1 ? "" : "s"}`;
+}
+
+type TrackStop = { icon: React.ComponentProps<typeof Ionicons>["name"]; when: string; title: string; note: string };
+
+/** The trial on one line: a stop per moment that matters, with the real dates. */
+function TrialTrack({ stops }: { stops: TrackStop[] }) {
+  const edge = `${50 / stops.length}%` as const;
+  const firstLeg = `${100 / stops.length}%` as const;
+  return (
+    <View style={styles.track}>
+      <View style={[styles.trackLine, { left: edge, right: edge }]} />
+      <View style={[styles.trackLine, styles.trackLineDone, { left: edge, width: firstLeg }]} />
+      {stops.map((stop, i) => (
+        <View key={stop.when} style={styles.stop}>
+          <View style={[styles.stopDot, i === 0 && styles.stopDotNow]}>
+            <Ionicons name={stop.icon} size={rf(16)} color={i === 0 ? "#FFFFFF" : GREEN} />
+          </View>
+          <Text style={styles.stopWhen} numberOfLines={1}>
+            {stop.when}
+          </Text>
+          <Text style={styles.stopTitle} numberOfLines={1} adjustsFontSizeToFit>
+            {stop.title}
+          </Text>
+          <Text style={styles.stopNote} numberOfLines={2}>
+            {stop.note}
+          </Text>
+        </View>
+      ))}
+    </View>
+  );
 }
 
 /**
@@ -90,8 +123,8 @@ export default function TryFreeScreen() {
     return <View style={styles.container} />;
   }
 
-  const enter = (delay: number) =>
-    FadeInDown.delay(delay).duration(420).reduceMotion(ReduceMotion.System);
+  const schedule = leadTrialDays ? getTrialSchedule(leadTrialDays) : null;
+  const price = leadPackage?.product.priceString;
 
   return (
     <View style={styles.container}>
@@ -102,13 +135,8 @@ export default function TryFreeScreen() {
       >
         <View style={styles.nav}>
           {router.canGoBack() ? (
-            <Pressable
-              onPress={() => router.back()}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel="Back"
-            >
-              <Ionicons name="chevron-back" size={rf(24)} color="#2E2E2E" />
+            <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Back">
+              <Ionicons name="chevron-back" size={rf(24)} color={INK} />
             </Pressable>
           ) : (
             <View />
@@ -127,82 +155,97 @@ export default function TryFreeScreen() {
 
         {loading ? (
           <View style={styles.loading}>
-            <ActivityIndicator color="#325C3A" />
+            <ActivityIndicator color={GREEN} />
           </View>
         ) : (
           <>
-            <Animated.View entering={enter(0)} style={styles.head}>
+            <Reveal delay={0} style={styles.head}>
+              {leadTrialDays ? (
+                <View style={styles.eyebrow}>
+                  <Ionicons name="gift-outline" size={rf(13)} color={GREEN} />
+                  <Text style={styles.eyebrowText}>{leadTrialDays}-day free trial</Text>
+                </View>
+              ) : null}
               <Text style={styles.title}>
-                {leadTrialDays
-                  ? `Try Gutsy free\nfor ${leadTrialDays} days.`
-                  : "Put Gutsy to work on your food."}
+                {leadTrialDays ? `Try Gutsy free\nfor ${leadTrialDays} days.` : "Put Gutsy to work on your food."}
               </Text>
               <Text style={styles.subtitle}>
-                {leadTrialDays && leadPackage
-                  ? `No payment today. Then ${leadPackage.product.priceString} a ${period} unless you cancel.`
+                {leadTrialDays && price
+                  ? "No payment today. Cancel anytime."
                   : "You'll see your plan options and exact prices next."}
               </Text>
-            </Animated.View>
+            </Reveal>
 
-            <Animated.View
-              entering={FadeInUp.delay(120).duration(480).reduceMotion(ReduceMotion.System)}
-              style={styles.stage}
-            >
+            <Reveal delay={100} style={styles.stage}>
+              <View style={styles.glow} />
               <View style={styles.photoCard}>
                 <Image source={DEMO_SCAN_PHOTO} style={styles.photo} resizeMode="cover" />
               </View>
-              {leadTrialDays ? (
-                <Animated.View
-                  entering={FadeInDown.delay(520).duration(420).reduceMotion(ReduceMotion.System)}
-                  style={styles.notice}
-                >
+              {schedule ? (
+                <View style={styles.notice}>
                   <View style={styles.noticeIcon}>
-                    <Ionicons name="notifications" size={rf(16)} color="#FFFFFF" />
+                    <Image source={LOGO} style={styles.noticeLogo} resizeMode="contain" />
                   </View>
                   <View style={styles.noticeText}>
-                    <Text style={styles.noticeTitle}>Gutsy</Text>
-                    <Text style={styles.noticeBody}>
-                      Your Gutsy free trial ends in {reminderLeadLabel(leadTrialDays)}. Cancel anytime in
-                      Settings if you don&apos;t want to continue.
+                    <View style={styles.noticeTop}>
+                      <Text style={styles.noticeApp}>GUTSY</Text>
+                      <Text style={styles.noticeTime}>{shortDate(schedule.reminderAt)}</Text>
+                    </View>
+                    <Text style={styles.noticeTitle}>Your free trial ends {schedule.reminderLeadDays === 1 ? "tomorrow" : `in ${daysLabel(schedule.reminderLeadDays)}`}</Text>
+                    <Text style={styles.noticeBody} numberOfLines={2}>
+                      Cancel anytime in Settings if you don&apos;t want to continue.
                     </Text>
                   </View>
-                </Animated.View>
+                </View>
               ) : null}
-            </Animated.View>
+              {schedule ? <Text style={styles.noticeCaption}>Example of the reminder we send</Text> : null}
+            </Reveal>
 
-            {leadTrialDays ? (
-              <Animated.View entering={enter(240)} style={styles.facts}>
-                <Text style={styles.fact}>We&apos;ll send this before your trial ends.</Text>
-                <Text style={styles.factMuted}>Cancel in your Apple ID settings, any time.</Text>
-              </Animated.View>
+            {schedule ? (
+              <Reveal delay={220} style={styles.timeline}>
+                <Text style={styles.timelineTitle}>How your free trial works</Text>
+                <TrialTrack
+                  stops={[
+                    { icon: "lock-open", when: "TODAY", title: "Full access", note: "No payment" },
+                    ...(schedule.reminderDay >= 2
+                      ? [
+                          {
+                            icon: "notifications" as const,
+                            when: shortDate(schedule.reminderAt).toUpperCase(),
+                            title: "Reminder",
+                            note: "Before it ends",
+                          },
+                        ]
+                      : []),
+                    {
+                      icon: "card",
+                      when: shortDate(schedule.chargeAt).toUpperCase(),
+                      title: price ? `${price}/${period}` : "Plan starts",
+                      note: "Unless you cancel",
+                    },
+                  ]}
+                />
+              </Reveal>
             ) : null}
           </>
         )}
       </ScrollView>
+      <View pointerEvents="none" style={[styles.statusCover, { height: insets.top }]} />
 
       <View style={[styles.footer, { paddingBottom: rs(10) + insets.bottom }]}>
         {leadTrialDays ? (
           <>
             <OnboardingCTA
-              title={asking ? "One moment…" : "Remind me and continue"}
+              title={asking ? "One moment…" : "Start my free trial"}
               disabled={asking}
               onPress={() => void handleRemind()}
             />
-            <Pressable
-              onPress={handleNoReminder}
-              hitSlop={8}
-              style={styles.secondary}
-              accessibilityRole="button"
-            >
-              <Text style={styles.secondaryText}>Continue without a reminder</Text>
+            <Pressable onPress={handleNoReminder} hitSlop={8} style={styles.secondary} accessibilityRole="button">
+              <Text style={styles.secondaryText}>Start without a reminder</Text>
             </Pressable>
           </>
         ) : (
-          <OnboardingCTA
-            title="See plans"
-            disabled={loading}
-            onPress={() => goToPlans("not_offered")}
-          />
+          <OnboardingCTA title="See plans" disabled={loading} onPress={() => goToPlans("not_offered")} />
         )}
       </View>
     </View>
@@ -211,82 +254,121 @@ export default function TryFreeScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: BG },
-  content: { flexGrow: 1, paddingHorizontal: rs(20), paddingBottom: rs(16), gap: rs(14) },
-  nav: {
-    minHeight: rs(32),
+  content: { flexGrow: 1, paddingHorizontal: rs(20), paddingBottom: rs(18), gap: rs(14) },
+  nav: { minHeight: rs(32), flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  signIn: { fontFamily: Fonts.cardTitle, fontSize: rf(14), color: GREEN },
+  loading: { flex: 1, alignItems: "center", justifyContent: "center" },
+  head: { gap: rs(8), alignItems: "flex-start" },
+  eyebrow: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    gap: rs(6),
+    paddingHorizontal: rs(10),
+    paddingVertical: rs(5),
+    borderRadius: 999,
+    backgroundColor: TINT,
   },
-  signIn: { fontFamily: Fonts.cardTitle, fontSize: rf(14), color: "#325C3A" },
-  loading: { flex: 1, alignItems: "center", justifyContent: "center" },
-  head: { gap: rs(8) },
-  title: {
-    fontFamily: Fonts.pageTitle,
-    fontSize: rf(34),
-    lineHeight: rf(40),
-    letterSpacing: -0.9,
-    color: "#2E2E2E",
+  eyebrowText: { fontFamily: Fonts.cardTitle, fontSize: rf(12.5), color: GREEN },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rf(32), lineHeight: rf(38), letterSpacing: -0.9, color: INK },
+  subtitle: { fontFamily: Fonts.body, fontSize: rf(16), lineHeight: rf(23), color: ScanResultColors.textSecondary },
+  stage: { alignItems: "center", paddingTop: rs(8) },
+  glow: {
+    position: "absolute",
+    top: rs(-6),
+    width: rs(260),
+    height: rs(260),
+    borderRadius: rs(130),
+    backgroundColor: "#EEF1E4",
   },
-  subtitle: {
-    fontFamily: Fonts.body,
-    fontSize: rf(16),
-    lineHeight: rf(23),
-    color: ScanResultColors.textSecondary,
-  },
-  stage: { flex: 1, minHeight: rs(250), alignItems: "center", justifyContent: "center" },
   photoCard: {
-    width: rs(190),
-    height: rs(232),
-    borderRadius: rs(20),
+    width: rs(168),
+    height: rs(168 / DEMO_SCAN_PHOTO_ASPECT),
+    borderRadius: rs(24),
     backgroundColor: "#FFFFFF",
+    transform: [{ rotate: "-3deg" }],
     shadowColor: "#1F3A26",
-    shadowOpacity: 0.16,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.2,
+    shadowRadius: 26,
+    shadowOffset: { width: 0, height: 14 },
     elevation: 6,
   },
-  photo: { width: "100%", height: "100%", borderRadius: rs(20) },
+  photo: { width: "100%", height: "100%", borderRadius: rs(24) },
   notice: {
-    alignSelf: "stretch",
-    marginTop: rs(-58),
     flexDirection: "row",
+    alignSelf: "stretch",
     gap: rs(10),
+    marginTop: rs(-70),
     padding: rs(12),
-    borderRadius: rs(18),
+    borderRadius: rs(20),
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: ScanResultColors.border,
     shadowColor: "#1F3A26",
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
+    shadowOpacity: 0.14,
+    shadowRadius: 18,
     shadowOffset: { width: 0, height: 8 },
     elevation: 4,
   },
   noticeIcon: {
-    width: rs(34),
-    height: rs(34),
-    borderRadius: rs(9),
-    backgroundColor: "#325C3A",
+    width: rs(38),
+    height: rs(38),
+    borderRadius: rs(10),
+    backgroundColor: TINT,
     alignItems: "center",
     justifyContent: "center",
   },
+  noticeLogo: { width: rs(26), height: rs(26) },
   noticeText: { flex: 1, minWidth: 0, gap: rs(1) },
-  noticeTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(13.5), color: "#2E2E2E" },
-  noticeBody: { fontFamily: Fonts.body, fontSize: rf(13), lineHeight: rf(18), color: "#2E2E2E" },
-  facts: { alignItems: "center", gap: rs(3) },
-  fact: { fontFamily: Fonts.cardTitle, fontSize: rf(15), textAlign: "center", color: "#2E2E2E" },
-  factMuted: {
+  noticeTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  noticeApp: { fontFamily: Fonts.cardTitle, fontSize: rf(11.5), letterSpacing: 0.6, color: ScanResultColors.textSecondary },
+  noticeTime: { fontFamily: Fonts.body, fontSize: rf(11.5), color: ScanResultColors.textSecondary },
+  noticeTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(14), color: INK },
+  noticeBody: { fontFamily: Fonts.body, fontSize: rf(13), lineHeight: rf(18), color: INK },
+  noticeCaption: {
+    marginTop: rs(8),
     fontFamily: Fonts.body,
-    fontSize: rf(14),
-    textAlign: "center",
+    fontSize: rf(11.5),
+    fontStyle: "italic",
     color: ScanResultColors.textSecondary,
   },
+  timeline: {
+    paddingHorizontal: rs(8),
+    paddingTop: rs(14),
+    paddingBottom: rs(16),
+    borderRadius: rs(22),
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: ScanResultColors.border,
+  },
+  timelineTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(15), color: INK, textAlign: "center", marginBottom: rs(14) },
+  track: { flexDirection: "row" },
+  trackLine: { position: "absolute", top: rs(17), height: 3, borderRadius: 2, backgroundColor: "#E3E8DC" },
+  trackLineDone: { backgroundColor: "#8EB66D" },
+  stop: { flex: 1, minWidth: 0, alignItems: "center", paddingHorizontal: rs(4) },
+  stopDot: {
+    width: rs(36),
+    height: rs(36),
+    borderRadius: rs(18),
+    backgroundColor: TINT,
+    borderWidth: 3,
+    borderColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: rs(8),
+  },
+  stopDotNow: { backgroundColor: GREEN },
+  stopWhen: { fontFamily: Fonts.cardTitle, fontSize: rf(11), letterSpacing: 0.6, color: GREEN },
+  stopTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(15), color: INK, marginTop: rs(2) },
+  stopNote: {
+    fontFamily: Fonts.body,
+    fontSize: rf(12),
+    lineHeight: rf(16),
+    color: ScanResultColors.textSecondary,
+    textAlign: "center",
+    marginTop: rs(1),
+  },
+  statusCover: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: BG },
   footer: { paddingHorizontal: rs(20), paddingTop: rs(10), backgroundColor: BG },
   secondary: { alignItems: "center", paddingTop: rs(12), paddingBottom: rs(4) },
-  secondaryText: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: rf(14),
-    color: ScanResultColors.textSecondary,
-  },
+  secondaryText: { fontFamily: Fonts.cardTitle, fontSize: rf(14), color: ScanResultColors.textSecondary },
 });

@@ -237,7 +237,7 @@ export class NotificationService {
           : `${remainingMin} minute${remainingMin !== 1 ? "s" : ""}`;
         reminders.push({
           atMs: firstReminderMs,
-          body: `Your Gutsy free trial ends in ${timeLabel}. Cancel anytime in Settings if you don't want to continue.`,
+          body: `Your Gutsy free trial ends ${remainingDays === 1 ? "tomorrow" : `in ${timeLabel}`}. Cancel anytime in Settings if you don't want to continue.`,
         });
       }
 
