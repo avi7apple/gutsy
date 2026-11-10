@@ -257,6 +257,10 @@ function RootLayout() {
                   name="trial-timeline"
                   options={{ gestureEnabled: false }}
                 />
+                <Stack.Screen
+                  name="exit-offer"
+                  options={{ presentation: "fullScreenModal", gestureEnabled: false }}
+                />
                 <Stack.Screen name="onboarding" />
                 <Stack.Screen name="profile/edit-profile" />
                 <Stack.Screen name="profile/notifications" />

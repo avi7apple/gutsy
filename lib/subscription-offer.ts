@@ -83,3 +83,35 @@ export function dateAfterDays(days: number, from: Date = new Date()): string {
     year: "numeric",
   });
 }
+
+/** RevenueCat offering that holds the one-time offer shown when the paywall is closed. */
+export const EXIT_OFFER_OFFERING_ID = "exit_offer";
+
+/** Real percent off the offer is against the regular yearly price, or null if it isn't cheaper. */
+export function offerDiscountPercent(
+  regular: RevenueCatPackage | null,
+  offer: RevenueCatPackage | null,
+): number | null {
+  if (!regular || !offer || regular.product.price <= 0) return null;
+  if (regular.product.currencyCode !== offer.product.currencyCode) return null;
+  const percent = Math.floor((1 - offer.product.price / regular.product.price) * 100);
+  return percent > 0 ? percent : null;
+}
+
+/**
+ * Only a first-timer gets the offer: never shown before on this device, never
+ * bought anything, still able to take the regular trial, and the store actually
+ * returned an offer that is cheaper than the regular yearly plan.
+ */
+export function shouldShowExitOffer(input: {
+  regularYearly: RevenueCatPackage | null;
+  offer: RevenueCatPackage | null;
+  alreadySeen: boolean;
+  purchasedBefore: boolean;
+  eligibility: IntroEligibility;
+}): boolean {
+  const { regularYearly, offer, alreadySeen, purchasedBefore, eligibility } = input;
+  if (alreadySeen || purchasedBefore || !regularYearly || !offer) return false;
+  if (eligibility[regularYearly.product.identifier] === false) return false;
+  return offerDiscountPercent(regularYearly, offer) !== null;
+}

@@ -1,8 +1,8 @@
 import { HowScoresLink } from "@/components/onboarding/HowScoresSheet";
+import { track } from "@/lib/analytics";
+import { purchaseFromFunnel } from "@/lib/funnel-purchase";
+import { useExitOffer } from "@/lib/hooks/use-exit-offer";
 import { Fonts, ScanResultColors } from "@/constants/theme";
-import { finalizePostAuth, syncOnboardingToAccount } from "@/lib/auth";
-import { identify, track } from "@/lib/analytics";
-import { markFunnelPurchased } from "@/lib/hooks/use-funnel-analytics";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
 import { usePaywallFunnelAccessGuard } from "@/lib/hooks/use-paywall-funnel-access-guard";
 import { rf, rs } from "@/lib/hooks/use-responsive";
@@ -21,25 +21,13 @@ import {
   type OnboardingProfile,
 } from "@/lib/onboarding-storage";
 import { saveLocalPaywallFunnelStep } from "@/lib/paywall-funnel-storage";
-import {
-  buildPurchaseContext,
-  savePendingPurchase,
-} from "@/lib/pending-purchase-storage";
-import {
-  getRevenueCatEntitlementId,
-  isRevenueCatPurchaseCancelled,
-  isRevenueCatSupported,
-  logInRevenueCatUser,
-  purchaseRevenueCatPackage,
-} from "@/lib/revenuecat";
+import { isRevenueCatSupported } from "@/lib/revenuecat";
 import { getScoreTier } from "@/lib/scan-result/risk-colors";
-import {
-  linkRevenueCatSubscriptionForUser,
-  recordPaywallFunnelStep,
-} from "@/lib/subscription-access";
+import { recordPaywallFunnelStep } from "@/lib/subscription-access";
 import {
   dateAfterDays,
   getFreeTrialDays,
+  shouldShowExitOffer,
   weeklyEquivalent,
   yearlySavingsPercent,
   zeroPrice,
@@ -133,6 +121,7 @@ export default function TrialTimelineScreen() {
   const checkingAccess = usePaywallFunnelAccessGuard();
   const { restoring, handleRestore } = useRestorePurchases(router);
   const { loading, weekly, yearly, eligibility, reload } = useSubscriptionOffer();
+  const exitOffer = useExitOffer();
   useBlockBack();
 
   const [chosenPlan, setChosenPlan] = useState<PlanId>("yearly");
@@ -184,6 +173,27 @@ export default function TrialTimelineScreen() {
     if (!purchasing && router.canGoBack()) router.back();
   };
 
+  // The close button exists only while there's a real one-time offer behind it.
+  const [offerDeclined, setOfferDeclined] = useState(false);
+  const canShowExitOffer =
+    !offerDeclined &&
+    !exitOffer.loading &&
+    shouldShowExitOffer({
+      regularYearly: yearly,
+      offer: exitOffer.offer,
+      alreadySeen: exitOffer.alreadySeen,
+      purchasedBefore: exitOffer.purchasedBefore,
+      eligibility,
+    });
+
+  const handleClose = () => {
+    if (purchasing) return;
+    track("paywall_closed", { offer: "exit_offer" });
+    // Once it's been opened it can't be offered again, so the button goes too.
+    setOfferDeclined(true);
+    router.push("/exit-offer" as Href);
+  };
+
   const handleStartTrial = useCallback(async () => {
     if (purchaseLock.current) return;
 
@@ -200,95 +210,15 @@ export default function TrialTimelineScreen() {
 
     purchaseLock.current = true;
     setPurchasing(true);
-    const selectedPlan = plan;
-    track("purchase_started", {
-      plan: selectedPlan,
-      package_id: selectedPackage.identifier,
-      price: selectedPackage.product.price,
-      currency: selectedPackage.product.currencyCode,
-      trial_days: trialDays,
-    });
     try {
-      const {
-        data: { user: authUser },
-      } = await supabase.auth.getUser();
-
-      // Link RC to Supabase before purchase so the transaction isn't stranded
-      // on an anonymous App User ID.
-      if (authUser && isRevenueCatSupported()) {
-        await logInRevenueCatUser(authUser.id);
-        identify(authUser.id);
-      }
-
-      const purchaseInfo = await purchaseRevenueCatPackage(selectedPackage);
-      if (!purchaseInfo) {
-        throw new Error("We couldn't complete the purchase. Please try again.");
-      }
-
-      markFunnelPurchased();
-      track("purchase_completed", {
-        plan: selectedPlan,
-        package_id: selectedPackage.identifier,
-        price: selectedPackage.product.price,
-        currency: selectedPackage.product.currencyCode,
+      await purchaseFromFunnel({
+        pkg: selectedPackage,
+        plan,
+        trialDays,
+        paywall: "trial_timeline",
+        router,
       });
-
-      const purchaseContext = buildPurchaseContext(
-        selectedPackage,
-        purchaseInfo,
-      );
-
-      await savePendingPurchase(purchaseInfo, purchaseContext);
-
-      const entitlementId = getRevenueCatEntitlementId() ?? "pro";
-      const diagEnt = purchaseInfo?.entitlements?.active?.[entitlementId];
-      console.log("[RC-DIAG] post-purchase entitlement", {
-        entitlementId,
-        packageId: selectedPackage.identifier,
-        productId: selectedPackage.product.identifier,
-        productPrice: selectedPackage.product.price,
-        productCurrency: selectedPackage.product.currencyCode,
-        hasIntroPrice: Boolean(selectedPackage.product.introPrice),
-        introPrice: selectedPackage.product.introPrice,
-        entActive: Boolean(diagEnt),
-        entIdentifier: diagEnt?.identifier ?? null,
-        periodType: diagEnt?.periodType ?? null,
-        willRenew: diagEnt?.willRenew ?? null,
-        originalPurchaseDate: diagEnt?.originalPurchaseDate ?? null,
-        latestPurchaseDate: diagEnt?.latestPurchaseDate ?? null,
-        expirationDate: diagEnt?.expirationDate ?? null,
-        store: diagEnt?.store ?? null,
-        productIdOnEnt: diagEnt?.productIdentifier ?? null,
-        originalAppUserId: purchaseInfo?.originalAppUserId ?? null,
-      });
-
-      if (!authUser) {
-        await saveLocalPaywallFunnelStep("create_account");
-        router.push("/create-account");
-        return;
-      }
-
-      await syncOnboardingToAccount();
-
-      const unlocked = await linkRevenueCatSubscriptionForUser(authUser.id, {
-        allowDemotion: false,
-      });
-      if (unlocked) {
-        await recordPaywallFunnelStep(authUser.id, "purchase_completed");
-        router.replace("/(tabs)" as any);
-        return;
-      }
-
-      await finalizePostAuth(router);
     } catch (err) {
-      if (isRevenueCatPurchaseCancelled(err)) {
-        track("purchase_cancelled", { plan: selectedPlan });
-        return;
-      }
-      track("purchase_failed", {
-        plan: selectedPlan,
-        reason: err instanceof Error ? err.message : String(err),
-      });
       Alert.alert(
         "Purchase failed",
         err instanceof Error ? err.message : "Please try again in a moment.",
@@ -332,7 +262,17 @@ export default function TrialTimelineScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.nav}>
-          {router.canGoBack() ? (
+          {canShowExitOffer ? (
+            <Pressable
+              onPress={handleClose}
+              disabled={purchasing}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+            >
+              <Ionicons name="close" size={rf(26)} color="#2E2E2E" />
+            </Pressable>
+          ) : router.canGoBack() ? (
             <Pressable
               onPress={handleBack}
               disabled={purchasing}

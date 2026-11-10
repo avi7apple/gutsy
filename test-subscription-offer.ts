@@ -7,6 +7,8 @@ import {
   dateAfterDays,
   findPackage,
   getFreeTrialDays,
+  offerDiscountPercent,
+  shouldShowExitOffer,
   yearlySavingsPercent,
 } from "@/lib/subscription-offer";
 
@@ -46,6 +48,30 @@ assert.equal(findPackage([yearly], "WEEKLY"), null, "a missing plan must never f
 assert.equal(yearlySavingsPercent(weekly, yearly), 80);
 assert.equal(yearlySavingsPercent(null, yearly), null);
 assert.equal(yearlySavingsPercent(pkg("WEEKLY", 0.5), pkg("ANNUAL", 100)), null, "no saving, no claim");
+
+const offer = pkg("ANNUAL", 29.99, threeDays);
+assert.equal(offerDiscountPercent(yearly, offer), 40);
+assert.equal(offerDiscountPercent(yearly, pkg("ANNUAL", 49.99)), null, "same price is no discount");
+assert.equal(offerDiscountPercent(yearly, pkg("ANNUAL", 59.99)), null, "dearer is no discount");
+assert.equal(offerDiscountPercent(yearly, null), null);
+assert.equal(
+  offerDiscountPercent(yearly, { ...offer, product: { ...offer.product, currencyCode: "EUR" } } as RevenueCatPackage),
+  null,
+  "never compare prices across currencies",
+);
+
+const firstTimer = { regularYearly: yearly, offer, alreadySeen: false, purchasedBefore: false, eligibility: {} };
+assert.equal(shouldShowExitOffer(firstTimer), true);
+assert.equal(shouldShowExitOffer({ ...firstTimer, alreadySeen: true }), false, "one-time means once");
+assert.equal(shouldShowExitOffer({ ...firstTimer, purchasedBefore: true }), false, "not for past subscribers");
+assert.equal(
+  shouldShowExitOffer({ ...firstTimer, eligibility: { "ANNUAL-id": false } }),
+  false,
+  "someone who used the trial is not a first-timer",
+);
+assert.equal(shouldShowExitOffer({ ...firstTimer, offer: null }), false, "no offering, no close button");
+assert.equal(shouldShowExitOffer({ ...firstTimer, regularYearly: null }), false);
+assert.equal(shouldShowExitOffer({ ...firstTimer, offer: pkg("ANNUAL", 49.99) }), false, "no real saving, no offer");
 
 assert.equal(dateAfterDays(3, new Date(2026, 0, 30)), "February 2, 2026");
 
