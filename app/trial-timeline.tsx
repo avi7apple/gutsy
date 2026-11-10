@@ -169,13 +169,6 @@ export default function TrialTimelineScreen() {
     setChosenPlan(next);
   };
 
-  const handleBack = () => {
-    if (purchasing) return;
-    // Reopened straight onto the paywall there is nothing behind it, so step back to the trial screen.
-    if (router.canGoBack()) router.back();
-    else router.replace("/try-free" as Href);
-  };
-
   // The close button exists only while there's a real one-time offer behind it.
   const [offerDeclined, setOfferDeclined] = useState(false);
   const canShowExitOffer =
@@ -276,15 +269,8 @@ export default function TrialTimelineScreen() {
               <Ionicons name="close" size={rf(26)} color="#2E2E2E" />
             </Pressable>
           ) : (
-            <Pressable
-              onPress={handleBack}
-              disabled={purchasing}
-              hitSlop={12}
-              accessibilityRole="button"
-              accessibilityLabel="Back"
-            >
-              <Ionicons name="chevron-back" size={rf(24)} color="#2E2E2E" />
-            </Pressable>
+            // Hard paywall: no way back once the offer is gone or was never available.
+            <View />
           )}
           <Pressable
             onPress={() => void handleRestore()}
