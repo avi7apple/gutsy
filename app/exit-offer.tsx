@@ -6,6 +6,7 @@ import { useBlockBack } from "@/lib/hooks/use-block-back";
 import { noteExitOfferSeen, useExitOffer } from "@/lib/hooks/use-exit-offer";
 import { rf, rs } from "@/lib/hooks/use-responsive";
 import { useSubscriptionOffer } from "@/lib/hooks/use-subscription-offer";
+import { getNotificationPermissionStatus } from "@/lib/notification-permissions";
 import {
   dateAfterDays,
   getFreeTrialDays,
@@ -14,6 +15,7 @@ import {
   zeroPrice,
 } from "@/lib/subscription-offer";
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useRouter, type Href } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
@@ -26,22 +28,68 @@ import {
   Text,
   View,
 } from "react-native";
-import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated";
+import Animated, { FadeInDown, ReduceMotion, ZoomIn } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const BG = "#FAF8F3";
 const PRIMARY = "#325C3A";
+const PRIMARY_DARK = "#22422A";
+const MINT = "#CFE3C9";
 
-const BENEFITS = [
-  "Scores checked against your allergies and sensitivities",
-  "Flagged ingredients explained in plain language",
-  "Better picks side by side, whenever we find one",
+const BENEFITS: { icon: keyof typeof Ionicons.glyphMap; text: string }[] = [
+  { icon: "shield-checkmark-outline", text: "Every scan checked against your allergies" },
+  { icon: "flask-outline", text: "Flagged ingredients explained plainly" },
+  { icon: "swap-horizontal-outline", text: "Better picks side by side" },
 ];
+
+/** "Nov 13", for the narrow timeline. */
+function shortDate(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
+/** The perforated edge of the coupon: a notch either side and a dashed line between. */
+function Perforation() {
+  return (
+    <View style={styles.perforation}>
+      <View style={[styles.notch, styles.notchLeft]} />
+      <View style={styles.dashes}>
+        {Array.from({ length: 18 }, (_, i) => (
+          <View key={i} style={styles.dash} />
+        ))}
+      </View>
+      <View style={[styles.notch, styles.notchRight]} />
+    </View>
+  );
+}
+
+function TimelineStep({
+  icon,
+  title,
+  label,
+  active,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  label: string;
+  active?: boolean;
+}) {
+  return (
+    <View style={styles.step}>
+      <View style={[styles.stepDot, active && styles.stepDotActive]}>
+        <Ionicons name={icon} size={rf(15)} color={active ? "#FFFFFF" : PRIMARY} />
+      </View>
+      <Text style={styles.stepTitle}>{title}</Text>
+      <Text style={styles.stepLabel}>{label}</Text>
+    </View>
+  );
+}
 
 /**
  * The one-time offer shown when a first-time user closes the paywall. Every
  * price, saving and trial comes from the store, it is never shown twice, and
- * closing it simply returns to the paywall.
+ * closing it returns to the (now locked) paywall.
  */
 export default function ExitOfferScreen() {
   const router = useRouter();
@@ -49,12 +97,17 @@ export default function ExitOfferScreen() {
   const { yearly } = useSubscriptionOffer();
   const { loading, offer, eligibility } = useExitOffer();
   const [purchasing, setPurchasing] = useState(false);
+  const [remindersOn, setRemindersOn] = useState(false);
   const purchaseLock = useRef(false);
   const shownTracked = useRef(false);
   useBlockBack();
 
   const discount = offerDiscountPercent(yearly, offer);
   const trialDays = getFreeTrialDays(offer, eligibility);
+
+  useEffect(() => {
+    getNotificationPermissionStatus().then((status) => setRemindersOn(status === "granted"));
+  }, []);
 
   useEffect(() => {
     if (loading) return;
@@ -106,7 +159,7 @@ export default function ExitOfferScreen() {
   }, [offer, trialDays, router]);
 
   const enter = (delay: number) =>
-    FadeInDown.delay(delay).duration(400).reduceMotion(ReduceMotion.System);
+    FadeInDown.delay(delay).duration(420).reduceMotion(ReduceMotion.System);
 
   if (loading || !offer || !yearly || discount === null) {
     return (
@@ -117,9 +170,9 @@ export default function ExitOfferScreen() {
   }
 
   const price = offer.product.priceString;
-  const ctaTitle = trialDays ? `Start My ${trialDays}-Day Free Trial` : `Claim ${discount}% Off`;
+  const ctaTitle = trialDays ? `Claim ${discount}% Off · Try Free` : `Claim ${discount}% Off`;
   const ctaCaption = trialDays
-    ? `${zeroPrice(offer)} today, then ${price} a year`
+    ? `${zeroPrice(offer)} today, then ${price} a year from ${shortDate(trialDays)}`
     : `${price} today, then every year until you cancel`;
   const legal = trialDays
     ? `Your free trial ends on ${dateAfterDays(trialDays)}. ${price} is then charged to your Apple ID unless you cancel at least 24 hours before. It renews every year at ${price} unless cancelled at least 24 hours before the period ends. Manage or cancel in your Apple ID settings.`
@@ -137,45 +190,80 @@ export default function ExitOfferScreen() {
             onPress={handleClose}
             disabled={purchasing}
             hitSlop={12}
+            style={styles.close}
             accessibilityRole="button"
             accessibilityLabel="Close offer"
           >
-            <Ionicons name="close" size={rf(26)} color="#2E2E2E" />
+            <Ionicons name="close" size={rf(20)} color="#2E2E2E" />
           </Pressable>
         </View>
 
         <Animated.View entering={enter(0)} style={styles.header}>
-          <View style={styles.tag}>
-            <Text style={styles.tagText}>One-time offer</Text>
+          <View style={styles.giftCircle}>
+            <Ionicons name="gift" size={rf(26)} color={PRIMARY} />
           </View>
-          <Text style={styles.title}>{discount}% off Gutsy, every year.</Text>
-          <Text style={styles.subtitle}>
-            A first-time price, just for you. We won&apos;t show this offer again.
-          </Text>
+          <Text style={styles.eyebrow}>A ONE-TIME WELCOME GIFT</Text>
+          <Text style={styles.title}>Before you go, take {discount}% off.</Text>
+          <Text style={styles.subtitle}>Only on this screen. Close it and it&apos;s gone for good.</Text>
         </Animated.View>
 
-        <Animated.View entering={enter(80)} style={styles.priceCard}>
-          <View style={styles.discountBadge}>
-            <Text style={styles.discountBadgeText}>Save {discount}%</Text>
-          </View>
-          <Text style={styles.planTitle}>Yearly</Text>
-          <View style={styles.priceRow}>
-            <Text style={styles.oldPrice}>{yearly.product.priceString}</Text>
-            <Text style={styles.newPrice}>{price}</Text>
-            <Text style={styles.per}>/year</Text>
-          </View>
-          <Text style={styles.planDetail}>
-            {`${weeklyEquivalent(offer)}/week`}
-            {trialDays ? ` · ${trialDays} days free` : ""}
-          </Text>
-          <Text style={styles.planDetail}>Renews at {price} a year, not the regular price.</Text>
+        <Animated.View
+          entering={ZoomIn.delay(120).springify().damping(14).reduceMotion(ReduceMotion.System)}
+          style={styles.ticketShadow}
+        >
+          <LinearGradient
+            colors={[PRIMARY, PRIMARY_DARK]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={styles.ticket}
+          >
+            <View style={styles.ticketTop}>
+              {trialDays ? (
+                <View style={styles.trialChip}>
+                  <Text style={styles.trialChipText}>{trialDays} DAYS FREE</Text>
+                </View>
+              ) : null}
+              <View style={styles.bigRow}>
+                <Text style={styles.bigPercent}>{discount}%</Text>
+                <Text style={styles.bigOff}>OFF</Text>
+              </View>
+              <Text style={styles.ticketPlan}>Gutsy Pro · Yearly</Text>
+            </View>
+
+            <Perforation />
+
+            <View style={styles.ticketBottom}>
+              <View style={styles.priceRow}>
+                <Text style={styles.oldPrice}>{yearly.product.priceString}</Text>
+                <Ionicons name="arrow-forward" size={rf(16)} color={MINT} />
+                <Text style={styles.newPrice}>{price}</Text>
+                <Text style={styles.per}>/year</Text>
+              </View>
+              <Text style={styles.ticketNote}>
+                Just {weeklyEquivalent(offer)}/week · renews at {price}, not {yearly.product.priceString}
+              </Text>
+            </View>
+          </LinearGradient>
         </Animated.View>
 
-        <Animated.View entering={enter(160)} style={styles.benefits}>
+        {trialDays ? (
+          <Animated.View entering={enter(260)} style={styles.timeline}>
+            <View style={styles.timelineLine} />
+            <TimelineStep icon="lock-open" title="Today" label={`${zeroPrice(offer)} · full access`} active />
+            {remindersOn ? (
+              <TimelineStep icon="notifications" title={shortDate(trialDays - 1)} label="Reminder" />
+            ) : null}
+            <TimelineStep icon="card" title={shortDate(trialDays)} label={`${price}/year`} />
+          </Animated.View>
+        ) : null}
+
+        <Animated.View entering={enter(340)} style={styles.benefits}>
           {BENEFITS.map((benefit) => (
-            <View key={benefit} style={styles.benefit}>
-              <Ionicons name="checkmark-circle" size={rf(19)} color={PRIMARY} />
-              <Text style={styles.benefitText}>{benefit}</Text>
+            <View key={benefit.text} style={styles.benefit}>
+              <View style={styles.benefitIcon}>
+                <Ionicons name={benefit.icon} size={rf(16)} color={PRIMARY} />
+              </View>
+              <Text style={styles.benefitText}>{benefit.text}</Text>
             </View>
           ))}
         </Animated.View>
@@ -215,65 +303,150 @@ const styles = StyleSheet.create({
   center: { alignItems: "center", justifyContent: "center" },
   content: { paddingHorizontal: rs(20), paddingBottom: rs(16), gap: rs(18) },
   nav: { minHeight: rs(32), flexDirection: "row", alignItems: "center" },
-  header: { gap: rs(8) },
-  tag: {
-    alignSelf: "flex-start",
-    paddingHorizontal: rs(10),
-    paddingVertical: rs(4),
-    borderRadius: rs(10),
-    backgroundColor: "#F4F6EC",
-    borderWidth: 1,
-    borderColor: PRIMARY,
+  close: {
+    width: rs(32),
+    height: rs(32),
+    borderRadius: rs(16),
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#EFEBE2",
   },
-  tagText: { fontFamily: Fonts.cardTitle, fontSize: rf(12), color: PRIMARY },
+  header: { alignItems: "center", gap: rs(6) },
+  giftCircle: {
+    width: rs(56),
+    height: rs(56),
+    borderRadius: rs(28),
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#E6EFDF",
+    marginBottom: rs(4),
+  },
+  eyebrow: {
+    fontFamily: Fonts.cardTitle,
+    fontSize: rf(12),
+    letterSpacing: 1.2,
+    color: PRIMARY,
+  },
   title: {
     fontFamily: Fonts.pageTitle,
-    fontSize: rf(31),
-    lineHeight: rf(37),
-    letterSpacing: -0.8,
+    fontSize: rf(28),
+    lineHeight: rf(34),
+    letterSpacing: -0.7,
     color: "#2E2E2E",
+    textAlign: "center",
   },
   subtitle: {
     fontFamily: Fonts.body,
-    fontSize: rf(15),
-    lineHeight: rf(21),
+    fontSize: rf(14.5),
+    lineHeight: rf(20),
     color: ScanResultColors.textSecondary,
+    textAlign: "center",
   },
-  priceCard: {
-    gap: rs(4),
-    padding: rs(16),
-    borderRadius: rs(18),
-    backgroundColor: "#F4F6EC",
-    borderWidth: 1.5,
-    borderColor: PRIMARY,
+  ticket: { borderRadius: rs(22), overflow: "hidden" },
+  ticketShadow: {
+    borderRadius: rs(22),
+    shadowColor: PRIMARY_DARK,
+    shadowOpacity: 0.25,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 8 },
   },
-  discountBadge: {
-    position: "absolute",
-    top: rs(-11),
-    right: rs(14),
-    paddingHorizontal: rs(9),
-    paddingVertical: rs(3),
+  trialChip: {
+    paddingHorizontal: rs(10),
+    paddingVertical: rs(4),
     borderRadius: rs(9),
-    backgroundColor: PRIMARY,
+    backgroundColor: MINT,
+    marginBottom: rs(4),
   },
-  discountBadgeText: { fontFamily: Fonts.cardTitle, fontSize: rf(12), color: "#FFFFFF" },
-  planTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(16), color: "#2E2E2E" },
-  priceRow: { flexDirection: "row", alignItems: "baseline", gap: rs(8) },
+  trialChipText: { fontFamily: Fonts.cardTitle, fontSize: rf(11), letterSpacing: 0.6, color: PRIMARY_DARK },
+  ticketTop: { alignItems: "center", paddingTop: rs(20), paddingBottom: rs(16) },
+  bigRow: { flexDirection: "row", alignItems: "flex-end", gap: rs(6) },
+  bigPercent: {
+    fontFamily: Fonts.pageTitle,
+    fontSize: rf(76),
+    lineHeight: rf(80),
+    letterSpacing: -2,
+    color: "#FFFFFF",
+  },
+  bigOff: {
+    fontFamily: Fonts.pageTitle,
+    fontSize: rf(28),
+    lineHeight: rf(40),
+    color: MINT,
+  },
+  ticketPlan: { fontFamily: Fonts.cardTitle, fontSize: rf(14), color: MINT, marginTop: rs(2) },
+  perforation: { height: rs(22), flexDirection: "row", alignItems: "center" },
+  notch: { width: rs(22), height: rs(22), borderRadius: rs(11), backgroundColor: BG },
+  notchLeft: { marginLeft: rs(-11) },
+  notchRight: { marginRight: rs(-11) },
+  dashes: {
+    flex: 1,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingHorizontal: rs(8),
+  },
+  dash: { width: rs(7), height: 2, borderRadius: 1, backgroundColor: "rgba(255,255,255,0.28)" },
+  ticketBottom: { alignItems: "center", paddingTop: rs(14), paddingBottom: rs(22), gap: rs(6) },
+  priceRow: { flexDirection: "row", alignItems: "center", gap: rs(8) },
   oldPrice: {
     fontFamily: Fonts.body,
     fontSize: rf(17),
-    color: ScanResultColors.textSecondary,
+    color: "rgba(255,255,255,0.6)",
     textDecorationLine: "line-through",
   },
-  newPrice: { fontFamily: Fonts.pageTitle, fontSize: rf(30), color: "#2E2E2E" },
-  per: { fontFamily: Fonts.body, fontSize: rf(15), color: ScanResultColors.textSecondary, marginLeft: rs(-6) },
-  planDetail: { fontFamily: Fonts.body, fontSize: rf(13), color: ScanResultColors.textSecondary },
-  benefits: { gap: rs(8) },
-  benefit: { flexDirection: "row", alignItems: "flex-start", gap: rs(9) },
+  newPrice: { fontFamily: Fonts.pageTitle, fontSize: rf(28), color: "#FFFFFF" },
+  per: { fontFamily: Fonts.body, fontSize: rf(15), color: MINT, marginLeft: rs(-6) },
+  ticketNote: {
+    fontFamily: Fonts.body,
+    fontSize: rf(12.5),
+    color: "rgba(255,255,255,0.75)",
+    textAlign: "center",
+    paddingHorizontal: rs(16),
+  },
+  timeline: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    paddingVertical: rs(14),
+    paddingHorizontal: rs(8),
+    borderRadius: rs(18),
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: ScanResultColors.border,
+  },
+  timelineLine: {
+    position: "absolute",
+    top: rs(14) + rs(16),
+    left: rs(48),
+    right: rs(48),
+    height: 2,
+    backgroundColor: "#E3E8DE",
+  },
+  step: { flex: 1, alignItems: "center", gap: rs(3) },
+  stepDot: {
+    width: rs(32),
+    height: rs(32),
+    borderRadius: rs(16),
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#E6EFDF",
+    marginBottom: rs(3),
+  },
+  stepDotActive: { backgroundColor: PRIMARY },
+  stepTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(13.5), color: "#2E2E2E" },
+  stepLabel: { fontFamily: Fonts.body, fontSize: rf(12), color: ScanResultColors.textSecondary },
+  benefits: { gap: rs(10) },
+  benefit: { flexDirection: "row", alignItems: "center", gap: rs(10) },
+  benefitIcon: {
+    width: rs(30),
+    height: rs(30),
+    borderRadius: rs(10),
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#E6EFDF",
+  },
   benefitText: {
     flex: 1,
     fontFamily: Fonts.body,
-    fontSize: rf(15),
+    fontSize: rf(14.5),
     lineHeight: rf(20),
     color: "#2E2E2E",
   },
