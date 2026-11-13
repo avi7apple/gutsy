@@ -15,6 +15,7 @@ import {
 import { persistQueryCache, restoreQueryCache } from "@/lib/query-persister";
 import { configureRevenueCat, logInRevenueCatUser } from "@/lib/revenuecat";
 import { initRevenueCatEntitlementSync } from "@/lib/subscription-access";
+import { prefetchSubscriptionOffer } from "@/lib/hooks/use-subscription-offer";
 import {
   prefetchAllCategoryImages,
   prefetchDiscoverLocalAssets,
@@ -142,6 +143,10 @@ function RootLayout() {
 
     void (async () => {
       await configureRevenueCat();
+      // Start loading the paywall's plans now so they're ready well before the
+      // user reaches it, instead of waiting for the gut-score screen late in
+      // onboarding.
+      prefetchSubscriptionOffer();
 
       try {
         const {
