@@ -67,6 +67,11 @@ interface ScanScreenContentProps {
   hookIngredient?: string;
 }
 
+/**
+ * Extra peek height on the first scan: room for the pinned Continue button plus
+ * the score, so the half-height sheet shows the product and its score above it.
+ */
+const ONBOARDING_CONTINUE_BAR_HEIGHT = 170;
 const PHOTO_FRAME_SIZE = 280;
 const BARCODE_FRAME_WIDTH = 320;
 const BARCODE_FRAME_HEIGHT = 120;
@@ -209,7 +214,11 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   // While a shopping trip is open the Got it / Skip bar overlays the bottom of
   // the result sheet, so the collapsed peek grows by the bar's height.
   const tripBarOverlayHeight = shoppingOn ? TRIP_DECISION_BAR_HEIGHT + insets.bottom : 0;
-  const collapsedSheetHeight = Math.max(200, safeWindowHeight * 0.25) + tripBarOverlayHeight;
+  // The first scan pins a Continue button over the bottom of the sheet, so its
+  // peek grows by that button's height and the product stays visible above it.
+  const continueBarHeight = variant === "onboarding" ? ONBOARDING_CONTINUE_BAR_HEIGHT + insets.bottom : 0;
+  const collapsedSheetHeight =
+    Math.max(200, safeWindowHeight * 0.25) + tripBarOverlayHeight + continueBarHeight;
   // Async flows (e.g. the auto-barcode run) can present a result using a
   // callback captured before the trip finished loading; read the live value.
   const collapsedSheetHeightRef = useRef(collapsedSheetHeight);
@@ -746,11 +755,10 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       pendingAlternativesRef.current = null;
       pendingAlternativesLoadingRef.current = false;
       setCurrentScanResult(result);
-      // The first scan opens at full height: its pinned Continue would cover a collapsed sheet.
-      const openFull = variant === "onboarding";
-      sheetFullScreenRef.current = openFull;
-      sheetInitialFullScreenRef.current = openFull;
-      sheetHeightAnim.setValue(openFull ? fullScreenHeight : collapsedSheetHeightRef.current);
+      // Every scan, onboarding included, opens as the small peek sheet the user drags up.
+      sheetFullScreenRef.current = false;
+      sheetInitialFullScreenRef.current = false;
+      sheetHeightAnim.setValue(collapsedSheetHeightRef.current);
       setShowResult(false);
       requestAnimationFrame(() => {
         setShowResult(true);
@@ -759,7 +767,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         });
       });
     },
-    [animateResultSheetIn, fullScreenHeight, sheetHeightAnim, variant],
+    [animateResultSheetIn, sheetHeightAnim],
   );
 
   // Ref write only — a state update here re-renders the whole camera screen
@@ -2334,6 +2342,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
                   savedAlternatives={savedAlternatives}
                   alternativesLoading={alternativesLoading || savedAlternatives === null}
                   footerOverlayHeight={tripBarOverlayHeight}
+                  peekHeight={collapsedSheetHeight}
                   sheetHeightAnim={sheetHeightAnim}
                   initialFullScreen={sheetInitialFullScreenRef.current}
                   onSheetStateChange={handleSheetStateChange}

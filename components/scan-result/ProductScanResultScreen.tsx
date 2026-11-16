@@ -226,8 +226,14 @@ export function ProductScanResultScreen({
   };
 
   return (
-    // The demo sheet has no header, so it only needs to clear the status bar once it's full screen.
-    <View style={[styles.root, { paddingTop: demo && !sheetFullScreen ? 8 : insets.top || 8 }]}>
+    // A collapsed sheet sits below the status bar, so it only needs to clear it
+    // once it's full screen (the demo sheet and the first onboarding scan).
+    <View
+      style={[
+        styles.root,
+        { paddingTop: (demo || fromOnboarding) && !sheetFullScreen ? 8 : insets.top || 8 },
+      ]}
+    >
       {demo ? null : (
         <View style={styles.header}>
           {fromOnboarding ? (
