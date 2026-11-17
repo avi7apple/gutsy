@@ -311,13 +311,13 @@ export default function DemoScanStage({
             <Text style={styles.title}>{phase === "sheet" && titleAfterScan ? titleAfterScan : title}</Text>
           </Animated.View>
           {verdict ? (
-            <Animated.View
-              style={[styles.verdictPill, { opacity: ctaOpacity }]}
-            >
-              <Ionicons name="person-circle" size={rf(14)} color="#C0DD97" />
-              <Text style={styles.verdictPillText}>
-                Re-scored with your answers
-              </Text>
+            <Animated.View style={[styles.verdictPillRow, { opacity: ctaOpacity }]} pointerEvents="none">
+              <View style={styles.verdictPill}>
+                <Ionicons name="person-circle" size={rf(14)} color="#C0DD97" />
+                <Text style={styles.verdictPillText} numberOfLines={1}>
+                  Re-scored with your answers
+                </Text>
+              </View>
             </Animated.View>
           ) : null}
         </View>
@@ -566,12 +566,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingTop: rs(2),
   },
-  verdictPill: {
+  // Spans the header's centre slot at the back button's height, so the pill
+  // sits centred on screen and level with the back button.
+  verdictPillRow: {
     position: "absolute",
     top: 0,
     left: 0,
     right: 0,
-    alignSelf: "center",
+    height: rs(40),
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  verdictPill: {
     flexDirection: "row",
     alignItems: "center",
     gap: rs(6),

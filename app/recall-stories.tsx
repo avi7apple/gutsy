@@ -149,7 +149,9 @@ export default function RecallStoriesScreen() {
         .maxDistance(10)
         .maxDuration(250)
         .onEnd((e, success) => {
-          if (success) runOnJS(go)(e.absoluteX < width * 0.3 ? -1 : 1);
+          // e.x is within the tap area, which spans the whole screen width
+          // (absoluteX is off by the column's offset on iPad).
+          if (success) runOnJS(go)(e.x < width * 0.3 ? -1 : 1);
         }),
     [go, width],
   );
@@ -232,7 +234,7 @@ export default function RecallStoriesScreen() {
         </GestureDetector>
 
         <GestureDetector gesture={paging}>
-          <Animated.View style={[{ flex: 1 }, pageStyle]}>
+          <Animated.View style={[styles.pageArea, pageStyle]}>
             <ScrollView key={index} style={{ flex: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
               {story ? <StoryBody story={story} /> : <CaughtUp stories={stories} />}
             </ScrollView>
@@ -258,7 +260,7 @@ export default function RecallStoriesScreen() {
               <Ionicons name="barcode-outline" size={rp(19)} color="#1E1E1E" />
               <Text style={styles.primaryBtnText}>Scan what&apos;s at home</Text>
             </Pressable>
-            <Pressable style={styles.secondaryBtn} onPress={close} accessibilityRole="button">
+            <Pressable style={[styles.secondaryBtn, styles.doneBtn]} onPress={close} accessibilityRole="button">
               <Text style={styles.secondaryBtnText}>Done</Text>
             </Pressable>
           </View>
@@ -537,7 +539,10 @@ const styles = StyleSheet.create({
   newPill: { borderRadius: rp(6), paddingHorizontal: rp(6), paddingVertical: rp(2), backgroundColor: "#FFFFFF" },
   newPillText: { fontFamily: Fonts.button, fontSize: rp(10), letterSpacing: rp(0.6), color: "#1E1E1E" },
   headerSub: { fontFamily: Fonts.body, fontSize: rp(12), color: "rgba(255,255,255,0.7)", marginTop: rp(1) },
-  body: { paddingTop: rp(16), paddingBottom: rp(12) },
+  // Runs past the container's side padding so taps and swipes reach the screen
+  // edges; the body puts the padding back for the content.
+  pageArea: { flex: 1, marginHorizontal: -rp(18) },
+  body: { paddingTop: rp(16), paddingBottom: rp(12), paddingHorizontal: rp(18) },
   tapArea: { gap: rp(16) },
   youBanner: { flexDirection: "row", alignItems: "center", gap: rp(10), borderRadius: rp(16), paddingHorizontal: rp(12), paddingVertical: rp(10), backgroundColor: "#FFFFFF" },
   youIcon: { width: rp(28), height: rp(28), borderRadius: rp(14), alignItems: "center", justifyContent: "center", backgroundColor: "#E4EEFA" },
@@ -580,6 +585,8 @@ const styles = StyleSheet.create({
   },
   secondaryBtnText: { fontFamily: Fonts.button, fontSize: rp(15), color: "#FFFFFF" },
   emptyBtn: { flex: 0, alignSelf: "flex-start", paddingHorizontal: rp(28) },
+  // Caught-up page: the scan action gets the room, Done stays compact.
+  doneBtn: { flex: 0, width: rp(104) },
   emptyText: { fontFamily: Fonts.body, fontSize: rp(16), color: "#FFFFFF", marginBottom: rp(20) },
   doneWrap: { alignItems: "center", paddingTop: rp(48), gap: rp(14) },
   doneBadge: { width: rp(88), height: rp(88), borderRadius: rp(44), backgroundColor: "#CFE8D3", alignItems: "center", justifyContent: "center", marginBottom: rp(6) },
