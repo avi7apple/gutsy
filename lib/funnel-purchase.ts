@@ -100,7 +100,12 @@ export async function purchaseFromFunnel(options: {
 
     if (!authUser) {
       await saveLocalPaywallFunnelStep("create_account");
-      router.push("/create-account");
+      // The exit offer is a full-screen modal. Pushing onto it makes iOS show
+      // create-account as a drag-down page sheet, and the whole app after
+      // sign-up then lives inside that sheet (drag it down and you're back on
+      // the offer). Replacing the modal puts create-account in the main stack.
+      if (paywall === "exit_offer") router.replace("/create-account");
+      else router.push("/create-account");
       return "purchased";
     }
 
