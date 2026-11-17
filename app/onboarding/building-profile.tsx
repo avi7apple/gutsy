@@ -1,5 +1,5 @@
 import { Fonts, Shadows, Spacing } from "@/constants/theme";
-import { rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
+import { isShortScreen, rp, rf, rs } from "@/lib/hooks/use-responsive";
 import {
   getOnboardingProfile,
   type OnboardingProfile,
@@ -199,8 +199,8 @@ function StepRow({
 
 export default function BuildingProfileScreen() {
   const router = useRouter();
-  const breakpoint = useBreakpoint();
-  const isSmallScreen = breakpoint === "small";
+  // Sizes scale with width, so only the shorter SE-style screens need the tight layout.
+  const isSmallScreen = isShortScreen;
   const [progress, setProgress] = useState(1);
   const [profile, setProfile] = useState<OnboardingProfile | null>(null);
   const completedStepsRef = useRef<Set<number>>(new Set());
@@ -388,7 +388,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sectionHeader,
     fontSize: rf(12),
     color: PRIMARY,
-    letterSpacing: 1.5,
+    letterSpacing: rp(1.5),
     textTransform: "uppercase",
     marginBottom: rs(Spacing.sm),
   },

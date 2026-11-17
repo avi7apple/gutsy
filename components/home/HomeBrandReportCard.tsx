@@ -1,7 +1,7 @@
 import { Fonts, ScanResultColors, Shadows } from "@/constants/theme";
 import { LogoBadge } from "@/components/ui/LogoBadge";
 import { getBrandReportLogoSource } from "@/lib/logo-assets";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import type { BrandReport } from "@/lib/product-recalls";
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
@@ -65,7 +65,7 @@ export function HomeBrandReportCard({ report, locked, onPress }: HomeBrandReport
         <LogoBadge
           label={report.displayName}
           source={logoSource}
-          size={36}
+          size={rp(36)}
           rounded="square"
           padded
         />
@@ -92,7 +92,7 @@ export function HomeBrandReportCard({ report, locked, onPress }: HomeBrandReport
             style={StyleSheet.absoluteFill}
           />
           <View style={styles.lockContent}>
-            <Ionicons name="lock-closed" size={18} color="#325C3A" />
+            <Ionicons name="lock-closed" size={rp(18)} color="#325C3A" />
             <Text style={styles.lockText}>Unlock brand reports</Text>
           </View>
         </View>
@@ -131,7 +131,7 @@ const styles = StyleSheet.create({
   classPillText: {
     fontFamily: Fonts.smallLabel,
     fontSize: rf(9),
-    letterSpacing: 0.2,
+    letterSpacing: rp(0.2),
   },
   brandName: {
     fontFamily: Fonts.cardTitle,

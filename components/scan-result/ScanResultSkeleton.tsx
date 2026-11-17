@@ -1,6 +1,6 @@
 import { Shimmer } from "@/components/SkeletonCard";
 import { Fonts, ScanResultColors } from "@/constants/theme";
-import { rf, rs, screen } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs, screen } from "@/lib/hooks/use-responsive";
 import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -115,7 +115,7 @@ function FlagCardSkeleton() {
             <TextLine width="70%" barHeight={rf(9)} lineHeight={rf(16)} />
           </View>
           <Shimmer width={rs(48)} height={rs(24)} borderRadius={rs(12)} />
-          <DesignIcon name="chevron" size={16} color="#D5DBD6" />
+          <DesignIcon name="chevron" size={rp(16)} color="#D5DBD6" />
         </View>
       ))}
     </View>
@@ -164,7 +164,7 @@ function CollapsedCardSkeleton({ titleWidth, subtitleWidth }: { titleWidth: numb
           <TextLine width={titleWidth} barHeight={rf(13)} lineHeight={rf(20)} />
           <TextLine width={subtitleWidth} barHeight={rf(10)} lineHeight={rf(16)} style={styles.swapSubtitle} />
         </View>
-        <DesignIcon name="down" size={18} color="#D5DBD6" />
+        <DesignIcon name="down" size={rp(18)} color="#D5DBD6" />
       </View>
     </View>
   );
@@ -188,14 +188,14 @@ export function ScanResultSkeleton({ onBack, onScanAgain }: { onBack: () => void
           accessibilityRole="button"
           accessibilityLabel="Back"
         >
-          <DesignIcon name="back" color={ScanResultColors.textPrimary} size={20} />
+          <DesignIcon name="back" color={ScanResultColors.textPrimary} size={rp(20)} />
         </Pressable>
         <View style={styles.headerActions}>
           <View style={styles.iconBtn}>
-            <DesignIcon name="bookmark" color={ScanResultColors.textPrimary} size={19} />
+            <DesignIcon name="bookmark" color={ScanResultColors.textPrimary} size={rp(19)} />
           </View>
           <View style={styles.iconBtn}>
-            <DesignIcon name="share" color={ScanResultColors.textPrimary} size={19} />
+            <DesignIcon name="share" color={ScanResultColors.textPrimary} size={rp(19)} />
           </View>
         </View>
       </View>
@@ -235,7 +235,7 @@ const styles = StyleSheet.create({
   line: { justifyContent: "center" },
   header: {
     width: "100%",
-    maxWidth: 640,
+    maxWidth: rp(640),
     alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: {
     width: "100%",
-    maxWidth: 640,
+    maxWidth: rp(640),
     alignSelf: "center",
     paddingHorizontal: H_PAD,
     paddingTop: rs(8),
@@ -297,7 +297,7 @@ const styles = StyleSheet.create({
   impactEyebrow: {
     fontFamily: Fonts.pageTitle,
     fontSize: rf(11),
-    letterSpacing: 1,
+    letterSpacing: rp(1),
     textTransform: "uppercase",
     color: SECONDARY,
   },

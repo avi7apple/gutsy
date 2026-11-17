@@ -1,7 +1,7 @@
 import { FadeIn, RecentScansSkeleton } from "@/components/SkeletonCard";
 import { RecentProductCard, type RecentProductScan } from "@/components/home/RecentProductCard";
 import { Colors, Fonts, Shadows, Spacing } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
@@ -42,7 +42,7 @@ export function HomeRecentProductsSection({
         <FadeIn visible={true} delay={revealDelay}>
           <View style={styles.empty}>
             <View style={styles.emptyIconWrap}>
-              <Ionicons name="barcode-outline" size={40} color={Colors.primary} />
+              <Ionicons name="barcode-outline" size={rp(40)} color={Colors.primary} />
             </View>
             <Text style={styles.emptyTitle}>No products yet</Text>
             <Text style={styles.emptySubtitle}>
@@ -84,16 +84,16 @@ const styles = StyleSheet.create({
     marginBottom: rs(24),
   },
   // Same header as the other Home sections (Latest recalls, Swap these next time).
-  headerRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12 },
-  title: { fontFamily: Fonts.pageTitle, fontSize: rf(18), color: Colors.text, letterSpacing: -0.3 },
+  headerRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginBottom: rp(12) },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rf(18), color: Colors.text, letterSpacing: rp(-0.3) },
   seeAll: { fontFamily: Fonts.button, fontSize: rf(14), color: Colors.primary },
   list: {
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#E8EDEA",
-    borderRadius: 20,
-    paddingVertical: 4,
-    paddingHorizontal: 14,
+    borderRadius: rp(20),
+    paddingVertical: rp(4),
+    paddingHorizontal: rp(14),
   },
   empty: {
     alignItems: "center",

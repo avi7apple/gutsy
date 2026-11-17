@@ -4,7 +4,7 @@ import { DiscoverProfileContentSkeleton } from "@/components/discover/profile/Di
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import { CHAIN_ALLERGEN_LABELS } from "@/lib/discover-menus";
 import type { DiscoverMenuItemPreview } from "@/lib/discover-menus";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React from "react";
@@ -73,7 +73,7 @@ export function DiscoverChainMenuTabContent({
     return (
       <View style={styles.wrap}>
         <View style={styles.empty}>
-          <Ionicons name="restaurant-outline" size={24} color={ScanResultColors.textMuted} />
+          <Ionicons name="restaurant-outline" size={rp(24)} color={ScanResultColors.textMuted} />
           <Text style={styles.emptyTitle}>Menu nutrition coming soon</Text>
           <Text style={styles.emptyBody}>
             We are expanding official menu coverage to more chains. Check back soon.
@@ -100,7 +100,7 @@ export function DiscoverChainMenuTabContent({
 
       {menuItems.length === 0 ? (
         <View style={styles.empty}>
-          <Ionicons name="cloud-offline-outline" size={24} color={ScanResultColors.textMuted} />
+          <Ionicons name="cloud-offline-outline" size={rp(24)} color={ScanResultColors.textMuted} />
           <Text style={styles.emptyTitle}>Menu data unavailable</Text>
           <Text style={styles.emptyBody}>Pull to refresh to reload menu items.</Text>
         </View>
@@ -133,7 +133,7 @@ export function DiscoverChainMenuTabContent({
                 {typeof item.gutScore === "number" ? (
                   <DiscoverGutsyScoreBadge score={item.gutScore} size="sm" />
                 ) : (
-                  <Ionicons name="chevron-forward" size={16} color="#C4C4C4" />
+                  <Ionicons name="chevron-forward" size={rp(16)} color="#C4C4C4" />
                 )}
               </TouchableOpacity>
               {index < menuItems.length - 1 ? <View style={styles.divider} /> : null}

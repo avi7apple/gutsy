@@ -1,7 +1,7 @@
 import { CachedImage } from "@/components/ui/CachedImage";
 import { Fonts } from "@/constants/theme";
 import { getLogoInitials } from "@/lib/logo-assets";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import React from "react";
 import { StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
 
@@ -87,6 +87,6 @@ const styles = StyleSheet.create({
   },
   initials: {
     fontFamily: Fonts.cardTitle,
-    letterSpacing: -0.2,
+    letterSpacing: rp(-0.2),
   },
 });

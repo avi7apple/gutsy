@@ -6,7 +6,7 @@ import {
   resolveRecallLogoFallbackBackground,
   resolveRecallLogoFallbackSource,
 } from "@/lib/logo-assets";
-import { rs } from "@/lib/hooks/use-responsive";
+import { rp, rs } from "@/lib/hooks/use-responsive";
 import {
   hasRecallBundledProductPhoto,
   lookupRecallProductImageUrl,
@@ -59,7 +59,7 @@ function DiscoverSafetyThumbnailFrame({
 
   return (
     <View style={[styles.placeholder, { backgroundColor }]}>
-      <Ionicons name={placeholderIcon} size={20} color="#C4C4C4" />
+      <Ionicons name={placeholderIcon} size={rp(20)} color="#C4C4C4" />
     </View>
   );
 }

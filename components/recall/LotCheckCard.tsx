@@ -1,7 +1,7 @@
 import { DesignIcon } from "@/components/scan-result/DesignIcons";
 import { cardStyles } from "@/components/scan-result/scan-result-styles";
 import { Fonts, ScanResultColors } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import type { RecallDetails } from "@/lib/product-recalls";
 import { parseLots, splitProducts } from "@/lib/recall-detail-model";
 import React, { useState } from "react";
@@ -22,7 +22,7 @@ export function LotCheckCard({ details }: { details: RecallDetails }) {
     <View style={[cardStyles.card, styles.card]}>
       <View style={styles.header}>
         <View style={styles.headerIcon}>
-          <DesignIcon name="box" color="#791F1F" size={19} />
+          <DesignIcon name="box" color="#791F1F" size={rp(19)} />
         </View>
         <View style={styles.headerText}>
           <Text style={styles.title}>Do you have one?</Text>
@@ -91,17 +91,17 @@ const styles = StyleSheet.create({
   header: { flexDirection: "row", alignItems: "center", gap: rs(10) },
   headerIcon: { width: rs(36), height: rs(36), borderRadius: rs(12), backgroundColor: "#FCEBEB", alignItems: "center", justifyContent: "center" },
   headerText: { flex: 1, minWidth: 0 },
-  title: { fontFamily: Fonts.pageTitle, fontSize: rf(17), letterSpacing: -0.2, color: ScanResultColors.textPrimary },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rf(17), letterSpacing: rp(-0.2), color: ScanResultColors.textPrimary },
   sub: { fontFamily: "Manrope_400Regular", fontSize: rf(13), lineHeight: rf(18), color: SECONDARY },
-  eyebrow: { fontFamily: Fonts.pageTitle, fontSize: rf(11), letterSpacing: 1, textTransform: "uppercase", color: SECONDARY, marginTop: rs(4) },
+  eyebrow: { fontFamily: Fonts.pageTitle, fontSize: rf(11), letterSpacing: rp(1), textTransform: "uppercase", color: SECONDARY, marginTop: rs(4) },
   body: { fontFamily: "Manrope_400Regular", fontSize: rf(14), lineHeight: rf(20), color: "#2B2B2B" },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: rs(6) },
   chip: { minHeight: rs(30), paddingHorizontal: rs(12), paddingVertical: rs(5), borderRadius: rs(15), backgroundColor: "#EEF1EE", justifyContent: "center" },
   chipText: { fontFamily: Fonts.scoreNumber, fontSize: rf(13), color: "#3D4D40" },
   lots: { gap: rs(6) },
   lot: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: rs(8), paddingVertical: rs(10), paddingHorizontal: rs(12), borderRadius: rs(12), backgroundColor: ScanResultColors.neutralBg },
-  lotCode: { fontFamily: Fonts.cardTitle, fontSize: rf(14), letterSpacing: 0.5, color: "#1A1A1A" },
+  lotCode: { fontFamily: Fonts.cardTitle, fontSize: rf(14), letterSpacing: rp(0.5), color: "#1A1A1A" },
   lotNote: { flexShrink: 1, fontFamily: "Manrope_400Regular", fontSize: rf(12), color: SECONDARY },
-  more: { alignItems: "center", paddingVertical: rs(6), minHeight: 44, justifyContent: "center" },
+  more: { alignItems: "center", paddingVertical: rs(6), minHeight: rp(44), justifyContent: "center" },
   moreText: { fontFamily: Fonts.pageTitle, fontSize: rf(13), color: ScanResultColors.primary },
 });

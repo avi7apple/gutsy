@@ -2,7 +2,7 @@ import { DiscoverProfileContentSkeleton } from "@/components/discover/profile/Di
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import { useDiscoverSafetyPagination } from "@/lib/hooks/use-discover-safety-pagination";
 import type { DiscoverNotableCase } from "@/lib/discover-notable-cases";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import type { BrandReport } from "@/lib/product-recalls";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, type MutableRefObject } from "react";
@@ -123,7 +123,7 @@ export function DiscoverSafetyTabContent({
   return (
     <View style={styles.wrap}>
       <View style={styles.introCard}>
-        <Ionicons name="shield-outline" size={18} color="#325C3A" />
+        <Ionicons name="shield-outline" size={rp(18)} color="#325C3A" />
         <Text style={styles.introText}>
           Full safety history for {entityLabel} — active FDA recalls, past recalls, and notable
           cases. Packaged-food FDA data only; not in-store kitchen items or USDA meat recalls.
@@ -143,7 +143,7 @@ export function DiscoverSafetyTabContent({
         </View>
       ) : activeTotal === 0 && !isTracked ? (
         <View style={styles.empty}>
-          <Ionicons name="help-circle-outline" size={22} color={ScanResultColors.textMuted} />
+          <Ionicons name="help-circle-outline" size={rp(22)} color={ScanResultColors.textMuted} />
           <Text style={styles.emptyTitle}>Not yet tracked</Text>
           <Text style={styles.emptyBody}>
             We don&apos;t have FDA recall tracking set up for {entityLabel} yet — this isn&apos;t a
@@ -152,7 +152,7 @@ export function DiscoverSafetyTabContent({
         </View>
       ) : activeTotal === 0 && checkFailed ? (
         <View style={styles.empty}>
-          <Ionicons name="warning-outline" size={22} color={ScanResultColors.textMuted} />
+          <Ionicons name="warning-outline" size={rp(22)} color={ScanResultColors.textMuted} />
           <Text style={styles.emptyTitle}>Couldn&apos;t check for recalls</Text>
           <Text style={styles.emptyBody}>
             We weren&apos;t able to reach the FDA recall database for {entityLabel} right now —
@@ -162,7 +162,7 @@ export function DiscoverSafetyTabContent({
         </View>
       ) : activeTotal === 0 ? (
         <View style={styles.empty}>
-          <Ionicons name="shield-checkmark-outline" size={22} color={ScanResultColors.textMuted} />
+          <Ionicons name="shield-checkmark-outline" size={rp(22)} color={ScanResultColors.textMuted} />
           <Text style={styles.emptyTitle}>No active recalls</Text>
           <Text style={styles.emptyBody}>
             No ongoing FDA recalls matched {entityLabel} right now.
@@ -284,7 +284,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sectionHeader,
     fontSize: rf(12),
     color: ScanResultColors.textMuted,
-    letterSpacing: 0.5,
+    letterSpacing: rp(0.5),
     textTransform: "uppercase",
   },
   sectionSubtitle: {

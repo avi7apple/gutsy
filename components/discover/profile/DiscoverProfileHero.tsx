@@ -2,7 +2,7 @@ import { CachedImage } from "@/components/ui/CachedImage";
 import { LogoBadge } from "@/components/ui/LogoBadge";
 import { DiscoverProfileMetricsSkeleton } from "@/components/discover/profile/DiscoverProfileSkeleton";
 import { Fonts, ScanResultColors } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import React from "react";
 import { ImageSourcePropType, StyleSheet, Text, View } from "react-native";
 
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pageTitle,
     fontSize: rf(21),
     color: "#1A1A1A",
-    letterSpacing: -0.4,
+    letterSpacing: rp(-0.4),
     lineHeight: rf(25),
   },
   subtitle: {
@@ -190,7 +190,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pageTitle,
     fontSize: rf(18),
     color: "#1A1A1A",
-    letterSpacing: -0.2,
+    letterSpacing: rp(-0.2),
   },
   metricValueAlert: {
     color: ScanResultColors.riskRedText,
@@ -201,7 +201,7 @@ const styles = StyleSheet.create({
     color: ScanResultColors.textMuted,
     marginTop: rs(3),
     textTransform: "uppercase",
-    letterSpacing: 0.5,
+    letterSpacing: rp(0.5),
   },
   metricDivider: {
     width: StyleSheet.hairlineWidth,

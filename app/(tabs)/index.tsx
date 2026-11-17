@@ -9,7 +9,7 @@ import { Colors, Fonts, Shadows, Spacing } from "@/constants/theme";
 import { useAuthUserQuery } from "@/lib/hooks/use-auth-user-query";
 import { usePaidAccess } from "@/lib/hooks/use-paid-access";
 import { useRecentScans } from "@/lib/hooks/use-recent-scans-query";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { listHauls } from "@/lib/haul/haul-store";
 import type { Haul } from "@/lib/haul/types";
 import { buildCartReceipt, pickSwapCandidates } from "@/lib/home-cart";
@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pageTitle,
     fontSize: rf(28),
     color: "#1A1A1A",
-    letterSpacing: -0.5,
+    letterSpacing: rp(-0.5),
   },
   nameShimmer: {
     marginTop: rs(4),

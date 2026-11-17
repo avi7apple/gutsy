@@ -6,6 +6,7 @@ import { countSkippedLow, LOW_SCORE_THRESHOLD } from "@/lib/trip/trip-logic";
 import { getScoreRiskBadgeStyles } from "@/lib/scan-result/risk-colors";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
+import { rp } from "@/lib/hooks/use-responsive";
 
 /** 9:16, sized for stories. Captured to PNG by react-native-view-shot. */
 export const HAUL_CARD_WIDTH = 360;
@@ -56,7 +57,7 @@ export function HaulCard({ haul, trend }: HaulCardProps) {
       <View style={styles.hero}>
         {hasScore ? (
           <>
-            <GutsyScoreRing score={haul.cartScore as number} size={150} caption="Cart score" />
+            <GutsyScoreRing score={haul.cartScore as number} size={rp(150)} caption="Cart score" />
             {trend != null && trend !== 0 ? (
               <View style={[styles.trendPill, trend > 0 ? styles.trendUp : styles.trendDown]}>
                 <Text style={[styles.trendText, trend > 0 ? styles.trendUpText : styles.trendDownText]}>
@@ -99,10 +100,10 @@ const styles = StyleSheet.create({
     width: HAUL_CARD_WIDTH,
     height: HAUL_CARD_HEIGHT,
     backgroundColor: ScanResultColors.background,
-    borderRadius: 24,
-    paddingHorizontal: 28,
-    paddingTop: 32,
-    paddingBottom: 24,
+    borderRadius: rp(24),
+    paddingHorizontal: rp(28),
+    paddingTop: rp(32),
+    paddingBottom: rp(24),
     borderWidth: 1,
     borderColor: ScanResultColors.border,
     justifyContent: "space-between",
@@ -110,88 +111,88 @@ const styles = StyleSheet.create({
   top: { alignItems: "center" },
   brand: {
     fontFamily: Fonts.pageTitle,
-    fontSize: 16,
+    fontSize: rp(16),
     color: ScanResultColors.primary,
-    marginBottom: 14,
+    marginBottom: rp(14),
   },
   title: {
     fontFamily: Fonts.pageTitle,
-    fontSize: 28,
+    fontSize: rp(28),
     color: ScanResultColors.textPrimary,
     textAlign: "center",
   },
   date: {
     fontFamily: Fonts.body,
-    fontSize: 14,
+    fontSize: rp(14),
     color: ScanResultColors.textSecondary,
-    marginTop: 4,
+    marginTop: rp(4),
   },
   hero: { alignItems: "center" },
   heroCount: {
     fontFamily: Fonts.pageTitle,
-    fontSize: 40,
+    fontSize: rp(40),
     color: ScanResultColors.primary,
   },
   heroSub: {
     fontFamily: Fonts.body,
-    fontSize: 13,
+    fontSize: rp(13),
     color: ScanResultColors.textMuted,
-    marginTop: 8,
+    marginTop: rp(8),
   },
   skipped: {
     fontFamily: Fonts.productName,
-    fontSize: 13,
+    fontSize: rp(13),
     color: ScanResultColors.riskGreenText,
     textAlign: "center",
-    marginTop: 8,
+    marginTop: rp(8),
   },
   trendPill: {
-    marginTop: 10,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    marginTop: rp(10),
+    borderRadius: rp(999),
+    paddingHorizontal: rp(12),
+    paddingVertical: rp(5),
   },
   trendUp: { backgroundColor: ScanResultColors.riskGreenBg },
   trendDown: { backgroundColor: ScanResultColors.riskAmberBg },
-  trendText: { fontFamily: Fonts.badge, fontSize: 12 },
+  trendText: { fontFamily: Fonts.badge, fontSize: rp(12) },
   trendUpText: { color: ScanResultColors.riskGreenText },
   trendDownText: { color: ScanResultColors.riskAmberText },
-  rows: { gap: 10 },
+  rows: { gap: rp(10) },
   row: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: ScanResultColors.card,
-    borderRadius: 16,
+    borderRadius: rp(16),
     borderWidth: 1,
     borderColor: ScanResultColors.border,
-    padding: 14,
-    gap: 12,
+    padding: rp(14),
+    gap: rp(12),
   },
   rowText: { flex: 1 },
   rowLabel: {
     fontFamily: Fonts.sectionHeader,
-    fontSize: 10,
-    letterSpacing: 1,
+    fontSize: rp(10),
+    letterSpacing: rp(1),
     color: ScanResultColors.textSecondary,
   },
   rowName: {
     fontFamily: Fonts.productName,
-    fontSize: 15,
+    fontSize: rp(15),
     color: ScanResultColors.textPrimary,
-    marginTop: 3,
+    marginTop: rp(3),
   },
   rowBadge: {
-    minWidth: 44,
-    height: 36,
-    borderRadius: 10,
+    minWidth: rp(44),
+    height: rp(36),
+    borderRadius: rp(10),
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 8,
+    paddingHorizontal: rp(8),
   },
-  rowBadgeText: { fontFamily: Fonts.scoreNumber, fontSize: 17 },
+  rowBadgeText: { fontFamily: Fonts.scoreNumber, fontSize: rp(17) },
   watermark: {
     fontFamily: Fonts.body,
-    fontSize: 12,
+    fontSize: rp(12),
     color: ScanResultColors.textMuted,
     textAlign: "center",
   },

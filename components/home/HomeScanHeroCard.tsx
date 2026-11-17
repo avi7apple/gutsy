@@ -1,5 +1,5 @@
 import { Colors, Fonts, Shadows, Spacing } from "@/constants/theme";
-import { rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
+import { isShortScreen, rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { LinearGradient } from "expo-linear-gradient";
@@ -24,9 +24,9 @@ interface HomeScanHeroCardProps {
 }
 
 export function HomeScanHeroCard({ onScanPress, animatedStyle }: HomeScanHeroCardProps) {
-  const breakpoint = useBreakpoint();
-  const isSmallScreen = breakpoint === "small";
-  const isCompactScreen = breakpoint === "small" || breakpoint === "medium";
+  // Sizes scale with width, so only the shorter SE-style screens need the tight layout.
+  const isSmallScreen = isShortScreen;
+  const isCompactScreen = isShortScreen;
 
   const scanLineY = useSharedValue(0);
   const iconPulse = useSharedValue(1);
@@ -107,7 +107,7 @@ export function HomeScanHeroCard({ onScanPress, animatedStyle }: HomeScanHeroCar
             end={{ x: 1, y: 0 }}
             style={styles.ctaGradient}
           >
-            <Ionicons name="camera" size={20} color="#FFFFFF" />
+            <Ionicons name="camera" size={rp(20)} color="#FFFFFF" />
             <Text style={styles.ctaLabel}>Scan a product</Text>
           </LinearGradient>
         </TouchableOpacity>
@@ -130,8 +130,8 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 0,
     right: 0,
-    width: 100,
-    height: 100,
+    width: rp(100),
+    height: rp(100),
   },
   cornerAccentSvg: {
     position: "absolute",
@@ -162,9 +162,9 @@ const styles = StyleSheet.create({
     top: rs(10),
     left: rs(12),
     right: rs(12),
-    height: 2,
+    height: rp(2),
     backgroundColor: Colors.accent,
-    borderRadius: 1,
+    borderRadius: rp(1),
   },
   title: {
     fontFamily: Fonts.cardTitle,

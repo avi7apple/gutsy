@@ -27,6 +27,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { rp } from "@/lib/hooks/use-responsive";
 
 type Step = "capture" | "reading" | "review" | "card";
 
@@ -184,7 +185,7 @@ export default function HaulScreen() {
       return (
         <View style={[styles.centered, { paddingTop: insets.top }]}>
           <StatusBar style="dark" />
-          <Ionicons name="camera-outline" size={48} color={Colors.textMuted} />
+          <Ionicons name="camera-outline" size={rp(48)} color={Colors.textMuted} />
           <Text style={styles.centerTitle}>Camera access needed</Text>
           <Text style={styles.centerBody}>Gutsy needs the camera to read your groceries.</Text>
           <Pressable
@@ -212,7 +213,7 @@ export default function HaulScreen() {
             accessibilityRole="button"
             accessibilityLabel="Close"
           >
-            <Ionicons name="close" size={24} color="#FFFFFF" />
+            <Ionicons name="close" size={rp(24)} color="#FFFFFF" />
           </Pressable>
         </View>
         <View style={[styles.cameraBottom, { paddingBottom: insets.bottom + 24 }]}>
@@ -265,7 +266,7 @@ export default function HaulScreen() {
             accessibilityRole="button"
             accessibilityLabel="Retake photo"
           >
-            <Ionicons name="chevron-back" size={24} color={Colors.text} />
+            <Ionicons name="chevron-back" size={rp(24)} color={Colors.text} />
           </Pressable>
           <Text style={styles.title}>Check your haul</Text>
           <Text style={styles.subtitle}>
@@ -300,7 +301,7 @@ export default function HaulScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Remove ${item.name}`}
                 >
-                  <Ionicons name="close-circle" size={24} color={Colors.textMuted} />
+                  <Ionicons name="close-circle" size={rp(24)} color={Colors.textMuted} />
                 </Pressable>
               </View>
             );
@@ -327,7 +328,7 @@ export default function HaulScreen() {
               {adding ? (
                 <ActivityIndicator size="small" color="#FFFFFF" />
               ) : (
-                <Ionicons name="add" size={22} color="#FFFFFF" />
+                <Ionicons name="add" size={rp(22)} color="#FFFFFF" />
               )}
             </Pressable>
           </View>
@@ -371,97 +372,97 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.background,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 32,
-    gap: 10,
+    paddingHorizontal: rp(32),
+    gap: rp(10),
   },
-  centerTitle: { fontFamily: Fonts.pageTitle, fontSize: 22, color: Colors.text, textAlign: "center", marginTop: 8 },
-  centerBody: { fontFamily: Fonts.body, fontSize: 15, color: Colors.textSecondary, textAlign: "center" },
+  centerTitle: { fontFamily: Fonts.pageTitle, fontSize: rp(22), color: Colors.text, textAlign: "center", marginTop: rp(8) },
+  centerBody: { fontFamily: Fonts.body, fontSize: rp(15), color: Colors.textSecondary, textAlign: "center" },
 
-  centerNote: { fontFamily: Fonts.body, fontSize: 13, color: Colors.textMuted, textAlign: "center", marginTop: 14 },
+  centerNote: { fontFamily: Fonts.body, fontSize: rp(13), color: Colors.textMuted, textAlign: "center", marginTop: rp(14) },
 
   camera: { flex: 1, backgroundColor: "#000000" },
-  cameraTop: { position: "absolute", top: 0, left: 0, right: 0, paddingHorizontal: 20 },
+  cameraTop: { position: "absolute", top: 0, left: 0, right: 0, paddingHorizontal: rp(20) },
   closeBtn: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: rp(40),
+    height: rp(40),
+    borderRadius: rp(20),
     backgroundColor: "rgba(0,0,0,0.45)",
     alignItems: "center",
     justifyContent: "center",
   },
-  cameraBottom: { position: "absolute", bottom: 0, left: 0, right: 0, alignItems: "center", gap: 20 },
+  cameraBottom: { position: "absolute", bottom: 0, left: 0, right: 0, alignItems: "center", gap: rp(20) },
   cameraHint: {
     fontFamily: Fonts.productName,
-    fontSize: 14,
+    fontSize: rp(14),
     color: "#FFFFFF",
     backgroundColor: "rgba(0,0,0,0.45)",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 999,
+    paddingHorizontal: rp(14),
+    paddingVertical: rp(8),
+    borderRadius: rp(999),
     overflow: "hidden",
   },
   shutter: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+    width: rp(76),
+    height: rp(76),
+    borderRadius: rp(38),
     borderWidth: 4,
     borderColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
-  shutterInner: { width: 58, height: 58, borderRadius: 29, backgroundColor: "#FFFFFF" },
+  shutterInner: { width: rp(58), height: rp(58), borderRadius: rp(29), backgroundColor: "#FFFFFF" },
 
-  header: { paddingHorizontal: 24, paddingTop: 12, paddingBottom: 8 },
-  title: { fontFamily: Fonts.pageTitle, fontSize: 28, color: Colors.text, marginTop: 8 },
-  subtitle: { fontFamily: Fonts.body, fontSize: 14, color: Colors.textSecondary, marginTop: 6, lineHeight: 20 },
+  header: { paddingHorizontal: rp(24), paddingTop: rp(12), paddingBottom: rp(8) },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rp(28), color: Colors.text, marginTop: rp(8) },
+  subtitle: { fontFamily: Fonts.body, fontSize: rp(14), color: Colors.textSecondary, marginTop: rp(6), lineHeight: rp(20) },
 
-  list: { paddingHorizontal: 24, paddingVertical: 12, gap: 10 },
+  list: { paddingHorizontal: rp(24), paddingVertical: rp(12), gap: rp(10) },
   itemRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: rp(12),
     backgroundColor: Colors.surface,
-    borderRadius: 14,
+    borderRadius: rp(14),
     borderWidth: 1,
     borderColor: ScanResultColors.border,
-    padding: 14,
+    padding: rp(14),
   },
   itemText: { flex: 1 },
-  itemName: { fontFamily: Fonts.productName, fontSize: 15, color: Colors.text },
-  itemNote: { fontFamily: Fonts.body, fontSize: 12, color: Colors.textMuted, marginTop: 2 },
-  itemBadge: { minWidth: 40, height: 32, borderRadius: 9, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
-  itemBadgeText: { fontFamily: Fonts.scoreNumber, fontSize: 15 },
+  itemName: { fontFamily: Fonts.productName, fontSize: rp(15), color: Colors.text },
+  itemNote: { fontFamily: Fonts.body, fontSize: rp(12), color: Colors.textMuted, marginTop: rp(2) },
+  itemBadge: { minWidth: rp(40), height: rp(32), borderRadius: rp(9), alignItems: "center", justifyContent: "center", paddingHorizontal: rp(8) },
+  itemBadgeText: { fontFamily: Fonts.scoreNumber, fontSize: rp(15) },
 
-  addRow: { flexDirection: "row", gap: 10, marginTop: 4 },
+  addRow: { flexDirection: "row", gap: rp(10), marginTop: rp(4) },
   addInput: {
     flex: 1,
-    height: 48,
+    height: rp(48),
     backgroundColor: Colors.surface,
-    borderRadius: 14,
+    borderRadius: rp(14),
     borderWidth: 1,
     borderColor: ScanResultColors.border,
-    paddingHorizontal: 14,
+    paddingHorizontal: rp(14),
     fontFamily: Fonts.body,
-    fontSize: 15,
+    fontSize: rp(15),
     color: Colors.text,
   },
-  addBtn: { width: 48, height: 48, borderRadius: 14, backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" },
-  warn: { fontFamily: Fonts.body, fontSize: 13, color: ScanResultColors.riskAmberText, marginTop: 6 },
+  addBtn: { width: rp(48), height: rp(48), borderRadius: rp(14), backgroundColor: Colors.primary, alignItems: "center", justifyContent: "center" },
+  warn: { fontFamily: Fonts.body, fontSize: rp(13), color: ScanResultColors.riskAmberText, marginTop: rp(6) },
 
-  footer: { paddingHorizontal: 24, paddingTop: 12, gap: 4 },
+  footer: { paddingHorizontal: rp(24), paddingTop: rp(12), gap: rp(4) },
   primaryBtn: {
-    height: 54,
-    borderRadius: 16,
+    height: rp(54),
+    borderRadius: rp(16),
     backgroundColor: Colors.primary,
     alignItems: "center",
     justifyContent: "center",
     flexDirection: "row",
-    gap: 8,
+    gap: rp(8),
     alignSelf: "stretch",
   },
-  primaryBtnText: { fontFamily: Fonts.button, fontSize: 16, color: "#FFFFFF" },
+  primaryBtnText: { fontFamily: Fonts.button, fontSize: rp(16), color: "#FFFFFF" },
   btnDisabled: { opacity: 0.5 },
-  textBtn: { height: 44, alignItems: "center", justifyContent: "center" },
-  textBtnText: { fontFamily: Fonts.button, fontSize: 15, color: Colors.primary },
+  textBtn: { height: rp(44), alignItems: "center", justifyContent: "center" },
+  textBtnText: { fontFamily: Fonts.button, fontSize: rp(15), color: Colors.primary },
 
 });

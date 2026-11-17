@@ -2,7 +2,7 @@ import { Fonts, ScanResultColors } from "@/constants/theme";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { DesignIcon } from "./DesignIcons";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 
 interface ScanResultCTAsProps {
   onScanAgain?: () => void;
@@ -26,7 +26,7 @@ export function ScanResultCTAs({ onScanAgain, onContinue }: ScanResultCTAsProps)
   return (
     <View style={styles.wrap}>
       <Pressable style={styles.btn} onPress={onScanAgain} accessibilityRole="button">
-        <DesignIcon name="scan" color="#FFFFFF" size={20} strokeWidth={2.2} />
+        <DesignIcon name="scan" color="#FFFFFF" size={rp(20)} strokeWidth={2.2} />
         <Text style={styles.text}>Scan next product</Text>
       </Pressable>
     </View>
@@ -34,7 +34,7 @@ export function ScanResultCTAs({ onScanAgain, onContinue }: ScanResultCTAsProps)
 }
 
 const styles = StyleSheet.create({
-  wrap: { gap: rs(10), width: "100%", maxWidth: 640 },
+  wrap: { gap: rs(10), width: "100%", maxWidth: rp(640) },
   btn: {
     flexDirection: "row",
     alignItems: "center",
@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
     backgroundColor: ScanResultColors.primary,
     shadowColor: ScanResultColors.primary,
     shadowOpacity: 0.3,
-    shadowRadius: 12,
+    shadowRadius: rp(12),
     shadowOffset: { width: rs(0), height: rs(8) },
   },
   text: { fontFamily: Fonts.scoreNumber, fontSize: rf(16), color: "#FFFFFF" },

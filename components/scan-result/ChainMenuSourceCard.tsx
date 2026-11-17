@@ -3,7 +3,7 @@ import { CHAIN_ALLERGEN_LABELS, type ChainAllergen } from "@/lib/discover-menus"
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Linking, Pressable, StyleSheet, Text, View } from "react-native";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 
 interface ChainMenuSourceCardProps {
   chainName: string;
@@ -38,7 +38,7 @@ export function ChainMenuSourceCard({
         onPress={() => void Linking.openURL(sourceUrl)}
         accessibilityRole="link"
       >
-        <Ionicons name="open-outline" size={16} color="#325C3A" />
+        <Ionicons name="open-outline" size={rp(16)} color="#325C3A" />
         <Text style={styles.linkText}>View on {chainName} website</Text>
       </Pressable>
     </View>
@@ -62,7 +62,7 @@ const styles = StyleSheet.create({
     fontFamily: "Manrope_600SemiBold",
     color: ScanResultColors.textMuted,
     textTransform: "uppercase",
-    letterSpacing: 0.4,
+    letterSpacing: rp(0.4),
   },
   badgeRow: {
     flexDirection: "row",

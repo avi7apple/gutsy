@@ -1,5 +1,5 @@
 import { Fonts, ScanResultColors } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { adjustmentAnswerLabel, DEMO_SCAN_PHOTO, getDemoAdjustments, getDemoScores } from "@/lib/onboarding-demo-scan";
 import type { OnboardingProfile } from "@/lib/onboarding-storage";
 import { getScoreTier } from "@/lib/scan-result/risk-colors";
@@ -91,8 +91,8 @@ const styles = StyleSheet.create({
     borderColor: ScanResultColors.border,
     shadowColor: "#1F3A26",
     shadowOpacity: 0.06,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: rp(12),
+    shadowOffset: { width: 0, height: rp(4) },
     elevation: 2,
   },
   thumb: {
@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   eyebrow: {
     fontFamily: Fonts.sectionHeader,
     fontSize: rf(10),
-    letterSpacing: 0.8,
+    letterSpacing: rp(0.8),
     color: ScanResultColors.textSecondary,
   },
   detail: {

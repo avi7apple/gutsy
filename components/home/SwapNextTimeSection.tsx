@@ -1,6 +1,6 @@
 import { DiscoverProductThumbnail } from "@/components/discover/DiscoverProductThumbnail";
 import { FadeIn, Shimmer } from "@/components/SkeletonCard";
-import { rf } from "@/lib/hooks/use-responsive";
+import { rp, rf } from "@/lib/hooks/use-responsive";
 import { Colors, Fonts } from "@/constants/theme";
 import type { SwapSuggestion } from "@/lib/hooks/use-swap-suggestions";
 import { getScoreRiskBadgeStyles } from "@/lib/scan-result/risk-colors";
@@ -8,7 +8,7 @@ import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 
-const CARD_WIDTH = 300;
+const CARD_WIDTH = rp(300);
 
 function ScorePill({ score }: { score: number }) {
   const badge = getScoreRiskBadgeStyles(score);
@@ -99,7 +99,7 @@ export function SwapNextTimeSection({ suggestions, loading, onOpenProduct, revea
                         </Text>
                       </View>
                       <View style={styles.arrow} pointerEvents="none">
-                        <Ionicons name="arrow-forward" size={16} color="#FFFFFF" />
+                        <Ionicons name="arrow-forward" size={rp(16)} color="#FFFFFF" />
                       </View>
                     </View>
                     {candidate.trips > 1 ? (
@@ -116,51 +116,51 @@ export function SwapNextTimeSection({ suggestions, loading, onOpenProduct, revea
 }
 
 const styles = StyleSheet.create({
-  section: { marginBottom: 28 },
+  section: { marginBottom: rp(28) },
   headerRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
-  title: { fontFamily: Fonts.pageTitle, fontSize: rf(18), color: Colors.text, letterSpacing: -0.3 },
-  subtitle: { fontFamily: Fonts.body, fontSize: rf(13), color: Colors.textSecondary, marginTop: 2, marginBottom: 12 },
-  rowScroll: { marginHorizontal: -24 },
-  row: { paddingHorizontal: 24, gap: 12 },
-  rowFade: { flexDirection: "row", gap: 12 },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rf(18), color: Colors.text, letterSpacing: rp(-0.3) },
+  subtitle: { fontFamily: Fonts.body, fontSize: rf(13), color: Colors.textSecondary, marginTop: rp(2), marginBottom: rp(12) },
+  rowScroll: { marginHorizontal: rp(-24) },
+  row: { paddingHorizontal: rp(24), gap: rp(12) },
+  rowFade: { flexDirection: "row", gap: rp(12) },
   card: {
     width: CARD_WIDTH,
     backgroundColor: "#FFFFFF",
-    borderRadius: 22,
+    borderRadius: rp(22),
     borderWidth: 1,
     borderColor: "#E8EDEA",
-    padding: 14,
-    gap: 10,
+    padding: rp(14),
+    gap: rp(10),
   },
-  halves: { flexDirection: "row", gap: 10 },
-  half: { flex: 1, gap: 8 },
-  photo: { height: 120, borderRadius: 14, overflow: "hidden", alignItems: "center", justifyContent: "center" },
+  halves: { flexDirection: "row", gap: rp(10) },
+  half: { flex: 1, gap: rp(8) },
+  photo: { height: rp(120), borderRadius: rp(14), overflow: "hidden", alignItems: "center", justifyContent: "center" },
   photoImage: { width: "100%", height: "100%", backgroundColor: "transparent" },
   pill: {
     alignSelf: "flex-start",
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    height: 24,
-    paddingHorizontal: 9,
-    borderRadius: 999,
+    gap: rp(5),
+    height: rp(24),
+    paddingHorizontal: rp(9),
+    borderRadius: rp(999),
   },
-  pillDot: { width: 7, height: 7, borderRadius: 4 },
-  pillText: { fontFamily: Fonts.scoreNumber, fontSize: 12 },
-  name: { fontFamily: Fonts.button, fontSize: 13, lineHeight: 17, color: Colors.text },
+  pillDot: { width: rp(7), height: rp(7), borderRadius: rp(4) },
+  pillText: { fontFamily: Fonts.scoreNumber, fontSize: rp(12) },
+  name: { fontFamily: Fonts.button, fontSize: rp(13), lineHeight: rp(17), color: Colors.text },
   arrow: {
     position: "absolute",
     left: "50%",
-    top: 42,
-    marginLeft: -18,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    top: rp(42),
+    marginLeft: rp(-18),
+    width: rp(36),
+    height: rp(36),
+    borderRadius: rp(18),
     backgroundColor: Colors.primary,
     borderWidth: 3,
     borderColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
   },
-  trips: { fontFamily: Fonts.button, fontSize: 12, color: Colors.textSecondary },
+  trips: { fontFamily: Fonts.button, fontSize: rp(12), color: Colors.textSecondary },
 });

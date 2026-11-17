@@ -8,10 +8,12 @@ import {
   adoptCanonicalProduct,
   getCachedCanonicalProduct,
   hasCompleteNutrition,
+  hydrateCanonicalProducts,
   isDataBackedProduct,
   scoreCanonicalProduct,
 } from "@/lib/canonical-product";
 import { normalizeProductForScoring } from "@/lib/ingredient-normalize";
+import { canonicalBarcodeKey } from "@/lib/barcode-normalize";
 import type { ProductInfo } from "@/lib/product-lookup";
 import bakedJson from "@/lib/alternative-seeds/baked-products.json";
 import denylistJson from "./scripts/bake-denylist.json";
@@ -103,5 +105,54 @@ const allSeeds = GENERIC_LEAF_KEYS.flatMap((leaf) =>
 );
 check("curated seed lists never contain placeholder seeds", allSeeds.length > 0 && allSeeds.every((p) => !isPlaceholderSeed(p)));
 
-console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) failed.`);
-process.exit(failures === 0 ? 0 : 1);
+// Provisional records: Open Food Facts was unreachable, so the lookup fell back to
+// another database (737628064502 scored 35 from OFF on one phone, 43 from USDA on
+// another). They hold for the session but are never saved as the device's answer.
+async function checkProvisionalRecords() {
+  const store = new Map<string, string>();
+  (globalThis as any).window = {
+    localStorage: {
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => void store.set(k, String(v)),
+      removeItem: (k: string) => void store.delete(k),
+    },
+  };
+  const now = Date.now();
+  const offRecord: ProductInfo = { ...full, barcode: "0099999999991" };
+  const usdaRecord: ProductInfo = { ...full, barcode: "0099999999992", source: "usda" };
+  const key = (barcode: string) => canonicalBarcodeKey(barcode);
+  store.set(
+    "gutsy:canonical-products:v1",
+    JSON.stringify({
+      [key(offRecord.barcode)]: { product: offRecord, at: now },
+      [key(usdaRecord.barcode)]: { product: usdaRecord, at: now },
+    }),
+  );
+
+  __resetCanonicalProductsForTests();
+  await hydrateCanonicalProducts();
+  check("v1 cache: Open Food Facts records carry over", getCachedCanonicalProduct(offRecord.barcode)?.source === "openfoodfacts");
+  check("v1 cache: fallback-database records are looked up again", getCachedCanonicalProduct(usdaRecord.barcode) === null);
+  check("v1 cache is removed after migrating", !store.has("gutsy:canonical-products:v1"));
+
+  const provisional: ProductInfo = { ...full, barcode: "0099999999993", source: "usda", provisional: true };
+  check("provisional record is used this session", adoptCanonicalProduct(provisional) === provisional);
+  check(
+    "…and still wins over a later record this session (score never changes mid-session)",
+    adoptCanonicalProduct({ ...full, barcode: "0099999999993" }) === provisional,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  const saved = JSON.parse(store.get("gutsy:canonical-products:v2") ?? "{}") as Record<string, unknown>;
+  check("saved cache keeps the Open Food Facts record", Boolean(saved[key(offRecord.barcode)]));
+  check("provisional record is never saved", !saved[key(provisional.barcode)]);
+
+  __resetCanonicalProductsForTests();
+  await hydrateCanonicalProducts();
+  check("next launch: provisional record is gone, so the barcode is looked up again", getCachedCanonicalProduct(provisional.barcode) === null);
+  check("next launch: saved record is restored", getCachedCanonicalProduct(offRecord.barcode)?.source === "openfoodfacts");
+}
+
+void checkProvisionalRecords().then(() => {
+  console.log(failures === 0 ? "\nAll checks passed." : `\n${failures} check(s) failed.`);
+  process.exit(failures === 0 ? 0 : 1);
+});

@@ -24,6 +24,7 @@ import { Image, Pressable, ScrollView, Share, StyleSheet, Text, View, useWindowD
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { Easing, runOnJS, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { rp } from "@/lib/hooks/use-responsive";
 
 /** Beyond this many stories the segmented bar gets too thin to read. */
 const MAX_PROGRESS_BARS = 15;
@@ -241,20 +242,20 @@ export default function RecallStoriesScreen() {
         {story ? (
           <View style={styles.actions}>
             <Pressable style={styles.primaryBtn} onPress={() => openDetail(story, true)} accessibilityRole="button">
-              <Ionicons name="search" size={18} color="#1E1E1E" />
+              <Ionicons name="search" size={rp(18)} color="#1E1E1E" />
               <Text style={styles.primaryBtnText}>Check my package</Text>
             </Pressable>
             <Pressable style={styles.iconBtn} onPress={() => share(story)} accessibilityRole="button" accessibilityLabel="Share this recall">
-              <Ionicons name="paper-plane-outline" size={20} color="#FFFFFF" />
+              <Ionicons name="paper-plane-outline" size={rp(20)} color="#FFFFFF" />
             </Pressable>
             <Pressable style={styles.iconBtn} onPress={() => go(1)} accessibilityRole="button" accessibilityLabel="Next recall">
-              <Ionicons name="arrow-forward" size={20} color="#FFFFFF" />
+              <Ionicons name="arrow-forward" size={rp(20)} color="#FFFFFF" />
             </Pressable>
           </View>
         ) : (
           <View style={styles.actions}>
             <Pressable style={styles.primaryBtn} onPress={() => router.replace("/(tabs)/scan")} accessibilityRole="button">
-              <Ionicons name="barcode-outline" size={19} color="#1E1E1E" />
+              <Ionicons name="barcode-outline" size={rp(19)} color="#1E1E1E" />
               <Text style={styles.primaryBtnText}>Scan what&apos;s at home</Text>
             </Pressable>
             <Pressable style={styles.secondaryBtn} onPress={close} accessibilityRole="button">
@@ -308,7 +309,7 @@ function ProgressSegment({ done, current }: { done: boolean; current: boolean })
 function CloseButton({ onPress }: { onPress: () => void }) {
   return (
     <Pressable onPress={onPress} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close recalls">
-      <Ionicons name="close" size={26} color="#FFFFFF" />
+      <Ionicons name="close" size={rp(26)} color="#FFFFFF" />
     </Pressable>
   );
 }
@@ -366,7 +367,7 @@ function StoryBody({ story }: { story: RecallStory }) {
         // A brand match, not a product match: say so plainly.
         <View style={styles.youBanner}>
           <View style={styles.youIcon}>
-            <Ionicons name="person" size={14} color="#1D4E89" />
+            <Ionicons name="person" size={rp(14)} color="#1D4E89" />
           </View>
           <View style={{ flex: 1 }}>
             <Text style={styles.youTitle}>You&apos;ve scanned {story.brand}</Text>
@@ -376,7 +377,7 @@ function StoryBody({ story }: { story: RecallStory }) {
       ) : null}
 
       <View style={styles.hero}>
-        <RecallStoryArt story={story} size={220} fit="contain" variant="hero" />
+        <RecallStoryArt story={story} size={rp(220)} fit="contain" variant="hero" />
       </View>
 
       <View style={styles.chips}>
@@ -384,7 +385,7 @@ function StoryBody({ story }: { story: RecallStory }) {
           <Text style={styles.chipStrong}>{graded ? `${SEVERITY_LABEL[severity]} · ${report.classification}` : "Not yet graded"}</Text>
         </View>
         <View style={[styles.chip, styles.chipGhost]}>
-          <Ionicons name={hazard.icon} size={13} color="#FFFFFF" />
+          <Ionicons name={hazard.icon} size={rp(13)} color="#FFFFFF" />
           <Text style={styles.chipText}>{hazard.label}</Text>
         </View>
         {!active ? (
@@ -394,7 +395,7 @@ function StoryBody({ story }: { story: RecallStory }) {
         ) : null}
       </View>
 
-      <View style={{ gap: 6 }}>
+      <View style={{ gap: rp(6) }}>
         {product ? (
           <Text style={styles.product} numberOfLines={2}>
             {product}
@@ -406,7 +407,7 @@ function StoryBody({ story }: { story: RecallStory }) {
       <AffectedCard story={story} />
 
       <View style={styles.doRow}>
-        <Ionicons name="hand-left-outline" size={18} color="#FFFFFF" style={{ marginTop: 1 }} />
+        <Ionicons name="hand-left-outline" size={rp(18)} color="#FFFFFF" style={{ marginTop: rp(1) }} />
         <Text style={styles.doText}>{actionLine(kind, severity, active)}</Text>
       </View>
     </View>
@@ -434,8 +435,8 @@ function AffectedCard({ story }: { story: RecallStory }) {
       <Text style={styles.cardTitle}>Is yours affected?</Text>
 
       <View style={styles.cardRow}>
-        <Ionicons name="barcode-outline" size={18} color="rgba(255,255,255,0.75)" />
-        <View style={{ flex: 1, gap: 8 }}>
+        <Ionicons name="barcode-outline" size={rp(18)} color="rgba(255,255,255,0.75)" />
+        <View style={{ flex: 1, gap: rp(8) }}>
           {allLots ? (
             <Text style={styles.cardText}>Every lot is included. If you have it, it&apos;s affected.</Text>
           ) : lots.reliable ? (
@@ -472,7 +473,7 @@ function AffectedCard({ story }: { story: RecallStory }) {
 
       {where ? (
         <View style={[styles.cardRow, styles.cardDivider]}>
-          <Ionicons name="location-outline" size={18} color="rgba(255,255,255,0.75)" />
+          <Ionicons name="location-outline" size={rp(18)} color="rgba(255,255,255,0.75)" />
           <Text style={[styles.cardText, { flex: 1 }]} numberOfLines={3}>
             {where}
           </Text>
@@ -489,7 +490,7 @@ function CaughtUp({ stories }: { stories: RecallStory[] }) {
   return (
     <View style={styles.doneWrap}>
       <View style={styles.doneBadge}>
-        <Ionicons name="checkmark" size={44} color="#1F3A27" />
+        <Ionicons name="checkmark" size={rp(44)} color="#1F3A27" />
       </View>
       <Text style={styles.doneTitle}>You&apos;re all caught up</Text>
       <Text style={styles.doneSub}>
@@ -521,72 +522,72 @@ function DoneStat({ value, label }: { value: number; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingHorizontal: 18 },
-  bars: { flexDirection: "row", gap: 4 },
-  bar: { flex: 1, height: 3, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.28)" },
-  barFill: { height: 3, borderRadius: 2, backgroundColor: "#FFFFFF" },
-  counterRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  counter: { fontFamily: Fonts.button, fontSize: 12, color: "rgba(255,255,255,0.8)" },
-  header: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 14, minHeight: 40 },
-  avatar: { width: 40, height: 40, borderRadius: 20, borderWidth: 2, overflow: "hidden", backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  container: { flex: 1, paddingHorizontal: rp(18) },
+  bars: { flexDirection: "row", gap: rp(4) },
+  bar: { flex: 1, height: rp(3), borderRadius: rp(2), backgroundColor: "rgba(255,255,255,0.28)" },
+  barFill: { height: rp(3), borderRadius: rp(2), backgroundColor: "#FFFFFF" },
+  counterRow: { flexDirection: "row", alignItems: "center", gap: rp(10) },
+  counter: { fontFamily: Fonts.button, fontSize: rp(12), color: "rgba(255,255,255,0.8)" },
+  header: { flexDirection: "row", alignItems: "center", gap: rp(10), marginTop: rp(14), minHeight: rp(40) },
+  avatar: { width: rp(40), height: rp(40), borderRadius: rp(20), borderWidth: 2, overflow: "hidden", backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   avatarImg: { width: "100%", height: "100%" },
-  avatarText: { fontFamily: Fonts.pageTitle, fontSize: 16 },
-  brandRow: { flexDirection: "row", alignItems: "center", gap: 6 },
-  brand: { flexShrink: 1, fontFamily: Fonts.pageTitle, fontSize: 15, color: "#FFFFFF" },
-  newPill: { borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: "#FFFFFF" },
-  newPillText: { fontFamily: Fonts.button, fontSize: 10, letterSpacing: 0.6, color: "#1E1E1E" },
-  headerSub: { fontFamily: Fonts.body, fontSize: 12, color: "rgba(255,255,255,0.7)", marginTop: 1 },
-  body: { paddingTop: 16, paddingBottom: 12 },
-  tapArea: { gap: 16 },
-  youBanner: { flexDirection: "row", alignItems: "center", gap: 10, borderRadius: 16, paddingHorizontal: 12, paddingVertical: 10, backgroundColor: "#FFFFFF" },
-  youIcon: { width: 28, height: 28, borderRadius: 14, alignItems: "center", justifyContent: "center", backgroundColor: "#E4EEFA" },
-  youTitle: { fontFamily: Fonts.button, fontSize: 14, color: "#1D4E89" },
-  youSub: { fontFamily: Fonts.body, fontSize: 12, color: "#3F5A7A", marginTop: 1 },
-  hero: { height: 230, borderRadius: 24, overflow: "hidden" },
-  chips: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
-  chip: { flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6 },
+  avatarText: { fontFamily: Fonts.pageTitle, fontSize: rp(16) },
+  brandRow: { flexDirection: "row", alignItems: "center", gap: rp(6) },
+  brand: { flexShrink: 1, fontFamily: Fonts.pageTitle, fontSize: rp(15), color: "#FFFFFF" },
+  newPill: { borderRadius: rp(6), paddingHorizontal: rp(6), paddingVertical: rp(2), backgroundColor: "#FFFFFF" },
+  newPillText: { fontFamily: Fonts.button, fontSize: rp(10), letterSpacing: rp(0.6), color: "#1E1E1E" },
+  headerSub: { fontFamily: Fonts.body, fontSize: rp(12), color: "rgba(255,255,255,0.7)", marginTop: rp(1) },
+  body: { paddingTop: rp(16), paddingBottom: rp(12) },
+  tapArea: { gap: rp(16) },
+  youBanner: { flexDirection: "row", alignItems: "center", gap: rp(10), borderRadius: rp(16), paddingHorizontal: rp(12), paddingVertical: rp(10), backgroundColor: "#FFFFFF" },
+  youIcon: { width: rp(28), height: rp(28), borderRadius: rp(14), alignItems: "center", justifyContent: "center", backgroundColor: "#E4EEFA" },
+  youTitle: { fontFamily: Fonts.button, fontSize: rp(14), color: "#1D4E89" },
+  youSub: { fontFamily: Fonts.body, fontSize: rp(12), color: "#3F5A7A", marginTop: rp(1) },
+  hero: { height: rp(230), borderRadius: rp(24), overflow: "hidden" },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: rp(8) },
+  chip: { flexDirection: "row", alignItems: "center", gap: rp(5), borderRadius: rp(999), paddingHorizontal: rp(11), paddingVertical: rp(6) },
   chipGhost: { backgroundColor: "rgba(255,255,255,0.14)" },
-  chipStrong: { fontFamily: Fonts.button, fontSize: 12, color: "#FFFFFF" },
-  chipText: { fontFamily: Fonts.button, fontSize: 12, color: "#FFFFFF" },
-  product: { fontFamily: Fonts.button, fontSize: 14, color: "rgba(255,255,255,0.75)" },
-  headline: { fontFamily: Fonts.pageTitle, fontSize: 25, lineHeight: 31, color: "#FFFFFF", letterSpacing: -0.4 },
-  card: { borderRadius: 20, padding: 14, gap: 12, backgroundColor: "rgba(255,255,255,0.09)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" },
-  cardTitle: { fontFamily: Fonts.pageTitle, fontSize: 15, color: "#FFFFFF" },
-  cardRow: { flexDirection: "row", gap: 10 },
-  cardDivider: { paddingTop: 12, borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.12)" },
-  cardText: { fontFamily: Fonts.body, fontSize: 14, lineHeight: 20, color: "rgba(255,255,255,0.9)" },
-  lotWrap: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
-  lotChip: { maxWidth: "100%", borderRadius: 8, paddingHorizontal: 9, paddingVertical: 5, backgroundColor: "rgba(255,255,255,0.92)" },
+  chipStrong: { fontFamily: Fonts.button, fontSize: rp(12), color: "#FFFFFF" },
+  chipText: { fontFamily: Fonts.button, fontSize: rp(12), color: "#FFFFFF" },
+  product: { fontFamily: Fonts.button, fontSize: rp(14), color: "rgba(255,255,255,0.75)" },
+  headline: { fontFamily: Fonts.pageTitle, fontSize: rp(25), lineHeight: rp(31), color: "#FFFFFF", letterSpacing: rp(-0.4) },
+  card: { borderRadius: rp(20), padding: rp(14), gap: rp(12), backgroundColor: "rgba(255,255,255,0.09)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" },
+  cardTitle: { fontFamily: Fonts.pageTitle, fontSize: rp(15), color: "#FFFFFF" },
+  cardRow: { flexDirection: "row", gap: rp(10) },
+  cardDivider: { paddingTop: rp(12), borderTopWidth: 1, borderTopColor: "rgba(255,255,255,0.12)" },
+  cardText: { fontFamily: Fonts.body, fontSize: rp(14), lineHeight: rp(20), color: "rgba(255,255,255,0.9)" },
+  lotWrap: { flexDirection: "row", flexWrap: "wrap", gap: rp(6) },
+  lotChip: { maxWidth: "100%", borderRadius: rp(8), paddingHorizontal: rp(9), paddingVertical: rp(5), backgroundColor: "rgba(255,255,255,0.92)" },
   lotMore: { backgroundColor: "rgba(255,255,255,0.18)" },
-  codeBox: { alignSelf: "flex-start", paddingVertical: 8 },
-  lotText: { fontFamily: Fonts.button, fontSize: 13, letterSpacing: 0.4, color: "#1E1E1E" },
-  doRow: { flexDirection: "row", gap: 10, paddingHorizontal: 2 },
-  doText: { flex: 1, fontFamily: Fonts.button, fontSize: 14, lineHeight: 20, color: "#FFFFFF" },
-  actions: { flexDirection: "row", gap: 10, paddingTop: 10 },
-  primaryBtn: { flex: 1, height: 52, borderRadius: 16, backgroundColor: "#FFFFFF", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8 },
-  primaryBtnText: { fontFamily: Fonts.button, fontSize: 15, color: "#1E1E1E" },
-  iconBtn: { width: 52, height: 52, borderRadius: 16, borderWidth: 1.5, borderColor: "rgba(255,255,255,0.45)", alignItems: "center", justifyContent: "center" },
+  codeBox: { alignSelf: "flex-start", paddingVertical: rp(8) },
+  lotText: { fontFamily: Fonts.button, fontSize: rp(13), letterSpacing: rp(0.4), color: "#1E1E1E" },
+  doRow: { flexDirection: "row", gap: rp(10), paddingHorizontal: rp(2) },
+  doText: { flex: 1, fontFamily: Fonts.button, fontSize: rp(14), lineHeight: rp(20), color: "#FFFFFF" },
+  actions: { flexDirection: "row", gap: rp(10), paddingTop: rp(10) },
+  primaryBtn: { flex: 1, height: rp(52), borderRadius: rp(16), backgroundColor: "#FFFFFF", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: rp(8) },
+  primaryBtnText: { fontFamily: Fonts.button, fontSize: rp(15), color: "#1E1E1E" },
+  iconBtn: { width: rp(52), height: rp(52), borderRadius: rp(16), borderWidth: 1.5, borderColor: "rgba(255,255,255,0.45)", alignItems: "center", justifyContent: "center" },
   secondaryBtn: {
     flex: 1,
-    height: 52,
-    borderRadius: 16,
+    height: rp(52),
+    borderRadius: rp(16),
     borderWidth: 1.5,
     borderColor: "rgba(255,255,255,0.5)",
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: rp(6),
   },
-  secondaryBtnText: { fontFamily: Fonts.button, fontSize: 15, color: "#FFFFFF" },
-  emptyBtn: { flex: 0, alignSelf: "flex-start", paddingHorizontal: 28 },
-  emptyText: { fontFamily: Fonts.body, fontSize: 16, color: "#FFFFFF", marginBottom: 20 },
-  doneWrap: { alignItems: "center", paddingTop: 48, gap: 14 },
-  doneBadge: { width: 88, height: 88, borderRadius: 44, backgroundColor: "#CFE8D3", alignItems: "center", justifyContent: "center", marginBottom: 6 },
-  doneTitle: { fontFamily: Fonts.pageTitle, fontSize: 27, letterSpacing: -0.4, color: "#FFFFFF", textAlign: "center" },
-  doneSub: { fontFamily: Fonts.body, fontSize: 15, lineHeight: 21, color: "rgba(255,255,255,0.8)", textAlign: "center", paddingHorizontal: 8 },
-  doneStats: { flexDirection: "row", gap: 10, alignSelf: "stretch", marginTop: 10 },
-  doneStat: { flex: 1, alignItems: "center", borderRadius: 18, paddingVertical: 14, backgroundColor: "rgba(255,255,255,0.09)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" },
-  doneStatValue: { fontFamily: Fonts.pageTitle, fontSize: 26, color: "#FFFFFF" },
-  doneStatLabel: { fontFamily: Fonts.button, fontSize: 12, color: "rgba(255,255,255,0.7)", marginTop: 2 },
-  doneNote: { fontFamily: Fonts.body, fontSize: 14, lineHeight: 20, color: "rgba(255,255,255,0.85)", textAlign: "center", paddingHorizontal: 8, marginTop: 6 },
+  secondaryBtnText: { fontFamily: Fonts.button, fontSize: rp(15), color: "#FFFFFF" },
+  emptyBtn: { flex: 0, alignSelf: "flex-start", paddingHorizontal: rp(28) },
+  emptyText: { fontFamily: Fonts.body, fontSize: rp(16), color: "#FFFFFF", marginBottom: rp(20) },
+  doneWrap: { alignItems: "center", paddingTop: rp(48), gap: rp(14) },
+  doneBadge: { width: rp(88), height: rp(88), borderRadius: rp(44), backgroundColor: "#CFE8D3", alignItems: "center", justifyContent: "center", marginBottom: rp(6) },
+  doneTitle: { fontFamily: Fonts.pageTitle, fontSize: rp(27), letterSpacing: rp(-0.4), color: "#FFFFFF", textAlign: "center" },
+  doneSub: { fontFamily: Fonts.body, fontSize: rp(15), lineHeight: rp(21), color: "rgba(255,255,255,0.8)", textAlign: "center", paddingHorizontal: rp(8) },
+  doneStats: { flexDirection: "row", gap: rp(10), alignSelf: "stretch", marginTop: rp(10) },
+  doneStat: { flex: 1, alignItems: "center", borderRadius: rp(18), paddingVertical: rp(14), backgroundColor: "rgba(255,255,255,0.09)", borderWidth: 1, borderColor: "rgba(255,255,255,0.12)" },
+  doneStatValue: { fontFamily: Fonts.pageTitle, fontSize: rp(26), color: "#FFFFFF" },
+  doneStatLabel: { fontFamily: Fonts.button, fontSize: rp(12), color: "rgba(255,255,255,0.7)", marginTop: rp(2) },
+  doneNote: { fontFamily: Fonts.body, fontSize: rp(14), lineHeight: rp(20), color: "rgba(255,255,255,0.85)", textAlign: "center", paddingHorizontal: rp(8), marginTop: rp(6) },
 });

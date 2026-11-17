@@ -1,7 +1,7 @@
 import OnboardingButton from "@/components/onboarding/OnboardingButton";
 import ProgressBar from "@/components/onboarding/ProgressBar";
 import { Fonts, OnboardingButtonBar, Shadows, Spacing } from "@/constants/theme";
-import { rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect } from "react";
 import {
@@ -114,7 +114,7 @@ export default function OnboardingScreenLayout({
               style={[styles.backButton, isSmallScreen ? styles.backButtonTight : undefined]}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             >
-              <Ionicons name="arrow-back" size={24} color="#2E2E2E" />
+              <Ionicons name="arrow-back" size={rp(24)} color="#2E2E2E" />
             </TouchableOpacity>
           ) : (
             <View style={[styles.backButton, isSmallScreen ? styles.backButtonTight : undefined]} />
@@ -233,7 +233,7 @@ const styles = StyleSheet.create({
   eyebrow: {
     fontFamily: Fonts.smallLabel,
     fontSize: rf(13),
-    letterSpacing: 0.6,
+    letterSpacing: rp(0.6),
     textTransform: "uppercase",
     color: PRIMARY,
     marginBottom: rs(Spacing.sm),

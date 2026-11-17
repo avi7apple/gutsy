@@ -1,5 +1,5 @@
 import { Fonts, ScanResultColors, Shadows } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import type { BrandReport } from "@/lib/product-recalls";
 import { Ionicons } from "@expo/vector-icons";
 import { BlurView } from "expo-blur";
@@ -123,7 +123,7 @@ const styles = StyleSheet.create({
   classPillText: {
     fontFamily: Fonts.smallLabel,
     fontSize: rf(10),
-    letterSpacing: 0.15,
+    letterSpacing: rp(0.15),
   },
   reason: {
     fontFamily: Fonts.body,

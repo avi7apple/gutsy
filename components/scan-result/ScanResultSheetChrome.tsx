@@ -1,6 +1,7 @@
 import { ScanResultColors } from "@/constants/theme";
 import React from "react";
 import { Pressable, StyleSheet, View } from "react-native";
+import { rp } from "@/lib/hooks/use-responsive";
 
 interface ScanResultSheetChromeProps {
   panHandlers?: any;
@@ -20,19 +21,19 @@ export function ScanResultSheetChrome({ panHandlers, onPress }: ScanResultSheetC
 const styles = StyleSheet.create({
   handleZone: {
     alignItems: "center",
-    paddingTop: 12,
-    paddingBottom: 8,
-    minHeight: 32,
+    paddingTop: rp(12),
+    paddingBottom: rp(8),
+    minHeight: rp(32),
   },
   pressZone: {
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 4,
+    paddingVertical: rp(4),
   },
   handle: {
-    width: 56,
-    height: 5,
-    borderRadius: 999,
+    width: rp(56),
+    height: rp(5),
+    borderRadius: rp(999),
     backgroundColor: ScanResultColors.border,
   },
 });

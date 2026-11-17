@@ -10,7 +10,7 @@ import {
     Spacing,
 } from "@/constants/theme";
 import { useAuthUserQuery } from "@/lib/hooks/use-auth-user-query";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { useRestorePurchases } from "@/lib/hooks/use-restore-purchases";
 import { shouldRetryQuery } from "@/lib/network-errors";
 import { clearOnboardingProfile, getOnboardingProfile } from "@/lib/onboarding-storage";
@@ -212,12 +212,12 @@ export default function ProfileScreen() {
         activeOpacity={0.6}
       >
         <View style={styles.navIcon}>
-          <Ionicons name={icon as any} size={18} color={Colors.primary} />
+          <Ionicons name={icon as any} size={rp(18)} color={Colors.primary} />
         </View>
         <Text style={styles.navLabel}>{label}</Text>
         {value ? <Text style={styles.navValue}>{value}</Text> : null}
         {showChevron && (
-          <Ionicons name="chevron-forward" size={16} color="#9AA89D" />
+          <Ionicons name="chevron-forward" size={rp(16)} color="#9AA89D" />
         )}
       </TouchableOpacity>
     );
@@ -353,7 +353,7 @@ export default function ProfileScreen() {
               {onboardingProfile?.goal ? (
                 <View style={styles.gutProfileRow}>
                   <View style={styles.gutProfileIconGoal}>
-                    <Ionicons name="locate-outline" size={18} color="#27500A" />
+                    <Ionicons name="locate-outline" size={rp(18)} color="#27500A" />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.gutProfileLabel}>GOAL</Text>
@@ -364,7 +364,7 @@ export default function ProfileScreen() {
               {onboardingProfile?.trigger ? (
                 <View style={styles.gutProfileRow}>
                   <View style={styles.gutProfileIconTrigger}>
-                    <Ionicons name="warning-outline" size={18} color="#633806" />
+                    <Ionicons name="warning-outline" size={rp(18)} color="#633806" />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.gutProfileLabel}>FOOD YOU WATCH</Text>
@@ -432,7 +432,7 @@ export default function ProfileScreen() {
           onPress={() => setSignOutVisible(true)}
           activeOpacity={0.8}
         >
-          <Ionicons name="log-out-outline" size={18} color="#1A1A1A" />
+          <Ionicons name="log-out-outline" size={rp(18)} color="#1A1A1A" />
           <Text style={styles.signOutText}>Sign out</Text>
         </TouchableOpacity>
 
@@ -520,7 +520,7 @@ const styles = StyleSheet.create({
     fontSize: rf(21),
     fontWeight: "800",
     color: "#1A1A1A",
-    letterSpacing: -0.3,
+    letterSpacing: rp(-0.3),
     maxWidth: "100%",
   },
   membershipInfo: {
@@ -533,7 +533,7 @@ const styles = StyleSheet.create({
   editButton: {
     minHeight: rs(40),
     paddingHorizontal: rs(14),
-    borderRadius: 999,
+    borderRadius: rp(999),
     backgroundColor: "#F0F4EE",
     alignItems: "center",
     justifyContent: "center",
@@ -544,7 +544,7 @@ const styles = StyleSheet.create({
     color: Colors.primary,
   },
   statsDivider: {
-    height: 1,
+    height: rp(1),
     backgroundColor: "#EEF2EF",
     marginTop: rs(18),
     marginBottom: rs(4),
@@ -625,7 +625,7 @@ const styles = StyleSheet.create({
   gutProfileLabel: {
     fontFamily: Fonts.sectionHeader,
     fontSize: rf(11),
-    letterSpacing: 0.3,
+    letterSpacing: rp(0.3),
     color: Colors.textSecondary,
   },
   gutProfileValue: {
@@ -649,7 +649,7 @@ const styles = StyleSheet.create({
     borderColor: "#E8EDEA",
     paddingHorizontal: rs(10),
     paddingVertical: rs(6),
-    borderRadius: 999,
+    borderRadius: rp(999),
   },
   gutProfileHint: {
     fontFamily: Fonts.body,
@@ -667,7 +667,7 @@ const styles = StyleSheet.create({
   groupLabel: {
     fontFamily: Fonts.sectionHeader,
     fontSize: rf(13),
-    letterSpacing: 0.4,
+    letterSpacing: rp(0.4),
     color: Colors.textSecondary,
     marginHorizontal: rs(4),
     marginBottom: rs(8),
@@ -717,7 +717,7 @@ const styles = StyleSheet.create({
     gap: rs(8),
     minHeight: rs(52),
     backgroundColor: Colors.surface,
-    borderRadius: 999,
+    borderRadius: rp(999),
     borderWidth: 1,
     borderColor: Colors.border,
     ...Shadows.sm,
@@ -736,7 +736,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.smallLabel,
     fontSize: rf(14),
     color: Colors.error,
-    minHeight: 44,
+    minHeight: rp(44),
     textAlignVertical: "center",
     paddingVertical: rs(10),
   },

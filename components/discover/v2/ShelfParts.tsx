@@ -1,7 +1,7 @@
 import { DiscoverProductThumbnail } from "@/components/discover/DiscoverProductThumbnail";
 import { Fonts } from "@/constants/theme";
 import type { ShelfProduct } from "@/lib/discover-shelves";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { getScoreRiskBadgeStyles } from "@/lib/scan-result/risk-colors";
 import { shelfDisplayName } from "@/lib/discover-shelves";
 import { Ionicons } from "@expo/vector-icons";
@@ -138,7 +138,7 @@ const styles = StyleSheet.create({
     gap: rs(5),
     height: rs(24),
     paddingHorizontal: rs(9),
-    borderRadius: 999,
+    borderRadius: rp(999),
     alignSelf: "flex-start",
   },
   dot: { width: rs(7), height: rs(7), borderRadius: rs(4) },
@@ -151,7 +151,7 @@ const styles = StyleSheet.create({
     gap: rs(12),
   },
   headingText: { flex: 1 },
-  h2: { fontFamily: Fonts.pageTitle, fontSize: rf(20), color: ShelfColors.text, letterSpacing: -0.3 },
+  h2: { fontFamily: Fonts.pageTitle, fontSize: rf(20), color: ShelfColors.text, letterSpacing: rp(-0.3) },
   h2Small: { fontSize: rf(18) },
   sub: { fontFamily: Fonts.body, fontSize: rf(13), color: ShelfColors.secondary, marginTop: rs(3) },
   more: { fontFamily: Fonts.cardTitle, fontSize: rf(14), color: ShelfColors.primary, paddingBottom: rs(2) },

@@ -1,6 +1,6 @@
 import { DesignIcon } from "@/components/scan-result/DesignIcons";
 import { Fonts, ScanResultColors } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import type { RecallDetails } from "@/lib/product-recalls";
 import { checkLot, normalizeCode, parseLots, splitProducts, type LotCheck } from "@/lib/recall-detail-model";
 import * as Haptics from "expo-haptics";
@@ -121,7 +121,7 @@ export function CheckBottleSheet({ visible, details, onClose, onOpenOfficial }: 
             <View style={styles.headerRow}>
               <Text style={styles.title}>Check my product</Text>
               <Pressable onPress={onClose} hitSlop={10} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
-                <DesignIcon name="x" color="#1A1A1A" size={16} />
+                <DesignIcon name="x" color="#1A1A1A" size={rp(16)} />
               </Pressable>
             </View>
 
@@ -224,7 +224,7 @@ function Result({
       <View style={[styles.result, { backgroundColor: "#C62F2E" }]}>
         <View style={styles.resultHead}>
           <View style={[styles.resultIcon, { backgroundColor: "rgba(255,255,255,0.2)" }]}>
-            <DesignIcon name="alert" color="#FFFFFF" size={20} strokeWidth={2.4} />
+            <DesignIcon name="alert" color="#FFFFFF" size={rp(20)} strokeWidth={2.4} />
           </View>
           <View style={styles.resultText}>
             <Text style={[styles.resultTitle, { color: "#FFFFFF" }]}>Yes, this product is recalled</Text>
@@ -236,11 +236,11 @@ function Result({
         </View>
         <View style={styles.resultLines}>
           <View style={styles.line}>
-            <DesignIcon name="x" color="#FFFFFF" size={16} strokeWidth={2.4} />
+            <DesignIcon name="x" color="#FFFFFF" size={rp(16)} strokeWidth={2.4} />
             <Text style={[styles.lineText, { color: "#FFFFFF" }]}>Don&apos;t eat it</Text>
           </View>
           <View style={styles.line}>
-            <DesignIcon name="refund" color="#FFFFFF" size={16} />
+            <DesignIcon name="refund" color="#FFFFFF" size={rp(16)} />
             <Text style={[styles.lineText, { color: "#FFFFFF" }]}>Return it to the store, or throw it away</Text>
           </View>
         </View>
@@ -288,7 +288,7 @@ function Result({
     <View style={[styles.result, { backgroundColor: config.bg }]}>
       <View style={styles.resultHead}>
         <View style={[styles.resultIcon, { backgroundColor: config.iconBg }]}>
-          <DesignIcon name={config.icon} color="#FFFFFF" size={20} strokeWidth={2.6} />
+          <DesignIcon name={config.icon} color="#FFFFFF" size={rp(20)} strokeWidth={2.6} />
         </View>
         <View style={styles.resultText}>
           <Text style={[styles.resultTitle, { color: config.ink }]}>{config.title}</Text>
@@ -313,19 +313,19 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   scroll: { flexGrow: 0, flexShrink: 1 },
   sheet: { backgroundColor: ScanResultColors.background, borderTopLeftRadius: rs(28), borderTopRightRadius: rs(28), paddingHorizontal: rs(16), paddingTop: rs(10) },
-  grabber: { alignSelf: "center", width: rs(40), height: 5, borderRadius: 3, backgroundColor: "#D5DCD7" },
+  grabber: { alignSelf: "center", width: rs(40), height: rp(5), borderRadius: rp(3), backgroundColor: "#D5DCD7" },
   headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: rs(12) },
-  title: { fontFamily: Fonts.pageTitle, fontSize: rf(22), letterSpacing: -0.4, color: ScanResultColors.textPrimary },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rf(22), letterSpacing: rp(-0.4), color: ScanResultColors.textPrimary },
   close: { width: rs(36), height: rs(36), borderRadius: rs(18), backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E3E8E4", alignItems: "center", justifyContent: "center" },
   body: { gap: rs(16), paddingBottom: rs(8) },
   group: { gap: rs(8) },
-  eyebrow: { fontFamily: Fonts.pageTitle, fontSize: rf(11), letterSpacing: 1, textTransform: "uppercase", color: SECONDARY },
+  eyebrow: { fontFamily: Fonts.pageTitle, fontSize: rf(11), letterSpacing: rp(1), textTransform: "uppercase", color: SECONDARY },
   chips: { flexDirection: "row", flexWrap: "wrap", gap: rs(6) },
-  chip: { minHeight: 44, paddingHorizontal: rs(14), borderRadius: rs(22), backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E3E8E4", justifyContent: "center" },
+  chip: { minHeight: rp(44), paddingHorizontal: rs(14), borderRadius: rs(22), backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E3E8E4", justifyContent: "center" },
   chipOn: { backgroundColor: ScanResultColors.primary, borderColor: ScanResultColors.primary },
   chipText: { fontFamily: Fonts.scoreNumber, fontSize: rf(13), color: "#1A1A1A" },
   chipTextOn: { color: "#FFFFFF" },
-  input: { height: rs(52), paddingHorizontal: rs(14), borderRadius: rs(14), backgroundColor: "#FFFFFF", borderWidth: 2, borderColor: ScanResultColors.primary, fontFamily: Fonts.cardTitle, fontSize: rf(17), letterSpacing: 1, color: "#1A1A1A" },
+  input: { height: rs(52), paddingHorizontal: rs(14), borderRadius: rs(14), backgroundColor: "#FFFFFF", borderWidth: 2, borderColor: ScanResultColors.primary, fontFamily: Fonts.cardTitle, fontSize: rf(17), letterSpacing: rp(1), color: "#1A1A1A" },
   help: { fontFamily: "Manrope_400Regular", fontSize: rf(12), lineHeight: rf(17), color: SECONDARY },
   hint: { fontFamily: Fonts.cardTitle, fontSize: rf(13), color: "#B26A00" },
   cta: { height: rs(52), borderRadius: rs(14), backgroundColor: ScanResultColors.primary, alignItems: "center", justifyContent: "center" },
@@ -335,8 +335,8 @@ const styles = StyleSheet.create({
   resultIcon: { width: rs(40), height: rs(40), borderRadius: rs(20), alignItems: "center", justifyContent: "center" },
   resultText: { flex: 1, minWidth: 0 },
   resultTitle: { fontFamily: Fonts.pageTitle, fontSize: rf(17), lineHeight: rf(22) },
-  resultSub: { fontFamily: "Manrope_400Regular", fontSize: rf(13), marginTop: 2 },
-  resultBody: { fontFamily: "Manrope_400Regular", fontSize: rf(13), lineHeight: rf(19), marginTop: 3 },
+  resultSub: { fontFamily: "Manrope_400Regular", fontSize: rf(13), marginTop: rp(2) },
+  resultBody: { fontFamily: "Manrope_400Regular", fontSize: rf(13), lineHeight: rf(19), marginTop: rp(3) },
   resultLines: { gap: rs(8) },
   line: { flexDirection: "row", gap: rs(8), alignItems: "flex-start" },
   lineText: { flex: 1, fontFamily: "Manrope_400Regular", fontSize: rf(13), lineHeight: rf(18) },

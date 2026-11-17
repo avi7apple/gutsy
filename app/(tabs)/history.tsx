@@ -7,6 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { rp } from "@/lib/hooks/use-responsive";
 
 export type HistorySegment = "scans" | "shopping";
 
@@ -81,28 +82,28 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
   pane: { flex: 1 },
   hidden: { display: "none" },
-  title: { fontFamily: Fonts.pageTitle, fontSize: 28, color: Colors.text },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rp(28), color: Colors.text },
   segmented: {
     flexDirection: "row",
-    marginTop: 16,
-    padding: 4,
-    borderRadius: 14,
+    marginTop: rp(16),
+    padding: rp(4),
+    borderRadius: rp(14),
     backgroundColor: ScanResultColors.neutralBg,
     borderWidth: 1,
     borderColor: ScanResultColors.border,
   },
   segment: {
     flex: 1,
-    minHeight: 40,
-    borderRadius: 10,
+    minHeight: rp(40),
+    borderRadius: rp(10),
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: rp(6),
   },
   segmentSelected: { backgroundColor: Colors.primary },
-  segmentText: { fontFamily: Fonts.button, fontSize: 14, color: Colors.textSecondary },
+  segmentText: { fontFamily: Fonts.button, fontSize: rp(14), color: Colors.textSecondary },
   segmentTextSelected: { color: "#FFFFFF" },
-  tripDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: ScanResultColors.riskGreen },
+  tripDot: { width: rp(7), height: rp(7), borderRadius: rp(4), backgroundColor: ScanResultColors.riskGreen },
   tripDotOnSelected: { backgroundColor: "#B7E08F" },
 });

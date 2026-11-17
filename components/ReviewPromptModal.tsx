@@ -3,13 +3,14 @@ import { BorderRadius, Colors, Fonts, Shadows, Spacing } from "@/constants/theme
 import React, { useEffect, useRef } from "react";
 import {
   Animated,
-  Modal,
   Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Modal } from "@/components/FramedModal";
+import { rp } from "@/lib/hooks/use-responsive";
 
 type Props = {
   visible: boolean;
@@ -112,29 +113,29 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.backgroundWhite,
     borderRadius: BorderRadius.xxl,
     paddingHorizontal: Spacing.xxl,
-    paddingTop: 32,
-    paddingBottom: 28,
+    paddingTop: rp(32),
+    paddingBottom: rp(28),
     alignItems: "center",
     ...Shadows.lg,
   },
   emoji: {
-    fontSize: 52,
+    fontSize: rp(52),
     marginBottom: Spacing.lg,
   },
   headline: {
     fontFamily: Fonts.cardTitle,
-    fontSize: 22,
+    fontSize: rp(22),
     color: Colors.text,
     textAlign: "center",
     marginBottom: Spacing.sm,
-    letterSpacing: -0.3,
+    letterSpacing: rp(-0.3),
   },
   subtext: {
     fontFamily: Fonts.body,
-    fontSize: 14,
+    fontSize: rp(14),
     color: Colors.textSecondary,
     textAlign: "center",
-    lineHeight: 20,
+    lineHeight: rp(20),
     marginBottom: Spacing.xxl,
     paddingHorizontal: Spacing.sm,
   },
@@ -142,24 +143,24 @@ const styles = StyleSheet.create({
     width: "100%",
     backgroundColor: Colors.primary,
     borderRadius: BorderRadius.full,
-    paddingVertical: 15,
+    paddingVertical: rp(15),
     alignItems: "center",
     marginBottom: Spacing.md,
     ...Shadows.sm,
   },
   primaryBtnText: {
     fontFamily: Fonts.button,
-    fontSize: 16,
+    fontSize: rp(16),
     color: "#FFFFFF",
   },
   secondaryBtn: {
     width: "100%",
-    paddingVertical: 13,
+    paddingVertical: rp(13),
     alignItems: "center",
   },
   secondaryBtnText: {
     fontFamily: Fonts.body,
-    fontSize: 15,
+    fontSize: rp(15),
     color: Colors.textMuted,
   },
 });

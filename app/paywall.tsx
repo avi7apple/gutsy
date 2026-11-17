@@ -10,7 +10,7 @@ import { track } from "@/lib/analytics";
 import { markFunnelPurchased } from "@/lib/hooks/use-funnel-analytics";
 import { syncOnboardingToAccount } from "@/lib/auth";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { useRestorePurchases } from "@/lib/hooks/use-restore-purchases";
 import { useSubscriptionOffer } from "@/lib/hooks/use-subscription-offer";
 import { getFreeTrialDays } from "@/lib/subscription-offer";
@@ -297,7 +297,7 @@ export default function PaywallScreen() {
             width="70%"
             height={28}
             borderRadius={6}
-            style={{ marginTop: 6 }}
+            style={{ marginTop: rp(6) }}
           />
           <Shimmer
             width="100%"
@@ -309,7 +309,7 @@ export default function PaywallScreen() {
             width="80%"
             height={16}
             borderRadius={4}
-            style={{ marginTop: 6 }}
+            style={{ marginTop: rp(6) }}
           />
 
           <View style={styles.benefitsList}>
@@ -459,7 +459,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.body,
     fontSize: rf(14),
     color: Colors.primary,
-    letterSpacing: 1,
+    letterSpacing: rp(1),
     textTransform: "uppercase",
   },
   title: {

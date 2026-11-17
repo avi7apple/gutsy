@@ -1,6 +1,6 @@
 import { Colors, Fonts } from "@/constants/theme";
 import { CachedImage } from "@/components/ui/CachedImage";
-import { rf } from "@/lib/hooks/use-responsive";
+import { rp, rf } from "@/lib/hooks/use-responsive";
 import { resolveProductImageUrl } from "@/lib/product-image-recovery";
 import { getScoreRiskBadgeStyles } from "@/lib/scan-result/risk-colors";
 import { capitalizeWords } from "@/lib/utils/text-formatting";
@@ -123,7 +123,7 @@ export function RecentProductCard({ scan, onPress, delayMs = 0, last = false }: 
               onError={handleImageError}
             />
           ) : (
-            <Ionicons name="barcode-outline" size={20} color={Colors.textMuted} />
+            <Ionicons name="barcode-outline" size={rp(20)} color={Colors.textMuted} />
           )}
         </View>
         <View style={styles.content}>
@@ -146,12 +146,12 @@ export function RecentProductCard({ scan, onPress, delayMs = 0, last = false }: 
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
+  row: { flexDirection: "row", alignItems: "center", gap: rp(12), paddingVertical: rp(10) },
   divider: { borderBottomWidth: 1, borderBottomColor: "#EEF2EF" },
   thumb: {
-    width: 52,
-    height: 52,
-    borderRadius: 12,
+    width: rp(52),
+    height: rp(52),
+    borderRadius: rp(12),
     backgroundColor: "#F4F7F4",
     alignItems: "center",
     justifyContent: "center",
@@ -160,8 +160,8 @@ const styles = StyleSheet.create({
   thumbImage: { width: "86%", height: "86%", backgroundColor: "transparent" },
   content: { flex: 1, minWidth: 0 },
   name: { fontFamily: Fonts.button, fontSize: rf(15), lineHeight: rf(19), color: Colors.text },
-  sub: { fontFamily: Fonts.body, fontSize: rf(12), color: "#6B7A6D", marginTop: 1 },
-  pill: { flexDirection: "row", alignItems: "center", gap: 5, height: 24, paddingHorizontal: 9, borderRadius: 999 },
-  pillDot: { width: 7, height: 7, borderRadius: 4 },
-  pillText: { fontFamily: Fonts.scoreNumber, fontSize: 12 },
+  sub: { fontFamily: Fonts.body, fontSize: rf(12), color: "#6B7A6D", marginTop: rp(1) },
+  pill: { flexDirection: "row", alignItems: "center", gap: rp(5), height: rp(24), paddingHorizontal: rp(9), borderRadius: rp(999) },
+  pillDot: { width: rp(7), height: rp(7), borderRadius: rp(4) },
+  pillText: { fontFamily: Fonts.scoreNumber, fontSize: rp(12) },
 });

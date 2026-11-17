@@ -6,7 +6,7 @@ import {
 import { ScanResultSheet } from "@/components/scan-result/ScanResultSheet";
 import { Colors, Fonts, ScanResultColors } from "@/constants/theme";
 import { getScoreTier } from "@/lib/scan-result/risk-colors";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import {
   DEMO_PRODUCT_SHORT_NAME,
   DEMO_SCAN_PHOTO,
@@ -599,8 +599,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     shadowColor: "#000000",
     shadowOpacity: 0.3,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
+    shadowRadius: rp(6),
+    shadowOffset: { width: 0, height: rp(3) },
     elevation: 4,
   },
   verdictBadgeText: {
@@ -619,7 +619,7 @@ const styles = StyleSheet.create({
   eyebrow: {
     fontFamily: Fonts.sectionHeader,
     fontSize: rf(11),
-    letterSpacing: 1.2,
+    letterSpacing: rp(1.2),
     textTransform: "uppercase",
     color: "rgba(255,255,255,0.8)",
   },
@@ -630,7 +630,7 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     textAlign: "center",
     marginTop: rs(4),
-    letterSpacing: -0.3,
+    letterSpacing: rp(-0.3),
   },
   frame: {
     position: "absolute",
@@ -643,12 +643,12 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: "4%",
     right: "4%",
-    height: 3,
-    borderRadius: 2,
+    height: rp(3),
+    borderRadius: rp(2),
     backgroundColor: "rgba(255,255,255,0.95)",
     shadowColor: "#FFFFFF",
     shadowOpacity: 0.9,
-    shadowRadius: 10,
+    shadowRadius: rp(10),
     shadowOffset: { width: 0, height: 0 },
     elevation: 6,
   },
@@ -667,28 +667,28 @@ const styles = StyleSheet.create({
     left: 0,
     borderRightWidth: 0,
     borderBottomWidth: 0,
-    borderTopLeftRadius: 14,
+    borderTopLeftRadius: rp(14),
   },
   topRight: {
     top: 0,
     right: 0,
     borderLeftWidth: 0,
     borderBottomWidth: 0,
-    borderTopRightRadius: 14,
+    borderTopRightRadius: rp(14),
   },
   bottomLeft: {
     bottom: 0,
     left: 0,
     borderRightWidth: 0,
     borderTopWidth: 0,
-    borderBottomLeftRadius: 14,
+    borderBottomLeftRadius: rp(14),
   },
   bottomRight: {
     bottom: 0,
     right: 0,
     borderLeftWidth: 0,
     borderTopWidth: 0,
-    borderBottomRightRadius: 14,
+    borderBottomRightRadius: rp(14),
   },
   pillRow: {
     position: "absolute",

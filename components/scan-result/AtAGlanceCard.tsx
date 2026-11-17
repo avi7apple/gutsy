@@ -23,6 +23,7 @@ import {
   View,
 } from "react-native";
 import { cardStyles } from "./scan-result-styles";
+import { rp } from "@/lib/hooks/use-responsive";
 
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -150,7 +151,7 @@ export function AtAGlanceCard({ atAGlance, onAdditivePress }: AtAGlanceCardProps
               disabled={!row.expandable}
             >
               <View style={styles.iconCol}>
-                <Ionicons name={row.icon} size={16} color={ScanResultColors.textMuted} />
+                <Ionicons name={row.icon} size={rp(16)} color={ScanResultColors.textMuted} />
               </View>
               <Text style={styles.label}>{row.label}</Text>
               <Text style={styles.value} numberOfLines={2}>
@@ -160,7 +161,7 @@ export function AtAGlanceCard({ atAGlance, onAdditivePress }: AtAGlanceCardProps
               {row.expandable ? (
                 <Ionicons
                   name={isExpanded ? "chevron-up" : "chevron-down"}
-                  size={14}
+                  size={rp(14)}
                   color={ScanResultColors.chevron}
                   style={styles.chevron}
                 />
@@ -195,7 +196,7 @@ export function AtAGlanceCard({ atAGlance, onAdditivePress }: AtAGlanceCardProps
                     {onAdditivePress ? (
                       <Ionicons
                         name="chevron-forward"
-                        size={14}
+                        size={rp(14)}
                         color={ScanResultColors.chevron}
                         style={styles.additiveChevron}
                       />
@@ -274,133 +275,133 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 44,
+    minHeight: rp(44),
     borderBottomWidth: 1,
     borderBottomColor: ScanResultColors.divider,
   },
   rowLast: { borderBottomWidth: 0 },
-  iconCol: { width: 22, marginRight: 8 },
+  iconCol: { width: rp(22), marginRight: rp(8) },
   label: {
     flex: 1,
-    fontSize: 14,
+    fontSize: rp(14),
     fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textPrimary,
   },
   value: {
-    fontSize: 14,
+    fontSize: rp(14),
     fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textSecondary,
-    marginRight: 8,
+    marginRight: rp(8),
     maxWidth: "38%",
     textAlign: "right",
   },
   dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    marginRight: 4,
+    width: rp(8),
+    height: rp(8),
+    borderRadius: rp(4),
+    marginRight: rp(4),
   },
-  chevron: { width: 16 },
-  chevronSpacer: { width: 16 },
+  chevron: { width: rp(16) },
+  chevronSpacer: { width: rp(16) },
   additiveList: {
-    paddingLeft: 28,
-    paddingRight: 12,
-    paddingTop: 8,
-    paddingBottom: 14,
+    paddingLeft: rp(28),
+    paddingRight: rp(12),
+    paddingTop: rp(8),
+    paddingBottom: rp(14),
     borderBottomWidth: 1,
     borderBottomColor: ScanResultColors.divider,
-    gap: 12,
+    gap: rp(12),
   },
   additiveCard: {
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: ScanResultColors.neutralBg,
-    borderRadius: 12,
+    borderRadius: rp(12),
     borderWidth: 1,
     borderColor: ScanResultColors.border,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
-    gap: 8,
+    paddingVertical: rp(10),
+    paddingHorizontal: rp(12),
+    gap: rp(8),
   },
   additiveCardPressed: {
     opacity: 0.85,
   },
   additiveCardContent: {
     flex: 1,
-    gap: 6,
+    gap: rp(6),
   },
   additiveName: {
-    fontSize: 14,
+    fontSize: rp(14),
     fontFamily: "Manrope_500Medium",
     color: ScanResultColors.textPrimary,
   },
   additiveChevron: {
-    marginLeft: 4,
+    marginLeft: rp(4),
   },
   categoryPill: {
     backgroundColor: ScanResultColors.neutralBg,
     borderWidth: 1,
     borderColor: ScanResultColors.border,
-    borderRadius: 20,
-    paddingVertical: 2,
-    paddingHorizontal: 8,
+    borderRadius: rp(20),
+    paddingVertical: rp(2),
+    paddingHorizontal: rp(8),
   },
   categoryText: {
-    fontSize: 11,
+    fontSize: rp(11),
     fontFamily: "Manrope_500Medium",
     color: ScanResultColors.textSecondary,
   },
   moreText: {
-    fontSize: 12,
+    fontSize: rp(12),
     fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textMuted,
     fontStyle: "italic",
   },
   realFoodList: {
-    paddingLeft: 28,
-    paddingRight: 12,
-    paddingTop: 8,
-    paddingBottom: 14,
+    paddingLeft: rp(28),
+    paddingRight: rp(12),
+    paddingTop: rp(8),
+    paddingBottom: rp(14),
     borderBottomWidth: 1,
     borderBottomColor: ScanResultColors.divider,
-    gap: 14,
+    gap: rp(14),
   },
   realFoodSection: {
-    gap: 8,
+    gap: rp(8),
   },
   realFoodSectionHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: rp(6),
   },
   realFoodDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
+    width: rp(8),
+    height: rp(8),
+    borderRadius: rp(4),
   },
   realFoodSectionTitle: {
-    fontSize: 12,
+    fontSize: rp(12),
     fontFamily: "Manrope_600SemiBold",
     color: ScanResultColors.textSecondary,
     textTransform: "uppercase",
-    letterSpacing: 0.4,
+    letterSpacing: rp(0.4),
   },
   ingredientChipRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 6,
+    gap: rp(6),
   },
   naturalChip: {
     backgroundColor: ScanResultColors.riskGreenBg,
     borderWidth: 1,
     borderColor: "#C8E6C9",
-    borderRadius: 20,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
+    borderRadius: rp(20),
+    paddingVertical: rp(4),
+    paddingHorizontal: rp(10),
     maxWidth: "100%",
   },
   naturalChipText: {
-    fontSize: 12,
+    fontSize: rp(12),
     fontFamily: "Manrope_400Regular",
     color: ScanResultColors.riskGreenText,
   },
@@ -408,27 +409,27 @@ const styles = StyleSheet.create({
     backgroundColor: ScanResultColors.riskAmberBg,
     borderWidth: 1,
     borderColor: "#F5DEB3",
-    borderRadius: 20,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
+    borderRadius: rp(20),
+    paddingVertical: rp(4),
+    paddingHorizontal: rp(10),
     maxWidth: "100%",
   },
   processedChipText: {
-    fontSize: 12,
+    fontSize: rp(12),
     fontFamily: "Manrope_400Regular",
     color: ScanResultColors.riskAmberText,
   },
   emptySectionText: {
-    fontSize: 12,
+    fontSize: rp(12),
     fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textMuted,
     fontStyle: "italic",
   },
   topFlags: {
-    fontSize: 13,
+    fontSize: rp(13),
     fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textMuted,
-    lineHeight: 19,
-    marginTop: 10,
+    lineHeight: rp(19),
+    marginTop: rp(10),
   },
 });

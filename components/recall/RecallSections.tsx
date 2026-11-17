@@ -1,7 +1,7 @@
 import { DesignIcon, type DesignIconName } from "@/components/scan-result/DesignIcons";
 import { cardStyles } from "@/components/scan-result/scan-result-styles";
 import { Fonts, ScanResultColors } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import type { RecallDetails } from "@/lib/product-recalls";
 import {
   classLevel,
@@ -29,7 +29,7 @@ export function DifferentProductNote({ productName, recallLabel }: { productName
   return (
     <View style={styles.note}>
       <View style={styles.noteIcon}>
-        <DesignIcon name="profile" color="#1D4E89" size={19} />
+        <DesignIcon name="profile" color="#1D4E89" size={rp(19)} />
       </View>
       <View style={styles.noteText}>
         <Text style={styles.noteTitle}>Your {productName} isn&apos;t part of this recall</Text>
@@ -241,7 +241,7 @@ export function RecallTimeline({ details, isActive }: { details: RecallDetails; 
 
 const styles = StyleSheet.create({
   card: { borderRadius: rs(20), padding: rs(16), gap: rs(12) },
-  title: { fontFamily: Fonts.pageTitle, fontSize: rf(17), letterSpacing: -0.2, color: ScanResultColors.textPrimary },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rf(17), letterSpacing: rp(-0.2), color: ScanResultColors.textPrimary },
   titleRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   body: { fontFamily: "Manrope_400Regular", fontSize: rf(14), lineHeight: rf(20), color: "#2B2B2B" },
   sub: { fontFamily: "Manrope_400Regular", fontSize: rf(13), lineHeight: rf(18), color: SECONDARY },
@@ -251,26 +251,26 @@ const styles = StyleSheet.create({
   noteIcon: { width: rs(36), height: rs(36), borderRadius: rs(18), backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
   noteText: { flex: 1, minWidth: 0 },
   noteTitle: { fontFamily: Fonts.pageTitle, fontSize: rf(15), color: "#1D3A5F" },
-  noteBody: { fontFamily: "Manrope_400Regular", fontSize: rf(13), lineHeight: rf(19), color: "#1D3A5F", marginTop: 3 },
+  noteBody: { fontFamily: "Manrope_400Regular", fontSize: rf(13), lineHeight: rf(19), color: "#1D3A5F", marginTop: rp(3) },
   step: { flexDirection: "row", gap: rs(12), alignItems: "flex-start", paddingVertical: rs(10) },
   stepBorder: { borderBottomWidth: 1, borderBottomColor: ScanResultColors.divider },
   stepNum: { width: rs(28), height: rs(28), borderRadius: rs(14), alignItems: "center", justifyContent: "center" },
   stepNumText: { fontFamily: Fonts.pageTitle, fontSize: rf(13) },
   stepText: { flex: 1, minWidth: 0 },
   stepTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(15), lineHeight: rf(19), color: ScanResultColors.textPrimary },
-  stepSub: { fontFamily: "Manrope_400Regular", fontSize: rf(13), lineHeight: rf(18), color: SECONDARY, marginTop: 2 },
+  stepSub: { fontFamily: "Manrope_400Regular", fontSize: rf(13), lineHeight: rf(18), color: SECONDARY, marginTop: rp(2) },
   severityRow: { flexDirection: "row", gap: rs(6) },
   severityCol: { flex: 1, gap: rs(6) },
   severityBar: { height: rs(8), borderRadius: rs(4) },
   severityLabel: { fontSize: rf(11) },
   stats: { flexDirection: "row", gap: rs(8) },
   stat: { flex: 1, minWidth: 0, paddingVertical: rs(12), paddingHorizontal: rs(8), borderRadius: rs(14), backgroundColor: ScanResultColors.neutralBg, alignItems: "center" },
-  statValue: { fontFamily: Fonts.pageTitle, fontSize: rf(18), letterSpacing: -0.3, color: ScanResultColors.textPrimary },
-  statLabel: { fontFamily: Fonts.button, fontSize: rf(11), color: SECONDARY, marginTop: 1 },
+  statValue: { fontFamily: Fonts.pageTitle, fontSize: rf(18), letterSpacing: rp(-0.3), color: ScanResultColors.textPrimary },
+  statLabel: { fontFamily: Fonts.button, fontSize: rf(11), color: SECONDARY, marginTop: rp(1) },
   tl: { flexDirection: "row", gap: rs(12) },
   tlRail: { width: rs(22), alignItems: "center" },
   tlDot: { width: rs(14), height: rs(14), borderRadius: rs(7), marginTop: rs(2) },
-  tlLine: { flex: 1, width: 2, backgroundColor: "#DDE5DF", marginVertical: rs(4) },
+  tlLine: { flex: 1, width: rp(2), backgroundColor: "#DDE5DF", marginVertical: rs(4) },
   tlText: { flex: 1, minWidth: 0 },
   tlDate: { fontFamily: Fonts.button, fontSize: rf(12), color: SECONDARY },
 });

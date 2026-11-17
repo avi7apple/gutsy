@@ -7,7 +7,7 @@ import {
   getCategoryLabel,
   type DiscoverNotableCase,
 } from "@/lib/discover-notable-cases";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React from "react";
@@ -82,7 +82,7 @@ export function DiscoverCaseRow({ notableCase, onPress }: DiscoverCaseRowProps) 
           {notableCase.summary}
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={ScanResultColors.textMuted} />
+      <Ionicons name="chevron-forward" size={rp(18)} color={ScanResultColors.textMuted} />
     </TouchableOpacity>
   );
 }
@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
   pillText: {
     fontFamily: Fonts.smallLabel,
     fontSize: rf(10),
-    letterSpacing: 0.2,
+    letterSpacing: rp(0.2),
   },
   statusPill: {
     paddingHorizontal: rs(8),
@@ -178,7 +178,7 @@ const styles = StyleSheet.create({
     lineHeight: rf(17),
   },
   divider: {
-    height: 1,
+    height: rp(1),
     backgroundColor: "#ECE7DD",
     marginLeft: discoverSafetyThumbnailInset,
   },

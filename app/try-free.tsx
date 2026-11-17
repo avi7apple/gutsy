@@ -4,7 +4,7 @@ import { Reveal } from "@/components/onboarding/Reveal";
 import { track } from "@/lib/analytics";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
 import { usePaywallFunnelAccessGuard } from "@/lib/hooks/use-paywall-funnel-access-guard";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { useSubscriptionOffer } from "@/lib/hooks/use-subscription-offer";
 import { requestNotificationPermissions } from "@/lib/notification-permissions";
 import { DEMO_SCAN_PHOTO, DEMO_SCAN_PHOTO_ASPECT } from "@/lib/onboarding-demo-scan";
@@ -265,11 +265,11 @@ const styles = StyleSheet.create({
     gap: rs(6),
     paddingHorizontal: rs(10),
     paddingVertical: rs(5),
-    borderRadius: 999,
+    borderRadius: rp(999),
     backgroundColor: TINT,
   },
   eyebrowText: { fontFamily: Fonts.cardTitle, fontSize: rf(12.5), color: GREEN },
-  title: { fontFamily: Fonts.pageTitle, fontSize: rf(32), lineHeight: rf(38), letterSpacing: -0.9, color: INK },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rf(32), lineHeight: rf(38), letterSpacing: rp(-0.9), color: INK },
   subtitle: { fontFamily: Fonts.body, fontSize: rf(16), lineHeight: rf(23), color: ScanResultColors.textSecondary },
   stage: { alignItems: "center", paddingTop: rs(8) },
   glow: {
@@ -288,8 +288,8 @@ const styles = StyleSheet.create({
     transform: [{ rotate: "-3deg" }],
     shadowColor: "#1F3A26",
     shadowOpacity: 0.2,
-    shadowRadius: 26,
-    shadowOffset: { width: 0, height: 14 },
+    shadowRadius: rp(26),
+    shadowOffset: { width: 0, height: rp(14) },
     elevation: 6,
   },
   photo: { width: "100%", height: "100%", borderRadius: rs(24) },
@@ -305,8 +305,8 @@ const styles = StyleSheet.create({
     borderColor: ScanResultColors.border,
     shadowColor: "#1F3A26",
     shadowOpacity: 0.14,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 8 },
+    shadowRadius: rp(18),
+    shadowOffset: { width: 0, height: rp(8) },
     elevation: 4,
   },
   noticeIcon: {
@@ -320,7 +320,7 @@ const styles = StyleSheet.create({
   noticeLogo: { width: rs(26), height: rs(26) },
   noticeText: { flex: 1, minWidth: 0, gap: rs(1) },
   noticeTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  noticeApp: { fontFamily: Fonts.cardTitle, fontSize: rf(11.5), letterSpacing: 0.6, color: ScanResultColors.textSecondary },
+  noticeApp: { fontFamily: Fonts.cardTitle, fontSize: rf(11.5), letterSpacing: rp(0.6), color: ScanResultColors.textSecondary },
   noticeTime: { fontFamily: Fonts.body, fontSize: rf(11.5), color: ScanResultColors.textSecondary },
   noticeTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(14), color: INK },
   noticeBody: { fontFamily: Fonts.body, fontSize: rf(13), lineHeight: rf(18), color: INK },
@@ -342,7 +342,7 @@ const styles = StyleSheet.create({
   },
   timelineTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(15), color: INK, textAlign: "center", marginBottom: rs(14) },
   track: { flexDirection: "row" },
-  trackLine: { position: "absolute", top: rs(17), height: 3, borderRadius: 2, backgroundColor: "#E3E8DC" },
+  trackLine: { position: "absolute", top: rs(17), height: rp(3), borderRadius: rp(2), backgroundColor: "#E3E8DC" },
   trackLineDone: { backgroundColor: "#8EB66D" },
   stop: { flex: 1, minWidth: 0, alignItems: "center", paddingHorizontal: rs(4) },
   stopDot: {
@@ -357,7 +357,7 @@ const styles = StyleSheet.create({
     marginBottom: rs(8),
   },
   stopDotNow: { backgroundColor: GREEN },
-  stopWhen: { fontFamily: Fonts.cardTitle, fontSize: rf(11), letterSpacing: 0.6, color: GREEN },
+  stopWhen: { fontFamily: Fonts.cardTitle, fontSize: rf(11), letterSpacing: rp(0.6), color: GREEN },
   stopTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(15), color: INK, marginTop: rs(2) },
   stopNote: {
     fontFamily: Fonts.body,

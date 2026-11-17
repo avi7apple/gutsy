@@ -20,7 +20,7 @@ import { SwapComparePanel, type AlternativeSwapControls } from "./BetterAlternat
 import { DesignIcon } from "./DesignIcons";
 import { BestSwapSkeleton } from "./ScanResultSkeleton";
 import { cardStyles } from "./scan-result-styles";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 
 const SECONDARY = "#5F6E62";
 
@@ -166,7 +166,7 @@ export function BestSwapCard({
         <View style={[cardStyles.card, styles.card]}>
           <View style={styles.header}>
             <View style={styles.medalTile}>
-              <DesignIcon name="medal" color={ScanResultColors.riskGreenText} size={24} />
+              <DesignIcon name="medal" color={ScanResultColors.riskGreenText} size={rp(24)} />
             </View>
             <View style={styles.headerText}>
               <Text style={styles.title}>Best in its category</Text>
@@ -197,7 +197,7 @@ export function BestSwapCard({
               accessibilityRole="button"
               accessibilityState={{ selected: !!isFavorite }}
             >
-              <DesignIcon name="bookmark" color="#FFFFFF" size={16} strokeWidth={2.2} />
+              <DesignIcon name="bookmark" color="#FFFFFF" size={rp(16)} strokeWidth={2.2} />
               <Text style={styles.primaryText}>{isFavorite ? "Saved to favorites" : "Save as a favorite"}</Text>
             </Pressable>
           ) : null}
@@ -209,7 +209,7 @@ export function BestSwapCard({
       return (
         <View style={[cardStyles.card, styles.card, styles.smallRow]}>
           <View style={styles.medalTileSmall}>
-            <DesignIcon name="medal" color={ScanResultColors.riskGreenText} size={22} />
+            <DesignIcon name="medal" color={ScanResultColors.riskGreenText} size={rp(22)} />
           </View>
           <View style={styles.headerText}>
             <Text style={styles.smallTitle}>One of the better choices</Text>
@@ -259,7 +259,7 @@ export function BestSwapCard({
           </View>
         </View>
         <View style={styles.arrowWrap}>
-          <DesignIcon name="arrow" color="#FFFFFF" size={18} strokeWidth={2.4} />
+          <DesignIcon name="arrow" color="#FFFFFF" size={rp(18)} strokeWidth={2.4} />
         </View>
         <View style={styles.half}>
           <Photo uri={altImage.uri} settled={altImage.settled} label={`${best.productName} photo`} />
@@ -272,7 +272,7 @@ export function BestSwapCard({
 
       {isSwapped ? (
         <View style={styles.swapped}>
-          <DesignIcon name="check-circle" color={ScanResultColors.riskGreenDark} size={18} />
+          <DesignIcon name="check-circle" color={ScanResultColors.riskGreenDark} size={rp(18)} />
           <Text style={styles.swappedText}>Swapped. It&apos;s in your cart.</Text>
           {swap?.onUndo ? (
             <Pressable onPress={swap.onUndo} hitSlop={8} accessibilityRole="button" accessibilityLabel="Undo swap">
@@ -284,7 +284,7 @@ export function BestSwapCard({
         <View style={styles.actions}>
           {alternativesLocked ? (
             <Pressable style={styles.primary} onPress={onLockedAlternativePress} accessibilityRole="button">
-              <DesignIcon name="lock" color="#FFFFFF" size={16} strokeWidth={2.2} />
+              <DesignIcon name="lock" color="#FFFFFF" size={rp(16)} strokeWidth={2.2} />
               <Text style={styles.primaryText}>Upgrade to see why</Text>
             </Pressable>
           ) : swap ? (
@@ -302,7 +302,7 @@ export function BestSwapCard({
           ) : (
             <Pressable style={styles.primary} onPress={() => onSelectAlternative(best)} accessibilityRole="button">
               <Text style={styles.primaryText}>See why it&apos;s better</Text>
-              <DesignIcon name="chevron" color="#FFFFFF" size={16} strokeWidth={2.4} />
+              <DesignIcon name="chevron" color="#FFFFFF" size={rp(16)} strokeWidth={2.4} />
             </Pressable>
           )}
           {comparison ? (
@@ -335,7 +335,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: rs(20), padding: rs(16), gap: rs(14) },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: rs(10) },
   headerText: { flex: 1, minWidth: rs(0) },
-  title: { fontFamily: Fonts.pageTitle, fontSize: rf(17), letterSpacing: -0.2, color: ScanResultColors.textPrimary },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rf(17), letterSpacing: rp(-0.2), color: ScanResultColors.textPrimary },
   subtitle: { fontFamily: "Manrope_400Regular", fontSize: rf(12), color: SECONDARY, marginTop: rs(2) },
   empty: { fontFamily: "Manrope_400Regular", fontSize: rf(14), lineHeight: rf(20), color: SECONDARY },
   medalTile: { width: rs(44), height: rs(44), borderRadius: rs(14), backgroundColor: ScanResultColors.riskGreenBg, alignItems: "center", justifyContent: "center" },

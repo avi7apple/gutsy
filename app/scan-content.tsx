@@ -10,7 +10,7 @@ import {
   ProductNotFoundError,
   readInstantProductFrame,
 } from "@/lib/analyze-scan";
-import { rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
+import { isShortScreen, rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { track } from "@/lib/analytics";
 import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
 import { loadAlternativesForScanResult } from "@/lib/alternatives-loader";
@@ -27,6 +27,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
 import { Camera, CameraView } from "expo-camera";
 import { useFocusEffect } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -37,13 +38,14 @@ import {
   Easing,
   Image,
   Linking,
-  Modal,
   Pressable,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
 } from "react-native";
+import { Modal } from "@/components/FramedModal";
+import { IS_TABLET_FRAMED } from "@/lib/tablet-frame";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScanResultSheet } from "@/components/scan-result/ScanResultSheet";
 import { TRIP_DECISION_BAR_HEIGHT, TripDecisionBar } from "@/components/trip/TripDecisionBar";
@@ -68,10 +70,15 @@ interface ScanScreenContentProps {
 }
 
 /**
- * Extra peek height on the first scan: room for the pinned Continue button plus
- * the score, so the half-height sheet shows the product and its score above it.
+ * Extra peek height so the collapsed result sheet shows the product photo, name
+ * and gut score, not just the header row.
  */
-const ONBOARDING_CONTINUE_BAR_HEIGHT = 170;
+const PEEK_SCORE_ROOM = rp(81);
+/**
+ * Height of the button pinned over the bottom of the result sheet outside a trip
+ * (Continue on the first scan, Scan next product otherwise), above the inset.
+ */
+const PINNED_CTA_BAR_HEIGHT = rp(89);
 const PHOTO_FRAME_SIZE = 280;
 const BARCODE_FRAME_WIDTH = 320;
 const BARCODE_FRAME_HEIGHT = 120;
@@ -118,6 +125,33 @@ function mergeInstantFrames(prev: InstantProductFrame, next: InstantProductFrame
   };
 }
 const MIN_VISIBLE_SHEET_HEIGHT = 200;
+const RESULT_SHEET_RADIUS = rs(28);
+
+/**
+ * White status bar text over the black camera, dark once the result sheet
+ * covers the screen. Rendered only while the scanner is focused: tabs stay
+ * mounted, and a leftover entry would keep the other tabs' clock white. Its own
+ * component so sheet changes don't re-render the camera screen.
+ */
+const ScannerStatusBar = React.memo(function ScannerStatusBar({
+  focused,
+  setterRef,
+  initialOverSheet,
+}: {
+  focused: boolean;
+  setterRef: React.MutableRefObject<((overSheet: boolean) => void) | null>;
+  initialOverSheet: boolean;
+}) {
+  const [overSheet, setOverSheet] = useState(initialOverSheet);
+  useEffect(() => {
+    setterRef.current = setOverSheet;
+    return () => {
+      setterRef.current = null;
+    };
+  }, [setterRef]);
+  if (!focused) return null;
+  return <StatusBar style={overSheet ? "dark" : "light"} />;
+});
 
 export function ScanScreenContent({ variant, previousTab, barcode, hookIngredient }: ScanScreenContentProps) {
   const queryClient = useQueryClient();
@@ -162,9 +196,9 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   const [screenFocused, setScreenFocused] = useState(true);
   const [appActive, setAppActive] = useState(AppState.currentState === "active");
 
-  const breakpoint = useBreakpoint();
-  const isSmallScreen = breakpoint === "small";
-  const isCompactScreen = breakpoint === "small" || breakpoint === "medium";
+  // Sizes scale with width, so only the shorter SE-style screens need the tight layout.
+  const isSmallScreen = isShortScreen;
+  const isCompactScreen = isShortScreen;
 
   const cameraRef = useRef<CameraView>(null);
   const isMountedRef = useRef(true);
@@ -180,6 +214,12 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   const showResultRef = useRef(false);
   const currentScanResultRef = useRef<ScanResult | null>(null);
   const sheetFullScreenRef = useRef(false);
+  const setStatusBarOverSheetRef = useRef<((overSheet: boolean) => void) | null>(null);
+  // The status bar follows the sheet without re-rendering the camera screen.
+  const markSheetFullScreen = useCallback((fullScreen: boolean) => {
+    sheetFullScreenRef.current = fullScreen;
+    setStatusBarOverSheetRef.current?.(fullScreen);
+  }, []);
   const savedScanIdRef = useRef<string | null>(null);
   // Set when the user taps a better alternative: the result modal must close
   // (native Modal covers pushed screens), so we stash the current result and
@@ -214,17 +254,32 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   // While a shopping trip is open the Got it / Skip bar overlays the bottom of
   // the result sheet, so the collapsed peek grows by the bar's height.
   const tripBarOverlayHeight = shoppingOn ? TRIP_DECISION_BAR_HEIGHT + insets.bottom : 0;
-  // The first scan pins a Continue button over the bottom of the sheet, so its
-  // peek grows by that button's height and the product stays visible above it.
-  const continueBarHeight = variant === "onboarding" ? ONBOARDING_CONTINUE_BAR_HEIGHT + insets.bottom : 0;
+  // Outside a trip the sheet pins a button over its bottom instead (Continue on
+  // the first scan, Scan next product otherwise). Either way the peek grows by
+  // what covers its bottom, so the product and its score stay visible above it.
+  const pinnedCtaHeight = shoppingOn ? 0 : PINNED_CTA_BAR_HEIGHT + insets.bottom;
   const collapsedSheetHeight =
-    Math.max(200, safeWindowHeight * 0.25) + tripBarOverlayHeight + continueBarHeight;
+    Math.max(200, safeWindowHeight * 0.25) + PEEK_SCORE_ROOM + tripBarOverlayHeight + pinnedCtaHeight;
   // Async flows (e.g. the auto-barcode run) can present a result using a
   // callback captured before the trip finished loading; read the live value.
   const collapsedSheetHeightRef = useRef(collapsedSheetHeight);
   collapsedSheetHeightRef.current = collapsedSheetHeight;
   const fullScreenHeight = Math.max(MIN_VISIBLE_SHEET_HEIGHT, safeWindowHeight);
   const sheetHeightAnim = useRef(new Animated.Value(collapsedSheetHeight)).current;
+  // iPad: the app column has square top corners, so a rounded sheet would show
+  // black camera wedges once it reaches the top. Square it off as it arrives.
+  // (On iPhone the screen's own rounded corners hide them.)
+  const sheetTopRadius = useMemo(
+    () =>
+      IS_TABLET_FRAMED
+        ? sheetHeightAnim.interpolate({
+            inputRange: [fullScreenHeight - Math.max(insets.top, 1), fullScreenHeight],
+            outputRange: [RESULT_SHEET_RADIUS, 0],
+            extrapolate: "clamp",
+          })
+        : RESULT_SHEET_RADIUS,
+    [fullScreenHeight, insets.top, sheetHeightAnim],
+  );
   const resultBackdropOpacity = useRef(new Animated.Value(0)).current;
   const resultSheetTranslateY = useRef(new Animated.Value(64)).current;
   const scanLineProgress = useRef(new Animated.Value(0)).current;
@@ -756,7 +811,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       pendingAlternativesLoadingRef.current = false;
       setCurrentScanResult(result);
       // Every scan, onboarding included, opens as the small peek sheet the user drags up.
-      sheetFullScreenRef.current = false;
+      markSheetFullScreen(false);
       sheetInitialFullScreenRef.current = false;
       sheetHeightAnim.setValue(collapsedSheetHeightRef.current);
       setShowResult(false);
@@ -767,14 +822,14 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         });
       });
     },
-    [animateResultSheetIn, sheetHeightAnim],
+    [animateResultSheetIn, markSheetFullScreen, sheetHeightAnim],
   );
 
   // Ref write only — a state update here re-renders the whole camera screen
   // mid-drag and causes a visible hitch in the sheet spring animation.
   const handleSheetStateChange = useCallback((fullScreen: boolean) => {
-    sheetFullScreenRef.current = fullScreen;
-  }, []);
+    markSheetFullScreen(fullScreen);
+  }, [markSheetFullScreen]);
 
   const handleSheetDragStart = useCallback(() => {
     resultSheetTranslateY.stopAnimation((value) => {
@@ -929,7 +984,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       const pending = await getPendingScanResult();
       if (pending) {
         setCurrentScanResult(pending);
-        sheetFullScreenRef.current = true;
+        markSheetFullScreen(true);
         const targetHeight =
           Number.isFinite(fullScreenHeight) && fullScreenHeight > 0 ? fullScreenHeight : FALLBACK_SHEET_HEIGHT;
         sheetHeightAnim.setValue(targetHeight);
@@ -943,7 +998,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     } catch (error) {
       console.error("Error checking pending result:", error);
     }
-  }, [fullScreenHeight, sheetHeightAnim]);
+  }, [fullScreenHeight, markSheetFullScreen, sheetHeightAnim]);
 
   useEffect(() => {
     ensureCameraPermission();
@@ -1656,7 +1711,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         savedScanIdRef.current = resume.savedScanId;
         if (resume.restoreFullScreen) {
           setCurrentScanResult(resume.result);
-          sheetFullScreenRef.current = true;
+          markSheetFullScreen(true);
           const targetHeight =
             Number.isFinite(fullScreenHeight) && fullScreenHeight > 0 ? fullScreenHeight : FALLBACK_SHEET_HEIGHT;
           sheetHeightAnim.setValue(targetHeight);
@@ -1694,6 +1749,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       sheetHeightAnim,
       resultBackdropOpacity,
       resultSheetTranslateY,
+      markSheetFullScreen,
     ]),
   );
 
@@ -1709,7 +1765,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     setPersistRetrying(false);
     setIsAnalyzing(false);
     setIsActivelyScanning(false);
-    sheetFullScreenRef.current = false;
+    markSheetFullScreen(false);
     sheetInitialFullScreenRef.current = false;
     resetPhotoWizard();
     setPhotoCaptureStyle(DEFAULT_PHOTO_CAPTURE_STYLE);
@@ -1734,7 +1790,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     sheetHeightAnim.setValue(collapsedSheetHeightRef.current);
     resultBackdropOpacity.setValue(0);
     resultSheetTranslateY.setValue(64);
-  }, [resetPhotoWizard, resultBackdropOpacity, resultSheetTranslateY, sheetHeightAnim]);
+  }, [markSheetFullScreen, resetPhotoWizard, resultBackdropOpacity, resultSheetTranslateY, sheetHeightAnim]);
 
   const handleDismiss = useCallback(() => {
     if (showResultRef.current) {
@@ -1913,6 +1969,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   if (hasPermission === null) {
     return (
       <View style={[styles.container, styles.loadingContainer, { paddingTop: insets.top }]}>
+        <ScannerStatusBar focused={screenFocused} setterRef={setStatusBarOverSheetRef} initialOverSheet={sheetFullScreenRef.current} />
         <Text style={styles.loadingMessage}>Loading camera...</Text>
       </View>
     );
@@ -1921,6 +1978,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   if (hasPermission === false) {
     return (
       <View style={[styles.container, styles.loadingContainer, { paddingTop: insets.top }]}>
+        <ScannerStatusBar focused={screenFocused} setterRef={setStatusBarOverSheetRef} initialOverSheet={sheetFullScreenRef.current} />
         <Text style={styles.loadingMessage}>No access to camera</Text>
         <TouchableOpacity style={styles.button} onPress={() => Linking.openSettings()}>
           <Text style={styles.buttonText}>Go to Settings</Text>
@@ -1931,6 +1989,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
 
   return (
     <View style={styles.container}>
+      <ScannerStatusBar focused={screenFocused} setterRef={setStatusBarOverSheetRef} initialOverSheet={sheetFullScreenRef.current} />
       {/* Full screen camera */}
       <CameraView
         ref={cameraRef}
@@ -1990,13 +2049,13 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
 
           {errorType === "product_not_found" && scanMode === "barcode" ? (
             <TouchableOpacity style={styles.photoModeSuggestion} onPress={switchToPhotoMode} activeOpacity={0.85}>
-              <Ionicons name="camera-outline" size={18} color={Colors.backgroundWhite} />
+              <Ionicons name="camera-outline" size={rp(18)} color={Colors.backgroundWhite} />
               <Text style={styles.photoModeSuggestionText}>
                 {DEFAULT_PHOTO_CAPTURE_STYLE === "instant"
                   ? "Not in our database? Scan the package instead"
                   : "Not in our database? Scan label photos instead"}
               </Text>
-              <Ionicons name="chevron-forward" size={16} color="rgba(255,255,255,0.85)" />
+              <Ionicons name="chevron-forward" size={rp(16)} color="rgba(255,255,255,0.85)" />
             </TouchableOpacity>
           ) : null}
 
@@ -2056,11 +2115,11 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
             accessibilityRole="button"
             accessibilityLabel={activeTrip ? "Open your shopping trip" : "Start a shopping trip"}
           >
-            <Ionicons name="basket-outline" size={16} color={Colors.backgroundWhite} />
+            <Ionicons name="basket-outline" size={rp(16)} color={Colors.backgroundWhite} />
             <Text style={styles.tripChipText}>
               {activeTrip ? `Shopping · ${gotItems(activeTrip).length} in cart` : "Start shopping trip"}
             </Text>
-            {activeTrip ? <Ionicons name="chevron-forward" size={14} color={Colors.backgroundWhite} /> : null}
+            {activeTrip ? <Ionicons name="chevron-forward" size={rp(14)} color={Colors.backgroundWhite} /> : null}
           </TouchableOpacity>
         ) : null}
 
@@ -2086,7 +2145,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
             }}
           >
             <View style={styles.closeButtonBackground}>
-              <Ionicons name="close" size={24} color={Colors.backgroundWhite} />
+              <Ionicons name="close" size={rp(24)} color={Colors.backgroundWhite} />
             </View>
           </TouchableOpacity>
         ) : null}
@@ -2321,12 +2380,20 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
                 activeOpacity={persistRetrying ? 1 : 0.85}
                 disabled={persistRetrying}
               >
-                <Ionicons name={persistRetrying ? "sync-outline" : "cloud-offline-outline"} size={18} color="#FFFFFF" />
+                <Ionicons name={persistRetrying ? "sync-outline" : "cloud-offline-outline"} size={rp(18)} color="#FFFFFF" />
                 <Text style={styles.persistErrorText}>{persistRetrying ? "Saving scan..." : persistError}</Text>
               </TouchableOpacity>
             ) : null}
             <Animated.View
-              style={[styles.resultSheetWrap, { height: sheetHeightAnim, minHeight: MIN_VISIBLE_SHEET_HEIGHT }]}
+              style={[
+                styles.resultSheetWrap,
+                {
+                  height: sheetHeightAnim,
+                  minHeight: MIN_VISIBLE_SHEET_HEIGHT,
+                  borderTopLeftRadius: sheetTopRadius,
+                  borderTopRightRadius: sheetTopRadius,
+                },
+              ]}
             >
               {currentScanResult && (
                 <ScanResultSheet
@@ -2497,20 +2564,20 @@ const styles = StyleSheet.create({
   modeSwitch: {
     flexDirection: "row",
     backgroundColor: "rgba(0,0,0,0.3)",
-    padding: 3,
+    padding: rp(3),
     borderRadius: rs(22),
   },
   modeSwitchTight: {
-    padding: 2,
+    padding: rp(2),
   },
   tripChip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+    gap: rp(6),
     marginTop: rs(10),
     paddingHorizontal: rs(14),
     paddingVertical: rs(8),
-    borderRadius: 999,
+    borderRadius: rp(999),
     backgroundColor: "rgba(0,0,0,0.45)",
   },
   tripChipActive: {
@@ -2598,11 +2665,11 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: "5%",
     right: "5%",
-    height: 2,
+    height: rp(2),
     backgroundColor: "rgba(255, 255, 255, 0.95)",
     shadowColor: "#FFFFFF",
     shadowOpacity: 0.8,
-    shadowRadius: 8,
+    shadowRadius: rp(8),
     shadowOffset: { width: 0, height: 0 },
     elevation: 6,
   },
@@ -2622,32 +2689,32 @@ const styles = StyleSheet.create({
     borderWidth: 3,
   },
   topLeftCorner: {
-    top: -1,
-    left: -1,
+    top: rp(-1),
+    left: rp(-1),
     borderRightWidth: 0,
     borderBottomWidth: 0,
-    borderTopLeftRadius: 12,
+    borderTopLeftRadius: rp(12),
   },
   topRightCorner: {
-    top: -1,
-    right: -1,
+    top: rp(-1),
+    right: rp(-1),
     borderLeftWidth: 0,
     borderBottomWidth: 0,
-    borderTopRightRadius: 12,
+    borderTopRightRadius: rp(12),
   },
   bottomLeftCorner: {
-    bottom: -1,
-    left: -1,
+    bottom: rp(-1),
+    left: rp(-1),
     borderRightWidth: 0,
     borderTopWidth: 0,
-    borderBottomLeftRadius: 12,
+    borderBottomLeftRadius: rp(12),
   },
   bottomRightCorner: {
-    bottom: -1,
-    right: -1,
+    bottom: rp(-1),
+    right: rp(-1),
     borderLeftWidth: 0,
     borderTopWidth: 0,
-    borderBottomRightRadius: 12,
+    borderBottomRightRadius: rp(12),
   },
   scanInstruction: {
     fontSize: rf(16),
@@ -2662,7 +2729,7 @@ const styles = StyleSheet.create({
   },
   // Premium UI styles
   qualityIndicatorContainer: {
-    marginTop: 12,
+    marginTop: rp(12),
     alignItems: "center",
   },
   qualityLabel: {
@@ -2670,21 +2737,21 @@ const styles = StyleSheet.create({
     color: "rgba(255,255,255,0.8)",
     marginBottom: rs(4),
     textTransform: "uppercase",
-    letterSpacing: 1,
+    letterSpacing: rp(1),
   },
   qualityBar: {
     width: rs(200),
-    height: 4,
+    height: rp(4),
     backgroundColor: "rgba(255,255,255,0.2)",
-    borderRadius: 2,
+    borderRadius: rp(2),
     overflow: "hidden",
   },
   qualityFill: {
     height: "100%",
-    borderRadius: 2,
+    borderRadius: rp(2),
   },
   progressContainer: {
-    marginTop: 12,
+    marginTop: rp(12),
     alignItems: "center",
   },
   progressLabel: {
@@ -2692,19 +2759,19 @@ const styles = StyleSheet.create({
     color: "rgba(255,255,255,0.8)",
     marginBottom: rs(4),
     textTransform: "uppercase",
-    letterSpacing: 1,
+    letterSpacing: rp(1),
   },
   progressBar: {
     width: rs(200),
-    height: 6,
+    height: rp(6),
     backgroundColor: "rgba(255,255,255,0.2)",
-    borderRadius: 3,
+    borderRadius: rp(3),
     overflow: "hidden",
   },
   progressFill: {
     height: "100%",
     backgroundColor: Colors.success,
-    borderRadius: 3,
+    borderRadius: rp(3),
   },
   progressText: {
     fontSize: rf(12),
@@ -2730,13 +2797,13 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   lookupFeedbackCard: {
-    marginTop: 12,
+    marginTop: rp(12),
     backgroundColor: "rgba(0,0,0,0.6)",
     borderColor: "rgba(255,255,255,0.3)",
     borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    borderRadius: rp(8),
+    paddingHorizontal: rp(12),
+    paddingVertical: rp(8),
     alignItems: "center",
   },
   lookupFeedbackText: {
@@ -2750,7 +2817,7 @@ const styles = StyleSheet.create({
     fontSize: rf(12),
     fontWeight: "700",
     textTransform: "uppercase",
-    letterSpacing: 0.8,
+    letterSpacing: rp(0.8),
     marginBottom: rs(4),
   },
   photoGuidanceText: {
@@ -2927,8 +2994,6 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(0,0,0,0.45)",
   },
   resultSheetWrap: {
-    borderTopLeftRadius: rs(28),
-    borderTopRightRadius: rs(28),
     overflow: "hidden",
     backgroundColor: Colors.background,
   },
@@ -2947,8 +3012,8 @@ const styles = StyleSheet.create({
   },
   sheetDragHandle: {
     width: rs(52),
-    height: 6,
-    borderRadius: 999,
+    height: rp(6),
+    borderRadius: rp(999),
     backgroundColor: Colors.border,
   },
   persistErrorBanner: {

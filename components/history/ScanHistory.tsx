@@ -13,7 +13,7 @@ import {
 } from "@/constants/theme";
 import { useAuthUserQuery } from "@/lib/hooks/use-auth-user-query";
 import { useGutScore } from "@/lib/hooks/use-gut-score-query";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { shouldRetryQuery } from "@/lib/network-errors";
 import { supabase } from "@/lib/supabase";
 import { capitalizeWords } from "@/lib/utils/text-formatting";
@@ -149,7 +149,7 @@ function ScanItemCard({
             priority="low"
           />
         ) : (
-          <Ionicons name="camera" size={22} color={Colors.textMuted} />
+          <Ionicons name="camera" size={rp(22)} color={Colors.textMuted} />
         )}
       </View>
       <View style={styles.scanContent}>
@@ -514,7 +514,7 @@ export function ScanHistory({
           {/* Search and Filters */}
           <View style={styles.searchContainer}>
             <View style={styles.searchBar}>
-              <Ionicons name="search" size={20} color={Colors.textMuted} />
+              <Ionicons name="search" size={rp(20)} color={Colors.textMuted} />
               <TextInput
                 style={styles.searchInput}
                 placeholder="Search your scans"
@@ -525,7 +525,7 @@ export function ScanHistory({
               />
               {searchQuery.length > 0 && (
                 <TouchableOpacity onPress={() => setSearchQuery("")}>
-                  <Ionicons name="close-circle" size={20} color={Colors.textMuted} />
+                  <Ionicons name="close-circle" size={rp(20)} color={Colors.textMuted} />
                 </TouchableOpacity>
               )}
             </View>
@@ -566,7 +566,7 @@ export function ScanHistory({
           {/* Scans List */}
           {error ? (
             <View style={styles.emptyState}>
-              <Ionicons name="warning-outline" size={64} color={Colors.error} />
+              <Ionicons name="warning-outline" size={rp(64)} color={Colors.error} />
               <Text style={styles.emptyStateText}>Error loading scans</Text>
               <Text style={styles.emptyStateSubtext}>
                 {error instanceof Error ? error.message : "Please try again"}
@@ -580,7 +580,7 @@ export function ScanHistory({
             </View>
           ) : filteredScans.length === 0 && visibleSaved.length === 0 ? (
             <View style={styles.emptyState}>
-              <Ionicons name="list-outline" size={64} color={Colors.textMuted} />
+              <Ionicons name="list-outline" size={rp(64)} color={Colors.textMuted} />
               <Text style={styles.emptyStateText}>
                 {searchQuery || filter !== "all"
                   ? "No scans match your filters"
@@ -648,7 +648,7 @@ export function ScanHistory({
       )}
       {undoId ? (
         <Animated.View entering={FadeInDown.duration(220)} exiting={FadeOutDown.duration(180)} style={styles.undoBar}>
-          <Ionicons name="checkmark-circle" size={18} color="#FFFFFF" />
+          <Ionicons name="checkmark-circle" size={rp(18)} color="#FFFFFF" />
           <Text style={styles.undoText}>Scan deleted</Text>
           <TouchableOpacity onPress={handleUndo} hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}>
             <Text style={styles.undoAction}>Undo</Text>
@@ -670,7 +670,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     // Clears the floating tab bar (matches the Shopping view's bottom padding).
-    paddingBottom: 140,
+    paddingBottom: rp(140),
   },
   loadMoreBtn: {
     alignSelf: "center",
@@ -701,9 +701,9 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     backgroundColor: Colors.surface,
-    borderRadius: 14,
-    minHeight: 48,
-    paddingHorizontal: 14,
+    borderRadius: rp(14),
+    minHeight: rp(48),
+    paddingHorizontal: rp(14),
     marginBottom: Spacing.md,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -720,14 +720,14 @@ const styles = StyleSheet.create({
   filterScroll: { marginHorizontal: -Spacing.xxl },
   filterContainer: {
     flexDirection: "row",
-    gap: 8,
+    gap: rp(8),
     paddingHorizontal: Spacing.xxl,
   },
   filterButton: {
-    minHeight: 36,
+    minHeight: rp(36),
     justifyContent: "center",
-    paddingHorizontal: 14,
-    borderRadius: 18,
+    paddingHorizontal: rp(14),
+    borderRadius: rp(18),
     backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,
@@ -753,18 +753,18 @@ const styles = StyleSheet.create({
     left: Spacing.xxl,
     right: Spacing.xxl,
     // Sits just above the floating tab bar (the list reserves 140 for it).
-    bottom: 100,
+    bottom: rp(100),
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,
-    paddingVertical: 14,
+    paddingVertical: rp(14),
     paddingHorizontal: Spacing.lg,
     borderRadius: BorderRadius.lg,
     backgroundColor: "#1F2A22",
     shadowColor: "#000",
     shadowOpacity: 0.22,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: rp(14),
+    shadowOffset: { width: 0, height: rp(6) },
     elevation: 8,
   },
   undoText: { flex: 1, fontFamily: Fonts.button, fontSize: rf(14), color: "#FFFFFF" },
@@ -777,7 +777,7 @@ const styles = StyleSheet.create({
     fontSize: rf(13),
     color: Colors.textSecondary,
     textTransform: "uppercase",
-    letterSpacing: 0.6,
+    letterSpacing: rp(0.6),
     marginBottom: Spacing.sm,
     marginTop: Spacing.xs,
   },
@@ -785,19 +785,19 @@ const styles = StyleSheet.create({
   scanItem: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: rp(12),
     backgroundColor: "#FFFFFF",
-    borderRadius: 20,
-    paddingVertical: 10,
-    paddingHorizontal: 14,
+    borderRadius: rp(20),
+    paddingVertical: rp(10),
+    paddingHorizontal: rp(14),
     marginBottom: Spacing.md,
     borderWidth: 1,
     borderColor: "#E8EDEA",
   },
   scanThumb: {
-    width: 52,
-    height: 52,
-    borderRadius: 12,
+    width: rp(52),
+    height: rp(52),
+    borderRadius: rp(12),
     backgroundColor: "#F4F7F4",
     alignItems: "center",
     justifyContent: "center",
@@ -806,10 +806,10 @@ const styles = StyleSheet.create({
   scanThumbImage: { width: "86%", height: "86%", backgroundColor: "transparent" },
   scanContent: { flex: 1, minWidth: 0 },
   scanFoodName: { fontFamily: Fonts.button, fontSize: rf(15), lineHeight: rf(19), color: Colors.text },
-  scanTime: { fontFamily: Fonts.body, fontSize: rf(12), color: "#6B7A6D", marginTop: 1 },
-  scorePill: { flexDirection: "row", alignItems: "center", gap: 5, height: 24, paddingHorizontal: 9, borderRadius: 999 },
-  scorePillDot: { width: 7, height: 7, borderRadius: 4 },
-  scorePillText: { fontFamily: Fonts.scoreNumber, fontSize: 12 },
+  scanTime: { fontFamily: Fonts.body, fontSize: rf(12), color: "#6B7A6D", marginTop: rp(1) },
+  scorePill: { flexDirection: "row", alignItems: "center", gap: rp(5), height: rp(24), paddingHorizontal: rp(9), borderRadius: rp(999) },
+  scorePillDot: { width: rp(7), height: rp(7), borderRadius: rp(4) },
+  scorePillText: { fontFamily: Fonts.scoreNumber, fontSize: rp(12) },
   loadingContainer: {
     flex: 1,
     justifyContent: "center",
@@ -819,7 +819,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     padding: Spacing.xxl,
-    minHeight: 200,
+    minHeight: rp(200),
   },
   emptyStateText: {
     fontFamily: Fonts.cardTitle,

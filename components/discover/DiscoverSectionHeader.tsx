@@ -1,5 +1,5 @@
 import { Fonts } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import * as Haptics from "expo-haptics";
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -45,7 +45,7 @@ const styles = StyleSheet.create({
   title: {
     fontFamily: Fonts.sectionHeader,
     fontSize: rf(11),
-    letterSpacing: 0.6,
+    letterSpacing: rp(0.6),
     textTransform: "uppercase",
     color: "#6B7280",
     flex: 1,

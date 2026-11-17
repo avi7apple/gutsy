@@ -1,7 +1,7 @@
 import { ShelfColors } from "@/components/discover/v2/ShelfParts";
 import { Fonts } from "@/constants/theme";
 import { DISCOVER_AISLES, type AisleId } from "@/lib/discover-shelves";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -42,7 +42,7 @@ const styles = StyleSheet.create({
     height: rs(44),
     paddingLeft: rs(6),
     paddingRight: rs(14),
-    borderRadius: 999,
+    borderRadius: rp(999),
     borderWidth: 1,
     borderColor: ShelfColors.border,
     backgroundColor: "#FFFFFF",

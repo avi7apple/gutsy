@@ -1,5 +1,5 @@
 import { BorderRadius, Colors, Fonts, Shadows, Spacing } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -173,7 +173,7 @@ export default function TermsOfUseScreen() {
 
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="chevron-back" size={22} color={Colors.text} />
+          <Ionicons name="chevron-back" size={rp(22)} color={Colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Terms of Use</Text>
       </View>

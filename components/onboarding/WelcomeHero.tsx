@@ -1,5 +1,5 @@
 import { Fonts, ScanResultColors } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import {
   DEMO_SCAN_PHOTO,
   DEMO_SCAN_PHOTO_ASPECT,
@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pageTitle,
     fontSize: rf(33),
     lineHeight: rf(39),
-    letterSpacing: -1,
+    letterSpacing: rp(-1),
     textAlign: "center",
     color: "#2E2E2E",
   },
@@ -95,8 +95,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
     shadowColor: "#1F3A26",
     shadowOpacity: 0.18,
-    shadowRadius: 26,
-    shadowOffset: { width: 0, height: 14 },
+    shadowRadius: rp(26),
+    shadowOffset: { width: 0, height: rp(14) },
     elevation: 8,
   },
   photo: { width: "100%", height: "100%", borderRadius: rs(20) },
@@ -114,8 +114,8 @@ const styles = StyleSheet.create({
     borderColor: ScanResultColors.border,
     shadowColor: "#1F3A26",
     shadowOpacity: 0.1,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: rp(14),
+    shadowOffset: { width: 0, height: rp(6) },
     elevation: 3,
   },
   tagLeft: {},

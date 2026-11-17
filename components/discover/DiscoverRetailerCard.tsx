@@ -3,7 +3,7 @@ import { Fonts, Shadows } from "@/constants/theme";
 import { LogoBadge } from "@/components/ui/LogoBadge";
 import type { DiscoverRetailer } from "@/lib/discover-content";
 import { getStoreLogoBackgroundColor, getStoreLogoSource } from "@/lib/logo-assets";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React from "react";
@@ -69,7 +69,7 @@ export function DiscoverRetailerCard({
         </Text>
       </View>
       {showChevron ? (
-        <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+        <Ionicons name="chevron-forward" size={rp(18)} color="#9CA3AF" />
       ) : null}
     </TouchableOpacity>
   );

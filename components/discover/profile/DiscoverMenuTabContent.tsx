@@ -1,6 +1,6 @@
 import { Fonts } from "@/constants/theme";
 import type { DiscoverChainGuideItem } from "@/lib/discover-content";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -20,7 +20,7 @@ function GuideItem({
       <View style={styles.itemHeader}>
         <Ionicons
           name={isGood ? "checkmark-circle" : "alert-circle-outline"}
-          size={18}
+          size={rp(18)}
           color={isGood ? "#325C3A" : "#B45309"}
         />
         <Text style={[styles.itemLabel, isGood ? styles.itemLabelGood : styles.itemLabelLimit]}>
@@ -76,7 +76,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.sectionHeader,
     fontSize: rf(12),
     color: "#1A1A1A",
-    letterSpacing: 0.3,
+    letterSpacing: rp(0.3),
     marginBottom: rs(10),
   },
   sectionSpaced: {

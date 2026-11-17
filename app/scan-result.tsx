@@ -1,7 +1,7 @@
 import { FadeIn } from "@/components/SkeletonCard";
 import { ScanResultSkeleton } from "@/components/scan-result/ScanResultSkeleton";
 import { Colors } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { analyzeScan } from "@/lib/analyze-scan";
 import { loadAlternativesForScanResult } from "@/lib/alternatives-loader";
@@ -667,7 +667,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
     backgroundColor: Colors.background,
-    padding: 24,
+    padding: rp(24),
   },
   message: {
     marginTop: rs(12),

@@ -6,7 +6,7 @@ import React, { useRef, useState } from "react";
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from "react-native";
 import ViewShot, { type ViewShotRef } from "react-native-view-shot";
 import { ShareCard } from "./ShareCard";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 
 interface ShareScanButtonProps {
   insight: ProductInsight;
@@ -69,7 +69,7 @@ export function ShareScanButton({ insight, variant = "button" }: ShareScanButton
           {sharing ? (
             <ActivityIndicator size="small" color={ScanResultColors.textPrimary} />
           ) : (
-            <DesignIcon name="share" color={ScanResultColors.textPrimary} size={19} />
+            <DesignIcon name="share" color={ScanResultColors.textPrimary} size={rp(19)} />
           )}
         </Pressable>
       ) : (
@@ -81,7 +81,7 @@ export function ShareScanButton({ insight, variant = "button" }: ShareScanButton
           {sharing ? (
             <ActivityIndicator size="small" color={ScanResultColors.primary} />
           ) : (
-            <DesignIcon name="share" color={ScanResultColors.primary} size={20} />
+            <DesignIcon name="share" color={ScanResultColors.primary} size={rp(20)} />
           )}
           <Text style={styles.shareText}>Share this scan</Text>
         </Pressable>

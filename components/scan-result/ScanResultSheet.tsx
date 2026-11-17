@@ -15,6 +15,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Alert, Animated, Dimensions, PanResponder, StyleSheet, View } from "react-native";
 import { usePaidAccess } from "@/lib/hooks/use-paid-access";
 import { ScanResultSheetChrome } from "@/components/scan-result/ScanResultSheetChrome";
+import { SHEET_TOP_PADDING } from "@/components/scan-result/ProductScanResultScreen";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 export interface ScanResultSheetProps {
   variant: "page" | "sheet";
@@ -128,11 +130,25 @@ function ProductScanResultSheet({
 
   const startFullScreen = variant === "page" || (variant === "sheet" && !!initialFullScreen);
 
-  const [sheetFullScreen, setSheetFullScreen] = useState(startFullScreen);
   const [scrollEnabled, setScrollEnabled] = useState(startFullScreen);
 
   const internalAnim = useRef(new Animated.Value(startFullScreen ? fullHeight : collapsedHeight)).current;
   const heightAnim = sheetHeightAnim ?? internalAnim;
+
+  // The sheet only needs to clear the status bar once its top slides under it.
+  // Growing the padding with the height (instead of switching it when the spring
+  // settles) keeps the content from jumping down at the end of the drag.
+  const insets = useSafeAreaInsets();
+  const statusBarRoom = Math.max(insets.top - SHEET_TOP_PADDING, 0);
+  const statusBarPadding = useMemo(
+    () =>
+      heightAnim.interpolate({
+        inputRange: [fullHeight - Math.max(insets.top, 1), fullHeight],
+        outputRange: [0, statusBarRoom],
+        extrapolate: "clamp",
+      }),
+    [fullHeight, heightAnim, insets.top, statusBarRoom],
+  );
   const isDraggingRef = useRef(false);
   /** Where the sheet is heading right now (state settles only after the spring). */
   const targetFullScreenRef = useRef(startFullScreen);
@@ -152,7 +168,6 @@ function ProductScanResultSheet({
       restSpeedThreshold: 0.4,
     }).start(({ finished }) => {
       if (!finished) return;
-      setSheetFullScreen(true);
       setScrollEnabled(true);
       onSheetDragEndRef.current?.();
     });
@@ -172,7 +187,6 @@ function ProductScanResultSheet({
       restSpeedThreshold: 0.4,
     }).start(({ finished }) => {
       if (!finished) return;
-      setSheetFullScreen(false);
       onSheetDragEndRef.current?.();
     });
   }, [collapsedHeight, heightAnim, onSheetStateChange, variant]);
@@ -331,7 +345,7 @@ function ProductScanResultSheet({
       savedAlternatives={savedAlternatives}
       alternativesLoading={alternativesLoading}
       scrollEnabled={scrollEnabled}
-      sheetFullScreen={sheetFullScreen}
+      clearStatusBar={variant === "page"}
       onDismiss={onDismiss}
       onExpand={variant === "sheet" ? expandSheet : undefined}
       onScanAgain={onScanAgain}
@@ -365,7 +379,7 @@ function ProductScanResultSheet({
           else expandSheet();
         }}
       />
-      {content}
+      <Animated.View style={[styles.sheetContent, { paddingTop: statusBarPadding }]}>{content}</Animated.View>
     </View>
   );
 }
@@ -373,4 +387,5 @@ function ProductScanResultSheet({
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: ScanResultColors.background },
   sheetRoot: { flex: 1, backgroundColor: ScanResultColors.background },
+  sheetContent: { flex: 1 },
 });

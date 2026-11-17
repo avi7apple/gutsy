@@ -23,7 +23,7 @@ import { useCanonicalScores } from "@/lib/hooks/use-canonical-scores";
 import { useDiscoverShelves } from "@/lib/hooks/use-discover-shelves";
 import { usePaidAccess } from "@/lib/hooks/use-paid-access";
 import { nameMatchCount, useProductSearchQuery } from "@/lib/hooks/use-product-search-query";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import type { BrandReport } from "@/lib/product-recalls";
 import { buildRecallDetailRouteParams } from "@/lib/recall-detail-params";
 import {
@@ -665,7 +665,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: rs(8),
     paddingHorizontal: rs(12),
-    borderRadius: 999,
+    borderRadius: rp(999),
     borderWidth: 1,
     borderColor: ShelfColors.border,
     backgroundColor: "#FFFFFF",
@@ -731,7 +731,7 @@ const styles = StyleSheet.create({
   safetyText: { flex: 1, minWidth: 0 },
   safetyTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(14), color: ShelfColors.text },
   safetyBody: { fontFamily: Fonts.body, fontSize: rf(12), color: ShelfColors.secondary, marginTop: rs(2) },
-  proPill: { backgroundColor: "#FCEBEB", borderRadius: 999, paddingHorizontal: rs(9), paddingVertical: rs(3) },
+  proPill: { backgroundColor: "#FCEBEB", borderRadius: rp(999), paddingHorizontal: rs(9), paddingVertical: rs(3) },
   proText: { fontFamily: Fonts.pageTitle, fontSize: rf(11), color: "#A32D2D" },
 
   reports: { gap: rs(8) },
@@ -746,7 +746,7 @@ const styles = StyleSheet.create({
     backgroundColor: ShelfColors.goodBg,
     paddingHorizontal: rs(10),
     paddingVertical: rs(4),
-    borderRadius: 999,
+    borderRadius: rp(999),
   },
   exactText: { fontFamily: Fonts.cardTitle, fontSize: rf(12), color: ShelfColors.primary },
   footerSpinner: { paddingVertical: rs(20) },

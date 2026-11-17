@@ -4,7 +4,7 @@ import {
   getNotableCaseById,
   type DiscoverNotableCase,
 } from "@/lib/discover-notable-cases";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -62,14 +62,14 @@ export default function CaseDetailScreen() {
 
       <View style={styles.header}>
         <TouchableOpacity onPress={handleBack} style={styles.backButton}>
-          <Ionicons name="chevron-back" size={22} color={Colors.text} />
+          <Ionicons name="chevron-back" size={rp(22)} color={Colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Notable Case</Text>
       </View>
 
       {!notableCase ? (
         <View style={styles.errorWrap}>
-          <Ionicons name="alert-circle-outline" size={40} color={ScanResultColors.textMuted} />
+          <Ionicons name="alert-circle-outline" size={rp(40)} color={ScanResultColors.textMuted} />
           <Text style={styles.errorTitle}>Case details unavailable</Text>
           <Text style={styles.errorText}>
             We could not load details for this case.
@@ -121,7 +121,7 @@ export default function CaseDetailScreen() {
               {notableCase.sourceLabel} — tap below to read the official reporting.
             </Text>
             <Pressable style={styles.sourceButton} onPress={openSource}>
-              <Ionicons name="open-outline" size={18} color="#FFFFFF" />
+              <Ionicons name="open-outline" size={rp(18)} color="#FFFFFF" />
               <Text style={styles.sourceButtonText}>View {notableCase.sourceLabel}</Text>
             </Pressable>
           </View>
@@ -199,7 +199,7 @@ const styles = StyleSheet.create({
   categoryBadge: {
     backgroundColor: "#325C3A18",
     paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: rp(4),
     borderRadius: BorderRadius.sm,
   },
   categoryBadgeText: {
@@ -211,7 +211,7 @@ const styles = StyleSheet.create({
   statusBadge: {
     backgroundColor: Colors.surface,
     paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: rp(4),
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
     borderColor: Colors.borderLight,
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
   yearBadge: {
     backgroundColor: Colors.surface,
     paddingHorizontal: Spacing.sm,
-    paddingVertical: 4,
+    paddingVertical: rp(4),
     borderRadius: BorderRadius.sm,
     borderWidth: 1,
     borderColor: Colors.borderLight,

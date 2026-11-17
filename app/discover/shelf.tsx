@@ -4,7 +4,7 @@ import { FadeIn, Shimmer } from "@/components/SkeletonCard";
 import { Fonts } from "@/constants/theme";
 import { getAisle, type AisleId, type ShelfProduct } from "@/lib/discover-shelves";
 import { useDiscoverShelves } from "@/lib/hooks/use-discover-shelves";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -136,7 +136,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   titleBlock: { paddingHorizontal: rs(24), paddingTop: rs(8), paddingBottom: rs(8) },
-  title: { fontFamily: Fonts.pageTitle, fontSize: rf(26), letterSpacing: -0.4, color: ShelfColors.text },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rf(26), letterSpacing: rp(-0.4), color: ShelfColors.text },
   subtitle: { fontFamily: Fonts.body, fontSize: rf(14), color: ShelfColors.secondary, marginTop: rs(4) },
   subtitleShimmer: { marginTop: rs(8) },
   loading: { paddingHorizontal: rs(24), paddingTop: rs(8) },

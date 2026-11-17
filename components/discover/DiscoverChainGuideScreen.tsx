@@ -1,6 +1,6 @@
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import type { DiscoverChainGuide } from "@/lib/discover-content";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import {
@@ -55,7 +55,7 @@ export function DiscoverChainGuideScreen({ guide, onBack }: DiscoverChainGuideSc
           style={styles.backButton}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons name="chevron-back" size={24} color="#325C3A" />
+          <Ionicons name="chevron-back" size={rp(24)} color="#325C3A" />
         </Pressable>
         <View style={styles.headerText}>
           <Text style={styles.title}>{guide.name}</Text>
@@ -124,7 +124,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pageTitle,
     fontSize: rf(22),
     color: "#1A1A1A",
-    letterSpacing: -0.3,
+    letterSpacing: rp(-0.3),
   },
   subtitle: {
     fontFamily: Fonts.body,
@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
   sectionLabel: {
     fontFamily: Fonts.sectionHeader,
     fontSize: rf(11),
-    letterSpacing: 0.6,
+    letterSpacing: rp(0.6),
     textTransform: "uppercase",
     color: ScanResultColors.textMuted,
     marginBottom: rs(12),

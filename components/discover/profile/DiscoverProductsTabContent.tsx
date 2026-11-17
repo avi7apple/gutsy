@@ -3,7 +3,7 @@ import { DiscoverGutsyScoreBadge } from "@/components/discover/DiscoverGutsyScor
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import type { DiscoverProductPreview } from "@/lib/discover-product-preview";
 import { useCanonicalScores } from "@/lib/hooks/use-canonical-scores";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { capitalizeWords } from "@/lib/utils/text-formatting";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -48,7 +48,7 @@ export function DiscoverProductsTabContent({
 
       {validProducts.length === 0 ? (
         <View style={styles.empty}>
-          <Ionicons name="barcode-outline" size={24} color={ScanResultColors.textMuted} />
+          <Ionicons name="barcode-outline" size={rp(24)} color={ScanResultColors.textMuted} />
           <Text style={styles.emptyTitle}>No products yet</Text>
           <Text style={styles.emptyBody}>{emptyMessage}</Text>
         </View>
@@ -72,7 +72,7 @@ export function DiscoverProductsTabContent({
                   />
                 ) : (
                   <View style={styles.imagePlaceholder}>
-                    <Ionicons name="nutrition-outline" size={20} color="#C4C4C4" />
+                    <Ionicons name="nutrition-outline" size={rp(20)} color="#C4C4C4" />
                   </View>
                 )}
                 <View style={styles.content}>
@@ -95,7 +95,7 @@ export function DiscoverProductsTabContent({
                     size="sm"
                   />
                 ) : (
-                  <Ionicons name="chevron-forward" size={16} color="#C4C4C4" />
+                  <Ionicons name="chevron-forward" size={rp(16)} color="#C4C4C4" />
                 )}
               </TouchableOpacity>
               {index < validProducts.length - 1 ? <View style={styles.divider} /> : null}

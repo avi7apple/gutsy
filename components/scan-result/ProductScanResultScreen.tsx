@@ -30,7 +30,10 @@ import { ScanResultCTAs } from "./ScanResultCTAs";
 import { ShareScanButton } from "./ShareScanButton";
 import { hasNutrition } from "@/lib/scan-result/nutrition-facts";
 import { H_PAD, SECTION_GAP } from "./scan-result-styles";
-import { rs } from "@/lib/hooks/use-responsive";
+import { rp, rs } from "@/lib/hooks/use-responsive";
+
+/** Space above the header when nothing (no status bar) sits over the top. */
+export const SHEET_TOP_PADDING = 8;
 
 interface ProductScanResultScreenProps {
   result: ScanResult;
@@ -42,7 +45,11 @@ interface ProductScanResultScreenProps {
   savedAlternatives: AlternativeProduct[] | null;
   alternativesLoading?: boolean;
   scrollEnabled?: boolean;
-  sheetFullScreen?: boolean;
+  /**
+   * Pad the top past the status bar. Off inside a drag sheet, which adds that
+   * room itself as its top slides under the status bar.
+   */
+  clearStatusBar?: boolean;
   dragHandlers?: any;
   onDismiss: () => void;
   onExpand?: () => void;
@@ -77,7 +84,7 @@ export function ProductScanResultScreen({
   savedAlternatives,
   alternativesLoading,
   scrollEnabled = true,
-  sheetFullScreen = true,
+  clearStatusBar = true,
   dragHandlers,
   onDismiss,
   onExpand,
@@ -226,12 +233,10 @@ export function ProductScanResultScreen({
   };
 
   return (
-    // A collapsed sheet sits below the status bar, so it only needs to clear it
-    // once it's full screen (the demo sheet and the first onboarding scan).
     <View
       style={[
         styles.root,
-        { paddingTop: (demo || fromOnboarding) && !sheetFullScreen ? 8 : insets.top || 8 },
+        { paddingTop: clearStatusBar ? Math.max(insets.top, SHEET_TOP_PADDING) : SHEET_TOP_PADDING },
       ]}
     >
       {demo ? null : (
@@ -246,7 +251,7 @@ export function ProductScanResultScreen({
               accessibilityRole="button"
               accessibilityLabel="Back"
             >
-              <DesignIcon name="back" color={ScanResultColors.textPrimary} size={20} />
+              <DesignIcon name="back" color={ScanResultColors.textPrimary} size={rp(20)} />
             </Pressable>
           )}
           <View style={styles.headerActions}>
@@ -263,7 +268,7 @@ export function ProductScanResultScreen({
                   name="bookmark"
                   color={isFavorite ? ScanResultColors.primary : ScanResultColors.textPrimary}
                   fill={isFavorite ? ScanResultColors.primary : "none"}
-                  size={19}
+                  size={rp(19)}
                 />
               </Pressable>
             ) : null}
@@ -430,7 +435,7 @@ const styles = StyleSheet.create({
   },
   header: {
     width: "100%",
-    maxWidth: 640,
+    maxWidth: rp(640),
     alignSelf: "center",
     flexDirection: "row",
     alignItems: "center",
@@ -462,7 +467,7 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: {
     width: "100%",
-    maxWidth: 640,
+    maxWidth: rp(640),
     alignSelf: "center",
     paddingHorizontal: H_PAD,
     paddingTop: rs(8),

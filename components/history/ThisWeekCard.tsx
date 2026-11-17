@@ -4,8 +4,9 @@ import { getScoreTierKey, SCORE_TIER_ACCENT } from "@/lib/scan-result/score-tier
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
+import { rp } from "@/lib/hooks/use-responsive";
 
-const RING_SIZE = 76;
+const RING_SIZE = rp(76);
 const STROKE = 8;
 const RADIUS = (RING_SIZE - STROKE) / 2;
 const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
@@ -91,28 +92,28 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 16,
-    marginTop: 16,
-    padding: 16,
-    borderRadius: 20,
+    gap: rp(16),
+    marginTop: rp(16),
+    padding: rp(16),
+    borderRadius: rp(20),
     borderWidth: 1,
     borderColor: ScanResultColors.border,
     backgroundColor: "#FFFFFF",
   },
   ring: { width: RING_SIZE, height: RING_SIZE },
   ringCenter: { ...StyleSheet.absoluteFill, alignItems: "center", justifyContent: "center" },
-  ringNumber: { fontFamily: Fonts.scoreNumber, fontSize: 24, lineHeight: 26, color: Colors.text },
-  ringCaption: { fontFamily: Fonts.button, fontSize: 10, color: Colors.textSecondary },
-  body: { flex: 1, gap: 12 },
-  titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8 },
-  title: { fontFamily: Fonts.pageTitle, fontSize: 16, color: Colors.text },
-  change: { fontFamily: Fonts.button, fontSize: 12, color: "#3F6212" },
+  ringNumber: { fontFamily: Fonts.scoreNumber, fontSize: rp(24), lineHeight: rp(26), color: Colors.text },
+  ringCaption: { fontFamily: Fonts.button, fontSize: rp(10), color: Colors.textSecondary },
+  body: { flex: 1, gap: rp(12) },
+  titleRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: rp(8) },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rp(16), color: Colors.text },
+  change: { fontFamily: Fonts.button, fontSize: rp(12), color: "#3F6212" },
   changeDown: { color: ScanResultColors.riskAmberText },
-  changeMuted: { fontFamily: Fonts.button, fontSize: 12, color: Colors.textSecondary },
+  changeMuted: { fontFamily: Fonts.button, fontSize: rp(12), color: Colors.textSecondary },
   days: { flexDirection: "row", justifyContent: "space-between" },
-  day: { alignItems: "center", gap: 4 },
-  dot: { width: 22, height: 22, borderRadius: 11 },
+  day: { alignItems: "center", gap: rp(4) },
+  dot: { width: rp(22), height: rp(22), borderRadius: rp(11) },
   dotEmpty: { backgroundColor: ScanResultColors.neutralBg, borderWidth: 1, borderColor: ScanResultColors.border },
   dotFuture: { borderWidth: 2, borderStyle: "dashed", borderColor: "#D4DCD6" },
-  dayLabel: { fontFamily: Fonts.button, fontSize: 10, color: Colors.textSecondary },
+  dayLabel: { fontFamily: Fonts.button, fontSize: rp(10), color: Colors.textSecondary },
 });

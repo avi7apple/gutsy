@@ -171,6 +171,12 @@ export interface ProductInfo {
   countries?: string[];
   /** Which database the product was found in */
   source: "openfoodfacts" | "usda" | "upcitemdb" | "barcodelookup" | "chain_menu";
+  /**
+   * Open Food Facts, the preferred source, couldn't be reached (rate-limited or
+   * timed out), so this came from a fallback database. Fine to show now, but not
+   * worth remembering: a later lookup may well find the Open Food Facts record.
+   */
+  provisional?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -1379,13 +1385,33 @@ export async function lookupProduct(barcode: string): Promise<ProductInfo | null
     return null;
   };
 
+  // Set when Open Food Facts errored or was rate-limited, as opposed to cleanly
+  // answering "not found". A record from another database is then only a
+  // stand-in: two devices could otherwise lock in different records (and scores)
+  // for one barcode depending on whether OFF happened to answer.
+  let offUnavailable = false;
+  const offFailed = (label: string, e: unknown): null => {
+    offUnavailable = true;
+    return trackAttempt(label, e);
+  };
+  const finish = (product: ProductInfo): ProductInfo => {
+    product.barcode = canonicalBarcode;
+    prefetchProductImage(product.imageUrl);
+    if (offUnavailable && product.source !== "openfoodfacts") {
+      product.provisional = true;
+      return product;
+    }
+    setCache(canonicalBarcode, product);
+    return product;
+  };
+
   // ── Phase 1: Parallel lookup with aggressive timeout (4s total) ─
   const startTime = Date.now();
 
   // Wait for both OFF and USDA so USDA can't win the race before OFF returns an image.
   const phase1: (ProductInfo | null)[] = await Promise.all([
     withTimeout(lookupOpenFoodFacts(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) =>
-      trackAttempt(`OFF for ${variants[0]}`, e),
+      offFailed(`OFF for ${variants[0]}`, e),
     ),
     withTimeout(lookupUsdaFdc(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) =>
       trackAttempt(`USDA for ${variants[0]}`, e),
@@ -1401,13 +1427,11 @@ export async function lookupProduct(barcode: string): Promise<ProductInfo | null
     found: !!mergeAnswers(phase1),
   });
 
+  // A 429 (or a skip while cooling down from one) returns null without throwing.
+  if (isRateLimited("openfoodfacts")) offUnavailable = true;
+
   let found = mergeAnswers(phase1);
-  if (found) {
-    found.barcode = canonicalBarcode;
-    prefetchProductImage(found.imageUrl);
-    setCache(canonicalBarcode, found);
-    return found;
-  }
+  if (found) return finish(found);
 
   // ── Phase 2: secondary variants + fallback sources with 6s total timeout ────
   const phase2Tasks: Promise<ProductInfo | null>[] = [];
@@ -1417,7 +1441,7 @@ export async function lookupProduct(barcode: string): Promise<ProductInfo | null
   for (let v = 1; v < variants.length; v++) {
     phase2Tasks.push(
       withTimeout(lookupOpenFoodFacts(variants[v]), LOOKUP_TIMEOUT_MS).catch((e) =>
-        trackAttempt(`OFF for variant ${variants[v]}`, e),
+        offFailed(`OFF for variant ${variants[v]}`, e),
       )
     );
     phase2Tasks.push(
@@ -1455,12 +1479,8 @@ export async function lookupProduct(barcode: string): Promise<ProductInfo | null
       anyOk: phase2.some((r) => r != null),
       found: !!found,
     });
-    if (found) {
-      found.barcode = canonicalBarcode;
-      prefetchProductImage(found.imageUrl);
-      setCache(canonicalBarcode, found);
-      return found;
-    }
+    if (isRateLimited("openfoodfacts")) offUnavailable = true;
+    if (found) return finish(found);
   }
 
   const totalTime = Date.now() - startTime;

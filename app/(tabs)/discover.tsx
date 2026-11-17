@@ -8,7 +8,7 @@ import { FadeIn } from "@/components/SkeletonCard";
 import { Fonts } from "@/constants/theme";
 import { DISCOVER_AISLES, type AisleId } from "@/lib/discover-shelves";
 import { useDiscoverShelves } from "@/lib/hooks/use-discover-shelves";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { useRouter } from "expo-router";
@@ -237,8 +237,8 @@ const styles = StyleSheet.create({
     borderRadius: rs(18),
     shadowColor: "#1A1A1A",
     shadowOpacity: 0.05,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: rp(14),
+    shadowOffset: { width: 0, height: rp(4) },
     marginTop: rs(8),
     marginBottom: rs(32),
   },

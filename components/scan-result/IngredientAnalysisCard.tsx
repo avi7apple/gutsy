@@ -6,6 +6,7 @@ import React, { useMemo, useState } from "react";
 import { LayoutAnimation, Platform, Pressable, StyleSheet, Text, UIManager, View } from "react-native";
 import { IngredientCard } from "./IngredientCard";
 import { cardStyles } from "./scan-result-styles";
+import { rp } from "@/lib/hooks/use-responsive";
 
 export type IngredientRouteParams = {
   data: string;
@@ -150,7 +151,7 @@ export function IngredientAnalysisCard({
             <Text style={styles.labelTitle}>Full ingredients label</Text>
             <Ionicons
               name={labelExpanded ? "chevron-up" : "chevron-down"}
-              size={15}
+              size={rp(15)}
               color={ScanResultColors.chevron}
             />
           </Pressable>
@@ -165,59 +166,59 @@ export function IngredientAnalysisCard({
 
 const styles = StyleSheet.create({
   summary: {
-    fontSize: 13,
+    fontSize: rp(13),
     fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textMuted,
-    marginBottom: 4,
+    marginBottom: rp(4),
   },
   filterRow: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 6,
-    marginBottom: 12,
+    gap: rp(6),
+    marginBottom: rp(12),
   },
   filterBtn: {
-    paddingVertical: 5,
-    paddingHorizontal: 12,
-    borderRadius: 20,
+    paddingVertical: rp(5),
+    paddingHorizontal: rp(12),
+    borderRadius: rp(20),
     borderWidth: 1,
     borderColor: ScanResultColors.border,
     backgroundColor: ScanResultColors.card,
-    minHeight: 44,
+    minHeight: rp(44),
     justifyContent: "center",
   },
   filterBtnActive: {
     backgroundColor: ScanResultColors.primary,
     borderColor: ScanResultColors.primary,
   },
-  filterText: { fontSize: 13, fontFamily: "Manrope_500Medium", color: ScanResultColors.textSecondary },
+  filterText: { fontSize: rp(13), fontFamily: "Manrope_500Medium", color: ScanResultColors.textSecondary },
   filterTextActive: { color: "#FFFFFF" },
-  list: { gap: 8 },
-  empty: { fontFamily: "Manrope_400Regular", fontSize: 13, color: ScanResultColors.textMuted, textAlign: "center", padding: 12 },
+  list: { gap: rp(8) },
+  empty: { fontFamily: "Manrope_400Regular", fontSize: rp(13), color: ScanResultColors.textMuted, textAlign: "center", padding: rp(12) },
   labelSection: {
     borderTopWidth: 1,
     borderTopColor: ScanResultColors.divider,
-    paddingTop: 12,
+    paddingTop: rp(12),
   },
   labelSectionWithAnalysis: {
-    marginTop: 12,
+    marginTop: rp(12),
   },
   labelHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    minHeight: 44,
+    minHeight: rp(44),
   },
   labelTitle: {
-    fontSize: 14,
+    fontSize: rp(14),
     fontFamily: "Manrope_600SemiBold",
     color: ScanResultColors.textPrimary,
   },
   labelBody: {
-    fontSize: 13,
+    fontSize: rp(13),
     fontFamily: "Manrope_400Regular",
-    lineHeight: 20,
+    lineHeight: rp(20),
     color: ScanResultColors.textBody,
-    paddingBottom: 4,
+    paddingBottom: rp(4),
   },
 });

@@ -4,6 +4,7 @@ import { isHeuristicOffImageUrl } from "@/lib/off-image";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
 import { StyleSheet, View, type ImageStyle, type StyleProp } from "react-native";
+import { rp } from "@/lib/hooks/use-responsive";
 
 type DiscoverProductThumbnailProps = {
   barcode: string;
@@ -75,7 +76,7 @@ export function DiscoverProductThumbnail({
 
   return (
     <View style={[styles.placeholder, style]}>
-      <Ionicons name="barcode-outline" size={20} color="#9CA3AF" />
+      <Ionicons name="barcode-outline" size={rp(20)} color="#9CA3AF" />
       {uri && !failed ? (
         <CachedImage
           source={{ uri }}

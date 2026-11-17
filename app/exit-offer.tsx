@@ -4,7 +4,7 @@ import { markExitOfferSeen } from "@/lib/exit-offer-storage";
 import { purchaseFromFunnel } from "@/lib/funnel-purchase";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
 import { noteExitOfferSeen, useExitOffer } from "@/lib/hooks/use-exit-offer";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { useSubscriptionOffer } from "@/lib/hooks/use-subscription-offer";
 import { getNotificationPermissionStatus } from "@/lib/notification-permissions";
 import {
@@ -316,7 +316,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pageTitle,
     fontSize: rf(30),
     lineHeight: rf(36),
-    letterSpacing: -0.8,
+    letterSpacing: rp(-0.8),
     color: INK,
   },
   subtitle: { fontFamily: Fonts.body, fontSize: rf(15), lineHeight: rf(21), color: INK_SOFT },
@@ -328,8 +328,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     shadowColor: "#5A4524",
     shadowOpacity: 0.12,
-    shadowRadius: 10,
-    shadowOffset: { width: 0, height: 4 },
+    shadowRadius: rp(10),
+    shadowOffset: { width: 0, height: rp(4) },
   },
   voucherFrame: {
     position: "absolute",
@@ -358,17 +358,17 @@ const styles = StyleSheet.create({
     paddingVertical: rs(22),
     justifyContent: "center",
   },
-  mono: { fontFamily: MONO, fontSize: rf(11), letterSpacing: 1.2, color: PAPER_INK_SOFT },
+  mono: { fontFamily: MONO, fontSize: rf(11), letterSpacing: rp(1.2), color: PAPER_INK_SOFT },
   bigRow: { flexDirection: "row", alignItems: "center", gap: rs(6), marginTop: rs(2) },
   bigPercent: {
     fontFamily: Fonts.pageTitle,
     fontSize: rf(64),
     lineHeight: rf(72),
-    letterSpacing: -2.5,
+    letterSpacing: rp(-2.5),
     color: PAPER_INK,
   },
   bigOff: { fontFamily: Fonts.pageTitle, fontSize: rf(24), lineHeight: rf(26), color: PAPER_INK },
-  bigOffSub: { fontFamily: MONO, fontSize: rf(10), letterSpacing: 0.6, color: PAPER_INK_SOFT },
+  bigOffSub: { fontFamily: MONO, fontSize: rf(10), letterSpacing: rp(0.6), color: PAPER_INK_SOFT },
   priceRow: { flexDirection: "row", alignItems: "baseline" },
   newPrice: { fontFamily: Fonts.pageTitle, fontSize: rf(19), color: PAPER_INK },
   per: { fontFamily: Fonts.body, fontSize: rf(13), color: PAPER_INK_SOFT, marginLeft: rs(1) },
@@ -402,8 +402,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     transform: [{ rotate: "-90deg" }],
   },
-  stubBig: { fontFamily: Fonts.pageTitle, fontSize: rf(17), letterSpacing: 1, color: STAMP },
-  stubSmall: { fontFamily: MONO, fontSize: rf(9.5), letterSpacing: 1, color: PAPER_INK_SOFT, marginTop: rs(2) },
+  stubBig: { fontFamily: Fonts.pageTitle, fontSize: rf(17), letterSpacing: rp(1), color: STAMP },
+  stubSmall: { fontFamily: MONO, fontSize: rf(9.5), letterSpacing: rp(1), color: PAPER_INK_SOFT, marginTop: rs(2) },
   voucherNote: {
     fontFamily: Fonts.body,
     fontSize: rf(13),
@@ -429,7 +429,7 @@ const styles = StyleSheet.create({
     top: rs(16) + rs(17),
     left: rs(52),
     right: rs(52),
-    height: 1.5,
+    height: rp(1.5),
     backgroundColor: "#E4E4E4",
   },
   step: { flex: 1, alignItems: "center", gap: rs(3) },

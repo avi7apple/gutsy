@@ -1,9 +1,10 @@
 import { Fonts, ScanResultColors } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import Animated, { Easing, FadeIn, FadeOut, SlideInDown, SlideOutDown } from "react-native-reanimated";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal } from "@/components/FramedModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface Props {
@@ -29,7 +30,7 @@ export function SignOutSheet({ visible, onCancel, onConfirm }: Props) {
         >
           <View style={styles.grabber} />
           <View style={styles.icon}>
-            <Ionicons name="log-out-outline" size={26} color={ScanResultColors.primary} />
+            <Ionicons name="log-out-outline" size={rp(26)} color={ScanResultColors.primary} />
           </View>
           <Text style={styles.title}>Sign out of Gutsy?</Text>
           <Text style={styles.subtitle}>
@@ -62,7 +63,7 @@ const styles = StyleSheet.create({
     paddingTop: rs(10),
     alignItems: "center",
   },
-  grabber: { width: rs(40), height: 5, borderRadius: 3, backgroundColor: "#DCE2DD" },
+  grabber: { width: rs(40), height: rp(5), borderRadius: rp(3), backgroundColor: "#DCE2DD" },
   icon: {
     marginTop: rs(22),
     width: rs(56),
@@ -72,7 +73,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  title: { marginTop: rs(16), fontFamily: Fonts.pageTitle, fontSize: rf(22), letterSpacing: -0.3, color: ScanResultColors.textPrimary },
+  title: { marginTop: rs(16), fontFamily: Fonts.pageTitle, fontSize: rf(22), letterSpacing: rp(-0.3), color: ScanResultColors.textPrimary },
   subtitle: {
     marginTop: rs(6),
     marginHorizontal: rs(12),
@@ -83,8 +84,8 @@ const styles = StyleSheet.create({
     color: ScanResultColors.textSecondary,
   },
   actions: { width: "100%", gap: rs(8), marginTop: rs(24) },
-  confirmButton: { minHeight: rs(54), borderRadius: 999, backgroundColor: "#1A1A1A", alignItems: "center", justifyContent: "center" },
+  confirmButton: { minHeight: rs(54), borderRadius: rp(999), backgroundColor: "#1A1A1A", alignItems: "center", justifyContent: "center" },
   confirmText: { fontFamily: Fonts.scoreNumber, fontSize: rf(17), color: "#FFFFFF" },
-  cancelButton: { minHeight: rs(54), borderRadius: 999, backgroundColor: "#F0F4EE", alignItems: "center", justifyContent: "center" },
+  cancelButton: { minHeight: rs(54), borderRadius: rp(999), backgroundColor: "#F0F4EE", alignItems: "center", justifyContent: "center" },
   cancelText: { fontFamily: Fonts.scoreNumber, fontSize: rf(17), color: ScanResultColors.textPrimary },
 });

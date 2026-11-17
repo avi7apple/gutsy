@@ -1,5 +1,5 @@
 import { Fonts, ScanResultColors } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -26,7 +26,7 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: Fonts.sectionHeader,
     fontSize: rf(11),
-    letterSpacing: 0.6,
+    letterSpacing: rp(0.6),
     textTransform: "uppercase",
     color: ScanResultColors.textMuted,
     marginBottom: rs(10),

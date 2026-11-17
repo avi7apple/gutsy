@@ -4,7 +4,7 @@ import {
   resolveMenuItemImageContentFit,
   resolveMenuItemImageSource,
 } from "@/lib/menu-item-assets";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { StyleSheet, View } from "react-native";
@@ -28,7 +28,7 @@ export function MenuItemThumbnail({
   if (!source) {
     return (
       <View style={[styles.placeholder, { width: dimension, height: dimension }]}>
-        <Ionicons name="nutrition-outline" size={20} color="#325C3A" />
+        <Ionicons name="nutrition-outline" size={rp(20)} color="#325C3A" />
       </View>
     );
   }

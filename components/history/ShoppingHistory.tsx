@@ -13,6 +13,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { rp } from "@/lib/hooks/use-responsive";
 
 function swapCountLabel(count: number): string {
   if (count === 0) return "no swaps";
@@ -99,7 +100,7 @@ export function ShoppingHistory({ header }: { header: React.ReactNode }) {
         ) : trip === null ? (
           <View style={styles.hero}>
             <View style={styles.heroIcon}>
-              <Ionicons name="basket-outline" size={28} color={Colors.primary} />
+              <Ionicons name="basket-outline" size={rp(28)} color={Colors.primary} />
             </View>
             <Text style={styles.heroTitle}>Going shopping?</Text>
             <Text style={styles.heroBody}>
@@ -112,7 +113,7 @@ export function ShoppingHistory({ header }: { header: React.ReactNode }) {
               accessibilityRole="button"
               accessibilityLabel="Start a shopping trip"
             >
-              <Ionicons name="scan" size={20} color="#FFFFFF" />
+              <Ionicons name="scan" size={rp(20)} color="#FFFFFF" />
               <Text style={styles.heroBtnText}>Start a shopping trip</Text>
             </Pressable>
             <Pressable
@@ -121,7 +122,7 @@ export function ShoppingHistory({ header }: { header: React.ReactNode }) {
               accessibilityRole="button"
               accessibilityLabel="Post a haul photo"
             >
-              <Ionicons name="camera-outline" size={16} color={Colors.primary} />
+              <Ionicons name="camera-outline" size={rp(16)} color={Colors.primary} />
               <Text style={styles.heroLinkText}>Already home? Post a haul photo</Text>
             </Pressable>
           </View>
@@ -162,7 +163,7 @@ export function ShoppingHistory({ header }: { header: React.ReactNode }) {
                       {trend}
                     </Text>
                   ) : null}
-                  <Ionicons name="chevron-forward" size={18} color={Colors.textMuted} />
+                  <Ionicons name="chevron-forward" size={rp(18)} color={Colors.textMuted} />
                 </Pressable>
               );
             })}
@@ -177,69 +178,69 @@ export function ShoppingHistory({ header }: { header: React.ReactNode }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  content: { paddingHorizontal: 24, paddingTop: 16, paddingBottom: 140 },
+  content: { paddingHorizontal: rp(24), paddingTop: rp(16), paddingBottom: rp(140) },
 
   hero: {
-    marginTop: 20,
+    marginTop: rp(20),
     backgroundColor: Colors.surface,
-    borderRadius: 20,
+    borderRadius: rp(20),
     borderWidth: 1,
     borderColor: ScanResultColors.border,
-    padding: 20,
+    padding: rp(20),
     alignItems: "center",
   },
   heroIcon: {
-    width: 56,
-    height: 56,
-    borderRadius: 16,
+    width: rp(56),
+    height: rp(56),
+    borderRadius: rp(16),
     backgroundColor: ScanResultColors.imageBg,
     alignItems: "center",
     justifyContent: "center",
   },
-  heroTitle: { fontFamily: Fonts.pageTitle, fontSize: 22, color: Colors.text, marginTop: 14 },
+  heroTitle: { fontFamily: Fonts.pageTitle, fontSize: rp(22), color: Colors.text, marginTop: rp(14) },
   heroBody: {
     fontFamily: Fonts.body,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: rp(14),
+    lineHeight: rp(20),
     color: Colors.textSecondary,
     textAlign: "center",
-    marginTop: 6,
+    marginTop: rp(6),
   },
   heroBtn: {
-    marginTop: 18,
+    marginTop: rp(18),
     alignSelf: "stretch",
-    height: 52,
-    borderRadius: 16,
+    height: rp(52),
+    borderRadius: rp(16),
     backgroundColor: Colors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: rp(8),
   },
-  heroBtnText: { fontFamily: Fonts.button, fontSize: 16, color: "#FFFFFF" },
-  heroLink: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 14, paddingVertical: 6 },
-  heroLinkText: { fontFamily: Fonts.button, fontSize: 14, color: Colors.primary },
+  heroBtnText: { fontFamily: Fonts.button, fontSize: rp(16), color: "#FFFFFF" },
+  heroLink: { flexDirection: "row", alignItems: "center", gap: rp(6), marginTop: rp(14), paddingVertical: rp(6) },
+  heroLinkText: { fontFamily: Fonts.button, fontSize: rp(14), color: Colors.primary },
 
-  sectionTitle: { fontFamily: Fonts.pageTitle, fontSize: 18, color: Colors.text, marginTop: 28, marginBottom: 12 },
-  empty: { fontFamily: Fonts.body, fontSize: 14, color: Colors.textMuted },
-  list: { gap: 10 },
+  sectionTitle: { fontFamily: Fonts.pageTitle, fontSize: rp(18), color: Colors.text, marginTop: rp(28), marginBottom: rp(12) },
+  empty: { fontFamily: Fonts.body, fontSize: rp(14), color: Colors.textMuted },
+  list: { gap: rp(10) },
   row: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 14,
+    gap: rp(14),
     backgroundColor: Colors.surface,
-    borderRadius: 20,
+    borderRadius: rp(20),
     borderWidth: 1,
     borderColor: ScanResultColors.border,
-    padding: 14,
+    padding: rp(14),
   },
   rowText: { flex: 1 },
-  rowDate: { fontFamily: Fonts.productName, fontSize: 15, color: Colors.text },
-  rowMeta: { fontFamily: Fonts.body, fontSize: 13, color: Colors.textSecondary, marginTop: 3 },
-  tile: { width: 56, height: 56, borderRadius: 16, alignItems: "center", justifyContent: "center" },
-  tileScore: { fontFamily: Fonts.scoreNumber, fontSize: 20, lineHeight: 22 },
-  tileCaption: { fontFamily: Fonts.button, fontSize: 10 },
-  trend: { fontFamily: Fonts.badge, fontSize: 13 },
+  rowDate: { fontFamily: Fonts.productName, fontSize: rp(15), color: Colors.text },
+  rowMeta: { fontFamily: Fonts.body, fontSize: rp(13), color: Colors.textSecondary, marginTop: rp(3) },
+  tile: { width: rp(56), height: rp(56), borderRadius: rp(16), alignItems: "center", justifyContent: "center" },
+  tileScore: { fontFamily: Fonts.scoreNumber, fontSize: rp(20), lineHeight: rp(22) },
+  tileCaption: { fontFamily: Fonts.button, fontSize: rp(10) },
+  trend: { fontFamily: Fonts.badge, fontSize: rp(13) },
   trendUp: { color: ScanResultColors.riskGreenText },
   trendDown: { color: ScanResultColors.riskAmberText },
 });

@@ -5,14 +5,15 @@ import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef } from "react";
 import {
   Animated,
-  Modal,
   Pressable,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { Modal } from "@/components/FramedModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { ImpactAreaId, ImpactChip } from "./ImpactRow";
+import { rp } from "@/lib/hooks/use-responsive";
 
 const FALLBACK_DESCRIPTION: Record<ImpactAreaId, string> = {
   skin: "Several ingredients can drive low-grade inflammation, glycation, or blood-sugar swings — common triggers for reactive skin and uneven complexion.",
@@ -90,11 +91,11 @@ export function ImpactDetailSheet({
           <View style={styles.handle} />
           <View style={styles.header}>
             <View style={styles.titleRow}>
-              <Ionicons name={chip.icon} size={20} color={ScanResultColors.textSecondary} />
+              <Ionicons name={chip.icon} size={rp(20)} color={ScanResultColors.textSecondary} />
               <Text style={styles.title}>{title}</Text>
             </View>
             <Pressable onPress={onClose} hitSlop={8} style={styles.closeBtn}>
-              <Ionicons name="close" size={20} color={ScanResultColors.textMuted} />
+              <Ionicons name="close" size={rp(20)} color={ScanResultColors.textMuted} />
             </Pressable>
           </View>
           <View style={styles.scoreRow}>
@@ -124,66 +125,66 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: ScanResultColors.background,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    paddingHorizontal: 20,
-    paddingTop: 8,
+    borderTopLeftRadius: rp(20),
+    borderTopRightRadius: rp(20),
+    paddingHorizontal: rp(20),
+    paddingTop: rp(8),
     maxHeight: "70%",
   },
   handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
+    width: rp(40),
+    height: rp(4),
+    borderRadius: rp(2),
     backgroundColor: ScanResultColors.border,
     alignSelf: "center",
-    marginBottom: 12,
+    marginBottom: rp(12),
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 12,
+    marginBottom: rp(12),
   },
   titleRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: rp(8),
     flex: 1,
   },
   title: {
-    fontSize: 17,
+    fontSize: rp(17),
     fontFamily: "Manrope_600SemiBold",
     color: ScanResultColors.textPrimary,
     flex: 1,
   },
   closeBtn: {
-    padding: 4,
+    padding: rp(4),
   },
   scoreRow: {
     flexDirection: "row",
     alignItems: "baseline",
-    gap: 4,
-    marginBottom: 12,
+    gap: rp(4),
+    marginBottom: rp(12),
   },
   scoreValue: {
-    fontSize: 36,
+    fontSize: rp(36),
     fontFamily: "Manrope_700Bold",
   },
   scoreOutOf: {
-    fontSize: 15,
+    fontSize: rp(15),
     fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textMuted,
-    marginRight: 8,
+    marginRight: rp(8),
   },
   scoreLabel: {
-    fontSize: 15,
+    fontSize: rp(15),
     fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textSecondary,
   },
   body: {
-    fontSize: 15,
+    fontSize: rp(15),
     fontFamily: "Manrope_400Regular",
-    lineHeight: 23,
+    lineHeight: rp(23),
     color: ScanResultColors.textBody,
   },
 });

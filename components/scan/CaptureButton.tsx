@@ -1,5 +1,5 @@
 import { Colors } from "@/constants/theme";
-import { rs } from "@/lib/hooks/use-responsive";
+import { rp, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -126,9 +126,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: rp(4) },
     shadowOpacity: 0.25,
-    shadowRadius: 8,
+    shadowRadius: rp(8),
     elevation: 8,
   },
   buttonDisabled: {

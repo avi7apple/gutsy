@@ -6,7 +6,7 @@ import { Fonts, ScanResultColors } from "@/constants/theme";
 import { DISCOVER_CATEGORY_MAX_PRODUCTS, DISCOVER_CATEGORY_PAGE_SIZE } from "@/lib/discover-category-products";
 import type { DiscoverProductPreview } from "@/lib/discover-product-preview";
 import { useCanonicalScores } from "@/lib/hooks/use-canonical-scores";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { capitalizeWords } from "@/lib/utils/text-formatting";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -102,7 +102,7 @@ export function DiscoverProductListScreen({
       ) : null}
       {rateLimited ? (
         <View style={styles.rateLimitBanner}>
-          <Ionicons name="time-outline" size={16} color="#92400E" />
+          <Ionicons name="time-outline" size={rp(16)} color="#92400E" />
           <Text style={styles.rateLimitText}>
             Product search is temporarily limited. Pull to refresh in a moment.
           </Text>
@@ -157,7 +157,7 @@ export function DiscoverProductListScreen({
       {showGutScores && canonicalScores[product.barcode] ? (
         <DiscoverGutsyScoreBadge score={Math.round(canonicalScores[product.barcode].gut_score ?? 0)} />
       ) : (
-        <Ionicons name="chevron-forward" size={20} color={ScanResultColors.textMuted} />
+        <Ionicons name="chevron-forward" size={rp(20)} color={ScanResultColors.textMuted} />
       )}
     </TouchableOpacity>
   );
@@ -170,7 +170,7 @@ export function DiscoverProductListScreen({
           style={styles.backButton}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons name="chevron-back" size={24} color="#325C3A" />
+          <Ionicons name="chevron-back" size={rp(24)} color="#325C3A" />
         </Pressable>
       </View>
 
@@ -256,7 +256,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pageTitle,
     fontSize: rf(26),
     color: "#1A1A1A",
-    letterSpacing: -0.4,
+    letterSpacing: rp(-0.4),
     lineHeight: rf(32),
   },
   subtitle: {

@@ -12,7 +12,7 @@ import {
 } from "@/components/recall/RecallSections";
 import { DesignIcon } from "@/components/scan-result/DesignIcons";
 import { Fonts, ScanResultColors } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import {
   FDA_RECALLS_PAGE,
   fetchBrandReportHistoryByFirmTerms,
@@ -217,7 +217,7 @@ export default function RecallDetailScreen() {
 
       <View style={styles.header}>
         <Pressable onPress={handleBack} style={styles.circle} accessibilityRole="button" accessibilityLabel="Back" hitSlop={8}>
-          <DesignIcon name="back" color={ScanResultColors.textPrimary} size={20} />
+          <DesignIcon name="back" color={ScanResultColors.textPrimary} size={rp(20)} />
         </Pressable>
         <Text style={styles.headerTitle}>{isActive ? "Recall" : "Past recall"}</Text>
         <Pressable
@@ -228,7 +228,7 @@ export default function RecallDetailScreen() {
           accessibilityLabel="Share this recall"
           hitSlop={8}
         >
-          <DesignIcon name="share" color={ScanResultColors.textPrimary} size={19} />
+          <DesignIcon name="share" color={ScanResultColors.textPrimary} size={rp(19)} />
         </Pressable>
       </View>
 
@@ -239,7 +239,7 @@ export default function RecallDetailScreen() {
         </View>
       ) : !details ? (
         <View style={styles.centerWrap}>
-          <DesignIcon name="alert" color={ScanResultColors.textMuted} size={40} />
+          <DesignIcon name="alert" color={ScanResultColors.textMuted} size={rp(40)} />
           <Text style={styles.errorTitle}>Recall details unavailable</Text>
           <Text style={styles.centerText}>
             We could not load details for recall {recallNumber || "this product"}.
@@ -316,11 +316,11 @@ export default function RecallDetailScreen() {
               pointerEvents="box-none"
             >
               <Pressable style={styles.stickyMain} onPress={() => setChecking(true)} accessibilityRole="button">
-                <DesignIcon name="check" color="#FFFFFF" size={20} strokeWidth={2.4} />
+                <DesignIcon name="check" color="#FFFFFF" size={rp(20)} strokeWidth={2.4} />
                 <Text style={styles.stickyText}>Check my product</Text>
               </Pressable>
               <Pressable style={styles.stickyShare} onPress={shareRecall} accessibilityRole="button" accessibilityLabel="Share this recall">
-                <DesignIcon name="share" color={ScanResultColors.textPrimary} size={20} />
+                <DesignIcon name="share" color={ScanResultColors.textPrimary} size={rp(20)} />
               </Pressable>
             </LinearGradient>
           ) : null}
@@ -334,15 +334,15 @@ export default function RecallDetailScreen() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: ScanResultColors.background },
-  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: rs(16), paddingBottom: rs(10), minHeight: 52 },
+  header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: rs(16), paddingBottom: rs(10), minHeight: rp(52) },
   headerTitle: { fontFamily: Fonts.pageTitle, fontSize: rf(15), color: ScanResultColors.textPrimary },
-  circle: { width: 44, height: 44, borderRadius: 22, backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E3E8E4", alignItems: "center", justifyContent: "center" },
+  circle: { width: rp(44), height: rp(44), borderRadius: rp(22), backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E3E8E4", alignItems: "center", justifyContent: "center" },
   hidden: { opacity: 0 },
   centerWrap: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: rs(24), gap: rs(12) },
   centerText: { fontFamily: "Manrope_400Regular", fontSize: rf(14), color: "#5F6E62", textAlign: "center" },
   errorTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(18), color: ScanResultColors.textPrimary, textAlign: "center" },
-  content: { paddingHorizontal: rs(16), gap: rs(18), width: "100%", maxWidth: 640, alignSelf: "center" },
-  sectionTitle: { fontFamily: Fonts.pageTitle, fontSize: rf(17), letterSpacing: -0.2, color: ScanResultColors.textPrimary },
+  content: { paddingHorizontal: rs(16), gap: rs(18), width: "100%", maxWidth: rp(640), alignSelf: "center" },
+  sectionTitle: { fontFamily: Fonts.pageTitle, fontSize: rf(17), letterSpacing: rp(-0.2), color: ScanResultColors.textPrimary },
   whatHappened: { backgroundColor: "#FFFFFF", borderWidth: 1, borderColor: "#E8EDEA", borderRadius: rs(20), padding: rs(16), gap: rs(10) },
   happenedLine: { fontFamily: Fonts.cardTitle, fontSize: rf(15), lineHeight: rf(21), color: "#1A1A1A" },
   happenedBody: { fontFamily: "Manrope_400Regular", fontSize: rf(14), lineHeight: rf(20), color: "#2B2B2B" },
@@ -350,7 +350,7 @@ const styles = StyleSheet.create({
   brandScroll: { gap: rs(12) },
   source: { alignItems: "center", gap: rs(4), paddingTop: rs(4) },
   sourceText: { fontFamily: "Manrope_400Regular", fontSize: rf(12), lineHeight: rf(18), color: "#5F6E62", textAlign: "center" },
-  sourceLinkWrap: { minHeight: 44, justifyContent: "center" },
+  sourceLinkWrap: { minHeight: rp(44), justifyContent: "center" },
   sourceLink: { fontFamily: Fonts.cardTitle, fontSize: rf(13), color: ScanResultColors.primary, textDecorationLine: "underline" },
   stickyBar: { position: "absolute", left: 0, right: 0, bottom: 0, paddingTop: rs(24), paddingHorizontal: rs(16), flexDirection: "row", gap: rs(10) },
   stickyMain: { flex: 1, height: rs(54), borderRadius: rs(27), backgroundColor: ScanResultColors.primary, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: rs(8) },

@@ -1,5 +1,5 @@
 import { Fonts, Shadows, Spacing } from "@/constants/theme";
-import { rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React from "react";
@@ -60,10 +60,10 @@ export default function OnboardingOptionCard({
       </View>
       {multiSelect ? (
         <View style={[styles.checkbox, selected && styles.checkboxSelected]}>
-          {selected ? <Ionicons name="checkmark" size={14} color="#FFFFFF" /> : null}
+          {selected ? <Ionicons name="checkmark" size={rp(14)} color="#FFFFFF" /> : null}
         </View>
       ) : selected ? (
-        <Ionicons name="checkmark-circle" size={22} color={PRIMARY} style={styles.trailingCheck} />
+        <Ionicons name="checkmark-circle" size={rp(22)} color={PRIMARY} style={styles.trailingCheck} />
       ) : null}
     </TouchableOpacity>
   );

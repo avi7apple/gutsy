@@ -1,5 +1,5 @@
 import { BorderRadius, Colors, Fonts, Shadows, Spacing } from "@/constants/theme";
-import { rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs, useBreakpoint } from "@/lib/hooks/use-responsive";
 import { notificationService } from "@/lib/notification-service";
 import {
   markNotificationPrefsPrompted,
@@ -9,7 +9,6 @@ import { DEFAULT_NOTIFICATION_SETTINGS, NotificationSettings } from "@/types/pro
 import { Ionicons } from "@expo/vector-icons";
 import { useState } from "react";
 import {
-  Modal,
   SafeAreaView,
   ScrollView,
   StyleSheet,
@@ -18,6 +17,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { Modal } from "@/components/FramedModal";
 
 type ToggleRowProps = {
   title: string;
@@ -31,7 +31,7 @@ function ToggleRow({ title, description, icon, value, onToggle }: ToggleRowProps
   return (
     <TouchableOpacity style={styles.row} onPress={onToggle} activeOpacity={0.7}>
       <View style={styles.rowIcon}>
-        <Ionicons name={icon} size={20} color={Colors.primary} />
+        <Ionicons name={icon} size={rp(20)} color={Colors.primary} />
       </View>
       <View style={styles.rowText}>
         <Text style={styles.rowTitle}>{title}</Text>

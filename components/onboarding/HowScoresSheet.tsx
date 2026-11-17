@@ -1,9 +1,10 @@
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import { track } from "@/lib/analytics";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
+import { Modal } from "@/components/FramedModal";
 import Animated, {
   Easing,
   runOnJS,
@@ -139,7 +140,7 @@ const styles = StyleSheet.create({
     marginBottom: rs(14),
   },
   content: { gap: rs(16), paddingBottom: rs(16) },
-  title: { fontFamily: Fonts.pageTitle, fontSize: rf(24), letterSpacing: -0.5, color: "#2E2E2E" },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rf(24), letterSpacing: rp(-0.5), color: "#2E2E2E" },
   row: { flexDirection: "row", gap: rs(12) },
   icon: {
     width: rs(36),

@@ -1,6 +1,6 @@
 import { ScanResultColors } from "@/constants/theme";
 import { StyleSheet } from "react-native";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 
 export const SECTION_GAP = rs(22);
 export const H_PAD = rs(16);
@@ -18,7 +18,7 @@ export const cardStyles = StyleSheet.create({
   sectionLabel: {
     fontSize: rf(12),
     fontWeight: "600",
-    letterSpacing: 0.7,
+    letterSpacing: rp(0.7),
     textTransform: "uppercase",
     color: ScanResultColors.textMuted,
     marginBottom: rs(14),

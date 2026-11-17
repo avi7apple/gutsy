@@ -3,7 +3,7 @@ import { ShelfColors, useOpenProduct } from "@/components/discover/v2/ShelfParts
 import { Fonts } from "@/constants/theme";
 import { shelfDisplayName, shelfWhySentence, type DiscoverAisle, type Ranked } from "@/lib/discover-shelves";
 import { useSavedBarcodes } from "@/lib/hooks/use-discover-personal";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { useShoppingList } from "@/lib/hooks/use-shopping-list";
 import { getScoreRiskColor } from "@/lib/scan-result/risk-colors";
 import { addToShoppingList, isOnShoppingList, removeFromShoppingList } from "@/lib/shopping-list";
@@ -188,13 +188,13 @@ const styles = StyleSheet.create({
     top: rs(16),
     height: rs(28),
     paddingHorizontal: rs(12),
-    borderRadius: 999,
+    borderRadius: rp(999),
     backgroundColor: "#FFFFFF",
     flexDirection: "row",
     alignItems: "center",
     gap: rs(6),
   },
-  badgeText: { fontFamily: Fonts.pageTitle, fontSize: rf(11), letterSpacing: 0.6, color: ShelfColors.primary },
+  badgeText: { fontFamily: Fonts.pageTitle, fontSize: rf(11), letterSpacing: rp(0.6), color: ShelfColors.primary },
   photo: {
     width: rs(150),
     height: rs(160),
@@ -206,8 +206,8 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     shadowColor: "#325C3A",
     shadowOpacity: 0.16,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
+    shadowRadius: rp(12),
+    shadowOffset: { width: 0, height: rp(6) },
   },
   thumb: { width: rs(124), height: rs(136), backgroundColor: "transparent" },
   body: { paddingHorizontal: rs(18), paddingTop: rs(18), gap: rs(14) },
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pageTitle,
     fontSize: rf(20),
     lineHeight: rf(25),
-    letterSpacing: -0.3,
+    letterSpacing: rp(-0.3),
     color: ShelfColors.text,
     marginTop: rs(3),
   },

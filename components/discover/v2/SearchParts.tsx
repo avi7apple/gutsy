@@ -3,7 +3,7 @@ import { ScorePill, ShelfColors } from "@/components/discover/v2/ShelfParts";
 import { Shimmer } from "@/components/SkeletonCard";
 import { Fonts } from "@/constants/theme";
 import { hasNoAddedSugar, isDairyFree, isGlutenFree, shelfDisplayName, shelfReasons } from "@/lib/discover-shelves";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import type { ProductInfo } from "@/lib/product-lookup";
 import { getScoreRiskColor } from "@/lib/scan-result/risk-colors";
 import { Ionicons } from "@expo/vector-icons";
@@ -298,7 +298,7 @@ const styles = StyleSheet.create({
   chip: {
     height: rs(36),
     paddingHorizontal: rs(14),
-    borderRadius: 999,
+    borderRadius: rp(999),
     borderWidth: 1,
     borderColor: ShelfColors.border,
     backgroundColor: "#FFFFFF",
@@ -314,7 +314,7 @@ const styles = StyleSheet.create({
   label: {
     fontFamily: Fonts.pageTitle,
     fontSize: rf(12),
-    letterSpacing: 1.1,
+    letterSpacing: rp(1.1),
     textTransform: "uppercase",
     color: ShelfColors.secondary,
   },
@@ -339,7 +339,7 @@ const styles = StyleSheet.create({
   },
   bestThumb: { width: rs(64), height: rs(64), backgroundColor: "transparent" },
   bestText: { flex: 1, minWidth: 0 },
-  bestLabel: { fontFamily: Fonts.pageTitle, fontSize: rf(11), letterSpacing: 1, color: ShelfColors.good },
+  bestLabel: { fontFamily: Fonts.pageTitle, fontSize: rf(11), letterSpacing: rp(1), color: ShelfColors.good },
   bestName: {
     fontFamily: Fonts.pageTitle,
     fontSize: rf(16),

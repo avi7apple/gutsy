@@ -1,94 +1,72 @@
-import { BREAKPOINTS, getBreakpointName, type BreakpointName } from "@/lib/design/breakpoints";
+import { getBreakpointName, type BreakpointName } from "@/lib/design/breakpoints";
+import { IS_TABLET_FRAMED } from "@/lib/tablet-frame";
 import { useEffect, useState } from "react";
 import { Dimensions, PixelRatio, type ScaledSize } from "react-native";
 
 /**
  * Centralized Responsive Design System for Gutsy
  *
- * Breakpoints:
- * - Large (>430px width): iPhone 14/15 Pro Max — 1.0x (design baseline)
- * - Medium (376–430px): iPhone 14/15 Pro, iPhone 12/13 — proportional scaling
- * - Small (≤375px): iPhone 11, iPhone SE — aggressive scaling
+ * The iPhone 17 Pro (402pt wide) is the reference screen. Every helper returns
+ * exactly what the 17 Pro shows and scales linearly with screen width everywhere
+ * else, so each element keeps the same size and position relative to the screen
+ * on a Pro Max, a 13 mini or an older model.
+ *
+ *   rp(16) — a size measured on the 17 Pro (what you see there is 16pt).
+ *   rs / rf — older helpers whose input is a Pro Max value; on the 17 Pro they
+ *             return the same numbers they always have, then scale by width.
  *
  * Usage:
- *   import { rs, rf, rw, rh } from "@/lib/hooks/use-responsive";
- *   style={{ padding: rs(24), fontSize: rf(16) }}
+ *   import { rp, rs, rf } from "@/lib/hooks/use-responsive";
+ *   style={{ padding: rp(24), fontSize: rp(16) }}
  */
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 
-// Design baseline: iPhone 14 Pro Max (430pt width)
-const BASE_WIDTH = 430;
-const BASE_HEIGHT = 932;
-
-// Breakpoints from the centralized design tokens
-const SMALL_BREAKPOINT = BREAKPOINTS.small;
-const MEDIUM_BREAKPOINT = BREAKPOINTS.medium;
-const LARGE_BREAKPOINT = BREAKPOINTS.large;
+/** iPhone 17 Pro — the screen every layout is designed on. */
+const REFERENCE_WIDTH = 402;
 
 /**
- * Get the scale factor based on screen width.
- * Large (>430): 1.0
- * Medium (376-430): proportional between 0.9 and 1.0
- * Small (≤375): proportional between 0.78 and 0.9
+ * Widest screen we keep scaling up to (iPhone Pro Max), so a wide Android
+ * tablet keeps Pro Max sizes instead of blowing every element up 2x. An iPad
+ * reports the width of its phone-shaped column (lib/tablet-frame.ts), which has
+ * the 17 Pro's proportions, so it scales all the way like any iPhone.
  */
-function getScaleFactor(): number {
-  if (SCREEN_WIDTH >= LARGE_BREAKPOINT) return 1;
-  if (SCREEN_WIDTH > MEDIUM_BREAKPOINT) {
-    // Large phones (391-430) interpolate between 0.95 → 1.0
-    const ratio = (SCREEN_WIDTH - MEDIUM_BREAKPOINT) / (LARGE_BREAKPOINT - MEDIUM_BREAKPOINT);
-    return 0.95 + ratio * 0.05;
-  }
-  if (SCREEN_WIDTH > SMALL_BREAKPOINT) {
-    // Medium phones (376-390) interpolate between 0.9 → 0.95
-    const ratio = (SCREEN_WIDTH - SMALL_BREAKPOINT) / (MEDIUM_BREAKPOINT - SMALL_BREAKPOINT);
-    return 0.9 + ratio * 0.05;
-  }
-  // Small screens: scale more aggressively based on actual width
-  const ratio = SCREEN_WIDTH / SMALL_BREAKPOINT;
-  return 0.78 + ratio * 0.12;
+const MAX_SCALED_WIDTH = IS_TABLET_FRAMED ? Infinity : 440;
+
+const WIDTH_SCALE = Math.min(SCREEN_WIDTH, MAX_SCALED_WIDTH) / REFERENCE_WIDTH;
+
+// What rs()/rf() multiplied by on a 402pt screen before the 17 Pro became the
+// reference. Keeping them means nothing moves on the 17 Pro.
+const RS_AT_REFERENCE = 0.965;
+const RF_AT_REFERENCE = 0.958;
+
+const SCALE_FACTOR = RS_AT_REFERENCE * WIDTH_SCALE;
+const FONT_SCALE_FACTOR = RF_AT_REFERENCE * WIDTH_SCALE;
+
+// rs/rf first resolve the whole-point value the 17 Pro shows, then scale that
+// exact value. Rounding after scaling instead would drift up to half a point per
+// size, enough to make text wrap differently on other phones.
+
+/**
+ * rp (responsive point) — a size as measured on the iPhone 17 Pro, scaled to
+ * this screen. Returns the input unchanged on a 17 Pro.
+ */
+export function rp(size: number): number {
+  return PixelRatio.roundToNearestPixel(size * WIDTH_SCALE);
 }
 
-const SCALE_FACTOR = getScaleFactor();
-
 /**
- * Font scale factor — slightly less aggressive than spacing to preserve readability.
- */
-function getFontScaleFactor(): number {
-  if (SCREEN_WIDTH >= LARGE_BREAKPOINT) return 1;
-  if (SCREEN_WIDTH > MEDIUM_BREAKPOINT) {
-    const ratio = (SCREEN_WIDTH - MEDIUM_BREAKPOINT) / (LARGE_BREAKPOINT - MEDIUM_BREAKPOINT);
-    return 0.94 + ratio * 0.06;
-  }
-  if (SCREEN_WIDTH > SMALL_BREAKPOINT) {
-    const ratio = (SCREEN_WIDTH - SMALL_BREAKPOINT) / (MEDIUM_BREAKPOINT - SMALL_BREAKPOINT);
-    return 0.9 + ratio * 0.04;
-  }
-  const ratio = SCREEN_WIDTH / SMALL_BREAKPOINT;
-  return 0.82 + ratio * 0.1;
-}
-
-const FONT_SCALE_FACTOR = getFontScaleFactor();
-
-/**
- * rs (responsive size) — Scale a fixed pixel value proportionally.
- * On large screens returns the exact input value.
- * On medium/small screens returns a scaled-down value.
+ * rs (responsive size) — scale a spacing/size value given in Pro Max units.
  */
 export function rs(size: number): number {
-  if (SCREEN_WIDTH >= LARGE_BREAKPOINT) return size;
-  return Math.round(size * SCALE_FACTOR);
+  return rp(Math.round(size * RS_AT_REFERENCE));
 }
 
 /**
- * rf (responsive font) — Scale a font size proportionally.
- * Less aggressive than rs() to maintain readability.
- * Respects device font scale via PixelRatio.
+ * rf (responsive font) — scale a font size given in Pro Max units.
  */
 export function rf(size: number): number {
-  if (SCREEN_WIDTH >= LARGE_BREAKPOINT) return size;
-  const scaled = size * FONT_SCALE_FACTOR;
-  return Math.round(PixelRatio.roundToNearestPixel(scaled));
+  return rp(Math.round(PixelRatio.roundToNearestPixel(size * RF_AT_REFERENCE)));
 }
 
 /**
@@ -112,6 +90,14 @@ export function rh(percentage: number): number {
 export function rsMin(size: number, min: number): number {
   return Math.max(rs(size), min);
 }
+
+/**
+ * Screens shorter than an iPhone 13 mini / 17 Pro shape (iPhone SE, 8, 8 Plus).
+ * Width scaling alone keeps the 17 Pro layout on every modern phone because they
+ * share its tall shape; these older 16:9 screens are proportionally shorter, so
+ * fixed (non-scrolling) screens tighten their vertical spacing on them.
+ */
+export const isShortScreen = SCREEN_HEIGHT / Math.max(SCREEN_WIDTH, 1) < 1.9;
 
 /**
  * Screen size category for conditional logic.

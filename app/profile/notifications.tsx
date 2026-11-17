@@ -2,7 +2,7 @@ import NotificationTimeEditor from "@/components/NotificationTimeEditor";
 import OnboardingButton from "@/components/onboarding/OnboardingButton";
 import { Shimmer } from "@/components/SkeletonCard";
 import { BorderRadius, Colors, Fonts, OnboardingButtonBar, Shadows, Spacing } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { getDeviceInstructions, getNotificationPermissionStatus, initializeNotificationChannels, requestNotificationPermissions } from "@/lib/notification-permissions";
 import { notificationService } from "@/lib/notification-service";
 import { fetchProfileSettings, updateNotificationSettings } from "@/lib/profile-settings";
@@ -36,7 +36,7 @@ function NotificationItem({ title, description, value, onToggle, icon }: Notific
   return (
     <View style={styles.itemRow}>
       <View style={styles.itemIconContainer}>
-        <Ionicons name={icon as any} size={20} color={Colors.primary} />
+        <Ionicons name={icon as any} size={rp(20)} color={Colors.primary} />
       </View>
       <View style={styles.itemTextContainer}>
         <Text style={styles.itemTitle}>{title}</Text>
@@ -190,7 +190,7 @@ export default function NotificationsScreen() {
               <View style={styles.permissionTextContainer}>
                 <Shimmer width="70%" height={rf(16)} borderRadius={4} style={{ marginBottom: Spacing.xs }} />
                 <Shimmer width="90%" height={rf(14)} borderRadius={4} />
-                <Shimmer width="60%" height={rf(14)} borderRadius={4} style={{ marginTop: 4 }} />
+                <Shimmer width="60%" height={rf(14)} borderRadius={4} style={{ marginTop: rp(4) }} />
               </View>
             </View>
           </View>
@@ -221,7 +221,7 @@ export default function NotificationsScreen() {
 
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="chevron-back" size={22} color={Colors.text} />
+          <Ionicons name="chevron-back" size={rp(22)} color={Colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Notifications</Text>
       </View>
@@ -233,7 +233,7 @@ export default function NotificationsScreen() {
             <View style={styles.permissionIconContainer}>
               <Ionicons 
                 name={permissionStatus === "granted" ? "checkmark-circle" : "alert-circle"} 
-                size={24} 
+                size={rp(24)} 
                 color={permissionStatus === "granted" ? Colors.success : Colors.warning} 
               />
             </View>
@@ -263,7 +263,7 @@ export default function NotificationsScreen() {
         {showDeviceInstructions && (
           <View style={styles.card}>
             <View style={styles.instructionHeader}>
-              <Ionicons name="information-circle" size={24} color={Colors.primary} />
+              <Ionicons name="information-circle" size={rp(24)} color={Colors.primary} />
               <Text style={styles.instructionTitle}>Device Settings Required</Text>
             </View>
             <Text style={styles.instructionText}>
@@ -350,9 +350,9 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.md,
   },
   backButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
+    width: rp(36),
+    height: rp(36),
+    borderRadius: rp(18),
     backgroundColor: Colors.surface,
     alignItems: "center",
     justifyContent: "center",

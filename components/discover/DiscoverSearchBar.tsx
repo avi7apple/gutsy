@@ -1,5 +1,5 @@
 import { Fonts } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import {
@@ -27,7 +27,7 @@ export function DiscoverSearchBar({
 
   return (
     <View style={[styles.wrap, focused && styles.wrapFocused]}>
-      <Ionicons name="search-outline" size={20} color="#6B7280" style={styles.icon} />
+      <Ionicons name="search-outline" size={rp(20)} color="#6B7280" style={styles.icon} />
       <TextInput
         style={styles.input}
         value={value}
@@ -46,7 +46,7 @@ export function DiscoverSearchBar({
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
           accessibilityLabel="Clear search"
         >
-          <Ionicons name="close-circle" size={20} color="#9CA3AF" />
+          <Ionicons name="close-circle" size={rp(20)} color="#9CA3AF" />
         </TouchableOpacity>
       ) : null}
     </View>

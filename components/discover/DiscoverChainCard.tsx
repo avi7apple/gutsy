@@ -6,7 +6,7 @@ import {
   getRestaurantLogoBackgroundColor,
   getRestaurantLogoSource,
 } from "@/lib/logo-assets";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React from "react";
@@ -74,7 +74,7 @@ export function DiscoverChainCard({
         </Text>
       </View>
       {showChevron ? (
-        <Ionicons name="chevron-forward" size={18} color="#9CA3AF" />
+        <Ionicons name="chevron-forward" size={rp(18)} color="#9CA3AF" />
       ) : null}
     </TouchableOpacity>
   );

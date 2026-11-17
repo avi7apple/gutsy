@@ -6,7 +6,7 @@ import { Fonts, ScanResultColors } from "@/constants/theme";
 import type { DiscoverRetailer } from "@/lib/discover-content";
 import type { DiscoverNotableCase } from "@/lib/discover-notable-cases";
 import type { DiscoverProductPreview } from "@/lib/discover-product-preview";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import {
   getStoreLogoBackgroundColor,
   getStoreLogoSource,
@@ -81,7 +81,7 @@ export function DiscoverRetailerProfileScreen({
           style={styles.backButton}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons name="chevron-back" size={22} color="#1A1A1A" />
+          <Ionicons name="chevron-back" size={rp(22)} color="#1A1A1A" />
         </Pressable>
         <Text style={styles.navTitle} numberOfLines={1}>
           {retailer.title}
@@ -174,7 +174,7 @@ const styles = StyleSheet.create({
     color: ScanResultColors.textMuted,
     textAlign: "center",
     textTransform: "uppercase",
-    letterSpacing: 0.5,
+    letterSpacing: rp(0.5),
   },
   navSpacer: {
     width: rs(32),

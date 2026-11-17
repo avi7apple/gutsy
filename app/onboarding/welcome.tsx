@@ -25,7 +25,7 @@ import {
   userHasCompletedQuestionnaire,
 } from "@/lib/onboarding-progress";
 import { getOnboardingProfile } from "@/lib/onboarding-storage";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { consumePendingScanDeeplink } from "@/lib/pending-deeplink";
 import {
   evaluateSubscriptionAccess,
@@ -39,7 +39,6 @@ import { useRouter, type Href } from "expo-router";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
-  Modal,
   SafeAreaView,
   StatusBar,
   StyleSheet,
@@ -48,6 +47,7 @@ import {
   TouchableWithoutFeedback,
   View,
 } from "react-native";
+import { Modal } from "@/components/FramedModal";
 import Animated, {
   Easing,
   runOnJS,
@@ -323,7 +323,7 @@ export default function WelcomeScreen() {
                     <View style={styles.sheetError}>
                       <Ionicons
                         name="alert-circle"
-                        size={18}
+                        size={rp(18)}
                         color={Colors.error}
                       />
                       <Text style={styles.sheetErrorText}>{error}</Text>
@@ -343,7 +343,7 @@ export default function WelcomeScreen() {
                         />
                       ) : (
                         <>
-                          <Ionicons name="logo-apple" size={24} color="#FFF" />
+                          <Ionicons name="logo-apple" size={rp(24)} color="#FFF" />
                           <Text
                             style={[
                               styles.providerBtnText,
@@ -370,7 +370,7 @@ export default function WelcomeScreen() {
                         <>
                           <Ionicons
                             name="logo-google"
-                            size={24}
+                            size={rp(24)}
                             color="#374151"
                           />
                           <Text
@@ -410,7 +410,7 @@ export default function WelcomeScreen() {
           <View style={styles.newAccountSheetContent}>
             <View style={styles.sheetHandle} />
             <View style={styles.newAccountIconWrap}>
-              <Ionicons name="sparkles" size={28} color={Colors.primary} />
+              <Ionicons name="sparkles" size={rp(28)} color={Colors.primary} />
             </View>
             <Text style={styles.newAccountHeading}>Welcome to Gutsy!</Text>
             <Text style={styles.newAccountBody}>
@@ -495,8 +495,8 @@ const styles = StyleSheet.create({
   },
   sheetHandle: {
     width: rs(36),
-    height: 4,
-    borderRadius: 2,
+    height: rp(4),
+    borderRadius: rp(2),
     backgroundColor: Colors.border,
   },
   sheetError: {

@@ -5,7 +5,7 @@ import { DesignIcon, iconForFlag } from "./DesignIcons";
 import React, { useState } from "react";
 import { LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
 import { cardStyles } from "./scan-result-styles";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 
 const SHOWN = 3;
 const SEVERITY_ORDER: Record<string, number> = { High: 0, Medium: 1, "Low–Med": 2, Low: 3, Benefit: 4 };
@@ -68,7 +68,7 @@ export function FlagListCard({
               accessibilityState={{ expanded: open }}
             >
               <View style={[styles.iconTile, { backgroundColor: badge.bg }]}>
-                <DesignIcon name={iconForFlag(flag.name, tone)} size={19} color={badge.text} />
+                <DesignIcon name={iconForFlag(flag.name, tone)} size={rp(19)} color={badge.text} />
               </View>
               <View style={styles.text}>
                 <Text style={styles.name}>{flag.name}</Text>
@@ -81,7 +81,7 @@ export function FlagListCard({
               <View style={[styles.pill, { backgroundColor: badge.bg }]}>
                 <Text style={[styles.pillText, { color: badge.text }]}>{pillLabel(flag.severity)}</Text>
               </View>
-              <DesignIcon name={open ? "up" : "chevron"} size={16} color="#9AA79D" />
+              <DesignIcon name={open ? "up" : "chevron"} size={rp(16)} color="#9AA79D" />
             </Pressable>
             {open ? <Text style={styles.detailOpen}>{flag.detail}</Text> : null}
           </View>
@@ -106,7 +106,7 @@ export function FlagListCard({
 const styles = StyleSheet.create({
   card: { borderRadius: rs(20), paddingVertical: rs(6), paddingHorizontal: rs(16) },
   header: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: rs(12), paddingBottom: rs(4) },
-  title: { fontFamily: Fonts.pageTitle, fontSize: rf(17), letterSpacing: -0.2, color: ScanResultColors.textPrimary },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rf(17), letterSpacing: rp(-0.2), color: ScanResultColors.textPrimary },
   count: { fontFamily: Fonts.cardTitle, fontSize: rf(12) },
   row: { paddingVertical: rs(12) },
   rowBorder: { borderBottomWidth: 1, borderBottomColor: ScanResultColors.divider },

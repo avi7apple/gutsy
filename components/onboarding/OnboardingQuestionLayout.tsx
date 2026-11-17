@@ -1,6 +1,6 @@
 import LiveDemoScore from "@/components/onboarding/LiveDemoScore";
 import { Fonts, ScanResultColors, Shadows, Spacing } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { quizPosition, type QuizQuestion } from "@/lib/onboarding-quiz";
 import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
 import { Ionicons } from "@expo/vector-icons";
@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
     fontSize: rf(30),
     lineHeight: rf(36),
     color: "#2E2E2E",
-    letterSpacing: -0.7,
+    letterSpacing: rp(-0.7),
   },
   subtitle: {
     fontFamily: Fonts.body,

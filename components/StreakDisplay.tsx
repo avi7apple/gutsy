@@ -1,5 +1,5 @@
 import { Colors, Fonts, Spacing } from '@/constants/theme';
-import { rf } from '@/lib/hooks/use-responsive';
+import { rp, rf } from '@/lib/hooks/use-responsive';
 import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
@@ -55,9 +55,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: `${Colors.primary}14`,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
+    borderRadius: rp(10),
+    paddingHorizontal: rp(14),
+    paddingVertical: rp(12),
   },
   text: {
     fontFamily: Fonts.smallLabel,

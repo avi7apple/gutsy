@@ -1,6 +1,6 @@
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import type { DiscoverCategory } from "@/lib/discover-content";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React from "react";
@@ -58,9 +58,9 @@ const styles = StyleSheet.create({
     gap: rs(10),
     minHeight: rs(76),
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: rp(1) },
     shadowOpacity: 0.06,
-    shadowRadius: 3,
+    shadowRadius: rp(3),
     elevation: 2,
   },
   imageWell: {

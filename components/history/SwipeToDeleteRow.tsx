@@ -1,5 +1,5 @@
 import { BorderRadius, Colors, Fonts, Spacing } from "@/constants/theme";
-import { rf } from "@/lib/hooks/use-responsive";
+import { rp, rf } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import React, { useCallback, useRef } from "react";
@@ -15,7 +15,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 
-const ACTION_WIDTH = 92;
+const ACTION_WIDTH = rp(92);
 const SLIDE_MS = 180;
 const COLLAPSE_MS = 220;
 
@@ -31,7 +31,7 @@ function DeleteAction({ progress, onPress }: { progress: SharedValue<number>; on
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel="Delete scan" style={styles.actionHit}>
       <Animated.View style={[styles.action, blockStyle]}>
         <Animated.View style={iconStyle}>
-          <Ionicons name="trash-outline" size={22} color="#FFFFFF" />
+          <Ionicons name="trash-outline" size={rp(22)} color="#FFFFFF" />
         </Animated.View>
         <Text style={styles.actionText}>Delete</Text>
       </Animated.View>
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.error,
     alignItems: "center",
     justifyContent: "center",
-    gap: 4,
+    gap: rp(4),
   },
   actionText: { fontFamily: Fonts.button, fontSize: rf(12), color: "#FFFFFF" },
 });

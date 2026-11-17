@@ -3,6 +3,8 @@ import { initAnalytics } from "@/lib/analytics";
 import { useFunnelAnalytics } from "@/lib/hooks/use-funnel-analytics";
 import { useLaunchReady } from "@/lib/app-launch";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { PhoneFrame } from "@/components/PhoneFrame";
+import { IS_TABLET_FRAMED } from "@/lib/tablet-frame";
 import { Colors } from "@/constants/theme";
 import { SHOW_DEV_FLOATING_TOOLS_BUTTON } from "@/lib/dev-client-ui";
 import { initAuthSessionRecovery } from "@/lib/auth-session";
@@ -40,6 +42,10 @@ import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef, useState } from "react";
 import { LogBox, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
+
+// A full-screen modal covers the whole iPad window; "contained" presents it
+// inside the app's phone-shaped column instead (see lib/tablet-frame.ts).
+const FULL_SCREEN_MODAL = IS_TABLET_FRAMED ? "containedModal" : "fullScreenModal";
 
 SplashScreen.preventAutoHideAsync();
 initSentry();
@@ -208,6 +214,7 @@ function RootLayout() {
   // in the same position so it never remounts (a remount re-decodes the logo
   // and blinks).
   return (
+    <PhoneFrame>
     <View style={{ flex: 1, backgroundColor: Colors.background }}>
       {fontsReady ? (
         <ErrorBoundary
@@ -242,7 +249,7 @@ function RootLayout() {
                 <Stack.Screen
                   name="recall-stories"
                   options={{
-                    presentation: "fullScreenModal",
+                    presentation: FULL_SCREEN_MODAL,
                     animation: "fade",
                   }}
                 />
@@ -264,7 +271,7 @@ function RootLayout() {
                 />
                 <Stack.Screen
                   name="exit-offer"
-                  options={{ presentation: "fullScreenModal", gestureEnabled: false }}
+                  options={{ presentation: FULL_SCREEN_MODAL, gestureEnabled: false }}
                 />
                 <Stack.Screen name="onboarding" />
                 <Stack.Screen name="profile/edit-profile" />
@@ -278,6 +285,7 @@ function RootLayout() {
       ) : null}
       {splash}
     </View>
+    </PhoneFrame>
   );
 }
 

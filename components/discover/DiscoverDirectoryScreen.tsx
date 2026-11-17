@@ -1,5 +1,5 @@
 import { Fonts } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -30,7 +30,7 @@ export function DiscoverDirectoryScreen({
           style={styles.backButton}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
         >
-          <Ionicons name="chevron-back" size={24} color="#325C3A" />
+          <Ionicons name="chevron-back" size={rp(24)} color="#325C3A" />
         </Pressable>
         <View style={styles.headerText}>
           <Text style={styles.title}>{title}</Text>
@@ -74,7 +74,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pageTitle,
     fontSize: rf(24),
     color: "#1A1A1A",
-    letterSpacing: -0.4,
+    letterSpacing: rp(-0.4),
     marginBottom: rs(4),
   },
   subtitle: {

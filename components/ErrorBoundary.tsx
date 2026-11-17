@@ -1,5 +1,5 @@
 import { Colors } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import React from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 
@@ -67,7 +67,7 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: "center",
     alignItems: "center",
-    padding: 24,
+    padding: rp(24),
     backgroundColor: Colors.background,
   },
   title: {
@@ -84,9 +84,9 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   button: {
-    paddingHorizontal: 24,
-    paddingVertical: 12,
-    borderRadius: 12,
+    paddingHorizontal: rp(24),
+    paddingVertical: rp(12),
+    borderRadius: rp(12),
     backgroundColor: Colors.primary,
   },
   buttonText: {

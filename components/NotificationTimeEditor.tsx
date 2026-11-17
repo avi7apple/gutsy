@@ -1,16 +1,16 @@
 import { BorderRadius, Colors, Fonts, Spacing } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useState } from "react";
 import {
   Alert,
-  Modal,
   StyleSheet,
   Text,
   TouchableOpacity,
   View,
   ScrollView,
 } from "react-native";
+import { Modal } from "@/components/FramedModal";
 
 export type NotificationTime = {
   hour: number;
@@ -202,7 +202,7 @@ export default function NotificationTimeEditor({
                   <View style={styles.timeItemIcon}>
                     <Ionicons
                       name="time-outline"
-                      size={16}
+                      size={rp(16)}
                       color={Colors.primary}
                     />
                   </View>
@@ -217,7 +217,7 @@ export default function NotificationTimeEditor({
                   >
                     <Ionicons
                       name="close-circle"
-                      size={20}
+                      size={rp(20)}
                       color={Colors.error}
                     />
                   </TouchableOpacity>
@@ -232,7 +232,7 @@ export default function NotificationTimeEditor({
             style={styles.addButton}
             onPress={handleAddTime}
           >
-            <Ionicons name="add-circle-outline" size={20} color={Colors.primary} />
+            <Ionicons name="add-circle-outline" size={rp(20)} color={Colors.primary} />
             <Text style={styles.addButtonText}>Add Another Time</Text>
           </TouchableOpacity>
         )}
@@ -332,7 +332,7 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     padding: Spacing.xl,
     width: "85%",
-    maxWidth: 300,
+    maxWidth: rp(300),
   },
   modalTitle: {
     fontFamily: Fonts.sectionHeader,
@@ -358,7 +358,7 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
   timeScroll: {
-    height: 150,
+    height: rp(150),
   },
   timeOption: {
     paddingVertical: Spacing.sm,

@@ -1,6 +1,6 @@
 import { DiscoverProductThumbnail } from "@/components/discover/DiscoverProductThumbnail";
 import { CartSummaryCardSkeleton, FadeIn } from "@/components/SkeletonCard";
-import { rf } from "@/lib/hooks/use-responsive";
+import { rp, rf } from "@/lib/hooks/use-responsive";
 import { Colors, Fonts, ScanResultColors } from "@/constants/theme";
 import { swapGain, type CartReceipt } from "@/lib/home-cart";
 import type { SwapSuggestion } from "@/lib/hooks/use-swap-suggestions";
@@ -100,7 +100,7 @@ export function CartSummaryCard({
               accessibilityRole="button"
               accessibilityLabel="Share this cart"
             >
-              <Ionicons name="share-outline" size={16} color="#3D4D40" />
+              <Ionicons name="share-outline" size={rp(16)} color="#3D4D40" />
             </Pressable>
           </View>
 
@@ -114,7 +114,7 @@ export function CartSummaryCard({
                 <View style={[styles.trendChip, receipt.trend < 0 && styles.trendChipDown]}>
                   <Ionicons
                     name={receipt.trend > 0 ? "arrow-up" : "arrow-down"}
-                    size={12}
+                    size={rp(12)}
                     color={receipt.trend > 0 ? ScanResultColors.riskGreenText : ScanResultColors.riskAmberText}
                   />
                   <Text style={[styles.trendText, receipt.trend < 0 && styles.trendTextDown]}>
@@ -124,7 +124,7 @@ export function CartSummaryCard({
               ) : null}
               {receipt.personalBest ? (
                 <View style={styles.bestChip}>
-                  <Ionicons name="star-outline" size={12} color={ScanResultColors.riskGreenDark} />
+                  <Ionicons name="star-outline" size={rp(12)} color={ScanResultColors.riskGreenDark} />
                   <Text style={styles.bestText}>Personal best</Text>
                 </View>
               ) : null}
@@ -147,7 +147,7 @@ export function CartSummaryCard({
                   </Text>
                   <ScorePill score={line.score} />
                   {line.barcode ? (
-                    <Ionicons name="chevron-forward" size={16} color={ScanResultColors.chevron} />
+                    <Ionicons name="chevron-forward" size={rp(16)} color={ScanResultColors.chevron} />
                   ) : null}
                 </Pressable>
               ))}
@@ -170,14 +170,14 @@ export function CartSummaryCard({
       ) : (
         <View style={[styles.card, styles.emptyCard]}>
           <View style={styles.emptyIcon}>
-            <Ionicons name="basket-outline" size={24} color={Colors.primary} />
+            <Ionicons name="basket-outline" size={rp(24)} color={Colors.primary} />
           </View>
           <Text style={styles.emptyTitle}>Your first cart score shows up here</Text>
           <Text style={styles.emptyBody}>
             Start a trip, scan as you shop, and tap Got it on what goes in your cart.
           </Text>
           <Pressable style={styles.emptyBtn} onPress={onStartTrip} accessibilityRole="button">
-            <Ionicons name="scan" size={18} color="#FFFFFF" />
+            <Ionicons name="scan" size={rp(18)} color="#FFFFFF" />
             <Text style={styles.tripBtnText}>Start your first trip</Text>
           </Pressable>
         </View>
@@ -223,7 +223,7 @@ function GoalPanel({
           {[0, 1, 2, 3].map((i) =>
             i < filled ? (
               <View key={i} style={[styles.streakDot, styles.streakDotOn]}>
-                <Ionicons name="checkmark" size={11} color="#FFFFFF" />
+                <Ionicons name="checkmark" size={rp(11)} color="#FFFFFF" />
               </View>
             ) : (
               <View key={i} style={[styles.streakDot, styles.streakDotOff]} />
@@ -268,119 +268,119 @@ function GoalPanel({
 }
 
 const styles = StyleSheet.create({
-  section: { marginBottom: 28 },
-  headerRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12 },
-  title: { fontFamily: Fonts.pageTitle, fontSize: rf(18), color: Colors.text, letterSpacing: -0.3 },
+  section: { marginBottom: rp(28) },
+  headerRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginBottom: rp(12) },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rf(18), color: Colors.text, letterSpacing: rp(-0.3) },
   link: { fontFamily: Fonts.button, fontSize: rf(14), color: Colors.primary },
 
   card: {
     backgroundColor: "#FFFFFF",
-    borderRadius: 22,
+    borderRadius: rp(22),
     borderWidth: 1,
     borderColor: ScanResultColors.border,
-    padding: 16,
-    gap: 14,
+    padding: rp(16),
+    gap: rp(14),
   },
-  metaRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
-  meta: { flex: 1, fontFamily: Fonts.button, fontSize: 12, color: ScanResultColors.textSecondary },
+  metaRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: rp(10) },
+  meta: { flex: 1, fontFamily: Fonts.button, fontSize: rp(12), color: ScanResultColors.textSecondary },
   shareBtn: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
+    width: rp(34),
+    height: rp(34),
+    borderRadius: rp(17),
     backgroundColor: ScanResultColors.neutralBg,
     alignItems: "center",
     justifyContent: "center",
   },
-  scoreRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: -6 },
-  scoreValue: { flexDirection: "row", alignItems: "baseline", gap: 3 },
-  scoreNumber: { fontFamily: Fonts.scoreNumber, fontSize: 48, lineHeight: 52, letterSpacing: -1.5, color: "#1F3A26" },
-  scoreOutOf: { fontFamily: Fonts.button, fontSize: 14, color: ScanResultColors.textMuted },
-  badges: { alignItems: "flex-end", gap: 6 },
+  scoreRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: rp(-6) },
+  scoreValue: { flexDirection: "row", alignItems: "baseline", gap: rp(3) },
+  scoreNumber: { fontFamily: Fonts.scoreNumber, fontSize: rp(48), lineHeight: rp(52), letterSpacing: rp(-1.5), color: "#1F3A26" },
+  scoreOutOf: { fontFamily: Fonts.button, fontSize: rp(14), color: ScanResultColors.textMuted },
+  badges: { alignItems: "flex-end", gap: rp(6) },
   trendChip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    height: 26,
-    paddingHorizontal: 10,
-    borderRadius: 999,
+    gap: rp(4),
+    height: rp(26),
+    paddingHorizontal: rp(10),
+    borderRadius: rp(999),
     backgroundColor: ScanResultColors.riskGreenBg,
   },
   trendChipDown: { backgroundColor: ScanResultColors.riskAmberBg },
-  trendText: { fontFamily: Fonts.button, fontSize: 12, color: ScanResultColors.riskGreenText },
+  trendText: { fontFamily: Fonts.button, fontSize: rp(12), color: ScanResultColors.riskGreenText },
   trendTextDown: { color: ScanResultColors.riskAmberText },
   bestChip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
-    height: 26,
-    paddingHorizontal: 10,
-    borderRadius: 999,
+    gap: rp(5),
+    height: rp(26),
+    paddingHorizontal: rp(10),
+    borderRadius: rp(999),
     borderWidth: 1.5,
     borderColor: ScanResultColors.accent,
   },
-  bestText: { fontFamily: Fonts.button, fontSize: 12, color: ScanResultColors.riskGreenDark },
+  bestText: { fontFamily: Fonts.button, fontSize: rp(12), color: ScanResultColors.riskGreenDark },
 
-  itemRow: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9 },
+  itemRow: { flexDirection: "row", alignItems: "center", gap: rp(10), paddingVertical: rp(9) },
   itemDivider: { borderTopWidth: 1, borderTopColor: ScanResultColors.divider },
   itemPressed: { opacity: 0.6 },
-  itemName: { flex: 1, fontFamily: Fonts.productName, fontSize: 14, color: Colors.text },
-  pill: { flexDirection: "row", alignItems: "center", gap: 5, height: 24, paddingHorizontal: 9, borderRadius: 999 },
-  pillDot: { width: 7, height: 7, borderRadius: 4 },
-  pillText: { fontFamily: Fonts.scoreNumber, fontSize: 12 },
-  more: { fontFamily: Fonts.button, fontSize: 13, color: ScanResultColors.textMuted, marginTop: 2 },
+  itemName: { flex: 1, fontFamily: Fonts.productName, fontSize: rp(14), color: Colors.text },
+  pill: { flexDirection: "row", alignItems: "center", gap: rp(5), height: rp(24), paddingHorizontal: rp(9), borderRadius: rp(999) },
+  pillDot: { width: rp(7), height: rp(7), borderRadius: rp(4) },
+  pillText: { fontFamily: Fonts.scoreNumber, fontSize: rp(12) },
+  more: { fontFamily: Fonts.button, fontSize: rp(13), color: ScanResultColors.textMuted, marginTop: rp(2) },
 
-  goal: { backgroundColor: ScanResultColors.neutralBg, borderRadius: 16, padding: 12, gap: 10 },
-  goalTop: { flexDirection: "row", alignItems: "center", gap: 10 },
-  goalTitle: { fontFamily: Fonts.pageTitle, fontSize: 14, color: Colors.text },
-  goalSub: { fontFamily: Fonts.body, fontSize: 12, color: ScanResultColors.textSecondary, marginTop: 1 },
-  streakDots: { flexDirection: "row", gap: 4 },
-  streakDot: { width: 18, height: 18, borderRadius: 9, alignItems: "center", justifyContent: "center" },
+  goal: { backgroundColor: ScanResultColors.neutralBg, borderRadius: rp(16), padding: rp(12), gap: rp(10) },
+  goalTop: { flexDirection: "row", alignItems: "center", gap: rp(10) },
+  goalTitle: { fontFamily: Fonts.pageTitle, fontSize: rp(14), color: Colors.text },
+  goalSub: { fontFamily: Fonts.body, fontSize: rp(12), color: ScanResultColors.textSecondary, marginTop: rp(1) },
+  streakDots: { flexDirection: "row", gap: rp(4) },
+  streakDot: { width: rp(18), height: rp(18), borderRadius: rp(9), alignItems: "center", justifyContent: "center" },
   streakDotOn: { backgroundColor: ScanResultColors.riskGreen },
   streakDotOff: { borderWidth: 2, borderStyle: "dashed", borderColor: "#C9D3CB" },
-  track: { height: 8, borderRadius: 4, backgroundColor: "#E3EAE4", overflow: "hidden" },
-  trackFill: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: 4, backgroundColor: ScanResultColors.accent },
-  trackGoal: { position: "absolute", top: 0, bottom: 0, width: 2, backgroundColor: Colors.primary },
+  track: { height: rp(8), borderRadius: rp(4), backgroundColor: "#E3EAE4", overflow: "hidden" },
+  trackFill: { position: "absolute", left: 0, top: 0, bottom: 0, borderRadius: rp(4), backgroundColor: ScanResultColors.accent },
+  trackGoal: { position: "absolute", top: 0, bottom: 0, width: rp(2), backgroundColor: Colors.primary },
   swapRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: rp(10),
     backgroundColor: "#FFFFFF",
-    borderRadius: 12,
-    padding: 8,
+    borderRadius: rp(12),
+    padding: rp(8),
   },
-  swapInfo: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
-  swapThumb: { width: 36, height: 36, borderRadius: 9 },
-  swapText: { flex: 1, fontFamily: Fonts.body, fontSize: 12.5, lineHeight: 17, color: "#3D4D40" },
+  swapInfo: { flex: 1, flexDirection: "row", alignItems: "center", gap: rp(10) },
+  swapThumb: { width: rp(36), height: rp(36), borderRadius: rp(9) },
+  swapText: { flex: 1, fontFamily: Fonts.body, fontSize: rp(12.5), lineHeight: rp(17), color: "#3D4D40" },
   bold: { fontFamily: Fonts.pageTitle },
-  tripBtn: { height: 34, paddingHorizontal: 12, borderRadius: 10, backgroundColor: Colors.primary, justifyContent: "center" },
-  tripBtnText: { fontFamily: Fonts.button, fontSize: 13, color: "#FFFFFF" },
+  tripBtn: { height: rp(34), paddingHorizontal: rp(12), borderRadius: rp(10), backgroundColor: Colors.primary, justifyContent: "center" },
+  tripBtnText: { fontFamily: Fonts.button, fontSize: rp(13), color: "#FFFFFF" },
 
-  emptyCard: { alignItems: "center", paddingVertical: 22 },
+  emptyCard: { alignItems: "center", paddingVertical: rp(22) },
   emptyIcon: {
-    width: 52,
-    height: 52,
-    borderRadius: 16,
+    width: rp(52),
+    height: rp(52),
+    borderRadius: rp(16),
     backgroundColor: ScanResultColors.imageBg,
     alignItems: "center",
     justifyContent: "center",
   },
-  emptyTitle: { fontFamily: Fonts.pageTitle, fontSize: 17, color: Colors.text, textAlign: "center" },
+  emptyTitle: { fontFamily: Fonts.pageTitle, fontSize: rp(17), color: Colors.text, textAlign: "center" },
   emptyBody: {
     fontFamily: Fonts.body,
-    fontSize: 14,
-    lineHeight: 20,
+    fontSize: rp(14),
+    lineHeight: rp(20),
     color: ScanResultColors.textSecondary,
     textAlign: "center",
-    marginTop: -6,
+    marginTop: rp(-6),
   },
   emptyBtn: {
     alignSelf: "stretch",
-    height: 48,
-    borderRadius: 14,
+    height: rp(48),
+    borderRadius: rp(14),
     backgroundColor: Colors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: rp(8),
   },
 });

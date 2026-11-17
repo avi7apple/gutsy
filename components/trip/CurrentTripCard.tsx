@@ -6,6 +6,7 @@ import type { Trip, TripItem } from "@/lib/trip/types";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { rp } from "@/lib/hooks/use-responsive";
 
 interface CurrentTripCardProps {
   trip: Trip;
@@ -50,7 +51,7 @@ function ItemRow({ item, muted, onRemove }: { item: TripItem; muted?: boolean; o
         </Text>
         {swapped ? (
           <View style={styles.swapRow}>
-            <Ionicons name="swap-horizontal" size={13} color={ScanResultColors.riskGreenDark} />
+            <Ionicons name="swap-horizontal" size={rp(13)} color={ScanResultColors.riskGreenDark} />
             <Text style={styles.swapText} numberOfLines={1}>
               {swapped}
             </Text>
@@ -63,7 +64,7 @@ function ItemRow({ item, muted, onRemove }: { item: TripItem; muted?: boolean; o
       </View>
       <ScoreBadge score={item.score} />
       <Pressable onPress={onRemove} hitSlop={10} accessibilityRole="button" accessibilityLabel={`Remove ${item.name}`}>
-        <Ionicons name="close-circle" size={22} color={Colors.textMuted} />
+        <Ionicons name="close-circle" size={rp(22)} color={Colors.textMuted} />
       </Pressable>
     </View>
   );
@@ -142,7 +143,7 @@ export function CurrentTripCard({
 
       <View style={styles.actions}>
         <Pressable style={[styles.btn, styles.secondaryBtn]} onPress={onKeepScanning} accessibilityRole="button">
-          <Ionicons name="scan" size={18} color={Colors.primary} />
+          <Ionicons name="scan" size={rp(18)} color={Colors.primary} />
           <Text style={styles.secondaryText}>Keep scanning</Text>
         </Pressable>
         <Pressable
@@ -163,48 +164,48 @@ export function CurrentTripCard({
 
 const styles = StyleSheet.create({
   card: {
-    marginTop: 20,
+    marginTop: rp(20),
     backgroundColor: Colors.surface,
-    borderRadius: 20,
+    borderRadius: rp(20),
     borderWidth: 1.5,
     borderColor: ScanResultColors.imageBorder,
-    padding: 18,
+    padding: rp(18),
   },
-  headerRow: { flexDirection: "row", alignItems: "center", gap: 7 },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: ScanResultColors.riskGreen },
-  headerLabel: { fontFamily: Fonts.sectionHeader, fontSize: 11, letterSpacing: 1.1, color: ScanResultColors.riskGreenText },
-  summaryRow: { flexDirection: "row", alignItems: "center", marginTop: 10, gap: 12 },
+  headerRow: { flexDirection: "row", alignItems: "center", gap: rp(7) },
+  liveDot: { width: rp(8), height: rp(8), borderRadius: rp(4), backgroundColor: ScanResultColors.riskGreen },
+  headerLabel: { fontFamily: Fonts.sectionHeader, fontSize: rp(11), letterSpacing: rp(1.1), color: ScanResultColors.riskGreenText },
+  summaryRow: { flexDirection: "row", alignItems: "center", marginTop: rp(10), gap: rp(12) },
   summaryText: { flex: 1 },
-  summaryTitle: { fontFamily: Fonts.pageTitle, fontSize: 22, color: Colors.text },
-  summarySub: { fontFamily: Fonts.body, fontSize: 13, color: Colors.textSecondary, marginTop: 2 },
-  summarySwaps: { fontFamily: Fonts.smallLabel, fontSize: 13, color: ScanResultColors.riskGreenText, marginTop: 2 },
-  swapRow: { flexDirection: "row", alignItems: "center", gap: 4, marginTop: 2 },
-  swapText: { flex: 1, fontFamily: Fonts.smallLabel, fontSize: 12, color: ScanResultColors.riskGreenText },
-  empty: { fontFamily: Fonts.body, fontSize: 14, color: Colors.textMuted, marginTop: 14 },
-  section: { marginTop: 14, gap: 8 },
-  sectionLabel: { fontFamily: Fonts.sectionHeader, fontSize: 11, letterSpacing: 1, color: Colors.textSecondary },
+  summaryTitle: { fontFamily: Fonts.pageTitle, fontSize: rp(22), color: Colors.text },
+  summarySub: { fontFamily: Fonts.body, fontSize: rp(13), color: Colors.textSecondary, marginTop: rp(2) },
+  summarySwaps: { fontFamily: Fonts.smallLabel, fontSize: rp(13), color: ScanResultColors.riskGreenText, marginTop: rp(2) },
+  swapRow: { flexDirection: "row", alignItems: "center", gap: rp(4), marginTop: rp(2) },
+  swapText: { flex: 1, fontFamily: Fonts.smallLabel, fontSize: rp(12), color: ScanResultColors.riskGreenText },
+  empty: { fontFamily: Fonts.body, fontSize: rp(14), color: Colors.textMuted, marginTop: rp(14) },
+  section: { marginTop: rp(14), gap: rp(8) },
+  sectionLabel: { fontFamily: Fonts.sectionHeader, fontSize: rp(11), letterSpacing: rp(1), color: Colors.textSecondary },
   itemRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 10,
+    gap: rp(10),
     backgroundColor: ScanResultColors.background,
-    borderRadius: 12,
-    paddingVertical: 10,
-    paddingHorizontal: 12,
+    borderRadius: rp(12),
+    paddingVertical: rp(10),
+    paddingHorizontal: rp(12),
   },
   itemText: { flex: 1 },
-  itemName: { fontFamily: Fonts.productName, fontSize: 14, color: Colors.text },
+  itemName: { fontFamily: Fonts.productName, fontSize: rp(14), color: Colors.text },
   itemNameMuted: { color: Colors.textSecondary },
-  itemBrand: { fontFamily: Fonts.body, fontSize: 12, color: Colors.textMuted, marginTop: 1 },
-  badge: { minWidth: 40, height: 30, borderRadius: 9, alignItems: "center", justifyContent: "center", paddingHorizontal: 8 },
-  badgeText: { fontFamily: Fonts.scoreNumber, fontSize: 14 },
-  actions: { flexDirection: "row", gap: 10, marginTop: 18 },
-  btn: { flex: 1, height: 50, borderRadius: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6 },
+  itemBrand: { fontFamily: Fonts.body, fontSize: rp(12), color: Colors.textMuted, marginTop: rp(1) },
+  badge: { minWidth: rp(40), height: rp(30), borderRadius: rp(9), alignItems: "center", justifyContent: "center", paddingHorizontal: rp(8) },
+  badgeText: { fontFamily: Fonts.scoreNumber, fontSize: rp(14) },
+  actions: { flexDirection: "row", gap: rp(10), marginTop: rp(18) },
+  btn: { flex: 1, height: rp(50), borderRadius: rp(14), flexDirection: "row", alignItems: "center", justifyContent: "center", gap: rp(6) },
   secondaryBtn: { borderWidth: 1.5, borderColor: Colors.primary, backgroundColor: Colors.surface },
   primaryBtn: { backgroundColor: Colors.primary },
-  secondaryText: { fontFamily: Fonts.button, fontSize: 15, color: Colors.primary },
-  primaryText: { fontFamily: Fonts.button, fontSize: 15, color: "#FFFFFF" },
+  secondaryText: { fontFamily: Fonts.button, fontSize: rp(15), color: Colors.primary },
+  primaryText: { fontFamily: Fonts.button, fontSize: rp(15), color: "#FFFFFF" },
   disabled: { opacity: 0.5 },
-  cancel: { alignSelf: "center", paddingVertical: 10, marginTop: 4 },
-  cancelText: { fontFamily: Fonts.body, fontSize: 13, color: Colors.textMuted },
+  cancel: { alignSelf: "center", paddingVertical: rp(10), marginTop: rp(4) },
+  cancelText: { fontFamily: Fonts.body, fontSize: rp(13), color: Colors.textMuted },
 });

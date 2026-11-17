@@ -4,7 +4,7 @@ import { DesignIcon } from "./DesignIcons";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { RecallRouteParams } from "./ProductInfoCard";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 
 const RED = "#C62F2E";
 const AMBER = "#8A4A00";
@@ -44,7 +44,7 @@ export function RecallAlertBanner({
         }
       >
         <View style={styles.iconWrapAmber}>
-          <DesignIcon name="alert" size={20} color={AMBER} strokeWidth={2.2} />
+          <DesignIcon name="alert" size={rp(20)} color={AMBER} strokeWidth={2.2} />
         </View>
         <View style={styles.text}>
           <Text style={styles.titleAmber}>Recall may apply · Check your lot code</Text>
@@ -52,7 +52,7 @@ export function RecallAlertBanner({
             A similar product from this brand was recalled. Verify your package&apos;s lot code.
           </Text>
         </View>
-        <DesignIcon name="chevron" size={16} color={AMBER} strokeWidth={2.4} />
+        <DesignIcon name="chevron" size={rp(16)} color={AMBER} strokeWidth={2.4} />
       </Pressable>
     );
   }
@@ -73,7 +73,7 @@ export function RecallAlertBanner({
       }
     >
       <View style={styles.iconWrap}>
-        <DesignIcon name="alert" size={22} color="#FFFFFF" strokeWidth={2.2} />
+        <DesignIcon name="alert" size={rp(22)} color="#FFFFFF" strokeWidth={2.2} />
       </View>
       <View style={styles.text}>
         <Text style={styles.title}>Active recall · {severity}</Text>
@@ -81,7 +81,7 @@ export function RecallAlertBanner({
           {reason ? `${reason}. ` : ""}Check the lot code before eating.
         </Text>
       </View>
-      <DesignIcon name="chevron" size={16} color="#FFFFFF" strokeWidth={2.4} />
+      <DesignIcon name="chevron" size={rp(16)} color="#FFFFFF" strokeWidth={2.4} />
     </Pressable>
   );
 }
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
     backgroundColor: RED,
     shadowColor: RED,
     shadowOpacity: 0.25,
-    shadowRadius: 20,
+    shadowRadius: rp(20),
     shadowOffset: { width: rs(0), height: rs(8) },
   },
   bannerAmber: {

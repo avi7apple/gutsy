@@ -3,6 +3,7 @@ import { getScoreRiskColor } from "@/lib/scan-result/risk-colors";
 import React from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
+import { rp } from "@/lib/hooks/use-responsive";
 
 const BASE_SIZE = 72;
 const BASE_STROKE = 5;
@@ -94,8 +95,8 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: ScanResultColors.textMuted,
     textAlign: "center",
-    marginTop: 2,
-    letterSpacing: 0.2,
+    marginTop: rp(2),
+    letterSpacing: rp(0.2),
   },
   center: {
     position: "absolute",

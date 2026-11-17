@@ -1,6 +1,6 @@
 import { cardStyles } from "@/components/scan-result/scan-result-styles";
 import { Fonts, ScanResultColors } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
@@ -82,7 +82,7 @@ const styles = StyleSheet.create({
     marginBottom: rs(10),
   },
   badgeText: { fontFamily: Fonts.cardTitle, fontSize: rf(11), color: ScanResultColors.riskGreenText },
-  title: { fontFamily: Fonts.pageTitle, fontSize: rf(20), letterSpacing: -0.3, color: ScanResultColors.textPrimary },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rf(20), letterSpacing: rp(-0.3), color: ScanResultColors.textPrimary },
   subtitle: {
     fontFamily: Fonts.body,
     fontSize: rf(13),

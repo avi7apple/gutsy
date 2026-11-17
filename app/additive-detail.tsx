@@ -4,7 +4,7 @@ import {
   getRiskLevelLabel,
   type AdditiveRiskLevel,
 } from "@/lib/additive-profiles";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -112,7 +112,7 @@ export default function AdditiveDetailScreen() {
 
       <View style={styles.header}>
         <TouchableOpacity onPress={handleBack} style={styles.backButton}>
-          <Ionicons name="chevron-back" size={22} color={Colors.text} />
+          <Ionicons name="chevron-back" size={rp(22)} color={Colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle} numberOfLines={1}>
           Additive Info
@@ -126,7 +126,7 @@ export default function AdditiveDetailScreen() {
         <View style={styles.titleCard}>
           <View style={styles.titleRow}>
             <View style={styles.flaskIcon}>
-              <Ionicons name="flask-outline" size={22} color={ScanResultColors.primary} />
+              <Ionicons name="flask-outline" size={rp(22)} color={ScanResultColors.primary} />
             </View>
             <View style={styles.titleMeta}>
               <Text style={styles.additiveName}>{profile.name}</Text>
@@ -163,7 +163,7 @@ export default function AdditiveDetailScreen() {
 
         {profile.gutHealthNote ? (
           <View style={styles.gutNoteCard}>
-            <Ionicons name="leaf-outline" size={18} color={ScanResultColors.riskGreenDark} />
+            <Ionicons name="leaf-outline" size={rp(18)} color={ScanResultColors.riskGreenDark} />
             <View style={styles.gutNoteTextWrap}>
               <Text style={styles.gutNoteTitle}>Digestion note</Text>
               <Text style={styles.gutNoteBody}>{profile.gutHealthNote}</Text>
@@ -178,7 +178,7 @@ export default function AdditiveDetailScreen() {
 
         {profile.sensitiveTip ? (
           <View style={styles.tipCard}>
-            <Ionicons name="bulb-outline" size={20} color={ScanResultColors.riskAmber} />
+            <Ionicons name="bulb-outline" size={rp(20)} color={ScanResultColors.riskAmber} />
             <View style={styles.tipTextWrap}>
               <Text style={styles.tipTitle}>If you&apos;re sensitive</Text>
               <Text style={styles.tipBody}>{profile.sensitiveTip}</Text>
@@ -198,7 +198,7 @@ export default function AdditiveDetailScreen() {
               style={styles.sourceButton}
               onPress={() => openSource(source.url)}
             >
-              <Ionicons name="open-outline" size={18} color="#FFFFFF" />
+              <Ionicons name="open-outline" size={rp(18)} color="#FFFFFF" />
               <Text style={styles.sourceButtonText}>{source.label}</Text>
             </Pressable>
           ))}
@@ -279,9 +279,9 @@ const styles = StyleSheet.create({
     backgroundColor: ScanResultColors.neutralBg,
     borderWidth: 1,
     borderColor: ScanResultColors.border,
-    borderRadius: 20,
-    paddingVertical: 4,
-    paddingHorizontal: 10,
+    borderRadius: rp(20),
+    paddingVertical: rp(4),
+    paddingHorizontal: rp(10),
   },
   categoryText: {
     fontFamily: Fonts.smallLabel,
@@ -298,16 +298,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   riskDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-    marginTop: 4,
+    width: rp(10),
+    height: rp(10),
+    borderRadius: rp(5),
+    marginTop: rp(4),
   },
   riskTextWrap: { flex: 1 },
   riskTitle: {
     fontFamily: Fonts.cardTitle,
     fontSize: rf(15),
-    marginBottom: 4,
+    marginBottom: rp(4),
   },
   riskSubtitle: {
     fontFamily: Fonts.body,
@@ -356,8 +356,8 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: ScanResultColors.riskGreenDark,
     textTransform: "uppercase",
-    letterSpacing: 0.4,
-    marginBottom: 4,
+    letterSpacing: rp(0.4),
+    marginBottom: rp(4),
   },
   gutNoteBody: {
     fontFamily: Fonts.body,
@@ -380,7 +380,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.cardTitle,
     fontSize: rf(14),
     color: ScanResultColors.riskAmberText,
-    marginBottom: 4,
+    marginBottom: rp(4),
   },
   tipBody: {
     fontFamily: Fonts.body,

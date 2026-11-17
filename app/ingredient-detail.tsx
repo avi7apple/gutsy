@@ -2,7 +2,7 @@ import { BorderRadius, Colors, Fonts, ScanResultColors, Shadows, Spacing } from 
 import { buildIngredientDetailView } from "@/lib/ingredient-detail-content";
 import { fetchConsumedGuidance } from "@/lib/ingredient-consumed-guidance";
 import { getIngredientCta } from "@/lib/ingredient-detail-trust";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
 import { getScoreRiskColor } from "@/lib/scan-result/risk-colors";
@@ -14,7 +14,6 @@ import { openBrowserAsync, WebBrowserPresentationStyle } from "expo-web-browser"
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
-  Modal,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,6 +21,7 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
+import { Modal } from "@/components/FramedModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const DISCLAIMER_TEXT =
@@ -133,7 +133,7 @@ function EvidenceBar({ filled }: { filled: 1 | 2 | 3 }) {
 const EVIDENCE_LABEL: Record<1 | 2 | 3, string> = { 1: "Early", 2: "Moderate", 3: "Strong" };
 
 const cStyles = StyleSheet.create({
-  divider: { height: 1, backgroundColor: "#EDF1EE" },
+  divider: { height: rp(1), backgroundColor: "#EDF1EE" },
   card: {
     backgroundColor: Colors.surface,
     borderRadius: rs(20),
@@ -148,7 +148,7 @@ const cStyles = StyleSheet.create({
     fontSize: rf(17),
     color: ScanResultColors.textPrimary,
   },
-  evidenceBarRow: { flexDirection: "row", gap: 3 },
+  evidenceBarRow: { flexDirection: "row", gap: rp(3) },
   evidenceSeg: { width: rs(14), height: rs(6), borderRadius: rs(3) },
   evidenceSegFilled: { backgroundColor: ScanResultColors.primary },
   evidenceSegEmpty: { backgroundColor: "#DCE3DD" },
@@ -356,7 +356,7 @@ export default function IngredientDetailScreen() {
                     style={[
                       styles.scaleSeg,
                       { backgroundColor: bg },
-                      isActive && { shadowColor: verdict.color, shadowOpacity: 0.5, shadowRadius: 4, shadowOffset: { width: 0, height: 0 } },
+                      isActive && { shadowColor: verdict.color, shadowOpacity: 0.5, shadowRadius: rp(4), shadowOffset: { width: 0, height: 0 } },
                     ]}
                   />
                 );
@@ -594,7 +594,7 @@ const styles = StyleSheet.create({
     paddingTop: rs(4),
     gap: rs(14),
     width: "100%",
-    maxWidth: 640,
+    maxWidth: rp(640),
     alignSelf: "center",
   },
 
@@ -627,7 +627,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.smallLabel,
     fontSize: rf(11),
     fontWeight: "700",
-    letterSpacing: 0.5,
+    letterSpacing: rp(0.5),
     textTransform: "uppercase",
     color: ScanResultColors.textMuted,
   },
@@ -681,7 +681,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pageTitle,
     fontSize: rf(34),
     lineHeight: rf(40),
-    letterSpacing: -0.5,
+    letterSpacing: rp(-0.5),
     color: ScanResultColors.textPrimary,
   },
   ingredientSummary: {
@@ -703,7 +703,7 @@ const styles = StyleSheet.create({
     fontSize: rf(13),
     fontWeight: "700",
     textTransform: "uppercase",
-    letterSpacing: 0.5,
+    letterSpacing: rp(0.5),
     color: ScanResultColors.textMuted,
   },
   verdictBadge: {
@@ -916,7 +916,7 @@ const styles = StyleSheet.create({
     fontSize: rf(13),
     fontWeight: "700",
     textTransform: "uppercase",
-    letterSpacing: 0.5,
+    letterSpacing: rp(0.5),
     color: ScanResultColors.textMuted,
   },
   regPill: {
@@ -1007,7 +1007,7 @@ const styles = StyleSheet.create({
   },
   modalCard: {
     width: "100%",
-    maxWidth: 400,
+    maxWidth: rp(400),
     backgroundColor: Colors.surface,
     borderRadius: rs(20),
     padding: rs(20),

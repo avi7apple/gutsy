@@ -15,6 +15,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { cardStyles } from "./scan-result-styles";
+import { rp } from "@/lib/hooks/use-responsive";
 
 /** Present only during a shopping trip: lets an alternative replace the scanned product in the cart. */
 export type AlternativeSwapControls = {
@@ -30,7 +31,7 @@ export type AlternativeSwapControls = {
 /** Soft green behind the open row, so it's clear which product is being compared. */
 const OPEN_ROW_TINT = "#F3F8EC";
 
-const MINI_RING = 38;
+const MINI_RING = rp(38);
 const MINI_STROKE = 3.5;
 
 /** Compact score ring for alternative rows: the arc shows the score out of 100. */
@@ -198,7 +199,7 @@ function AlternativeRow({
           ) : imageRecovering ? (
             <Shimmer width={60} height={60} borderRadius={14} />
           ) : (
-            <Ionicons name="nutrition-outline" size={24} color={ScanResultColors.riskGreen} />
+            <Ionicons name="nutrition-outline" size={rp(24)} color={ScanResultColors.riskGreen} />
           )}
         </View>
         <View style={styles.altMeta}>
@@ -213,12 +214,12 @@ function AlternativeRow({
           ) : null}
           {locked ? (
             <View style={styles.lockedReasonRow}>
-              <Ionicons name="lock-closed" size={12} color={ScanResultColors.textMuted} />
+              <Ionicons name="lock-closed" size={rp(12)} color={ScanResultColors.textMuted} />
               <Text style={styles.lockedReason}>Upgrade to view</Text>
             </View>
           ) : delta != null && delta > 0 ? (
             <View style={styles.deltaRow}>
-              <Ionicons name="caret-up" size={11} color={ScanResultColors.riskGreenDark} />
+              <Ionicons name="caret-up" size={rp(11)} color={ScanResultColors.riskGreenDark} />
               <Text style={styles.deltaText}>{`${delta} pts better`}</Text>
             </View>
           ) : null}
@@ -228,7 +229,7 @@ function AlternativeRow({
           {expandable ? (
             <Ionicons
               name={expanded ? "chevron-up" : "chevron-down"}
-              size={14}
+              size={rp(14)}
               color={expanded ? ScanResultColors.primary : ScanResultColors.textMuted}
               style={styles.scoreChevron}
             />
@@ -303,7 +304,7 @@ export function SwapComparePanel({
       </Text>
       {swap && isSwapped ? (
         <View style={styles.swappedRow}>
-          <Ionicons name="checkmark-circle" size={18} color={ScanResultColors.riskGreenDark} />
+          <Ionicons name="checkmark-circle" size={rp(18)} color={ScanResultColors.riskGreenDark} />
           <Text style={styles.swappedText}>Swapped. It&apos;s in your cart.</Text>
           {swap.onUndo ? (
             <Pressable onPress={swap.onUndo} style={styles.undoBtn} accessibilityRole="button" accessibilityLabel="Undo swap">
@@ -322,7 +323,7 @@ export function SwapComparePanel({
           <Text style={styles.detailsBtnText} numberOfLines={1}>
             {swap && !isSwapped ? "Full details" : "See full product details"}
           </Text>
-          <Ionicons name="chevron-forward" size={15} color={ScanResultColors.primary} />
+          <Ionicons name="chevron-forward" size={rp(15)} color={ScanResultColors.primary} />
         </Pressable>
         {swap && !isSwapped ? (
           <Pressable
@@ -334,7 +335,7 @@ export function SwapComparePanel({
             accessibilityRole="button"
             accessibilityLabel={`Swap ${scannedShortName} for ${alt.productName}`}
           >
-            <Ionicons name="swap-horizontal" size={17} color="#FFFFFF" />
+            <Ionicons name="swap-horizontal" size={rp(17)} color="#FFFFFF" />
             <Text style={styles.swapBtnText} numberOfLines={1}>Swap {scannedShortName}</Text>
           </Pressable>
         ) : null}
@@ -459,20 +460,20 @@ export function BetterAlternativesCard({
 const styles = StyleSheet.create({
   title: {
     ...cardStyles.sectionLabel,
-    marginBottom: 12,
+    marginBottom: rp(12),
   },
   list: {
-    gap: 10,
+    gap: rp(10),
   },
   altCard: {
-    borderRadius: 18,
+    borderRadius: rp(18),
     backgroundColor: ScanResultColors.card,
     borderWidth: 1,
     borderColor: "#EDF1EE",
     shadowColor: "#1F3A24",
-    shadowOffset: { width: 0, height: 3 },
+    shadowOffset: { width: 0, height: rp(3) },
     shadowOpacity: 0.07,
-    shadowRadius: 10,
+    shadowRadius: rp(10),
     elevation: 2,
   },
   altCardExpanded: {
@@ -483,57 +484,57 @@ const styles = StyleSheet.create({
   altRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingVertical: 12,
-    paddingLeft: 12,
-    paddingRight: 8,
+    gap: rp(12),
+    paddingVertical: rp(12),
+    paddingLeft: rp(12),
+    paddingRight: rp(8),
   },
   altBadge: {
     alignSelf: "flex-start",
     fontFamily: Fonts.smallLabel,
-    fontSize: 10,
-    letterSpacing: 0.8,
+    fontSize: rp(10),
+    letterSpacing: rp(0.8),
     textTransform: "uppercase",
     color: ScanResultColors.riskGreenDark,
-    marginBottom: 2,
+    marginBottom: rp(2),
   },
   deltaRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 2,
-    marginTop: 4,
+    gap: rp(2),
+    marginTop: rp(4),
   },
   panelActions: {
     flexDirection: "row",
-    gap: 8,
+    gap: rp(8),
   },
   detailsBtn: {
     flex: 1,
-    height: 46,
-    borderRadius: 14,
+    height: rp(46),
+    borderRadius: rp(14),
     borderWidth: 1.5,
     borderColor: ScanResultColors.primary,
     backgroundColor: ScanResultColors.card,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 2,
-    paddingHorizontal: 8,
+    gap: rp(2),
+    paddingHorizontal: rp(8),
   },
   detailsBtnText: {
     fontFamily: Fonts.button,
-    fontSize: 14,
+    fontSize: rp(14),
     color: ScanResultColors.primary,
   },
   scoreCol: {
-    width: 50,
-    minHeight: 52,
+    width: rp(50),
+    minHeight: rp(52),
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 6,
+    paddingVertical: rp(6),
   },
   scoreChevron: {
-    marginTop: 1,
+    marginTop: rp(1),
   },
   miniRing: {
     width: MINI_RING,
@@ -548,25 +549,25 @@ const styles = StyleSheet.create({
   },
   miniRingScore: {
     fontFamily: Fonts.scoreNumber,
-    fontSize: 13,
-    lineHeight: 15,
+    fontSize: rp(13),
+    lineHeight: rp(15),
   },
   panel: {
-    paddingHorizontal: 12,
-    paddingBottom: 12,
-    gap: 10,
+    paddingHorizontal: rp(12),
+    paddingBottom: rp(12),
+    gap: rp(10),
   },
   factsBox: {
     backgroundColor: ScanResultColors.card,
-    borderRadius: 12,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    borderRadius: rp(12),
+    paddingHorizontal: rp(10),
+    paddingVertical: rp(4),
   },
   factsRow: {
     flexDirection: "row",
     alignItems: "center",
-    paddingVertical: 7,
-    gap: 6,
+    paddingVertical: rp(7),
+    gap: rp(6),
   },
   factsRowDivider: {
     borderTopWidth: 1,
@@ -579,21 +580,21 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   factsHead: {
-    fontSize: 10,
+    fontSize: rp(10),
     fontFamily: "Manrope_800ExtraBold",
-    letterSpacing: 0.6,
+    letterSpacing: rp(0.6),
     color: ScanResultColors.textMuted,
   },
   factsHeadAlt: {
     color: ScanResultColors.riskGreenText,
   },
   factsLabel: {
-    fontSize: 13,
+    fontSize: rp(13),
     fontFamily: "Manrope_600SemiBold",
     color: ScanResultColors.textBody,
   },
   factsValue: {
-    fontSize: 13,
+    fontSize: rp(13),
     fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textSecondary,
   },
@@ -606,50 +607,50 @@ const styles = StyleSheet.create({
     color: ScanResultColors.riskAmberText,
   },
   summary: {
-    fontSize: 12,
+    fontSize: rp(12),
     fontFamily: "Manrope_600SemiBold",
     color: ScanResultColors.textBody,
-    paddingHorizontal: 2,
+    paddingHorizontal: rp(2),
   },
   swapBtn: {
     flex: 1.3,
-    height: 46,
-    borderRadius: 14,
-    paddingHorizontal: 8,
+    height: rp(46),
+    borderRadius: rp(14),
+    paddingHorizontal: rp(8),
     backgroundColor: ScanResultColors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
+    gap: rp(8),
   },
   swapBtnText: {
     color: "#FFFFFF",
-    fontSize: 15,
+    fontSize: rp(15),
     fontFamily: "Manrope_700Bold",
   },
   swappedRow: {
-    minHeight: 48,
-    borderRadius: 14,
+    minHeight: rp(48),
+    borderRadius: rp(14),
     backgroundColor: ScanResultColors.riskGreenBg,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingLeft: 12,
-    paddingRight: 4,
+    gap: rp(8),
+    paddingLeft: rp(12),
+    paddingRight: rp(4),
   },
   swappedText: {
     flex: 1,
-    fontSize: 14,
+    fontSize: rp(14),
     fontFamily: "Manrope_700Bold",
     color: ScanResultColors.riskGreenText,
   },
   undoBtn: {
-    minHeight: 44,
-    paddingHorizontal: 12,
+    minHeight: rp(44),
+    paddingHorizontal: rp(12),
     justifyContent: "center",
   },
   undoText: {
-    fontSize: 14,
+    fontSize: rp(14),
     fontFamily: "Manrope_800ExtraBold",
     color: ScanResultColors.primary,
   },
@@ -660,9 +661,9 @@ const styles = StyleSheet.create({
     opacity: 0.85,
   },
   altImage: {
-    width: 60,
-    height: 60,
-    borderRadius: 14,
+    width: rp(60),
+    height: rp(60),
+    borderRadius: rp(14),
     backgroundColor: ScanResultColors.card,
     borderWidth: 1,
     borderColor: "#EDF1EE",
@@ -671,48 +672,48 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   altImg: {
-    width: 60,
-    height: 60,
+    width: rp(60),
+    height: rp(60),
   },
   altMeta: {
     flex: 1,
-    gap: 1,
+    gap: rp(1),
   },
   altName: {
     fontFamily: Fonts.productName,
-    fontSize: 15,
-    lineHeight: 19,
+    fontSize: rp(15),
+    lineHeight: rp(19),
     color: ScanResultColors.textPrimary,
   },
   altBrand: {
     fontFamily: Fonts.body,
-    fontSize: 12,
+    fontSize: rp(12),
     color: ScanResultColors.textMuted,
   },
   deltaText: {
     fontFamily: Fonts.smallLabel,
-    fontSize: 12,
+    fontSize: rp(12),
     color: ScanResultColors.riskGreenDark,
   },
   lockedReasonRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    marginTop: 4,
+    gap: rp(4),
+    marginTop: rp(4),
   },
   lockedReason: {
-    fontSize: 11,
+    fontSize: rp(11),
     fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textMuted,
   },
   emptyText: {
-    fontSize: 14,
+    fontSize: rp(14),
     fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textMuted,
-    lineHeight: 20,
+    lineHeight: rp(20),
   },
   loadingRow: {
-    gap: 10,
+    gap: rp(10),
   },
   loadingCard: {
     marginBottom: 0,

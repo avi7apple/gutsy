@@ -2,9 +2,10 @@ import { Colors, Fonts, ScanResultColors } from "@/constants/theme";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { rp } from "@/lib/hooks/use-responsive";
 
 /** Height of the bar above the safe-area inset, so content behind it can pad. */
-export const TRIP_DECISION_BAR_HEIGHT = 112;
+export const TRIP_DECISION_BAR_HEIGHT = rp(112);
 
 interface TripDecisionBarProps {
   cartCount: number;
@@ -23,7 +24,7 @@ export function TripDecisionBar({ cartCount, bottomInset, disabled, onGot, onSki
     return (
       <View style={[styles.bar, { paddingBottom: bottomInset + 12 }]}>
         <View style={styles.swappedRow}>
-          <Ionicons name="swap-horizontal" size={16} color={ScanResultColors.riskGreenDark} />
+          <Ionicons name="swap-horizontal" size={rp(16)} color={ScanResultColors.riskGreenDark} />
           <Text style={styles.swappedText} numberOfLines={2}>
             {swapped.message}
           </Text>
@@ -39,7 +40,7 @@ export function TripDecisionBar({ cartCount, bottomInset, disabled, onGot, onSki
           accessibilityRole="button"
           accessibilityLabel="Scan next item"
         >
-          <Ionicons name="scan" size={20} color="#FFFFFF" />
+          <Ionicons name="scan" size={rp(20)} color="#FFFFFF" />
           <Text style={styles.gotText}>Scan next item</Text>
         </Pressable>
       </View>
@@ -50,7 +51,7 @@ export function TripDecisionBar({ cartCount, bottomInset, disabled, onGot, onSki
     return (
       <View style={[styles.bar, { paddingBottom: bottomInset + 12 }]}>
         <View style={styles.labelRow}>
-          <Ionicons name="basket-outline" size={14} color={ScanResultColors.textSecondary} />
+          <Ionicons name="basket-outline" size={rp(14)} color={ScanResultColors.textSecondary} />
           <Text style={styles.label}>
             Shopping trip · {cartCount} in your cart
           </Text>
@@ -72,7 +73,7 @@ export function TripDecisionBar({ cartCount, bottomInset, disabled, onGot, onSki
             accessibilityRole="button"
             accessibilityLabel={`Swap ${swapOffer.originalShortName} for this`}
           >
-            <Ionicons name="swap-horizontal" size={20} color="#FFFFFF" />
+            <Ionicons name="swap-horizontal" size={rp(20)} color="#FFFFFF" />
             <Text style={styles.gotText} numberOfLines={1}>Swap {swapOffer.originalShortName} for this</Text>
           </Pressable>
         </View>
@@ -83,7 +84,7 @@ export function TripDecisionBar({ cartCount, bottomInset, disabled, onGot, onSki
   return (
     <View style={[styles.bar, { paddingBottom: bottomInset + 12 }]}>
       <View style={styles.labelRow}>
-        <Ionicons name="basket-outline" size={14} color={ScanResultColors.textSecondary} />
+        <Ionicons name="basket-outline" size={rp(14)} color={ScanResultColors.textSecondary} />
         <Text style={styles.label}>
           Shopping trip · {cartCount} in your cart
         </Text>
@@ -96,7 +97,7 @@ export function TripDecisionBar({ cartCount, bottomInset, disabled, onGot, onSki
           accessibilityRole="button"
           accessibilityLabel="Skip this product"
         >
-          <Ionicons name="close" size={20} color={Colors.primary} />
+          <Ionicons name="close" size={rp(20)} color={Colors.primary} />
           <Text style={styles.skipText}>Skip</Text>
         </Pressable>
         <Pressable
@@ -106,7 +107,7 @@ export function TripDecisionBar({ cartCount, bottomInset, disabled, onGot, onSki
           accessibilityRole="button"
           accessibilityLabel="Got it, add to cart"
         >
-          <Ionicons name="checkmark" size={20} color="#FFFFFF" />
+          <Ionicons name="checkmark" size={rp(20)} color="#FFFFFF" />
           <Text style={styles.gotText}>Got it</Text>
         </Pressable>
       </View>
@@ -123,34 +124,34 @@ const styles = StyleSheet.create({
     backgroundColor: ScanResultColors.card,
     borderTopWidth: 1,
     borderTopColor: ScanResultColors.border,
-    paddingHorizontal: 20,
-    paddingTop: 10,
+    paddingHorizontal: rp(20),
+    paddingTop: rp(10),
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: -2 },
+    shadowOffset: { width: 0, height: rp(-2) },
     shadowOpacity: 0.06,
-    shadowRadius: 8,
+    shadowRadius: rp(8),
     elevation: 8,
   },
-  labelRow: { flexDirection: "row", alignItems: "center", gap: 6, marginBottom: 8 },
-  label: { fontFamily: Fonts.smallLabel, fontSize: 12, color: ScanResultColors.textSecondary },
-  buttons: { flexDirection: "row", gap: 10 },
+  labelRow: { flexDirection: "row", alignItems: "center", gap: rp(6), marginBottom: rp(8) },
+  label: { fontFamily: Fonts.smallLabel, fontSize: rp(12), color: ScanResultColors.textSecondary },
+  buttons: { flexDirection: "row", gap: rp(10) },
   btn: {
     flex: 1,
-    height: 52,
-    borderRadius: 14,
+    height: rp(52),
+    borderRadius: rp(14),
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 6,
+    gap: rp(6),
   },
   skipBtn: { backgroundColor: ScanResultColors.card, borderWidth: 1.5, borderColor: Colors.primary },
   gotBtn: { backgroundColor: Colors.primary, flex: 1.4 },
-  skipText: { fontFamily: Fonts.button, fontSize: 16, color: Colors.primary },
-  gotText: { fontFamily: Fonts.button, fontSize: 16, color: "#FFFFFF" },
+  skipText: { fontFamily: Fonts.button, fontSize: rp(16), color: Colors.primary },
+  gotText: { fontFamily: Fonts.button, fontSize: rp(16), color: "#FFFFFF" },
   disabled: { opacity: 0.5 },
   fullBtn: { flex: 0 },
-  swappedRow: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 32, marginBottom: 8 },
-  swappedText: { flex: 1, fontFamily: Fonts.body, fontSize: 13, lineHeight: 17, color: ScanResultColors.textPrimary },
-  undoBtn: { minHeight: 32, paddingHorizontal: 8, justifyContent: "center" },
-  undoText: { fontFamily: Fonts.button, fontSize: 14, color: Colors.primary },
+  swappedRow: { flexDirection: "row", alignItems: "center", gap: rp(8), minHeight: rp(32), marginBottom: rp(8) },
+  swappedText: { flex: 1, fontFamily: Fonts.body, fontSize: rp(13), lineHeight: rp(17), color: ScanResultColors.textPrimary },
+  undoBtn: { minHeight: rp(32), paddingHorizontal: rp(8), justifyContent: "center" },
+  undoText: { fontFamily: Fonts.button, fontSize: rp(14), color: Colors.primary },
 });

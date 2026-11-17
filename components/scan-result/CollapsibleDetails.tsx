@@ -3,7 +3,7 @@ import React, { useState } from "react";
 import { LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
 import { DesignIcon } from "./DesignIcons";
 import { cardStyles } from "./scan-result-styles";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 
 /** One white card: a title row that opens to show its content right below, inside the same card. */
 export function CollapsibleDetails({
@@ -33,7 +33,7 @@ export function CollapsibleDetails({
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.subtitle}>{subtitle}</Text>
         </View>
-        <DesignIcon name={open ? "up" : "down"} size={18} color="#5F6E62" />
+        <DesignIcon name={open ? "up" : "down"} size={rp(18)} color="#5F6E62" />
       </Pressable>
       {open ? <View style={styles.body}>{children}</View> : null}
     </View>

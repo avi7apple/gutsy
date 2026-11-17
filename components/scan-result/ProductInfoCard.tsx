@@ -14,7 +14,7 @@ import { ImpactDetailSheet } from "./ImpactDetailSheet";
 import { ImpactRow, type ImpactAreaId, type ImpactChip } from "./ImpactRow";
 import { DesignIcon } from "./DesignIcons";
 import { cardStyles } from "./scan-result-styles";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 
 export type RecallRouteParams = {
   recallNumber: string;
@@ -175,7 +175,7 @@ export function ProductInfoCard({
           ) : imageRecovering ? (
             <Shimmer width={rs(104)} height={rs(104)} borderRadius={rs(18)} />
           ) : (
-            <Ionicons name="nutrition-outline" size={36} color={ScanResultColors.riskGreen} />
+            <Ionicons name="nutrition-outline" size={rp(36)} color={ScanResultColors.riskGreen} />
           )}
         </View>
         <View style={styles.meta}>
@@ -225,7 +225,7 @@ export function ProductInfoCard({
 
       {captureMethod === "multi_step_product" || captureMethod === "instant_photo" ? (
         <View style={styles.sourceBadgeRow}>
-          <Ionicons name="camera-outline" size={14} color={ScanResultColors.textMuted} />
+          <Ionicons name="camera-outline" size={rp(14)} color={ScanResultColors.textMuted} />
           <Text style={styles.sourceBadgeText}>
             {captureMethod === "instant_photo" ? "Scanned from a photo" : "Scanned from label photos"}
             {scanConfidence ? ` · ${scanConfidence} confidence` : ""}
@@ -234,7 +234,7 @@ export function ProductInfoCard({
       ) : null}
       {hookHighlight ? (
         <View style={styles.hookCallout}>
-          <DesignIcon name="alert" size={16} color={ScanResultColors.riskRedText} />
+          <DesignIcon name="alert" size={rp(16)} color={ScanResultColors.riskRedText} />
           <Text style={styles.hookCalloutText}>{hookHighlight.sentence}</Text>
         </View>
       ) : null}
@@ -243,7 +243,7 @@ export function ProductInfoCard({
 
       {recallStatus === "found" ? null : recallLocked && recallStatus === "clear" && insight.recallHistory ? (
         <View style={[styles.recallRow, styles.recallSafe]}>
-          <DesignIcon name="shield" size={20} color={ScanResultColors.riskGreenText} />
+          <DesignIcon name="shield" size={rp(20)} color={ScanResultColors.riskGreenText} />
           <View style={styles.recallText}>
             <Text style={styles.recallTitle}>No active recall</Text>
             <Text style={styles.recallSub}>
@@ -266,18 +266,18 @@ export function ProductInfoCard({
             })
           }
         >
-          <DesignIcon name="shield" size={20} color={ScanResultColors.riskGreenText} />
+          <DesignIcon name="shield" size={rp(20)} color={ScanResultColors.riskGreenText} />
           <View style={styles.recallText}>
             <Text style={styles.recallTitle}>No active recall</Text>
             <Text style={styles.recallSub}>
               Past recall in {insight.recallHistory.date.slice(0, 4) || "the past"}, since resolved. Tap for details.
             </Text>
           </View>
-          <DesignIcon name="chevron" size={16} color={ScanResultColors.riskGreenText} />
+          <DesignIcon name="chevron" size={rp(16)} color={ScanResultColors.riskGreenText} />
         </Pressable>
       ) : recallStatus === "clear" ? (
         <View style={[styles.recallRow, styles.recallSafe]}>
-          <DesignIcon name="shield" size={20} color={ScanResultColors.riskGreenText} />
+          <DesignIcon name="shield" size={rp(20)} color={ScanResultColors.riskGreenText} />
           <View style={styles.recallText}>
             <Text style={styles.recallTitle}>No active recall</Text>
             <Text style={styles.recallSub}>Checked against the FDA recall list.</Text>
@@ -285,7 +285,7 @@ export function ProductInfoCard({
         </View>
       ) : (
         <View style={[styles.recallRow, styles.recallUnknown]}>
-          <Ionicons name="help-circle-outline" size={20} color={ScanResultColors.textMuted} />
+          <Ionicons name="help-circle-outline" size={rp(20)} color={ScanResultColors.textMuted} />
           <View style={styles.recallText}>
             <Text style={styles.recallUnknownTitle}>Recall status unavailable</Text>
           </View>
@@ -322,7 +322,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pageTitle,
     fontSize: rf(24),
     lineHeight: rf(29),
-    letterSpacing: -0.4,
+    letterSpacing: rp(-0.4),
     color: ScanResultColors.textPrimary,
   },
   brand: { fontFamily: "Manrope_400Regular", fontSize: rf(14), color: "#5F6E62", marginTop: rs(2) },
@@ -333,7 +333,7 @@ const styles = StyleSheet.create({
     marginTop: rs(1),
   },
   scoreRow: { flexDirection: "row", alignItems: "center", gap: rs(8), marginTop: rs(8) },
-  scoreNumber: { fontFamily: Fonts.scoreNumber, fontSize: rf(40), lineHeight: rf(42), letterSpacing: -1.5 },
+  scoreNumber: { fontFamily: Fonts.scoreNumber, fontSize: rf(40), lineHeight: rf(42), letterSpacing: rp(-1.5) },
   gradePill: {
     alignSelf: "flex-start",
     height: rs(26),

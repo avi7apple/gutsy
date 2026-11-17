@@ -2,7 +2,7 @@ import { DiscoverProductThumbnail } from "@/components/discover/DiscoverProductT
 import OnboardingCTA from "@/components/onboarding/OnboardingCTA";
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import { track } from "@/lib/analytics";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import {
   DEMO_SCAN_PHOTO,
   getDemoScores,
@@ -209,7 +209,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pageTitle,
     fontSize: rf(32),
     lineHeight: rf(38),
-    letterSpacing: -0.8,
+    letterSpacing: rp(-0.8),
     color: "#2E2E2E",
   },
   subtitle: {

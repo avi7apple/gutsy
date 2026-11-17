@@ -4,6 +4,7 @@ import type { ProductIngredient } from "@/types/product-scan";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { rp } from "@/lib/hooks/use-responsive";
 
 interface IngredientCardProps {
   ingredient: ProductIngredient;
@@ -32,7 +33,7 @@ export function IngredientCard({ ingredient, onPress }: IngredientCardProps) {
         </Text>
       </View>
       {onPress ? (
-        <Ionicons name="chevron-forward" size={14} color={ScanResultColors.chevron} style={styles.chevron} />
+        <Ionicons name="chevron-forward" size={rp(14)} color={ScanResultColors.chevron} style={styles.chevron} />
       ) : null}
     </Pressable>
   );
@@ -42,27 +43,27 @@ const styles = StyleSheet.create({
   card: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 44,
+    minHeight: rp(44),
     backgroundColor: ScanResultColors.card,
-    borderRadius: 14,
+    borderRadius: rp(14),
     borderWidth: 1,
     borderColor: ScanResultColors.border,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
+    paddingHorizontal: rp(14),
+    paddingVertical: rp(14),
   },
   cardPressed: {
     opacity: 0.85,
   },
-  dot: { width: 10, height: 10, borderRadius: 5, marginRight: 10 },
+  dot: { width: rp(10), height: rp(10), borderRadius: rp(5), marginRight: rp(10) },
   nameCol: { flex: 1 },
-  name: { fontSize: 14, fontFamily: "Manrope_600SemiBold", color: ScanResultColors.textPrimary },
-  role: { fontFamily: "Manrope_400Regular", fontSize: 12, color: ScanResultColors.textMuted, marginTop: 2 },
+  name: { fontSize: rp(14), fontFamily: "Manrope_600SemiBold", color: ScanResultColors.textPrimary },
+  role: { fontFamily: "Manrope_400Regular", fontSize: rp(12), color: ScanResultColors.textMuted, marginTop: rp(2) },
   badge: {
-    paddingVertical: 3,
-    paddingHorizontal: 9,
-    borderRadius: 20,
-    marginRight: 4,
+    paddingVertical: rp(3),
+    paddingHorizontal: rp(9),
+    borderRadius: rp(20),
+    marginRight: rp(4),
   },
-  badgeText: { fontSize: 11, fontFamily: "Manrope_600SemiBold", },
-  chevron: { marginLeft: 4 },
+  badgeText: { fontSize: rp(11), fontFamily: "Manrope_600SemiBold", },
+  chevron: { marginLeft: rp(4) },
 });

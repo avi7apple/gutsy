@@ -1,5 +1,5 @@
 import { Colors } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import type { PhotoWizardStep } from "@/types/scan";
 import { Ionicons } from "@expo/vector-icons";
 import React from "react";
@@ -99,7 +99,7 @@ export function ProductPhotoWizard({
 
       {currentStep > 1 && !inReview ? (
         <Pressable style={styles.backLink} onPress={onBack}>
-          <Ionicons name="chevron-back" size={18} color={Colors.backgroundWhite} />
+          <Ionicons name="chevron-back" size={rp(18)} color={Colors.backgroundWhite} />
           <Text style={styles.backLinkText}>Back</Text>
         </Pressable>
       ) : null}

@@ -14,6 +14,7 @@ import {
   View,
 } from "react-native";
 import { cardStyles } from "./scan-result-styles";
+import { rp } from "@/lib/hooks/use-responsive";
 
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
   UIManager.setLayoutAnimationEnabledExperimental(true);
@@ -85,7 +86,7 @@ function FlagRow({
           <Text style={[styles.badgeText, { color: badge.text }]}>{flag.severity}</Text>
         </View>
         <Animated.View style={{ transform: [{ rotate: chevronRotate }] }}>
-          <Ionicons name="chevron-down" size={14} color={ScanResultColors.chevron} />
+          <Ionicons name="chevron-down" size={rp(14)} color={ScanResultColors.chevron} />
         </Animated.View>
       </Pressable>
       {expanded ? (
@@ -101,29 +102,29 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: "row",
     alignItems: "center",
-    minHeight: 44,
-    gap: 8,
+    minHeight: rp(44),
+    gap: rp(8),
   },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  dot: { width: rp(8), height: rp(8), borderRadius: rp(4) },
   name: {
     flex: 1,
-    fontSize: 14,
+    fontSize: rp(14),
     fontWeight: "500",
     color: ScanResultColors.textPrimary,
   },
   badge: {
-    paddingVertical: 3,
-    paddingHorizontal: 9,
-    borderRadius: 20,
-    marginRight: 4,
+    paddingVertical: rp(3),
+    paddingHorizontal: rp(9),
+    borderRadius: rp(20),
+    marginRight: rp(4),
   },
-  badgeText: { fontSize: 11, fontWeight: "600" },
+  badgeText: { fontSize: rp(11), fontWeight: "600" },
   detail: {
-    fontSize: 13,
+    fontSize: rp(13),
     color: ScanResultColors.textSecondary,
-    lineHeight: 20.8,
-    paddingTop: 2,
-    paddingBottom: 10,
-    paddingLeft: 18,
+    lineHeight: rp(20.8),
+    paddingTop: rp(2),
+    paddingBottom: rp(10),
+    paddingLeft: rp(18),
   },
 });

@@ -1,5 +1,5 @@
 import { BorderRadius, Colors, Fonts } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { SCORE_TIER_ACCENT, SCORE_TIER_LABEL, type ScoreTierKey } from "@/lib/scan-result/score-tiers";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.smallLabel,
     fontSize: rf(13),
     color: "#5A5550",
-    letterSpacing: 0.1,
+    letterSpacing: rp(0.1),
   },
   labelActive: {
     color: "#FFFFFF",

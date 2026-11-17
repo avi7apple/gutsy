@@ -11,6 +11,7 @@ import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
+import { rp } from "@/lib/hooks/use-responsive";
 
 /** Products added from Discover ("Add to list"). Hidden until the list has something on it. */
 export function ShoppingListCard() {
@@ -40,7 +41,7 @@ export function ShoppingListCard() {
             accessibilityLabel={item.name}
             style={[styles.check, item.checked && styles.checkOn]}
           >
-            {item.checked ? <Ionicons name="checkmark" size={15} color="#FFFFFF" /> : null}
+            {item.checked ? <Ionicons name="checkmark" size={rp(15)} color="#FFFFFF" /> : null}
           </Pressable>
           <Pressable
             style={styles.product}
@@ -73,7 +74,7 @@ export function ShoppingListCard() {
             accessibilityRole="button"
             accessibilityLabel={`Remove ${item.name} from the list`}
           >
-            <Ionicons name="close" size={18} color={Colors.textMuted} />
+            <Ionicons name="close" size={rp(18)} color={Colors.textMuted} />
           </Pressable>
         </View>
       ))}
@@ -92,35 +93,35 @@ export function ShoppingListCard() {
 
 const styles = StyleSheet.create({
   card: {
-    marginTop: 20,
+    marginTop: rp(20),
     backgroundColor: Colors.surface,
-    borderRadius: 20,
+    borderRadius: rp(20),
     borderWidth: 1,
     borderColor: ScanResultColors.border,
-    paddingHorizontal: 16,
-    paddingTop: 16,
-    paddingBottom: 6,
+    paddingHorizontal: rp(16),
+    paddingTop: rp(16),
+    paddingBottom: rp(6),
   },
-  head: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginBottom: 6 },
-  title: { fontFamily: Fonts.cardTitle, fontSize: 17, color: Colors.text },
-  count: { fontFamily: Fonts.body, fontSize: 13, color: Colors.textSecondary },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 10 },
+  head: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginBottom: rp(6) },
+  title: { fontFamily: Fonts.cardTitle, fontSize: rp(17), color: Colors.text },
+  count: { fontFamily: Fonts.body, fontSize: rp(13), color: Colors.textSecondary },
+  row: { flexDirection: "row", alignItems: "center", gap: rp(12), paddingVertical: rp(10) },
   check: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
+    width: rp(24),
+    height: rp(24),
+    borderRadius: rp(12),
     borderWidth: 2,
     borderColor: "#C9D3CB",
     alignItems: "center",
     justifyContent: "center",
   },
   checkOn: { backgroundColor: Colors.primary, borderColor: Colors.primary },
-  product: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
-  thumb: { width: 44, height: 44, borderRadius: 10, backgroundColor: ScanResultColors.imageBg },
+  product: { flex: 1, flexDirection: "row", alignItems: "center", gap: rp(12) },
+  thumb: { width: rp(44), height: rp(44), borderRadius: rp(10), backgroundColor: ScanResultColors.imageBg },
   text: { flex: 1, minWidth: 0 },
-  name: { fontFamily: Fonts.productName, fontSize: 15, color: Colors.text },
+  name: { fontFamily: Fonts.productName, fontSize: rp(15), color: Colors.text },
   nameDone: { color: Colors.textMuted, textDecorationLine: "line-through" },
-  brand: { fontFamily: Fonts.body, fontSize: 12, color: Colors.textSecondary, marginTop: 2 },
-  clear: { alignSelf: "center", paddingVertical: 10 },
-  clearText: { fontFamily: Fonts.button, fontSize: 14, color: Colors.primary },
+  brand: { fontFamily: Fonts.body, fontSize: rp(12), color: Colors.textSecondary, marginTop: rp(2) },
+  clear: { alignSelf: "center", paddingVertical: rp(10) },
+  clearText: { fontFamily: Fonts.button, fontSize: rp(14), color: Colors.primary },
 });

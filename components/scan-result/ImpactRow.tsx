@@ -3,7 +3,7 @@ import { getAreaRiskBadgeStyles } from "@/lib/scan-result/risk-colors";
 import type { Ionicons } from "@expo/vector-icons";
 import React from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { rf, rs, screen } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs, screen } from "@/lib/hooks/use-responsive";
 
 export type ImpactAreaId = "bloat" | "skin" | "dig" | "energy";
 
@@ -73,7 +73,7 @@ const styles = StyleSheet.create({
   eyebrow: {
     fontFamily: Fonts.pageTitle,
     fontSize: rf(11),
-    letterSpacing: 1,
+    letterSpacing: rp(1),
     textTransform: "uppercase",
     color: "#5F6E62",
   },

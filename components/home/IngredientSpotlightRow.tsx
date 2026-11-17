@@ -1,7 +1,7 @@
 import { HomeSectionLabel } from "@/components/home/HomeSectionLabel";
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import type { HomeIngredientSpotlight } from "@/lib/home-ingredient-spotlights";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import * as Haptics from "expo-haptics";
 import React, { useEffect } from "react";
 import {
@@ -142,9 +142,9 @@ const styles = StyleSheet.create({
     borderColor: "#ECE7DD",
     padding: rs(14),
     shadowColor: "#000",
-    shadowOffset: { width: 0, height: 1 },
+    shadowOffset: { width: 0, height: rp(1) },
     shadowOpacity: 0.05,
-    shadowRadius: 3,
+    shadowRadius: rp(3),
     elevation: 1,
   },
   pill: {
@@ -158,7 +158,7 @@ const styles = StyleSheet.create({
   pillText: {
     fontFamily: Fonts.smallLabel,
     fontSize: rf(10),
-    letterSpacing: 0.3,
+    letterSpacing: rp(0.3),
   },
   name: {
     fontFamily: Fonts.cardTitle,

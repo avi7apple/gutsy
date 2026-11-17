@@ -5,7 +5,7 @@ import { useExitOffer } from "@/lib/hooks/use-exit-offer";
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import { useBlockBack } from "@/lib/hooks/use-block-back";
 import { usePaywallFunnelAccessGuard } from "@/lib/hooks/use-paywall-funnel-access-guard";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { useRestorePurchases } from "@/lib/hooks/use-restore-purchases";
 import { useSubscriptionOffer } from "@/lib/hooks/use-subscription-offer";
 import { getNotificationPermissionStatus } from "@/lib/notification-permissions";
@@ -449,7 +449,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pageTitle,
     fontSize: rf(31),
     lineHeight: rf(37),
-    letterSpacing: -0.8,
+    letterSpacing: rp(-0.8),
     color: "#2E2E2E",
   },
   proof: {

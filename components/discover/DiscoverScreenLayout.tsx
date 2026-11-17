@@ -1,5 +1,5 @@
 import { Fonts } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import React, { useEffect } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, {
@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.pageTitle,
     fontSize: rf(28),
     color: "#1A1A1A",
-    letterSpacing: -0.5,
+    letterSpacing: rp(-0.5),
     marginBottom: rs(4),
   },
   subtitle: {

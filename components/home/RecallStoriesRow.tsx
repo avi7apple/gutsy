@@ -1,6 +1,6 @@
 import { FadeIn, ShimmerCircle } from "@/components/SkeletonCard";
 import { CachedImage } from "@/components/ui/CachedImage";
-import { rf } from "@/lib/hooks/use-responsive";
+import { rp, rf } from "@/lib/hooks/use-responsive";
 import { Colors, Fonts, ScanResultColors } from "@/constants/theme";
 import { getBrandReportLogoSource } from "@/lib/logo-assets";
 import { shortProductName, storyId, type RecallSeverity, type RecallStory } from "@/lib/recall-stories";
@@ -107,9 +107,9 @@ export function RecallStoryArt({
     // No photo exists for this product: a designed card that names it plainly.
     return (
       <LinearGradient colors={wash} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.poster}>
-        <MaterialCommunityIcons name={story.icon} size={190} color={colors.ink} style={styles.posterWatermark} />
+        <MaterialCommunityIcons name={story.icon} size={rp(190)} color={colors.ink} style={styles.posterWatermark} />
         <View style={styles.posterBadge}>
-          <MaterialCommunityIcons name={story.icon} size={40} color={colors.ink} />
+          <MaterialCommunityIcons name={story.icon} size={rp(40)} color={colors.ink} />
         </View>
         <Text style={[styles.posterBrand, { color: colors.ink }]} numberOfLines={2}>
           {story.brand}
@@ -159,7 +159,7 @@ export function RecallStoriesRow({ stories, loading, onOpen, revealDelay = 0 }: 
         {loading
           ? Array.from({ length: 5 }, (_, i) => (
               <View key={i} style={styles.story}>
-                <ShimmerCircle size={72} />
+                <ShimmerCircle size={rp(72)} />
               </View>
             ))
           : (
@@ -181,7 +181,7 @@ export function RecallStoriesRow({ stories, loading, onOpen, revealDelay = 0 }: 
                   >
                     <View style={[styles.ring, { backgroundColor: story.seen ? SEEN_RING : colors.ring }]}>
                       <View style={styles.ringGap}>
-                        <RecallStoryArt story={story} size={60} seen={story.seen} />
+                        <RecallStoryArt story={story} size={rp(60)} seen={story.seen} />
                       </View>
                     </View>
                     {tag ? (
@@ -224,17 +224,17 @@ function LegendDot({ color, label }: { color: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
-  section: { marginBottom: 28 },
-  headerRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginBottom: 12 },
-  title: { fontFamily: Fonts.pageTitle, fontSize: rf(18), color: Colors.text, letterSpacing: -0.3 },
+  section: { marginBottom: rp(28) },
+  headerRow: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", marginBottom: rp(12) },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rf(18), color: Colors.text, letterSpacing: rp(-0.3) },
   link: { fontFamily: Fonts.button, fontSize: rf(14), color: Colors.primary },
   // Bleed the row to the screen edges; Home pads its content by 24.
-  rowScroll: { marginHorizontal: -24 },
-  row: { paddingHorizontal: 24, gap: 10 },
-  rowFade: { flexDirection: "row", gap: 10 },
-  story: { width: 76, alignItems: "center", gap: 6 },
-  ring: { width: 72, height: 72, borderRadius: 36, padding: 3 },
-  ringGap: { flex: 1, borderRadius: 33, borderWidth: 3, borderColor: "#FAF8F3", overflow: "hidden" },
+  rowScroll: { marginHorizontal: rp(-24) },
+  row: { paddingHorizontal: rp(24), gap: rp(10) },
+  rowFade: { flexDirection: "row", gap: rp(10) },
+  story: { width: rp(76), alignItems: "center", gap: rp(6) },
+  ring: { width: rp(72), height: rp(72), borderRadius: rp(36), padding: rp(3) },
+  ringGap: { flex: 1, borderRadius: rp(33), borderWidth: 3, borderColor: "#FAF8F3", overflow: "hidden" },
   art: { flex: 1, alignItems: "center", justifyContent: "center", overflow: "hidden" },
   photoSeen: { opacity: 0.55 },
   repBar: {
@@ -242,8 +242,8 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    paddingHorizontal: rp(12),
+    paddingVertical: rp(8),
     backgroundColor: "rgba(0,0,0,0.55)",
   },
   creditBar: {
@@ -251,47 +251,47 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: rp(12),
+    paddingVertical: rp(6),
     backgroundColor: "rgba(0,0,0,0.5)",
   },
-  creditText: { fontFamily: Fonts.body, fontSize: 11, color: "rgba(255,255,255,0.9)" },
-  repTitle: { fontFamily: Fonts.button, fontSize: 12, color: "#FFFFFF" },
-  repCredit: { fontFamily: Fonts.body, fontSize: 10, color: "rgba(255,255,255,0.75)", marginTop: 1 },
-  poster: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 24, gap: 6, overflow: "hidden" },
-  posterWatermark: { position: "absolute", right: -40, bottom: -36, opacity: 0.08, transform: [{ rotate: "-12deg" }] },
+  creditText: { fontFamily: Fonts.body, fontSize: rp(11), color: "rgba(255,255,255,0.9)" },
+  repTitle: { fontFamily: Fonts.button, fontSize: rp(12), color: "#FFFFFF" },
+  repCredit: { fontFamily: Fonts.body, fontSize: rp(10), color: "rgba(255,255,255,0.75)", marginTop: rp(1) },
+  poster: { flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: rp(24), gap: rp(6), overflow: "hidden" },
+  posterWatermark: { position: "absolute", right: rp(-40), bottom: rp(-36), opacity: 0.08, transform: [{ rotate: "-12deg" }] },
   posterBadge: {
-    width: 76,
-    height: 76,
-    borderRadius: 38,
+    width: rp(76),
+    height: rp(76),
+    borderRadius: rp(38),
     backgroundColor: "rgba(255,255,255,0.75)",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
+    marginBottom: rp(8),
   },
-  posterBrand: { fontFamily: Fonts.pageTitle, fontSize: 26, lineHeight: 30, letterSpacing: -0.5, textAlign: "center" },
-  posterProduct: { fontFamily: Fonts.button, fontSize: 15, lineHeight: 20, textAlign: "center", opacity: 0.85 },
-  posterNote: { fontFamily: Fonts.body, fontSize: 11, opacity: 0.6, marginTop: 6 },
+  posterBrand: { fontFamily: Fonts.pageTitle, fontSize: rp(26), lineHeight: rp(30), letterSpacing: rp(-0.5), textAlign: "center" },
+  posterProduct: { fontFamily: Fonts.button, fontSize: rp(15), lineHeight: rp(20), textAlign: "center", opacity: 0.85 },
+  posterNote: { fontFamily: Fonts.body, fontSize: rp(11), opacity: 0.6, marginTop: rp(6) },
   tag: {
     position: "absolute",
-    top: 58,
+    top: rp(58),
     alignSelf: "center",
-    paddingHorizontal: 6,
-    paddingVertical: 1,
-    borderRadius: 6,
+    paddingHorizontal: rp(6),
+    paddingVertical: rp(1),
+    borderRadius: rp(6),
     borderWidth: 2,
     borderColor: "#FAF8F3",
   },
-  tagText: { fontFamily: Fonts.button, fontSize: 9, letterSpacing: 0.6, color: "#FFFFFF" },
-  label: { fontFamily: Fonts.button, fontSize: 12, color: Colors.text, maxWidth: 76, textAlign: "center" },
+  tagText: { fontFamily: Fonts.button, fontSize: rp(9), letterSpacing: rp(0.6), color: "#FFFFFF" },
+  label: { fontFamily: Fonts.button, fontSize: rp(12), color: Colors.text, maxWidth: rp(76), textAlign: "center" },
   labelSeen: { color: Colors.textSecondary },
   // Sits right under the brand name: where the picture came from, in small print.
-  brandBadge: { position: "absolute", left: 0, right: 0, bottom: 0, paddingVertical: 2, paddingHorizontal: 4, backgroundColor: "rgba(0,0,0,0.6)" },
-  brandBadgeText: { fontFamily: Fonts.body, fontSize: 9, color: "#FFFFFF", textAlign: "center" },
-  photoNote: { fontFamily: Fonts.body, fontSize: 10, color: ScanResultColors.textMuted, marginTop: -5, maxWidth: 76, textAlign: "center" },
-  legend: { flexDirection: "row", alignItems: "center", gap: 14, marginTop: 12 },
-  legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
-  legendDot: { width: 10, height: 10, borderRadius: 5 },
-  legendText: { fontFamily: Fonts.button, fontSize: 11, color: ScanResultColors.textSecondary },
-  source: { marginLeft: "auto", fontFamily: Fonts.body, fontSize: 11, color: ScanResultColors.textMuted },
+  brandBadge: { position: "absolute", left: 0, right: 0, bottom: 0, paddingVertical: rp(2), paddingHorizontal: rp(4), backgroundColor: "rgba(0,0,0,0.6)" },
+  brandBadgeText: { fontFamily: Fonts.body, fontSize: rp(9), color: "#FFFFFF", textAlign: "center" },
+  photoNote: { fontFamily: Fonts.body, fontSize: rp(10), color: ScanResultColors.textMuted, marginTop: rp(-5), maxWidth: rp(76), textAlign: "center" },
+  legend: { flexDirection: "row", alignItems: "center", gap: rp(14), marginTop: rp(12) },
+  legendItem: { flexDirection: "row", alignItems: "center", gap: rp(5) },
+  legendDot: { width: rp(10), height: rp(10), borderRadius: rp(5) },
+  legendText: { fontFamily: Fonts.button, fontSize: rp(11), color: ScanResultColors.textSecondary },
+  source: { marginLeft: "auto", fontFamily: Fonts.body, fontSize: rp(11), color: ScanResultColors.textMuted },
 });

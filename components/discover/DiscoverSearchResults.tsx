@@ -2,7 +2,7 @@ import { CachedImage } from "@/components/ui/CachedImage";
 import { HomeSectionLabel } from "@/components/home/HomeSectionLabel";
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import type { DiscoverIngredient } from "@/lib/discover-search";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { capitalizeWords } from "@/lib/utils/text-formatting";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -91,7 +91,7 @@ export function DiscoverSearchResultsPanel({
               activeOpacity={0.85}
             >
               <View style={styles.rowIcon}>
-                <Ionicons name="flask-outline" size={18} color="#325C3A" />
+                <Ionicons name="flask-outline" size={rp(18)} color="#325C3A" />
               </View>
               <View style={styles.rowContent}>
                 <Text style={styles.rowTitle} numberOfLines={1}>
@@ -101,7 +101,7 @@ export function DiscoverSearchResultsPanel({
                   {item.riskLabel}
                 </Text>
               </View>
-              <Ionicons name="chevron-forward" size={18} color={ScanResultColors.textMuted} />
+              <Ionicons name="chevron-forward" size={rp(18)} color={ScanResultColors.textMuted} />
             </TouchableOpacity>
           ))}
         </View>
@@ -127,7 +127,7 @@ export function DiscoverSearchResultsPanel({
                 />
               ) : (
                 <View style={styles.productPlaceholder}>
-                  <Ionicons name="barcode-outline" size={18} color="#9CA3AF" />
+                  <Ionicons name="barcode-outline" size={rp(18)} color="#9CA3AF" />
                 </View>
               )}
               <View style={styles.rowContent}>
@@ -140,7 +140,7 @@ export function DiscoverSearchResultsPanel({
                   </Text>
                 ) : null}
               </View>
-              <Ionicons name="chevron-forward" size={18} color={ScanResultColors.textMuted} />
+              <Ionicons name="chevron-forward" size={rp(18)} color={ScanResultColors.textMuted} />
             </TouchableOpacity>
           ))}
         </View>

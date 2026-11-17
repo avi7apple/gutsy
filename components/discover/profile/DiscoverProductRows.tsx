@@ -1,7 +1,7 @@
 import { CachedImage } from "@/components/ui/CachedImage";
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import type { DiscoverProductPreview } from "@/lib/discover-product-preview";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { capitalizeWords } from "@/lib/utils/text-formatting";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -59,7 +59,7 @@ export function DiscoverProductRows({
                   />
                 ) : (
                   <View style={styles.imagePlaceholder}>
-                    <Ionicons name="barcode-outline" size={20} color="#9CA3AF" />
+                    <Ionicons name="barcode-outline" size={rp(20)} color="#9CA3AF" />
                   </View>
                 )}
                 <View style={styles.rowContent}>
@@ -76,7 +76,7 @@ export function DiscoverProductRows({
                     <Text style={styles.brand}>Not in product database</Text>
                   ) : null}
                 </View>
-                <Ionicons name="chevron-forward" size={20} color={ScanResultColors.textMuted} />
+                <Ionicons name="chevron-forward" size={rp(20)} color={ScanResultColors.textMuted} />
               </TouchableOpacity>
               {index < products.length - 1 ? <View style={styles.divider} /> : null}
             </View>
@@ -141,7 +141,7 @@ const styles = StyleSheet.create({
     marginTop: rs(2),
   },
   divider: {
-    height: 1,
+    height: rp(1),
     backgroundColor: "#ECE7DD",
     marginVertical: rs(4),
   },

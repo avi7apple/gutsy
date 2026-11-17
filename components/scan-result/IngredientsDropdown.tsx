@@ -5,7 +5,7 @@ import { LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native
 import { CollapsibleDetails } from "./CollapsibleDetails";
 import { DesignIcon } from "./DesignIcons";
 import type { IngredientProductContext, IngredientRouteParams } from "./IngredientAnalysisCard";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 
 const SECONDARY = "#5F6E62";
 const ADDITIVE_ROLE = /additive|preservative|emulsifier|stabili[sz]er|thickener|colou?r|acidity|sweetener|flavou?r|antioxidant|anti-?caking|gelling/i;
@@ -120,7 +120,7 @@ export function IngredientsDropdown({
                   <View style={[styles.pill, { backgroundColor: tag.bg }]}>
                     <Text style={[styles.pillText, { color: tag.text }]}>{tag.label}</Text>
                   </View>
-                  <DesignIcon name={open ? "up" : "chevron"} size={16} color="#9AA79D" />
+                  <DesignIcon name={open ? "up" : "chevron"} size={rp(16)} color="#9AA79D" />
                 </Pressable>
                 {open ? (
                   <View style={styles.detail}>
@@ -140,7 +140,7 @@ export function IngredientsDropdown({
                       style={styles.more}
                     >
                       <Text style={styles.moreText}>Full details</Text>
-                      <DesignIcon name="chevron" size={14} color={ScanResultColors.primary} strokeWidth={2.4} />
+                      <DesignIcon name="chevron" size={rp(14)} color={ScanResultColors.primary} strokeWidth={2.4} />
                     </Pressable>
                   </View>
                 ) : null}
@@ -162,7 +162,7 @@ export function IngredientsDropdown({
             accessibilityState={{ expanded: labelOpen }}
           >
             <Text style={styles.labelTitle}>See the label as printed</Text>
-            <DesignIcon name={labelOpen ? "up" : "chevron"} size={16} color={SECONDARY} />
+            <DesignIcon name={labelOpen ? "up" : "chevron"} size={rp(16)} color={SECONDARY} />
           </Pressable>
           {labelOpen ? <Text style={styles.labelText}>{rawLabelIngredients!.join(", ")}</Text> : null}
         </View>

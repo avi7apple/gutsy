@@ -24,7 +24,14 @@ import type { OnboardingProfile } from "@/lib/onboarding-storage";
 import { brandFromProductName, lookupProduct, type ProductInfo } from "@/lib/product-lookup";
 import { computeScoresWithBreakdown, type ComputedScoresWithBreakdown } from "@/lib/scoring-engine";
 
-const STORAGE_KEY = "gutsy:canonical-products:v1";
+const STORAGE_KEY = "gutsy:canonical-products:v2";
+/**
+ * v1 also saved records a lookup fell back to while Open Food Facts was
+ * unreachable, so one barcode could be locked to different records (and scores)
+ * on different devices. Only its Open Food Facts records carry over; the rest
+ * are looked up again.
+ */
+const LEGACY_STORAGE_KEY = "gutsy:canonical-products:v1";
 const TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_ENTRIES = 500;
 
@@ -79,13 +86,24 @@ export function hydrateCanonicalProducts(): Promise<void> {
   if (!hydrated) {
     hydrated = (async () => {
       try {
-        const raw = await AsyncStorage.getItem(STORAGE_KEY);
+        let raw = await AsyncStorage.getItem(STORAGE_KEY);
+        let fromLegacy = false;
+        if (raw == null) {
+          raw = await AsyncStorage.getItem(LEGACY_STORAGE_KEY);
+          fromLegacy = raw != null;
+        }
         const parsed = raw ? (JSON.parse(raw) as Record<string, Entry>) : {};
         const now = Date.now();
         for (const [key, entry] of Object.entries(parsed ?? {})) {
-          if (entry?.product && now - entry.at < TTL_MS && !memory.has(key)) {
+          if (!entry?.product || entry.product.provisional) continue;
+          if (fromLegacy && entry.product.source !== "openfoodfacts") continue;
+          if (now - entry.at < TTL_MS && !memory.has(key)) {
             memory.set(key, { ...entry, product: withDisplayBrand(entry.product) });
           }
+        }
+        if (fromLegacy) {
+          schedulePersist();
+          void AsyncStorage.removeItem(LEGACY_STORAGE_KEY).catch(() => undefined);
         }
       } catch {
         // Cache is best-effort.
@@ -99,7 +117,11 @@ function schedulePersist(): void {
   if (persistTimer) return;
   persistTimer = setTimeout(() => {
     persistTimer = null;
-    const entries = [...memory.entries()].sort((a, b) => b[1].at - a[1].at).slice(0, MAX_ENTRIES);
+    // Provisional records hold for this session only; next launch looks again.
+    const entries = [...memory.entries()]
+      .filter(([, entry]) => !entry.product.provisional)
+      .sort((a, b) => b[1].at - a[1].at)
+      .slice(0, MAX_ENTRIES);
     void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(entries))).catch(() => undefined);
   }, 500);
 }
@@ -119,7 +141,9 @@ export function getCachedCanonicalProduct(barcode: string | null | undefined): P
 
 function remember(barcode: string, product: ProductInfo): void {
   // First record wins: once a score has been shown from a record, a later
-  // lookup (e.g. one that finished after a timeout) must not change it.
+  // lookup (e.g. one that finished after a timeout) must not change it. A
+  // provisional record (Open Food Facts was unreachable) wins for this session
+  // only: it isn't saved, so the next launch can find the preferred record.
   if (getCachedCanonicalProduct(barcode)) return;
   memory.set(keyFor(barcode), { product: withDisplayBrand(product), at: Date.now() });
   failedAt.delete(keyFor(barcode));
@@ -267,4 +291,7 @@ export function __resetCanonicalProductsForTests(): void {
   memory.clear();
   inFlight.clear();
   failedAt.clear();
+  hydrated = null;
+  if (persistTimer) clearTimeout(persistTimer);
+  persistTimer = null;
 }

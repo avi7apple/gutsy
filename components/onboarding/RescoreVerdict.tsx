@@ -1,5 +1,5 @@
 import { Fonts } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { adjustmentAnswerLabel } from "@/lib/onboarding-demo-scan";
 import type { UserAdjustment } from "@/lib/scoring-engine";
 import { Ionicons } from "@expo/vector-icons";
@@ -159,7 +159,7 @@ const styles = StyleSheet.create({
     fontSize: rf(21),
     lineHeight: rf(25),
     color: "#FFFFFF",
-    letterSpacing: -0.3,
+    letterSpacing: rp(-0.3),
   },
   detail: {
     fontFamily: Fonts.body,

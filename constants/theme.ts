@@ -3,7 +3,7 @@
  * Based on the product spec: clean, wellness-focused, accessible
  */
 
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rf, rp, rs } from "@/lib/hooks/use-responsive";
 
 // Layout breakpoints live in @/lib/design/breakpoints — import there for conditional component logic.
 
@@ -116,34 +116,34 @@ export const Fonts = {
 } as const;
 
 export const Typography = {
-  h1: { fontFamily: Fonts.pageTitle, fontSize: 28, lineHeight: 36, letterSpacing: -0.5 },
-  h2: { fontFamily: Fonts.sectionHeader, fontSize: 24, lineHeight: 32, letterSpacing: -0.3 },
-  h3: { fontFamily: Fonts.cardTitle, fontSize: 20, lineHeight: 28 },
-  body: { fontFamily: Fonts.body, fontSize: 16, lineHeight: 24 },
-  bodySmall: { fontFamily: Fonts.body, fontSize: 14, lineHeight: 20 },
-  button: { fontFamily: Fonts.button, fontSize: 17, lineHeight: 22 },
-  caption: { fontFamily: Fonts.subtitle, fontSize: 12, lineHeight: 16 },
-  score: { fontFamily: Fonts.scoreNumber, fontSize: 48, lineHeight: 56 },
+  h1: { fontFamily: Fonts.pageTitle, fontSize: rp(28), lineHeight: rp(36), letterSpacing: rp(-0.5) },
+  h2: { fontFamily: Fonts.sectionHeader, fontSize: rp(24), lineHeight: rp(32), letterSpacing: rp(-0.3) },
+  h3: { fontFamily: Fonts.cardTitle, fontSize: rp(20), lineHeight: rp(28) },
+  body: { fontFamily: Fonts.body, fontSize: rp(16), lineHeight: rp(24) },
+  bodySmall: { fontFamily: Fonts.body, fontSize: rp(14), lineHeight: rp(20) },
+  button: { fontFamily: Fonts.button, fontSize: rp(17), lineHeight: rp(22) },
+  caption: { fontFamily: Fonts.subtitle, fontSize: rp(12), lineHeight: rp(16) },
+  score: { fontFamily: Fonts.scoreNumber, fontSize: rp(48), lineHeight: rp(56) },
 };
 
 export const Spacing = {
-  xs: 4,
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
-  xxl: 24,
-  xxxl: 32,
-  huge: 40,
-  massive: 48,
+  xs: rp(4),
+  sm: rp(8),
+  md: rp(12),
+  lg: rp(16),
+  xl: rp(20),
+  xxl: rp(24),
+  xxxl: rp(32),
+  huge: rp(40),
+  massive: rp(48),
 };
 
 export const BorderRadius = {
-  sm: 8,
-  md: 12,
-  lg: 16,
-  xl: 20,
-  xxl: 24,
+  sm: rp(8),
+  md: rp(12),
+  lg: rp(16),
+  xl: rp(20),
+  xxl: rp(24),
   full: 9999,
 };
 
@@ -186,7 +186,7 @@ export const OnboardingButtonBar = {
 /**
  * Responsive Design Tokens
  * These automatically scale based on screen size while preserving
- * the exact design on iPhone 14 Pro Max (430pt width).
+ * the exact design on the iPhone 17 Pro (402pt width).
  */
 export const RSpacing = {
   xs: rs(4),

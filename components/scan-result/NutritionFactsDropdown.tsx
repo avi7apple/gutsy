@@ -17,7 +17,7 @@ import React, { useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { CollapsibleDetails } from "./CollapsibleDetails";
 import { DesignIcon } from "./DesignIcons";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 
 const SECONDARY = "#5F6E62";
 
@@ -114,7 +114,7 @@ export function NutritionFactsDropdown({ nutrition, servingDisplay }: Props) {
 
       {note ? (
         <View style={styles.note}>
-          <DesignIcon name="leaf" size={18} color={ScanResultColors.riskGreenText} />
+          <DesignIcon name="leaf" size={rp(18)} color={ScanResultColors.riskGreenText} />
           <Text style={styles.noteText}>
             <Text style={styles.noteBold}>For your gut: </Text>
             {note}
@@ -150,12 +150,12 @@ export function NutritionFactsDropdown({ nutrition, servingDisplay }: Props) {
 const styles = StyleSheet.create({
   tabs: { flexDirection: "row", padding: rs(4), borderRadius: rs(14), backgroundColor: "#ECEFEC", marginBottom: rs(12) },
   tab: { flex: 1, height: rs(36), borderRadius: rs(10), alignItems: "center", justifyContent: "center" },
-  tabActive: { backgroundColor: "#FFFFFF", shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: 3, shadowOffset: { width: rs(0), height: rs(1) } },
+  tabActive: { backgroundColor: "#FFFFFF", shadowColor: "#000", shadowOpacity: 0.08, shadowRadius: rp(3), shadowOffset: { width: rs(0), height: rs(1) } },
   tabText: { fontFamily: Fonts.cardTitle, fontSize: rf(13), color: SECONDARY },
   tabTextActive: { fontFamily: Fonts.pageTitle, color: ScanResultColors.textPrimary },
   tiles: { flexDirection: "row", gap: rs(8), marginBottom: rs(12) },
   tile: { flex: 1, minWidth: rs(0), padding: rs(12), paddingHorizontal: rs(8), borderRadius: rs(14), backgroundColor: ScanResultColors.neutralBg, gap: rs(6) },
-  tileValue: { fontFamily: Fonts.pageTitle, fontSize: rf(20), letterSpacing: -0.4, color: ScanResultColors.textPrimary },
+  tileValue: { fontFamily: Fonts.pageTitle, fontSize: rf(20), letterSpacing: rp(-0.4), color: ScanResultColors.textPrimary },
   tileUnit: { fontFamily: Fonts.cardTitle, fontSize: rf(12), color: SECONDARY },
   tileLabel: { fontFamily: Fonts.button, fontSize: rf(11), color: SECONDARY },
   pill: { height: rs(24), paddingHorizontal: rs(9), borderRadius: rs(12), alignItems: "center", justifyContent: "center", alignSelf: "flex-start" },

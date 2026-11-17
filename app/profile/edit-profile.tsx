@@ -1,7 +1,7 @@
 import OnboardingButton from "@/components/onboarding/OnboardingButton";
 import { Shimmer } from "@/components/SkeletonCard";
 import { BorderRadius, Colors, Fonts, OnboardingButtonBar, Shadows, Spacing } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { getOnboardingProfile, saveOnboardingGoal, saveOnboardingTrigger } from "@/lib/onboarding-storage";
 import { fetchProfileSettings, updateProfileName } from "@/lib/profile-settings";
 import { Ionicons } from "@expo/vector-icons";
@@ -120,7 +120,7 @@ export default function EditProfileScreen() {
 
       <View style={styles.header}>
         <TouchableOpacity onPress={() => router.back()} style={styles.backButton}>
-          <Ionicons name="chevron-back" size={22} color={Colors.text} />
+          <Ionicons name="chevron-back" size={rp(22)} color={Colors.text} />
         </TouchableOpacity>
         <Text style={styles.headerTitle}>Edit Profile</Text>
       </View>
@@ -160,7 +160,7 @@ export default function EditProfileScreen() {
             >
               <Text style={styles.optionLabel}>{label}</Text>
               <View style={[styles.radio, goal === label && styles.radioSelected]}>
-                {goal === label && <Ionicons name="checkmark" size={14} color="#FFFFFF" />}
+                {goal === label && <Ionicons name="checkmark" size={rp(14)} color="#FFFFFF" />}
               </View>
             </TouchableOpacity>
           ))}
@@ -238,7 +238,7 @@ const styles = StyleSheet.create({
   groupLabel: {
     fontFamily: Fonts.sectionHeader,
     fontSize: rf(13),
-    letterSpacing: 0.4,
+    letterSpacing: rp(0.4),
     color: Colors.textSecondary,
     marginHorizontal: rs(4),
     marginBottom: rs(8),
@@ -327,7 +327,7 @@ const styles = StyleSheet.create({
   chip: {
     paddingHorizontal: rs(14),
     paddingVertical: rs(10),
-    borderRadius: 999,
+    borderRadius: rp(999),
     backgroundColor: Colors.surface,
     borderWidth: 1,
     borderColor: Colors.border,

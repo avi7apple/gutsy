@@ -3,7 +3,7 @@ import {
   DiscoverRecallThumbnail,
   discoverSafetyThumbnailInset,
 } from "@/components/discover/profile/DiscoverSafetyThumbnail";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import type { BrandReport } from "@/lib/product-recalls";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
@@ -82,7 +82,7 @@ export function DiscoverRecallRow({ report, entityId, onPress }: DiscoverRecallR
           {report.firmName}
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={ScanResultColors.textMuted} />
+      <Ionicons name="chevron-forward" size={rp(18)} color={ScanResultColors.textMuted} />
     </TouchableOpacity>
   );
 }
@@ -116,7 +116,7 @@ export function DiscoverRecallSection({
         footer="No active FDA recalls matched this store or brand. This reflects published FDA data for packaged foods only — not in-store kitchen items or USDA meat recalls."
       >
         <View style={styles.empty}>
-          <Ionicons name="shield-checkmark-outline" size={22} color="#325C3A" />
+          <Ionicons name="shield-checkmark-outline" size={rp(22)} color="#325C3A" />
           <Text style={styles.emptyTitle}>No active recalls found</Text>
           <Text style={styles.emptyBody}>
             We searched FDA enforcement data and found no ongoing recalls linked to this name.
@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
   statusPillText: {
     fontFamily: Fonts.smallLabel,
     fontSize: rf(10),
-    letterSpacing: 0.2,
+    letterSpacing: rp(0.2),
   },
   statusPillTextActive: {
     color: ScanResultColors.riskRedText,
@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
   pillText: {
     fontFamily: Fonts.smallLabel,
     fontSize: rf(10),
-    letterSpacing: 0.2,
+    letterSpacing: rp(0.2),
   },
   date: {
     fontFamily: Fonts.timestamp,
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
     color: ScanResultColors.textSecondary,
   },
   divider: {
-    height: 1,
+    height: rp(1),
     backgroundColor: "#ECE7DD",
     marginLeft: discoverSafetyThumbnailInset,
   },

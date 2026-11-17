@@ -27,10 +27,11 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import ViewShot, { type ViewShotRef } from "react-native-view-shot";
+import { rp } from "@/lib/hooks/use-responsive";
 
 const STYLE_LABEL: Record<ShareStyle, string> = { receipt: "Receipt", forest: "Forest", swap: "Swap" };
 const STYLE_SWATCH: Record<ShareStyle, string> = { receipt: "#EFE6D2", forest: "#1F3A26", swap: "#E24B4A" };
-const PAGE_GAP = 16;
+const PAGE_GAP = rp(16);
 /** Share anyway if product photos haven't loaded by then (slow Open Food Facts CDN). */
 const PHOTO_WAIT_MS = 8000;
 
@@ -124,7 +125,7 @@ export function HaulShareView({ haul, hauls, onClose, onDelete }: Props) {
       <StatusBar style="dark" />
       <View style={styles.header}>
         <Pressable onPress={onClose} hitSlop={12} style={styles.headerBtn} accessibilityRole="button" accessibilityLabel="Close">
-          <Ionicons name="close" size={26} color={Colors.text} />
+          <Ionicons name="close" size={rp(26)} color={Colors.text} />
         </Pressable>
         <View style={styles.headerText}>
           <Text style={styles.title}>Share your cart</Text>
@@ -133,7 +134,7 @@ export function HaulShareView({ haul, hauls, onClose, onDelete }: Props) {
           </Text>
         </View>
         <Pressable onPress={onDelete} hitSlop={12} style={styles.headerBtn} accessibilityRole="button" accessibilityLabel="Delete this trip">
-          <Ionicons name="trash-outline" size={21} color={Colors.textMuted} />
+          <Ionicons name="trash-outline" size={rp(21)} color={Colors.textMuted} />
         </Pressable>
       </View>
 
@@ -144,7 +145,7 @@ export function HaulShareView({ haul, hauls, onClose, onDelete }: Props) {
         showsHorizontalScrollIndicator={false}
         snapToInterval={pageW + PAGE_GAP}
         decelerationRate="fast"
-        contentContainerStyle={{ paddingHorizontal: sidePad, gap: PAGE_GAP, paddingVertical: 14 }}
+        contentContainerStyle={{ paddingHorizontal: sidePad, gap: PAGE_GAP, paddingVertical: rp(14) }}
         contentOffset={initialOffset}
         onMomentumScrollEnd={onPagerEnd}
         onScrollBeginDrag={() => {
@@ -232,7 +233,7 @@ export function HaulShareView({ haul, hauls, onClose, onDelete }: Props) {
             </>
           ) : (
             <>
-              <Ionicons name="logo-instagram" size={20} color="#FFFFFF" />
+              <Ionicons name="logo-instagram" size={rp(20)} color="#FFFFFF" />
               <Text style={styles.primaryBtnText}>Share to Stories</Text>
             </>
           )}
@@ -257,69 +258,69 @@ export function HaulShareView({ haul, hauls, onClose, onDelete }: Props) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: "#F6F3EC" },
-  header: { flexDirection: "row", alignItems: "center", paddingHorizontal: 12, paddingTop: 8 },
-  headerBtn: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  header: { flexDirection: "row", alignItems: "center", paddingHorizontal: rp(12), paddingTop: rp(8) },
+  headerBtn: { width: rp(44), height: rp(44), alignItems: "center", justifyContent: "center" },
   headerText: { flex: 1, alignItems: "center" },
-  title: { fontFamily: Fonts.pageTitle, fontSize: 17, color: Colors.text },
-  tagline: { fontFamily: Fonts.body, fontSize: 12, color: Colors.textSecondary, marginTop: 1 },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rp(17), color: Colors.text },
+  tagline: { fontFamily: Fonts.body, fontSize: rp(12), color: Colors.textSecondary, marginTop: rp(1) },
   middle: { flex: 1, justifyContent: "center" },
   pager: { flexGrow: 0 },
   page: {
-    borderRadius: 18,
+    borderRadius: rp(18),
     overflow: "hidden",
     shadowColor: "#1F3A26",
     shadowOpacity: 0.22,
-    shadowRadius: 18,
-    shadowOffset: { width: 0, height: 12 },
+    shadowRadius: rp(18),
+    shadowOffset: { width: 0, height: rp(12) },
     backgroundColor: "#FFFFFF",
   },
   pageDim: { opacity: 0.55 },
-  dots: { flexDirection: "row", justifyContent: "center", gap: 6 },
-  dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: "#CFCAB8" },
-  dotOn: { width: 18, backgroundColor: "#1F3A26" },
-  chips: { flexDirection: "row", justifyContent: "center", gap: 8, marginTop: 12 },
+  dots: { flexDirection: "row", justifyContent: "center", gap: rp(6) },
+  dot: { width: rp(6), height: rp(6), borderRadius: rp(3), backgroundColor: "#CFCAB8" },
+  dotOn: { width: rp(18), backgroundColor: "#1F3A26" },
+  chips: { flexDirection: "row", justifyContent: "center", gap: rp(8), marginTop: rp(12) },
   chip: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    height: 36,
-    paddingHorizontal: 14,
-    borderRadius: 999,
+    gap: rp(6),
+    height: rp(36),
+    paddingHorizontal: rp(14),
+    borderRadius: rp(999),
     borderWidth: 1,
     borderColor: "#E2DED2",
     backgroundColor: "#FFFFFF",
   },
   chipOn: { backgroundColor: "#1F3A26", borderColor: "#1F3A26" },
-  swatch: { width: 12, height: 12, borderRadius: 6, borderWidth: 1, borderColor: "rgba(0,0,0,0.12)" },
+  swatch: { width: rp(12), height: rp(12), borderRadius: rp(6), borderWidth: 1, borderColor: "rgba(0,0,0,0.12)" },
   swatchOn: { borderColor: "rgba(255,255,255,0.7)" },
-  chipText: { fontFamily: Fonts.button, fontSize: 13, color: "#3D4D40" },
+  chipText: { fontFamily: Fonts.button, fontSize: rp(13), color: "#3D4D40" },
   chipTextOn: { color: "#FFFFFF" },
   toggle: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    marginHorizontal: 20,
-    marginTop: 12,
+    gap: rp(12),
+    marginHorizontal: rp(20),
+    marginTop: rp(12),
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: ScanResultColors.border,
-    borderRadius: 14,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+    borderRadius: rp(14),
+    paddingHorizontal: rp(14),
+    paddingVertical: rp(10),
   },
-  toggleTitle: { fontFamily: Fonts.button, fontSize: 14, color: Colors.text },
-  toggleSub: { fontFamily: Fonts.body, fontSize: 12, color: Colors.textSecondary, marginTop: 1 },
-  footer: { paddingHorizontal: 20, paddingTop: 12, gap: 8 },
+  toggleTitle: { fontFamily: Fonts.button, fontSize: rp(14), color: Colors.text },
+  toggleSub: { fontFamily: Fonts.body, fontSize: rp(12), color: Colors.textSecondary, marginTop: rp(1) },
+  footer: { paddingHorizontal: rp(20), paddingTop: rp(12), gap: rp(8) },
   primaryBtn: {
-    height: 56,
-    borderRadius: 18,
+    height: rp(56),
+    borderRadius: rp(18),
     backgroundColor: Colors.primary,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 10,
+    gap: rp(10),
   },
-  primaryBtnText: { fontFamily: Fonts.button, fontSize: 16, color: "#FFFFFF" },
-  trust: { fontFamily: Fonts.body, fontSize: 11, color: ScanResultColors.textMuted, textAlign: "center" },
+  primaryBtnText: { fontFamily: Fonts.button, fontSize: rp(16), color: "#FFFFFF" },
+  trust: { fontFamily: Fonts.body, fontSize: rp(11), color: ScanResultColors.textMuted, textAlign: "center" },
   offscreen: { position: "absolute", opacity: 0, zIndex: -1, left: 0, top: 0 },
 });

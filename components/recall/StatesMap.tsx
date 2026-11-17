@@ -1,5 +1,5 @@
 import { Fonts } from "@/constants/theme";
-import { rf, rs, screen } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs, screen } from "@/lib/hooks/use-responsive";
 import React from "react";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -50,6 +50,6 @@ export function StatesMap({ affected, everywhere }: { affected: string[]; everyw
 }
 
 const styles = StyleSheet.create({
-  tile: { position: "absolute", borderRadius: 5, alignItems: "center", justifyContent: "center" },
+  tile: { position: "absolute", borderRadius: rp(5), alignItems: "center", justifyContent: "center" },
   code: { fontFamily: Fonts.pageTitle },
 });

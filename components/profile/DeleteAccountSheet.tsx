@@ -1,5 +1,5 @@
 import { Fonts, ScanResultColors } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useState } from "react";
 import Animated, { Easing, FadeIn, FadeOut, SlideInDown, SlideOutDown } from "react-native-reanimated";
@@ -7,7 +7,6 @@ import {
   Keyboard,
   KeyboardAvoidingView,
   LayoutAnimation,
-  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -17,6 +16,7 @@ import {
   useWindowDimensions,
   View,
 } from "react-native";
+import { Modal } from "@/components/FramedModal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 interface Props {
@@ -125,7 +125,7 @@ export function DeleteAccountSheet({ visible, deleting, onCancel, onConfirm }: P
               )}
 
               <View style={styles.warning}>
-                <Ionicons name="alert-circle-outline" size={18} color="#633806" style={{ marginTop: 1 }} />
+                <Ionicons name="alert-circle-outline" size={rp(18)} color="#633806" style={{ marginTop: rp(1) }} />
                 <Text style={styles.warningText}>
                   This doesn&apos;t cancel your subscription. Cancel it in iPhone Settings so you aren&apos;t charged again.
                 </Text>
@@ -188,7 +188,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: rs(20),
     paddingTop: rs(10),
   },
-  grabber: { alignSelf: "center", width: rs(40), height: 5, borderRadius: 3, backgroundColor: "#DCE2DD", marginBottom: rs(14) },
+  grabber: { alignSelf: "center", width: rs(40), height: rp(5), borderRadius: rp(3), backgroundColor: "#DCE2DD", marginBottom: rs(14) },
   content: { gap: rs(12) },
   header: { flexDirection: "row", alignItems: "center", gap: rs(12) },
   iconCircle: {
@@ -200,7 +200,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   headerText: { flex: 1, minWidth: 0 },
-  title: { fontFamily: Fonts.pageTitle, fontSize: rf(22), letterSpacing: -0.3, color: ScanResultColors.textPrimary },
+  title: { fontFamily: Fonts.pageTitle, fontSize: rf(22), letterSpacing: rp(-0.3), color: ScanResultColors.textPrimary },
   subtitle: { marginTop: rs(1), fontFamily: "Manrope_500Medium", fontSize: rf(14), color: ScanResultColors.textSecondary },
   summary: {
     fontFamily: "Manrope_500Medium",
@@ -224,7 +224,7 @@ const styles = StyleSheet.create({
   warningText: { flex: 1, fontFamily: "Manrope_500Medium", fontSize: rf(13), lineHeight: rf(19), color: "#633806" },
   inputGroup: { gap: rs(8), marginTop: rs(4) },
   inputLabel: { fontFamily: Fonts.cardTitle, fontSize: rf(14), color: ScanResultColors.textSecondary },
-  inputLabelStrong: { fontFamily: Fonts.pageTitle, color: ScanResultColors.textPrimary, letterSpacing: 0.6 },
+  inputLabelStrong: { fontFamily: Fonts.pageTitle, color: ScanResultColors.textPrimary, letterSpacing: rp(0.6) },
   inputWrap: {
     flexDirection: "row",
     alignItems: "center",
@@ -241,14 +241,14 @@ const styles = StyleSheet.create({
     paddingVertical: rs(12),
     fontFamily: Fonts.pageTitle,
     fontSize: rf(18),
-    letterSpacing: 2,
+    letterSpacing: rp(2),
     color: "#B42318",
   },
   actions: { gap: rs(8), marginTop: rs(4) },
-  confirmButton: { minHeight: rs(54), borderRadius: 999, backgroundColor: "#B42318", alignItems: "center", justifyContent: "center" },
+  confirmButton: { minHeight: rs(54), borderRadius: rp(999), backgroundColor: "#B42318", alignItems: "center", justifyContent: "center" },
   confirmButtonDisabled: { backgroundColor: "#F3DAD7" },
   confirmText: { fontFamily: Fonts.scoreNumber, fontSize: rf(17), color: "#FFFFFF" },
   confirmTextDisabled: { color: "#8C2A20" },
-  cancelButton: { minHeight: rs(54), borderRadius: 999, backgroundColor: "#F0F4EE", alignItems: "center", justifyContent: "center" },
+  cancelButton: { minHeight: rs(54), borderRadius: rp(999), backgroundColor: "#F0F4EE", alignItems: "center", justifyContent: "center" },
   cancelText: { fontFamily: Fonts.scoreNumber, fontSize: rf(17), color: ScanResultColors.textPrimary },
 });

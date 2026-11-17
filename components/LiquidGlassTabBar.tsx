@@ -1,7 +1,7 @@
 import { GlassContainer, GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { DesignIcon, type DesignIconName } from "@/components/scan-result/DesignIcons";
 import { Colors, Fonts } from "@/constants/theme";
-import { rf, rs } from "@/lib/hooks/use-responsive";
+import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 import * as Haptics from "expo-haptics";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -103,7 +103,7 @@ function TabButton({
       style={({ pressed }) => [styles.tab, pressed && styles.pressed]}
     >
       <Animated.View style={iconStyle}>
-        <DesignIcon name={icon} color={isFocused ? ACTIVE_TEXT : INK} size={22} />
+        <DesignIcon name={icon} color={isFocused ? ACTIVE_TEXT : INK} size={rp(22)} />
       </Animated.View>
       <Animated.Text
         style={[styles.label, { color: isFocused ? ACTIVE_TEXT : INK }, isFocused && styles.labelActive, textStyle]}
@@ -279,7 +279,7 @@ export function LiquidGlassTabBar({ state, descriptors, navigation }: BottomTabB
                     onPress={() => navigation.navigate(route.name, params)}
                     style={({ pressed }) => [styles.scanButton, pressed && styles.pressed]}
                   >
-                    <DesignIcon name={icon} color="#FFFFFF" size={24} strokeWidth={2.2} />
+                    <DesignIcon name={icon} color="#FFFFFF" size={rp(24)} strokeWidth={2.2} />
                   </Pressable>
                 );
               }

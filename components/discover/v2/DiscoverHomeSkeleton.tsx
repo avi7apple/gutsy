@@ -1,6 +1,6 @@
 import { ShelfColors } from "@/components/discover/v2/ShelfParts";
 import { Shimmer, ShimmerCircle } from "@/components/SkeletonCard";
-import { rs } from "@/lib/hooks/use-responsive";
+import { rp, rs } from "@/lib/hooks/use-responsive";
 import React from "react";
 import { StyleSheet, View } from "react-native";
 
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     height: rs(44),
     paddingLeft: rs(6),
     paddingRight: rs(14),
-    borderRadius: 999,
+    borderRadius: rp(999),
     borderWidth: 1,
     borderColor: ShelfColors.border,
     backgroundColor: "#FFFFFF",
