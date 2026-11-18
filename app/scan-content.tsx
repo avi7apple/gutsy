@@ -176,6 +176,9 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   // Got it / Skip bar and the decision lands in the Groceries tab.
   const activeTrip = useActiveTrip();
   const shoppingOn = variant === "app" && !!activeTrip;
+  // Read by analytics without making scan callbacks change when a trip starts.
+  const shoppingOnRef = useRef(shoppingOn);
+  shoppingOnRef.current = shoppingOn;
   const [tripDeciding, setTripDeciding] = useState(false);
 
   const [savedScanId, setSavedScanId] = useState<string | null>(null);
@@ -574,6 +577,8 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   }, [resetPhotoWizard]);
 
   const showBarcodeNotFoundPrompt = useCallback(() => {
+    // Which barcodes we can't find tells us where the product data is thin.
+    track("scan_failed", { method: "barcode", reason: "product_not_found", from: variant });
     setErrorType("product_not_found");
     setScanState("error");
     triggerHapticFeedback("error");
@@ -587,7 +592,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         { text: "Use Photo Mode", onPress: () => switchToPhotoMode() },
       ],
     );
-  }, [resetScanState, switchToPhotoMode, triggerHapticFeedback]);
+  }, [resetScanState, switchToPhotoMode, triggerHapticFeedback, variant]);
 
   const buildPhotoErrorMessage = useCallback((error: unknown) => {
     const msg = error instanceof Error ? error.message.toLowerCase() : "";
@@ -806,6 +811,16 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
 
   const presentScanResult = useCallback(
     (result: ScanResult) => {
+      // The core "used the product" action: retention and activation charts
+      // count this. Not-found and errors go to scan_failed instead.
+      track("scan_completed", {
+        method: result.capture_method ?? result.scan_type,
+        score: typeof result.gut_score === "number" ? Math.round(result.gut_score) : null,
+        product_name: result.product_name ?? null,
+        barcode: result.barcode ?? null,
+        from: variant,
+        in_trip: shoppingOnRef.current,
+      });
       sheetEntrySettledRef.current = false;
       pendingAlternativesRef.current = null;
       pendingAlternativesLoadingRef.current = false;
@@ -822,7 +837,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         });
       });
     },
-    [animateResultSheetIn, markSheetFullScreen, sheetHeightAnim],
+    [animateResultSheetIn, markSheetFullScreen, sheetHeightAnim, variant],
   );
 
   // Ref write only — a state update here re-renders the whole camera screen
@@ -1045,6 +1060,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         if (err instanceof ProductNotFoundError) {
           showBarcodeNotFoundPrompt();
         } else if (isNetworkRequestFailure(err)) {
+          track("scan_failed", { method: "barcode", reason: "network_error", from: variant });
           setErrorType("network_error");
           setScanState("error");
           Alert.alert(
@@ -1053,6 +1069,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
             [{ text: "OK", onPress: () => resetScanState() }],
           );
         } else {
+          track("scan_failed", { method: "barcode", reason: "analysis_error", from: variant });
           Alert.alert("Scan Error", "Unable to process this barcode. Please try again.");
         }
       } finally {
@@ -1069,6 +1086,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     loadAlternativesForResult,
     persistScanResult,
     showBarcodeNotFoundPrompt,
+    variant,
   ]);
 
   const handleBarCodeScanned = async (scanEvent: {
@@ -1130,6 +1148,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         if (error instanceof ProductNotFoundError) {
           showBarcodeNotFoundPrompt();
         } else if (isNetworkRequestFailure(error)) {
+          track("scan_failed", { method: "barcode", reason: "network_error", from: variant });
           setErrorType("network_error");
           setScanState("error");
           triggerHapticFeedback("error");
@@ -1139,6 +1158,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
             [{ text: "OK", onPress: () => resetScanState() }],
           );
         } else {
+          track("scan_failed", { method: "barcode", reason: "analysis_error", from: variant });
           setErrorType("analysis_error");
           setScanState("error");
           triggerHapticFeedback("error");
@@ -1397,6 +1417,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       await runPhotoAnalysis(nextCaptures);
     } catch (error) {
       const photoError = buildPhotoErrorMessage(error);
+      track("scan_failed", { method: "multi_step_product", reason: photoError.type, from: variant });
       setErrorType(photoError.type);
       setScanState("error");
       Alert.alert(photoError.title, photoError.body, [{ text: "OK", onPress: () => resetScanState() }]);
@@ -1405,7 +1426,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       setIsAnalyzing(false);
       isProcessingScanRef.current = false;
     }
-  }, [pendingPhotoCapture, photoCaptures, photoReviewUri, photoStep, resetScanState, runPhotoAnalysis]);
+  }, [pendingPhotoCapture, photoCaptures, photoReviewUri, photoStep, resetScanState, runPhotoAnalysis, variant]);
 
   // ── Instant photo mode: no shutter. Read live frames until a product is in view. ──
 
@@ -1519,6 +1540,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           return;
         }
         const photoError = buildPhotoErrorMessage(error);
+        track("scan_failed", { method: "instant_photo", reason: photoError.type, from: variant });
         setErrorType(photoError.type);
         setInstantStatus("paused");
         Alert.alert(photoError.title, photoError.body);
@@ -1535,6 +1557,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       profile,
       triggerHapticFeedback,
       uploadCapturedPhotoToStorage,
+      variant,
     ],
   );
 
@@ -1849,7 +1872,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       router.push("/(tabs)/history?segment=shopping" as never);
       return;
     }
-    await startTrip();
+    await startTrip("scanner");
   }, [activeTrip]);
 
   // The scanned product as the trip records it (same score the result shows).

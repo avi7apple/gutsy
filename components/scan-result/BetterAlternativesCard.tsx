@@ -1,4 +1,5 @@
 import { CachedImage } from "@/components/ui/CachedImage";
+import { track } from "@/lib/analytics";
 import { Shimmer } from "@/components/SkeletonCard";
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import { getAlternativesEmptyMessage } from "@/lib/alternative-archetypes";
@@ -432,11 +433,22 @@ export function BetterAlternativesCard({
                 alt={alt}
                 delta={delta}
                 locked={alternativesLocked}
-                onLockedPress={onLockedAlternativePress}
-                onSelect={() => onSelectAlternative(alt)}
+                onLockedPress={() => {
+                  track("alternatives_locked_tapped", { position: index + 1 });
+                  onLockedAlternativePress?.();
+                }}
+                onSelect={() => {
+                  track("alternative_opened", { position: index + 1, score_gain: delta, from: "row" });
+                  onSelectAlternative(alt);
+                }}
                 expandable={!!comparison}
                 expanded={expanded}
-                onToggle={() => setOpenKey(expanded ? null : rowKey)}
+                onToggle={() => {
+                  if (!expanded) {
+                    track("alternative_compared", { position: index + 1, score_gain: delta, in_trip: !!swap });
+                  }
+                  setOpenKey(expanded ? null : rowKey);
+                }}
               >
                 {comparison ? (
                   <SwapComparePanel
@@ -445,7 +457,10 @@ export function BetterAlternativesCard({
                     scannedShortName={shortName}
                     scannedScore={currentScore}
                     swap={swap}
-                    onOpenDetails={() => onSelectAlternative(alt)}
+                    onOpenDetails={() => {
+                      track("alternative_opened", { position: index + 1, score_gain: delta, from: "compare" });
+                      onSelectAlternative(alt);
+                    }}
                   />
                 ) : null}
               </AlternativeRow>

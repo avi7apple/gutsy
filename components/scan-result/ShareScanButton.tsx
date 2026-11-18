@@ -1,4 +1,5 @@
 import { ScanResultColors } from "@/constants/theme";
+import { track } from "@/lib/analytics";
 import type { ProductInsight } from "@/types/product-scan";
 import { DesignIcon } from "./DesignIcons";
 import * as Sharing from "expo-sharing";
@@ -37,6 +38,7 @@ export function ShareScanButton({ insight, variant = "button" }: ShareScanButton
       if (!capture) throw new Error("Share card is not ready to capture");
       const uri = await capture();
 
+      track("share_tapped", { what: "scan" });
       await Sharing.shareAsync(uri, {
         mimeType: "image/png",
         dialogTitle: "Share your scan",

@@ -1,4 +1,5 @@
 import { HomeBrandReportCard } from "@/components/home/HomeBrandReportCard";
+import { track } from "@/lib/analytics";
 import { CheckBottleSheet } from "@/components/recall/CheckBottleSheet";
 import { LotCheckCard } from "@/components/recall/LotCheckCard";
 import { RecallHero } from "@/components/recall/RecallHero";
@@ -200,6 +201,7 @@ export default function RecallDetailScreen() {
   const shareRecall = useCallback(async () => {
     if (!details) return;
     const label = (productName || details.productDescription).slice(0, 80);
+    track("share_tapped", { what: "recall" });
     try {
       await Share.share({
         message: `Recall alert: ${label}. ${plainHeadline(details.reason)} Details: ${details.sourceUrl ?? FDA_RECALLS_PAGE}`,

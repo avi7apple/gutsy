@@ -1,4 +1,5 @@
 import { RecallStoryArt, SEVERITY_COLORS } from "@/components/home/RecallStoriesRow";
+import { track } from "@/lib/analytics";
 import { CachedImage } from "@/components/ui/CachedImage";
 import { Fonts } from "@/constants/theme";
 import { getBrandReportLogoSource } from "@/lib/logo-assets";
@@ -81,6 +82,21 @@ export default function RecallStoriesScreen() {
   useEffect(() => {
     if (story) void markRecallSeen(storyId(story.report));
   }, [story]);
+
+  // One summary per viewing session (not one event per story): how far people
+  // get through the stories tells us whether the feature holds attention.
+  const furthestRef = useRef(index);
+  furthestRef.current = Math.max(furthestRef.current, index);
+  useEffect(() => {
+    const total = stories.length;
+    return () => {
+      track("recall_stories_closed", {
+        total,
+        viewed: Math.min(furthestRef.current + 1, total),
+        reached_end: furthestRef.current >= total,
+      });
+    };
+  }, [stories.length]);
 
   // Instagram-style paging: tap the left 30% for back, the rest for next; or swipe.
   // Past the summary page closes the viewer.
@@ -183,15 +199,18 @@ export default function RecallStoriesScreen() {
   }));
 
   const openDetail = useCallback(
-    (s: RecallStory, openCheck: boolean) =>
+    (s: RecallStory, openCheck: boolean) => {
+      track("recall_detail_opened", { from: "stories", check_package: openCheck, recall_number: s.report.details.recallNumber || null });
       router.push({
         pathname: "/recall-detail",
         params: { ...buildRecallDetailRouteParams(s.report, { photoUrl: s.photoUrl }), ...(openCheck ? { openCheck: "1" } : {}) },
-      }),
+      });
+    },
     [router],
   );
 
   const share = useCallback(async (s: RecallStory) => {
+    track("share_tapped", { what: "recall" });
     const label = `${s.brand} ${shortProductName(s.report)}`.trim();
     try {
       await Share.share({
@@ -256,7 +275,14 @@ export default function RecallStoriesScreen() {
           </View>
         ) : (
           <View style={styles.actions}>
-            <Pressable style={styles.primaryBtn} onPress={() => router.replace("/(tabs)/scan")} accessibilityRole="button">
+            <Pressable
+              style={styles.primaryBtn}
+              onPress={() => {
+                track("recall_scan_at_home_tapped");
+                router.replace("/(tabs)/scan");
+              }}
+              accessibilityRole="button"
+            >
               <Ionicons name="barcode-outline" size={rp(19)} color="#1E1E1E" />
               <Text style={styles.primaryBtnText}>Scan what&apos;s at home</Text>
             </Pressable>

@@ -1,6 +1,15 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { track } from "@/lib/analytics";
 import { resolveAuthenticatedUser } from "@/lib/auth-session";
-import { applyDecision, applySwap, removeTripItem, tripItemKey } from "@/lib/trip/trip-logic";
+import {
+  applyDecision,
+  applySwap,
+  gotItems,
+  removeTripItem,
+  skippedItems,
+  tripItemKey,
+  tripSwapSummary,
+} from "@/lib/trip/trip-logic";
 import type { Trip, TripDecision } from "@/lib/trip/types";
 
 // One open shopping trip per user, kept on-device. The Scan screen and the
@@ -53,11 +62,12 @@ export function subscribeToTrip(listener: Listener): () => void {
   };
 }
 
-/** Starts a trip, or returns the one already open. */
-export async function startTrip(): Promise<Trip> {
+/** Starts a trip, or returns the one already open. `from` is the screen it was started on. */
+export async function startTrip(from: "home" | "scanner" | "history"): Promise<Trip> {
   const existing = await getActiveTrip();
   if (existing) return existing;
   const trip: Trip = { id: `${Date.now()}`, startedAt: new Date().toISOString(), items: [] };
+  track("trip_started", { from });
   await write(trip);
   return trip;
 }
@@ -82,6 +92,15 @@ export async function swapInTrip(original: TripProduct, replacement: TripProduct
   const trip = await getActiveTrip();
   if (!trip) return false;
   lastSwap = { tripId: trip.id, originalKey: tripItemKey(original.barcode, original.name), before: trip };
+  // Swaps are the product's main promise; the score gain shows if they're worth it.
+  track("swap_made", {
+    original_name: original.name,
+    original_score: original.score,
+    replacement_name: replacement.name,
+    replacement_score: replacement.score,
+    score_gain:
+      original.score != null && replacement.score != null ? replacement.score - original.score : null,
+  });
   await write(applySwap(trip, original, replacement));
   return true;
 }
@@ -97,6 +116,7 @@ export async function undoSwap(originalKey: string): Promise<void> {
   if (!trip || !lastSwap || lastSwap.originalKey !== originalKey || lastSwap.tripId !== trip.id) return;
   const before = lastSwap.before;
   lastSwap = null;
+  track("swap_undone");
   await write(before);
 }
 
@@ -106,6 +126,19 @@ export async function removeFromTrip(key: string): Promise<void> {
   await write(removeTripItem(trip, key));
 }
 
-export async function endTrip(): Promise<void> {
+/** Closes the open trip. "finished" saved it as a haul; "cancelled" threw it away. */
+export async function endTrip(outcome: "finished" | "cancelled"): Promise<void> {
+  const trip = await getActiveTrip();
+  if (trip) {
+    const swaps = tripSwapSummary(trip);
+    track(outcome === "finished" ? "trip_finished" : "trip_cancelled", {
+      items: trip.items.length,
+      got: gotItems(trip).length,
+      skipped: skippedItems(trip).length,
+      swaps: swaps.count,
+      swap_points: swaps.points,
+      minutes: Math.round((Date.now() - new Date(trip.startedAt).getTime()) / 60000),
+    });
+  }
   await write(null);
 }

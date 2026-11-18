@@ -1,4 +1,5 @@
 import { DiscoverBrandReportRow } from "@/components/discover/DiscoverBrandReportRow";
+import { track } from "@/lib/analytics";
 import {
   BestMatchCard,
   SEARCH_FILTERS,
@@ -114,9 +115,12 @@ export default function DiscoverProductSearchScreen() {
     });
   };
 
+  // Read through a ref: openProduct is defined before the sorted rows exist.
+  const positionOf = useRef<(barcode: string) => number | null>(() => null);
   const openProduct = useCallback(
     (barcode: string) => {
       rememberSearch(inputValue);
+      track("search_result_opened", { query: inputValue.trim().toLowerCase(), position: positionOf.current(barcode) });
       router.push({ pathname: "/scan-result", params: { barcode, viewOnly: "1" } });
     },
     [router, inputValue, rememberSearch],
@@ -166,6 +170,28 @@ export default function DiscoverProductSearchScreen() {
       return a.index - b.index;
     });
   }, [results, canonicalScores, filters, parsed.terms]);
+
+  // One event per settled search. Searches with no results show which
+  // products and words the catalog is missing.
+  const lastTrackedSearch = useRef<string | null>(null);
+  useEffect(() => {
+    if (!trimmed || isLoading) return;
+    const key = `${trimmed.toLowerCase()}|${filterList.slice().sort().join(",")}`;
+    if (lastTrackedSearch.current === key) return;
+    lastTrackedSearch.current = key;
+    track("search_performed", {
+      query: trimmed.toLowerCase(),
+      results: rows.length,
+      filters: filterList,
+      is_barcode: isBarcode,
+      failed: Boolean(error),
+    });
+  }, [trimmed, isLoading, filterList, rows.length, isBarcode, error]);
+
+  positionOf.current = (barcode: string) => {
+    const i = rows.findIndex((r) => r.barcode === barcode);
+    return i < 0 ? null : i + 1;
+  };
 
   const best = rows[0] && rows[0].exact && rows[0].score !== null && rows[0].score >= BEST_MATCH_MIN ? rows[0] : null;
   const listRows = best ? rows.slice(1) : rows;

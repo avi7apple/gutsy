@@ -1,4 +1,5 @@
 import { FadeIn, ProfileSkeleton, Shimmer, ShimmerCircle } from "@/components/SkeletonCard";
+import { flushAnalytics, track } from "@/lib/analytics";
 import { AnimatedNumber, SmoothScale } from "@/components/SmoothUpdate";
 import { DeleteAccountSheet } from "@/components/profile/DeleteAccountSheet";
 import { SignOutSheet } from "@/components/profile/SignOutSheet";
@@ -158,6 +159,8 @@ export default function ProfileScreen() {
         throw new Error(message);
       }
 
+      track("account_deleted");
+      await flushAnalytics();
       await logOutRevenueCatUser();
       await clearDeviceSignedInFlag();
       await clearLocalPaywallFunnelStep();
@@ -178,6 +181,8 @@ export default function ProfileScreen() {
 
   async function confirmSignOut() {
     setSignOutVisible(false);
+    track("signed_out");
+    await flushAnalytics();
     await supabase.auth.signOut();
     await logOutRevenueCatUser();
     // Deliberately keep the "has signed in before" / funnel-step flags —

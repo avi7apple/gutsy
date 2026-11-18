@@ -6,6 +6,7 @@ import {
   logInRevenueCatUser,
   restoreRevenueCatPurchases,
 } from "@/lib/revenuecat";
+import { setPersonProperties } from "@/lib/analytics";
 import { notificationService } from "@/lib/notification-service";
 import {
   clearPendingPurchase,
@@ -839,6 +840,17 @@ export function initRevenueCatEntitlementSync(): () => void {
   if (entitlementSyncCleanup) return entitlementSyncCleanup;
 
   const unsubscribe = addRevenueCatCustomerInfoListener((info) => {
+    // Lets every PostHog chart be split by free / trial / paid.
+    const entitlement = getActiveRevenueCatEntitlement(info);
+    setPersonProperties({
+      plan_status: !entitlement
+        ? "free"
+        : isTrialPeriodType(entitlement.periodType)
+          ? "trial"
+          : "paid",
+      plan_product: entitlement?.productIdentifier ?? null,
+      plan_will_renew: entitlement?.willRenew ?? null,
+    });
     void (async () => {
       try {
         // Use the locally cached session (no network round-trip) to identify

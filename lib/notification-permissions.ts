@@ -1,3 +1,4 @@
+import { setPersonProperties, track } from "@/lib/analytics";
 import { NotificationPermissionStatus } from "@/types/notifications";
 import * as Notifications from "expo-notifications";
 import { Platform } from "react-native";
@@ -5,6 +6,9 @@ import { Platform } from "react-native";
 export async function requestNotificationPermissions(): Promise<NotificationPermissionStatus> {
   try {
     const { status } = await Notifications.requestPermissionsAsync();
+    // How many people we can reach with recall alerts and reminders.
+    track("notification_permission_answered", { status });
+    setPersonProperties({ notifications: status });
     return status as NotificationPermissionStatus;
   } catch (error) {
     console.error("Error requesting notification permissions:", error);

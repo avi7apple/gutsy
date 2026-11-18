@@ -1,4 +1,5 @@
 import { SHARE_CARD_HEIGHT, SHARE_CARD_WIDTH, ShareCard } from "@/components/haul/ShareCards";
+import { track } from "@/lib/analytics";
 import { Colors, Fonts, ScanResultColors } from "@/constants/theme";
 import {
   availableShareStyles,
@@ -111,6 +112,7 @@ export function HaulShareView({ haul, hauls, onClose, onDelete }: Props) {
       const capture = shotRef.current?.capture;
       if (!capture) throw new Error("Card is not ready to capture");
       const uri = await capture();
+      track("share_tapped", { what: "cart" });
       await Sharing.shareAsync(uri, { mimeType: "image/png", dialogTitle: "Share your cart", UTI: "public.png" });
     } catch (error) {
       console.error("[haul] share failed:", error);

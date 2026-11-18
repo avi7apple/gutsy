@@ -60,6 +60,32 @@ export function identify(
   client?.identify(userId, properties);
 }
 
+/** Updates traits on the current person without an event, e.g. plan status. */
+export function setPersonProperties(properties: AnalyticsProperties): void {
+  if (!isAnalyticsEnabled()) return;
+  client?.setPersonProperties(properties);
+}
+
+/**
+ * Records a screen view as PostHog's `$screen` event, so the built-in
+ * screen and path reports work. Route params are left out on purpose; pass
+ * any that matter (a category id, say) as properties.
+ */
+export function trackScreen(name: string, properties?: AnalyticsProperties): void {
+  if (__DEV__) console.log("[Analytics] $screen", name, properties ?? "");
+  if (!isAnalyticsEnabled()) return;
+  void client?.screen(name, properties);
+}
+
+/**
+ * Forgets the signed-in person on this device, so whoever uses it next starts
+ * as a new anonymous user instead of being merged into the last account.
+ */
+export function resetAnalytics(): void {
+  if (!isAnalyticsEnabled()) return;
+  client?.reset();
+}
+
 export async function flushAnalytics(): Promise<void> {
   if (!isAnalyticsEnabled()) return;
   await client?.flush();

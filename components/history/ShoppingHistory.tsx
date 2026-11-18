@@ -37,7 +37,7 @@ export function ShoppingHistory({ header }: { header: React.ReactNode }) {
   const goScan = () => router.push("/(tabs)/scan");
 
   const handleStartTrip = async () => {
-    await startTrip();
+    await startTrip("history");
     goScan();
   };
 
@@ -47,7 +47,7 @@ export function ShoppingHistory({ header }: { header: React.ReactNode }) {
     try {
       const haul = tripToHaul(trip);
       await saveHaul(haul);
-      await endTrip();
+      await endTrip("finished");
       router.push({ pathname: "/haul", params: { id: haul.id } });
     } catch (error) {
       console.warn("[history] finish trip failed:", error);
@@ -60,7 +60,7 @@ export function ShoppingHistory({ header }: { header: React.ReactNode }) {
   const handleCancelTrip = () => {
     Alert.alert("Cancel this trip?", "The products you've marked will be cleared.", [
       { text: "Keep trip", style: "cancel" },
-      { text: "Cancel trip", style: "destructive", onPress: () => void endTrip() },
+      { text: "Cancel trip", style: "destructive", onPress: () => void endTrip("cancelled") },
     ]);
   };
 

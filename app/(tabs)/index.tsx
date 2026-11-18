@@ -182,7 +182,7 @@ export default function HomeScreen() {
       router.push("/(tabs)/history?segment=shopping" as never);
       return;
     }
-    await startTrip();
+    await startTrip("home");
     goToScan();
   };
 

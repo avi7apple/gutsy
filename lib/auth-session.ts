@@ -1,3 +1,5 @@
+import { resetAnalytics } from "@/lib/analytics";
+import { syncAnalyticsIdentity } from "@/lib/analytics-identity";
 import { clearLastUserId, writeLastUserId } from "@/lib/last-user-cache";
 import { clearPaidAccessCache } from "@/lib/paid-access-cache";
 import { clearPersistedQueryCache } from "@/lib/query-persister";
@@ -89,6 +91,8 @@ export function initAuthSessionRecovery(): () => void {
     (event, session) => {
       if (event === "SIGNED_OUT" && !session) {
         void logOutRevenueCatUser();
+        // The next person on this device must not be merged into this user.
+        resetAnalytics();
         // Drop device caches seeded from this account so the next session
         // (possibly a different user) never sees stale identity or data.
         void clearLastUserId();
@@ -100,6 +104,11 @@ export function initAuthSessionRecovery(): () => void {
       // their persisted cache key before the async session restore finishes.
       if (session?.user?.id) {
         void writeLastUserId(session.user.id);
+        // Cold starts with a saved session and fresh sign-ins both land here,
+        // so analytics always knows who this is and their current answers.
+        if (event === "INITIAL_SESSION" || event === "SIGNED_IN" || event === "USER_UPDATED") {
+          void syncAnalyticsIdentity(session.user.id);
+        }
       }
     },
   );

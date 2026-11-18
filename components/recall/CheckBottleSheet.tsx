@@ -1,4 +1,5 @@
 import { DesignIcon } from "@/components/scan-result/DesignIcons";
+import { track } from "@/lib/analytics";
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import type { RecallDetails } from "@/lib/product-recalls";
@@ -47,6 +48,10 @@ export function CheckBottleSheet({ visible, details, onClose, onOpenOfficial }: 
   const [selected, setSelected] = useState<string | null>(null);
   const [lot, setLot] = useState("");
   const [outcome, setOutcome] = useState<Outcome | null>(null);
+  // Whether people actually check their package, and how often it matches.
+  useEffect(() => {
+    if (outcome) track("recall_lot_checked", { outcome, recall_number: details.recallNumber || null });
+  }, [outcome, details.recallNumber]);
   const [hint, setHint] = useState<string | null>(null);
 
   // Start fresh for every recall, so an answer about one is never shown under another.
