@@ -1,8 +1,7 @@
 import { callGroqRaw } from "@/lib/analyze-scan";
+import { GROQ_VISION_MODEL } from "@/lib/groq-client";
 import { parseHaulResponse } from "@/lib/haul/parse-haul";
 import type { RawHaulItem } from "@/lib/haul/types";
-
-const GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
 
 // A crowded photo is slower than a single label scan.
 const HAUL_REQUEST_TIMEOUT_MS = 30_000;

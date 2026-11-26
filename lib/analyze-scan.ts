@@ -34,6 +34,13 @@ import { getCuratedIdentityForBarcode, resolveDiscoverScanDisplay } from "@/lib/
 import { nameMatchScore, searchProductByName, type ProductInfo } from "@/lib/product-lookup";
 import { mapAnalysisItemsToProductIngredients, mergeProductIngredients } from "@/lib/product-ingredients";
 import { buildProductInsight } from "@/lib/product-insight-generation";
+import {
+  fetchGroqChat,
+  GROQ_TEXT_MODEL,
+  GROQ_VISION_MODEL,
+  isGroqAvailable,
+  warmUpGroqProxy,
+} from "@/lib/groq-client";
 import { resolveCanonicalProduct } from "@/lib/canonical-product";
 import {
   getCachedProductImageUrl,
@@ -59,10 +66,7 @@ import type {
 // Config
 // ---------------------------------------------------------------------------
 
-const GROQ_API_KEY = process.env.EXPO_PUBLIC_GROQ_API_KEY ?? "";
-const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_VISION_MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
-const GROQ_TEXT_MODEL = "llama-3.1-8b-instant";
+// Groq is reached only through the groq-proxy Edge Function (lib/groq-client.ts).
 
 const MAX_RETRIES = 1;
 const RETRY_DELAY_MS = 600;
@@ -197,10 +201,8 @@ export async function callGroqRaw(
   model: string,
   timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<string> {
-  if (!GROQ_API_KEY) {
-    throw new Error(
-      "EXPO_PUBLIC_GROQ_API_KEY is not set. Add it to your .env file. Get a free key at https://console.groq.com",
-    );
+  if (!isGroqAvailable()) {
+    throw new Error("AI is not configured: EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY are missing.");
   }
 
   const controller = new AbortController();
@@ -208,15 +210,7 @@ export async function callGroqRaw(
 
   let res: Response;
   try {
-    res = await fetch(GROQ_CHAT_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${GROQ_API_KEY}`,
-      },
-      body: JSON.stringify({ model, messages, max_tokens: 2048, temperature: 0.1 }),
-      signal: controller.signal,
-    });
+    res = await fetchGroqChat({ model, messages, max_tokens: 2048, temperature: 0.1 }, controller.signal);
   } catch (fetchErr) {
     clearTimeout(timeout);
     const msg = fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
@@ -941,10 +935,7 @@ function delay(ms: number): Promise<void> {
 }
 
 export function warmUpLlm(): void {
-  if (!GROQ_API_KEY) return;
-  fetch("https://api.groq.com/openai/v1/models", {
-    headers: { Authorization: `Bearer ${GROQ_API_KEY}` },
-  }).catch(() => {});
+  warmUpGroqProxy();
 }
 
 export class ProductNotFoundError extends Error {

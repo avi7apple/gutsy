@@ -20,9 +20,7 @@ import type {
   ProductInsight,
 } from "@/types/product-scan";
 
-const GROQ_API_KEY = process.env.EXPO_PUBLIC_GROQ_API_KEY ?? "";
-const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_TEXT_MODEL = "llama-3.1-8b-instant";
+import { fetchGroqChat, GROQ_TEXT_MODEL, isGroqAvailable } from "@/lib/groq-client";
 
 /** Fast overview: grade, summary, flags. */
 const SUMMARY_MAX_TOKENS = 1_400;
@@ -110,24 +108,14 @@ async function callGroq(
   maxTokens: number,
   timeoutMs: number,
 ): Promise<string> {
-  if (!GROQ_API_KEY) throw new Error("Groq API key not configured");
+  if (!isGroqAvailable()) throw new Error("AI proxy not configured");
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(GROQ_CHAT_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${GROQ_API_KEY}`,
-      },
-      body: JSON.stringify({
-        model: GROQ_TEXT_MODEL,
-        messages,
-        max_tokens: maxTokens,
-        temperature: 0.15,
-      }),
-      signal: controller.signal,
-    });
+    const res = await fetchGroqChat(
+      { model: GROQ_TEXT_MODEL, messages, max_tokens: maxTokens, temperature: 0.15 },
+      controller.signal,
+    );
     const data = (await res.json()) as Record<string, unknown>;
     if (!res.ok) {
       throw new Error(`Groq ${res.status}`);

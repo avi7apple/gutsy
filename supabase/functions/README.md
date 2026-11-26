@@ -1,8 +1,18 @@
 # Edge Functions
 
-## analyze-scan
+## groq-proxy
 
-This function runs **all** scan analysis and calls the **Groq LLM**. The app does not call Groq directly; it only calls this Edge Function, which then calls Groq and returns the result (including `personalizedInsights`, `bloatDetails`, etc.). If you see **404** when scanning, the function is not deployed.
+**Every Groq call the app makes goes through this function.** The Groq key is a Supabase secret (`GROQ_API_KEY`) and is never in the app bundle. The app (`lib/groq-client.ts` → `fetchGroqChat`) posts the same chat-completions body it used to send Groq; the function checks it (model allowlist, `max_tokens`/`temperature` clamped, 8 MB body cap), forwards it, and returns Groq's JSON unchanged.
+
+Callers are told apart by the JWT the gateway already verified (so **never deploy with `--no-verify-jwt`**):
+- signed-in users (`role: authenticated`) — limited per account: 90/min, 3000/day
+- pre-signup, e.g. the onboarding scan (`role: anon`, public anon key) — limited per salted-hashed IP: 60/min, 600/day
+
+Counters live in `public.groq_rate_limits` (migration `20261126000000_groq_rate_limits.sql`). The check runs in parallel with the Groq call, so it adds no latency; if the counter errors, the request is allowed. Tune the caps in `LIMITS` in `groq-proxy/index.ts`.
+
+### Providers
+
+The function forwards to one provider, picked by secrets: Azure OpenAI (`AZURE_OPENAI_*`), any OpenAI-compatible API (`AI_COMPAT_BASE_URL`, `AI_COMPAT_API_KEY`, `AI_COMPAT_MODEL`, optional `AI_COMPAT_VISION_MODEL` and `AI_COMPAT_EXTRA_BODY` JSON), or Groq (`GROQ_API_KEY`). Set `AI_PROVIDER=azure|compat|groq` to force one; otherwise the first configured in that order wins. The app's model names are mapped to the provider's.
 
 ### Deploy
 
@@ -10,16 +20,21 @@ This function runs **all** scan analysis and calls the **Groq LLM**. The app doe
    ```bash
    supabase link --project-ref YOUR_PROJECT_REF
    ```
-2. Set the Groq API key (Dashboard → Edge Functions → Secrets, or CLI):
+2. Set the Groq API key (Dashboard → Edge Functions → Secrets, or CLI). Use a **new** key — the old one was in `eas.json`/git:
    ```bash
-   supabase secrets set GROQ_API_KEY=your_groq_api_key
+   supabase secrets set GROQ_API_KEY=your_new_groq_api_key
    ```
-3. Deploy the function:
+3. Create the rate-limit table + function, then deploy:
    ```bash
-   supabase functions deploy analyze-scan
+   supabase db push
+   supabase functions deploy groq-proxy
    ```
 
-After deployment, scans will hit this function and you should see usage in the [Groq dashboard](https://console.groq.com).
+Deploy this **before** shipping an app build that uses it — builds from this change no longer have a Groq key and get no AI text until the function is live (scores still work; AI text falls back to rule-based where a fallback exists).
+
+## analyze-scan (legacy, unused)
+
+An older all-in-one analysis function. The current app doesn't call it — scan analysis runs on the phone and only the Groq calls go through `groq-proxy`. Kept for reference; safe to leave undeployed.
 
 ## delete-account
 

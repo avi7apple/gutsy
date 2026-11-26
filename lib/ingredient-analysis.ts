@@ -21,9 +21,8 @@ import {
   type IngredientTier,
 } from "@/lib/ingredient-db";
 
-const GROQ_API_KEY = process.env.EXPO_PUBLIC_GROQ_API_KEY ?? "";
-const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_TEXT_MODEL = "llama-3.1-8b-instant";
+import { fetchGroqChat, GROQ_TEXT_MODEL, isGroqAvailable } from "@/lib/groq-client";
+
 const REQUEST_TIMEOUT_MS = 12_000;
 
 export type { IngredientImpact, IngredientTier };
@@ -494,13 +493,8 @@ async function callGroqForIngredients(
 
   let res: Response;
   try {
-    res = await fetch(GROQ_CHAT_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${GROQ_API_KEY}`,
-      },
-      body: JSON.stringify({
+    res = await fetchGroqChat(
+      {
         model: GROQ_TEXT_MODEL,
         messages: [
           { role: "system", content: JSON_SCHEMA },
@@ -508,9 +502,9 @@ async function callGroqForIngredients(
         ],
         max_tokens: 3800,
         temperature: 0.2,
-      }),
-      signal: controller.signal,
-    });
+      },
+      controller.signal,
+    );
   } catch (fetchErr) {
     clearTimeout(timeout);
     const msg = fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
@@ -600,13 +594,8 @@ async function normalizeIngredientsWithLlm(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 10_000);
   try {
-    const res = await fetch(GROQ_CHAT_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${GROQ_API_KEY}`,
-      },
-      body: JSON.stringify({
+    const res = await fetchGroqChat(
+      {
         model: GROQ_TEXT_MODEL,
         messages: [
           { role: "system", content: NORMALIZE_JSON_SCHEMA },
@@ -614,9 +603,9 @@ async function normalizeIngredientsWithLlm(
         ],
         max_tokens: 1200,
         temperature: 0.1,
-      }),
-      signal: controller.signal,
-    });
+      },
+      controller.signal,
+    );
     clearTimeout(timeout);
     if (!res.ok) return null;
 
@@ -644,7 +633,7 @@ async function prepareIngredientsForAnalysis(
     ingredientLabelNeedsLlmNormalize(joined) ||
     prepared.some(ingredientTokenNeedsEnglishNormalization);
 
-  if (stillForeign && GROQ_API_KEY) {
+  if (stillForeign && isGroqAvailable()) {
     const llmNormalized = await normalizeIngredientsWithLlm(ingredients, productName);
     if (llmNormalized && llmNormalized.length > 0) {
       prepared = llmNormalized.map((token) => translateIngredientToken(token));
@@ -678,9 +667,9 @@ export async function analyzeIngredients(
 
   const prepared = await prepareIngredientsForAnalysis(nonEmpty, productName);
 
-  // No API key → deterministic rule-based analysis only.
-  if (!GROQ_API_KEY) {
-    console.warn("[ingredient-analysis] GROQ_API_KEY not set; using rule-based analysis.");
+  // No AI proxy configured → deterministic rule-based analysis only.
+  if (!isGroqAvailable()) {
+    console.warn("[ingredient-analysis] AI proxy not configured; using rule-based analysis.");
     return ruleBasedAnalyzeIngredients(prepared, productName);
   }
 

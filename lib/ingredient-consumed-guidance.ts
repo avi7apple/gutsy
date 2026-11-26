@@ -4,10 +4,8 @@
 
 import type { OnboardingProfile } from "@/lib/onboarding-storage";
 import type { ProductIngredient } from "@/types/product-scan";
+import { fetchGroqChat, GROQ_TEXT_MODEL, isGroqAvailable } from "@/lib/groq-client";
 
-const GROQ_API_KEY = process.env.EXPO_PUBLIC_GROQ_API_KEY ?? "";
-const GROQ_CHAT_URL = "https://api.groq.com/openai/v1/chat/completions";
-const GROQ_TEXT_MODEL = "llama-3.1-8b-instant";
 const TIMEOUT_MS = 10_000;
 
 const SYSTEM_PROMPT = `You are a practical health coach for the Gutsy app. The user ALREADY ate a food containing a specific ingredient. Write 2–3 short sentences on what to do next.
@@ -58,7 +56,7 @@ export async function fetchConsumedGuidance(
     options?.profile,
   );
 
-  if (!GROQ_API_KEY) return fallback;
+  if (!isGroqAvailable()) return fallback;
 
   const profileBits = options?.profile
     ? [
@@ -87,13 +85,8 @@ export async function fetchConsumedGuidance(
   const timeout = setTimeout(() => controller.abort(), TIMEOUT_MS);
 
   try {
-    const res = await fetch(GROQ_CHAT_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${GROQ_API_KEY}`,
-      },
-      body: JSON.stringify({
+    const res = await fetchGroqChat(
+      {
         model: GROQ_TEXT_MODEL,
         messages: [
           { role: "system", content: SYSTEM_PROMPT },
@@ -101,9 +94,9 @@ export async function fetchConsumedGuidance(
         ],
         max_tokens: 220,
         temperature: 0.25,
-      }),
-      signal: controller.signal,
-    });
+      },
+      controller.signal,
+    );
     clearTimeout(timeout);
 
     if (!res.ok) return fallback;
