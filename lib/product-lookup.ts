@@ -372,7 +372,11 @@ export function offProductToInfo(p: any, displayBarcode: string): ProductInfo | 
             : undefined,
       saturated_fat_g: typeof n["saturated-fat_100g"] === "number" ? Math.min(n["saturated-fat_100g"], 100) : n["saturated-fat"],
     },
-    countries: Array.isArray(p.countries_tags) && p.countries_tags.length > 0 ? p.countries_tags.map(String) : undefined,
+    // The product API calls it countries_tags; Search-a-licious calls it countries.
+    countries: (() => {
+      const list = Array.isArray(p.countries_tags) ? p.countries_tags : Array.isArray(p.countries) ? p.countries : null;
+      return list && list.length > 0 ? list.map(String) : undefined;
+    })(),
     source: "openfoodfacts",
   };
 }
@@ -773,7 +777,16 @@ export async function searchOFFByTerm(
 
 const OFF_FULL_TEXT_SEARCH_URL = "https://search.openfoodfacts.org/search";
 const OFF_FULL_TEXT_FIELDS =
-  "code,lang,product_name,product_name_en,generic_name,generic_name_en,brands,categories,nutriments,serving_size,quantity,countries_tags,images,selected_images,image_front_url,image_front_small_url,unique_scans_n";
+  "code,lang,product_name,product_name_en,generic_name,generic_name_en,brands,categories,nutriments,serving_size,quantity,countries,images,selected_images,image_front_url,image_front_small_url,unique_scans_n";
+
+/**
+ * Search-a-licious returns brands as tags: "xx:General Mills" or
+ * "xx:general-mills". Strip the language prefix, and turn a slug back into words.
+ */
+export function searchTagToText(tag: string): string {
+  const text = tag.replace(/^[a-z]{2}:/i, "").trim();
+  return /^[a-z0-9]+(-[a-z0-9]+)+$/.test(text) ? text.replace(/-/g, " ") : text;
+}
 
 export type OFFFullTextPage = { products: ProductInfo[]; pageCount: number };
 
@@ -792,16 +805,25 @@ export async function searchOFFFullText(
   options?: {
     page?: number;
     pageSize?: number;
-    /** Extra query clause built by the app (e.g. a labels_tags filter), not user text. */
+    /** Extra query clause built by the app (e.g. a labels filter), not user text. */
     clause?: string;
   },
 ): Promise<OFFFullTextPage> {
-  const words = term.trim().slice(0, 80).replace(/["\\:()[\]{}^~*?!+-]/g, " ").trim();
+  // Lowercase and strip query syntax: "/" starts a regex and AND/OR/NOT are
+  // operators, so a name like "Salt & Vinegar / Family Size" would be a 400.
+  const words = term
+    .trim()
+    .slice(0, 80)
+    .toLowerCase()
+    .replace(/["\\:()[\]{}^~*?!+\-/&|<>=]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
   if (!words || isRateLimited("off-search")) return { products: [], pageCount: 0 };
   const page = Math.max(1, options?.page ?? 1);
   const pageSize = Math.min(Math.max(1, options?.pageSize ?? 20), 50);
   const clause = options?.clause ? ` ${options.clause}` : "";
-  const q = encodeURIComponent(`${words}${clause} countries_tags:"${getActiveMarket().offCountryTag}"`);
+  // Search-a-licious field names (not the product API's *_tags names): countries, labels.
+  const q = encodeURIComponent(`${words}${clause} countries:"${getActiveMarket().offCountryTag}"`);
   const res = await fetchWithTimeout(
     `${OFF_FULL_TEXT_SEARCH_URL}?q=${q}&page=${page}&page_size=${pageSize}&sort_by=-unique_scans_n&fields=${OFF_FULL_TEXT_FIELDS}`,
     { headers: { "User-Agent": "Gutsy/1.0 (https://github.com/gutsy-app)" } },
@@ -821,7 +843,7 @@ export async function searchOFFFullText(
     const info = offHitToProductInfo(
       {
         ...p,
-        brands: Array.isArray(p.brands) ? p.brands.join(",") : p.brands,
+        brands: Array.isArray(p.brands) ? p.brands.map((b) => searchTagToText(String(b))).join(",") : p.brands,
         categories: Array.isArray(p.categories) ? p.categories.join(", ") : p.categories,
       },
       true,

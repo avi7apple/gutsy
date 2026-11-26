@@ -231,10 +231,10 @@ async function completeBatch(hits: ProductInfo[]): Promise<SearchResult[]> {
  * has the last word. "top" is a Gutsy score, which only the app knows.
  */
 const LABEL_CLAUSES: Partial<Record<SearchFilterId, string>> = {
-  noAddedSugar: '(labels_tags:"en:no-added-sugar" OR labels_tags:"en:sugar-free")',
-  glutenFree: '(labels_tags:"en:no-gluten" OR labels_tags:"en:gluten-free")',
+  noAddedSugar: '(labels:"en:no-added-sugar" OR labels:"en:sugar-free")',
+  glutenFree: '(labels:"en:no-gluten" OR labels:"en:gluten-free")',
   // Not "en:no-lactose": lactose-free milk and cheese are still dairy.
-  dairyFree: '(labels_tags:"en:dairy-free" OR labels_tags:"en:vegan" OR labels_tags:"en:no-milk")',
+  dairyFree: '(labels:"en:dairy-free" OR labels:"en:vegan" OR labels:"en:no-milk")',
 };
 
 /** The engine clause for these filters, or "" when none of them has a label. */
