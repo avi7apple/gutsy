@@ -18,6 +18,8 @@ export interface InstantProductFrame {
   is_product: boolean;
   product_name: string;
   brand?: string;
+  /** Flavor / variety as printed on the front, e.g. "Peanut Butter Dark Chocolate". */
+  variant?: string;
   ingredients?: string;
   serving_size_g?: number;
   serving_size_display?: string;

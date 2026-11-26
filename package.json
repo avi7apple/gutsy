@@ -22,6 +22,7 @@
     "test:alternatives": "npx tsx test-alternatives.ts",
     "test:off-records": "npx tsx test-off-record-quality.ts",
     "test:recall-detail": "npx tsx test-recall-detail.ts",
+    "test:photo-match": "npx tsx test-photo-match.ts",
     "postinstall": "node scripts/patch-rnscreens-ios.js && node scripts/patch-expo-modules-jsi-ios.js && node scripts/patch-statuses-codes-json.js && node scripts/patch-react-native-purchases.js && node scripts/patch-expo-apple-authentication.js && node scripts/patch-ws.js && node scripts/patch-babel-plugin-polyfill-corejs3.js && node scripts/patch-stale-expo-nested-deps.js"
   },
   "dependencies": {

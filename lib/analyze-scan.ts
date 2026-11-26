@@ -566,9 +566,10 @@ export async function validatePhotoStepImage(
 }
 
 /**
- * Instant photo mode: read one live camera frame. Says whether a packaged food is
- * in frame and pulls whatever is legible — name always, ingredients/nutrition
- * only when that panel happens to be facing the camera.
+ * Instant photo mode: read one live camera frame. Says whether a packaged food
+ * is the subject and reads only what identifies it — name, brand, flavor. The
+ * product itself (ingredients, nutrition, photo) then comes from the database
+ * record, exactly as for a barcode scan.
  */
 export async function readInstantProductFrame(
   imageBase64: string,
@@ -581,7 +582,7 @@ export async function readInstantProductFrame(
         {
           role: "system",
           content:
-            'You look at one camera frame. Decide if a packaged food or drink product is clearly the subject (not a meal, plate, person, or empty scene). Reply with ONLY JSON: {"is_product": boolean, "product_name": string (full name printed on the package, "" if unreadable), "brand": string ("" if not visible), "ingredients": string (the COMPLETE ingredients list in order ONLY if an ingredients panel is legible in this frame, else ""), "serving_size_g": number or null, "serving_size_display": string or null, "servings_per_container": number or null, "nutrition": object per serving with calories, protein_g, carbs_g, fat_g, fiber_g, sugar_g, sodium_mg, saturated_fat_g ONLY if a Nutrition Facts panel is legible, else null}. Never guess text you cannot read.',
+            'You look at one camera frame from a US grocery app. Decide if a packaged food or drink product is clearly the subject (not a meal, plate, person, shelf of many items, or empty scene). Reply with ONLY JSON: {"is_product": boolean, "brand": string (brand as printed, "" if not visible), "product_name": string (product name as printed on the front, without the brand, "" if unreadable), "variant": string (flavor, variety or style as printed, e.g. "Peanut Butter Dark Chocolate", "" if none)}. Never guess text you cannot read.',
         },
         {
           role: "user",
@@ -594,40 +595,16 @@ export async function readInstantProductFrame(
       GROQ_VISION_MODEL,
       INSTANT_FRAME_TIMEOUT_MS,
     );
-    const parsed = safeParse<{
-      is_product?: boolean;
-      product_name?: string;
-      brand?: string;
-      ingredients?: string | string[];
-      serving_size_g?: unknown;
-      serving_size_display?: string | null;
-      servings_per_container?: unknown;
-      nutrition?: Record<string, unknown> | null;
-    }>(raw);
+    const parsed = safeParse<{ is_product?: boolean; product_name?: string; brand?: string; variant?: string }>(raw);
     if (!parsed) return empty;
-
-    const rawIngredients = parsed.ingredients;
-    const ingredients =
-      typeof rawIngredients === "string"
-        ? rawIngredients.trim()
-        : Array.isArray(rawIngredients)
-          ? rawIngredients
-              .map((s) => String(s).trim())
-              .filter(Boolean)
-              .join(", ")
-          : "";
-    const productName = (parsed.product_name ?? "").trim();
-
+    const productName = String(parsed.product_name ?? "").trim();
+    const brand = String(parsed.brand ?? "").trim();
+    const variant = String(parsed.variant ?? "").trim();
     return {
-      is_product: parsed.is_product === true && productName.length > 0,
-      product_name: productName,
-      brand: (parsed.brand ?? "").trim() || undefined,
-      ingredients: ingredients || undefined,
-      serving_size_g: parseServingSizeG(parsed.serving_size_g),
-      serving_size_display:
-        typeof parsed.serving_size_display === "string" ? parsed.serving_size_display.trim() || undefined : undefined,
-      servings_per_container: parseServingsPerContainer(parsed.servings_per_container),
-      nutrition: parsed.nutrition ? parseVisionNutrition(parsed.nutrition) : undefined,
+      is_product: parsed.is_product === true && (productName.length > 0 || brand.length > 0),
+      product_name: productName || brand,
+      brand: brand || undefined,
+      variant: variant || undefined,
     };
   } catch {
     return empty;

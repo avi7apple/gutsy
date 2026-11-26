@@ -6,7 +6,6 @@ import type { RecallRouteParams } from "@/components/scan-result/ProductInfoCard
 import { Colors } from "@/constants/theme";
 import {
   analyzeScan,
-  InstantScanNeedsLabelError,
   ProductNotFoundError,
   readInstantProductFrame,
 } from "@/lib/analyze-scan";
@@ -19,7 +18,9 @@ import { isNetworkRequestFailure } from "@/lib/network-errors";
 import { persistMealScan } from "@/lib/persist-meal-scan";
 import { saveFirstScanSummary } from "@/lib/onboarding-storage";
 import type { AlternativeProduct } from "@/lib/product-alternatives";
+import { findUsProductForPhoto } from "@/lib/photo-match";
 import { nameMatchScore, warmUpConnections } from "@/lib/product-lookup";
+import type { ProductInfo } from "@/lib/product-lookup";
 import { getPendingScanResult, setPendingScanResult } from "@/lib/scan-result-store";
 import { supabase } from "@/lib/supabase";
 import type { InstantProductFrame, PhotoWizardStep, ScanResult } from "@/types/scan";
@@ -98,32 +99,32 @@ const FALLBACK_SHEET_HEIGHT = 720;
  */
 const DEFAULT_PHOTO_CAPTURE_STYLE: "instant" | "wizard" = "instant";
 /** Pause between instant frame reads (each read is one vision call). */
-const INSTANT_FRAME_INTERVAL_MS = 900;
+const INSTANT_FRAME_INTERVAL_MS = 700;
 /** Empty frames in a row before instant scanning pauses (~1 min) — saves battery and vision calls. */
 const INSTANT_IDLE_FRAME_LIMIT = 30;
-/** Frames spent waiting for the ingredients panel before offering the 3-photo fallback. */
-const INSTANT_LABEL_FRAME_LIMIT = 5;
 /** After a result is dismissed, ignore the product just scored for this long so it doesn't pop right back up. */
 const INSTANT_RESCAN_COOLDOWN_MS = 8_000;
+/** While the camera stays on a package we couldn't find, don't search for it again for this long. */
+const INSTANT_NO_MATCH_COOLDOWN_MS = 6_000;
 /** Two frame reads with names this similar are the same product. */
 const INSTANT_SAME_PRODUCT_MIN = 0.5;
+/** Long edge of the frame sent to the vision model — enough to read a package front, small enough to upload fast. */
+const INSTANT_FRAME_MAX_EDGE = 768;
 
-type InstantStatus = "searching" | "needs_label" | "paused";
+type InstantStatus = "searching" | "no_match" | "paused";
+type InstantNoMatch = { name: string; reason: "not_found" | "search_failed" };
+/** Where the barcode pipeline was started from: a scanned code, or a product matched from a photo. */
+type BarcodeRunSource =
+  | { via: "barcode" }
+  | { via: "photo"; reading: InstantProductFrame; others: ProductInfo[] };
 
-/** Keep the identity from the first frame; fill label data from whichever frame could read it. */
-function mergeInstantFrames(prev: InstantProductFrame, next: InstantProductFrame): InstantProductFrame {
-  const nextHasNutrition = !!next.nutrition && Object.values(next.nutrition).some((v) => v != null);
-  return {
-    is_product: true,
-    product_name: prev.product_name || next.product_name,
-    brand: prev.brand || next.brand,
-    ingredients: prev.ingredients || next.ingredients,
-    serving_size_g: nextHasNutrition ? next.serving_size_g : prev.serving_size_g,
-    serving_size_display: nextHasNutrition ? next.serving_size_display : prev.serving_size_display,
-    servings_per_container: nextHasNutrition ? next.servings_per_container : prev.servings_per_container,
-    nutrition: nextHasNutrition ? next.nutrition : prev.nutrition,
-  };
+function instantReadingLabel(frame: InstantProductFrame): string {
+  const brand = frame.brand?.trim();
+  const name = frame.product_name.trim();
+  if (brand && !name.toLowerCase().includes(brand.toLowerCase())) return `${brand} ${name}`;
+  return name;
 }
+
 const MIN_VISIBLE_SHEET_HEIGHT = 200;
 const RESULT_SHEET_RADIUS = rs(28);
 
@@ -194,8 +195,9 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   const [pendingPhotoCapture, setPendingPhotoCapture] = useState<CapturedPhoto | undefined>(undefined);
   const [photoCaptureStyle, setPhotoCaptureStyle] = useState(DEFAULT_PHOTO_CAPTURE_STYLE);
   const [instantStatus, setInstantStatus] = useState<InstantStatus>("searching");
-  const [instantFoundName, setInstantFoundName] = useState<string | null>(null);
-  const [instantLabelStuck, setInstantLabelStuck] = useState(false);
+  const [instantNoMatch, setInstantNoMatch] = useState<InstantNoMatch | null>(null);
+  /** Other likely products when the result came from a photo match ("Not this product?"). */
+  const [photoMatchOthers, setPhotoMatchOthers] = useState<ProductInfo[]>([]);
   const [screenFocused, setScreenFocused] = useState(true);
   const [appActive, setAppActive] = useState(AppState.currentState === "active");
 
@@ -242,13 +244,14 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   const persistInFlightRef = useRef(false);
   const activePersistRef = useRef<Promise<string | null> | null>(null);
   const pendingPersistRef = useRef<{ result: ScanResult; alternatives?: AlternativeProduct[] } | null>(null);
-  // Instant photo mode: what earlier frames of the current product read, and its front photo.
-  const instantFrameRef = useRef<InstantProductFrame | null>(null);
-  const instantFrontPhotoRef = useRef<CapturedPhoto | null>(null);
-  const instantFrontUploadRef = useRef<Promise<{ image_url: string; image_storage_path: string } | null> | null>(null);
-  const instantSkipDbRef = useRef(false);
+  // Instant photo mode.
   const instantIdleFramesRef = useRef(0);
-  const instantLabelFramesRef = useRef(0);
+  /** Last package we searched for and couldn't find, so the loop doesn't search it every frame. */
+  const instantNoMatchRef = useRef<{ name: string; at: number } | null>(null);
+  /** Bumped whenever a new scan run starts; an older photo match that finishes late is dropped. */
+  const scanRunTokenRef = useRef(0);
+  /** The photo reading behind the result on screen, so "Not this product?" can offer the rest. */
+  const photoMatchReadingRef = useRef<InstantProductFrame | null>(null);
   const instantLoopActiveRef = useRef(false);
   const instantLastScoredRef = useRef<{ name: string; at: number } | null>(null);
   const insets = useSafeAreaInsets();
@@ -527,15 +530,10 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     setPhotoCaptures({});
     setPhotoReviewUri(undefined);
     setPendingPhotoCapture(undefined);
-    instantFrameRef.current = null;
-    instantFrontPhotoRef.current = null;
-    instantFrontUploadRef.current = null;
-    instantSkipDbRef.current = false;
     instantIdleFramesRef.current = 0;
-    instantLabelFramesRef.current = 0;
+    instantNoMatchRef.current = null;
     setInstantStatus("searching");
-    setInstantFoundName(null);
-    setInstantLabelStuck(false);
+    setInstantNoMatch(null);
   }, []);
 
   const resetScanState = useCallback(() => {
@@ -559,7 +557,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     lastPrefetchBarcodeRef.current = null;
   }, [resetPhotoWizard]);
 
-  const switchToPhotoMode = useCallback(() => {
+  const switchToPhotoMode = useCallback((style: "instant" | "wizard" = DEFAULT_PHOTO_CAPTURE_STYLE) => {
     setErrorType(null);
     setScanState("idle");
     setScanned(false);
@@ -572,7 +570,8 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     isProcessingScanRef.current = false;
     lastBarcodeCenterRef.current = null;
     resetPhotoWizard();
-    setPhotoCaptureStyle(DEFAULT_PHOTO_CAPTURE_STYLE);
+    setPhotoCaptureStyle(style);
+    if (style === "wizard") setScanGuidance("Scan the package in 3 quick photos.");
     setScanMode("photo");
   }, [resetPhotoWizard]);
 
@@ -584,12 +583,10 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     triggerHapticFeedback("error");
     Alert.alert(
       "Product Not Found",
-      DEFAULT_PHOTO_CAPTURE_STYLE === "instant"
-        ? "This product isn't in our database yet. Switch to Photo mode and point the camera at the package instead."
-        : "This product isn't in our database yet. Scan the package front, ingredients, and nutrition label in Photo mode instead.",
+      "This product isn't in our database yet. Take 3 photos of the package (front, ingredients and nutrition label) and we'll score it from the label.",
       [
         { text: "Try Again", style: "cancel", onPress: () => resetScanState() },
-        { text: "Use Photo Mode", onPress: () => switchToPhotoMode() },
+        { text: "Take Photos", onPress: () => switchToPhotoMode("wizard") },
       ],
     );
   }, [resetScanState, switchToPhotoMode, triggerHapticFeedback, variant]);
@@ -810,11 +807,11 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   );
 
   const presentScanResult = useCallback(
-    (result: ScanResult) => {
+    (result: ScanResult, method?: string) => {
       // The core "used the product" action: retention and activation charts
       // count this. Not-found and errors go to scan_failed instead.
       track("scan_completed", {
-        method: result.capture_method ?? result.scan_type,
+        method: method ?? result.capture_method ?? result.scan_type,
         score: typeof result.gut_score === "number" ? Math.round(result.gut_score) : null,
         product_name: result.product_name ?? null,
         barcode: result.barcode ?? null,
@@ -879,7 +876,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       scanMode === "photo" &&
       photoCaptureStyle === "instant" &&
       !showResult &&
-      (isAnalyzing || instantStatus === "needs_label");
+      isAnalyzing;
     const shouldAnimateScanLine =
       (scanMode === "barcode" && isActivelyScanning && !scanned && !isAnalyzing && !showResult) || instantSweep;
     if (!shouldAnimateScanLine) {
@@ -1089,6 +1086,101 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     variant,
   ]);
 
+  /**
+   * The barcode pipeline: look the code up, score it, show the card. A photo
+   * scan that matched a US product runs through here too, so both modes give
+   * the same result for the same product.
+   */
+  const runBarcodeAnalysis = async (barcodeData: string, source: BarcodeRunSource = { via: "barcode" }) => {
+    const method = source.via === "photo" ? "photo_match" : "barcode";
+    scanRunTokenRef.current += 1;
+    isProcessingScanRef.current = true;
+    setIsActivelyScanning(false);
+    setScanState("analyzing");
+    triggerHapticFeedback(source.via === "photo" ? "success" : "heavy");
+
+    setScanned(true);
+    setIsAnalyzing(true);
+    setAnalysisProgress(25);
+    setLookupPhase("searching"); // Immediate feedback
+    if (source.via === "photo") setAnalysisStageMessage("Loading product");
+
+    prefetchBarcodeScan(barcodeData);
+
+    try {
+      const result = await analyzeScan(
+        {
+          scan_type: "barcode",
+          barcode: barcodeData,
+        },
+        profile,
+        (quickResult) => {
+          if (!isMountedRef.current) return;
+          setAnalysisProgress(100);
+          setLookupPhase("searching");
+          // Only update current result, don't present yet - wait for full analysis
+          setCurrentScanResult(quickResult);
+        },
+      );
+
+      if (!isMountedRef.current) return;
+      setAnalysisProgress(100);
+      setScanState("complete");
+      if (source.via === "barcode") triggerHapticFeedback("success");
+      if (source.via === "photo") {
+        photoMatchReadingRef.current = source.reading;
+        instantLastScoredRef.current = { name: source.reading.product_name, at: Date.now() };
+        setPhotoMatchOthers(source.others);
+      } else {
+        photoMatchReadingRef.current = null;
+        setPhotoMatchOthers([]);
+      }
+      presentScanResult(result, method);
+      void loadAlternativesForResult(result);
+      await persistScanResult(result);
+    } catch (error) {
+      if (!isMountedRef.current) return;
+      setLookupPhase("notfound");
+      if (error instanceof ProductNotFoundError && source.via === "photo") {
+        // The match had no usable record after all: same as finding nothing.
+        track("scan_failed", { method, reason: "product_not_found", from: variant });
+        const name = instantReadingLabel(source.reading);
+        instantNoMatchRef.current = { name: source.reading.product_name, at: Date.now() };
+        setInstantNoMatch({ name, reason: "not_found" });
+        setInstantStatus("no_match");
+        setScanState("idle");
+        triggerHapticFeedback("error");
+      } else if (error instanceof ProductNotFoundError) {
+        showBarcodeNotFoundPrompt();
+      } else if (isNetworkRequestFailure(error)) {
+        track("scan_failed", { method, reason: "network_error", from: variant });
+        setErrorType("network_error");
+        setScanState("error");
+        triggerHapticFeedback("error");
+        Alert.alert(
+          "Connection Issue",
+          "We couldn't reach the lookup service. Check your connection and try again.",
+          [{ text: "OK", onPress: () => resetScanState() }],
+        );
+      } else {
+        track("scan_failed", { method, reason: "analysis_error", from: variant });
+        setErrorType("analysis_error");
+        setScanState("error");
+        triggerHapticFeedback("error");
+        Alert.alert("Scan Error", "Unable to process the scan. Please check the barcode and try again.", [
+          { text: "OK", onPress: () => resetScanState() },
+        ]);
+      }
+      setScanned(false);
+      setIsActivelyScanning(false);
+    } finally {
+      if (isMountedRef.current) setIsAnalyzing(false);
+      isProcessingScanRef.current = false;
+    }
+  };
+  const runBarcodeAnalysisRef = useRef(runBarcodeAnalysis);
+  runBarcodeAnalysisRef.current = runBarcodeAnalysis;
+
   const handleBarCodeScanned = async (scanEvent: {
     type: string;
     data: string;
@@ -1098,81 +1190,14 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     };
     cornerPoints?: { x: number; y: number }[];
   }) => {
-    if (scanMode !== "barcode" || scanned || isAnalyzing || isProcessingScanRef.current) return;
+    const barcodeAllowed = scanMode === "barcode" || (scanMode === "photo" && photoCaptureStyle === "instant");
+    if (!barcodeAllowed || scanned || isAnalyzing || isProcessingScanRef.current) return;
 
     const barcodeData = scanEvent.data;
     if (lastPrefetchBarcodeRef.current !== barcodeData) {
       lastPrefetchBarcodeRef.current = barcodeData;
       prefetchBarcodeScan(barcodeData);
     }
-
-    const beginBarcodeAnalysis = async (barcodeData: string) => {
-      isProcessingScanRef.current = true;
-      setIsActivelyScanning(false);
-      setScanState("analyzing");
-      triggerHapticFeedback("heavy");
-
-      setScanned(true);
-      setIsAnalyzing(true);
-      setAnalysisProgress(25);
-      setLookupPhase("searching"); // Immediate feedback
-
-      prefetchBarcodeScan(barcodeData);
-
-      try {
-        const result = await analyzeScan(
-          {
-            scan_type: "barcode",
-            barcode: barcodeData,
-          },
-          profile,
-          (quickResult) => {
-            if (!isMountedRef.current) return;
-            setAnalysisProgress(100);
-            setLookupPhase("searching");
-            // Only update current result, don't present yet - wait for full analysis
-            setCurrentScanResult(quickResult);
-          },
-        );
-
-        if (!isMountedRef.current) return;
-        setAnalysisProgress(100);
-        setScanState("complete");
-        triggerHapticFeedback("success");
-        presentScanResult(result);
-        void loadAlternativesForResult(result);
-        await persistScanResult(result);
-      } catch (error) {
-        if (!isMountedRef.current) return;
-        setLookupPhase("notfound");
-        if (error instanceof ProductNotFoundError) {
-          showBarcodeNotFoundPrompt();
-        } else if (isNetworkRequestFailure(error)) {
-          track("scan_failed", { method: "barcode", reason: "network_error", from: variant });
-          setErrorType("network_error");
-          setScanState("error");
-          triggerHapticFeedback("error");
-          Alert.alert(
-            "Connection Issue",
-            "We couldn't reach the lookup service. Check your connection and try again.",
-            [{ text: "OK", onPress: () => resetScanState() }],
-          );
-        } else {
-          track("scan_failed", { method: "barcode", reason: "analysis_error", from: variant });
-          setErrorType("analysis_error");
-          setScanState("error");
-          triggerHapticFeedback("error");
-          Alert.alert("Scan Error", "Unable to process the scan. Please check the barcode and try again.", [
-            { text: "OK", onPress: () => resetScanState() },
-          ]);
-        }
-        setScanned(false);
-        setIsActivelyScanning(false);
-      } finally {
-        if (isMountedRef.current) setIsAnalyzing(false);
-        isProcessingScanRef.current = false;
-      }
-    };
 
     // Calculate detection quality based on barcode size and position
     const baseQuality = calculateDetectionQuality(scanEvent);
@@ -1224,7 +1249,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
 
     updateScanGuidance(quality, "barcode");
     if (quality >= BARCODE_FAST_SCAN_QUALITY || quality >= BARCODE_MIN_SCAN_QUALITY) {
-      await beginBarcodeAnalysis(barcodeData);
+      await runBarcodeAnalysis(barcodeData);
     }
   };
 
@@ -1453,169 +1478,105 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     return () => subscription.remove();
   }, []);
 
-  const runInstantAnalysis = useCallback(
-    async (frame: InstantProductFrame, front: CapturedPhoto) => {
-      // Already know Open Food Facts can't help and the label still isn't in view — keep looking.
-      if (instantSkipDbRef.current && !frame.ingredients) {
-        setInstantFoundName(frame.product_name);
-        setInstantStatus("needs_label");
-        instantLabelFramesRef.current += 1;
-        if (instantLabelFramesRef.current >= INSTANT_LABEL_FRAME_LIMIT) setInstantLabelStuck(true);
-        return;
-      }
-
+  /**
+   * A package is in view: find its US record and run the barcode pipeline on it.
+   * No match means no score — the pill asks for the barcode instead of guessing.
+   */
+  const runInstantMatch = useCallback(
+    async (frame: InstantProductFrame) => {
+      const token = ++scanRunTokenRef.current;
+      const label = instantReadingLabel(frame);
       isProcessingScanRef.current = true;
       setScanState("analyzing");
       setIsAnalyzing(true);
-      setAnalysisProgress(8);
-      setAnalysisStageMessage("Product found");
-      setScanGuidance(`Found ${frame.product_name}`);
-      void triggerHapticFeedback("light");
+      setInstantNoMatch(null);
+      setInstantStatus("searching");
+      setScanGuidance(label);
+      setAnalysisStageMessage("Finding it");
+      animateDetectionPulse();
 
-      // One upload per product, started early so it overlaps the analysis.
-      if (!instantFrontUploadRef.current) {
-        instantFrontUploadRef.current = uploadCapturedPhotoToStorage(front.uri, "front");
-      }
-
+      let match: Awaited<ReturnType<typeof findUsProductForPhoto>> | null = null;
       try {
-        const result = await analyzeScan(
-          {
-            scan_type: "photo",
-            productInstantCapture: {
-              frame,
-              image_url: front.uri,
-              skip_db_match: instantSkipDbRef.current,
-            },
-          },
-          profile,
-          undefined,
-          (update) => {
-            if (!isMountedRef.current) return;
-            setAnalysisProgress(Math.max(10, Math.min(96, Math.round(update.progress))));
-            setAnalysisStageMessage(update.message);
-          },
-        );
-        if (!isMountedRef.current) return;
-
-        const uploaded = await instantFrontUploadRef.current;
-        const displayResult: ScanResult = {
-          ...result,
-          image_url: uploaded?.image_url ?? front.uri,
-          image_urls: { front: uploaded?.image_url ?? front.uri },
-          capture_method: "instant_photo",
-        };
-        // Only durable Supabase URLs go to the DB — local file:// paths break history images.
-        const persistResult: ScanResult = {
-          ...displayResult,
-          image_url: uploaded?.image_url ?? undefined,
-          image_storage_path: uploaded?.image_storage_path,
-          image_urls: uploaded?.image_url ? { front: uploaded.image_url } : undefined,
-        };
-
-        setScanned(true);
-        instantLastScoredRef.current = { name: frame.product_name, at: Date.now() };
-        setAnalysisProgress(100);
-        setAnalysisStageMessage("Finalizing result");
-        void triggerHapticFeedback("success");
-        presentScanResult(displayResult);
-        setScanState("complete");
-        void loadAlternativesForResult(displayResult);
-        await persistScanResult(persistResult);
-      } catch (error) {
-        if (!isMountedRef.current) return;
-        setScanState("idle");
-        setAnalysisProgress(0);
-        if (error instanceof InstantScanNeedsLabelError) {
-          instantSkipDbRef.current = true;
-          instantLabelFramesRef.current += 1;
-          setInstantFoundName(error.productName);
-          setInstantStatus("needs_label");
-          setScanGuidance("");
-          return;
-        }
-        if (error instanceof ProductNotFoundError) {
-          // Couldn't read a name after all — just keep scanning.
-          instantFrameRef.current = null;
-          setScanGuidance("");
-          return;
-        }
-        const photoError = buildPhotoErrorMessage(error);
-        track("scan_failed", { method: "instant_photo", reason: photoError.type, from: variant });
-        setErrorType(photoError.type);
-        setInstantStatus("paused");
-        Alert.alert(photoError.title, photoError.body);
-      } finally {
-        setIsAnalyzing(false);
-        isProcessingScanRef.current = false;
+        match = await findUsProductForPhoto(frame);
+      } catch {
+        match = null;
       }
+      // A barcode came into view meanwhile, or the screen went away.
+      if (token !== scanRunTokenRef.current || !isMountedRef.current) return;
+
+      if (!match?.best?.barcode) {
+        isProcessingScanRef.current = false;
+        setIsAnalyzing(false);
+        setScanState("idle");
+        setScanGuidance("");
+        instantNoMatchRef.current = { name: frame.product_name, at: Date.now() };
+        setInstantNoMatch({ name: label, reason: match ? "not_found" : "search_failed" });
+        setInstantStatus("no_match");
+        track("scan_failed", {
+          method: "photo_match",
+          reason: match ? "no_us_match" : "search_failed",
+          from: variant,
+        });
+        return;
+      }
+
+      await runBarcodeAnalysisRef.current(match.best.barcode, {
+        via: "photo",
+        reading: frame,
+        others: match.others,
+      });
     },
-    [
-      buildPhotoErrorMessage,
-      loadAlternativesForResult,
-      persistScanResult,
-      presentScanResult,
-      profile,
-      triggerHapticFeedback,
-      uploadCapturedPhotoToStorage,
-      variant,
-    ],
+    [animateDetectionPulse, variant],
   );
 
   const readInstantFrame = useCallback(async () => {
     if (isProcessingScanRef.current) return;
     let photo: { uri: string; base64?: string } | undefined;
     try {
-      photo = await cameraRef.current?.takePictureAsync({
-        base64: true,
-        quality: 0.5,
+      const shot = await cameraRef.current?.takePictureAsync({
+        quality: 0.7,
         exif: false,
         shutterSound: false,
+        skipProcessing: true,
       });
+      if (!shot?.uri) return;
+      // A full-size frame is several MB of base64; a 768px one reads just as well and uploads fast.
+      const { manipulateAsync, SaveFormat } = await import("expo-image-manipulator");
+      const longEdgeIsWidth = (shot.width ?? 0) >= (shot.height ?? 0);
+      photo = await manipulateAsync(
+        shot.uri,
+        [{ resize: longEdgeIsWidth ? { width: INSTANT_FRAME_MAX_EDGE } : { height: INSTANT_FRAME_MAX_EDGE } }],
+        { compress: 0.6, format: SaveFormat.JPEG, base64: true },
+      );
     } catch {
       return; // camera not ready yet — the next tick tries again
     }
-    if (!photo?.base64 || !instantLoopActiveRef.current) return;
+    if (!photo?.base64 || !instantLoopActiveRef.current || isProcessingScanRef.current) return;
 
     const frame = await readInstantProductFrame(photo.base64);
-    if (!instantLoopActiveRef.current || !isMountedRef.current) return;
+    if (!instantLoopActiveRef.current || !isMountedRef.current || isProcessingScanRef.current) return;
 
     if (!frame.is_product) {
-      // Product left the frame: stop the sweep. Earlier reads are kept, so bringing
-      // the same package back (e.g. turned to its ingredients) still merges.
-      setInstantStatus((prev) => (prev === "needs_label" ? "searching" : prev));
-      setInstantFoundName(null);
+      // Product left the frame: back to looking.
+      setInstantStatus((prev) => (prev === "no_match" ? "searching" : prev));
+      setInstantNoMatch(null);
+      instantNoMatchRef.current = null;
       instantIdleFramesRef.current += 1;
       if (instantIdleFramesRef.current >= INSTANT_IDLE_FRAME_LIMIT) setInstantStatus("paused");
       return;
     }
     instantIdleFramesRef.current = 0;
 
-    const lastScored = instantLastScoredRef.current;
-    if (
-      lastScored &&
-      Date.now() - lastScored.at < INSTANT_RESCAN_COOLDOWN_MS &&
-      nameMatchScore(lastScored.name, frame.product_name) >= INSTANT_SAME_PRODUCT_MIN
-    ) {
-      return; // still pointing at the product we just showed
-    }
+    const sameAs = (ref: { name: string; at: number } | null, windowMs: number) =>
+      !!ref &&
+      Date.now() - ref.at < windowMs &&
+      nameMatchScore(ref.name, frame.product_name) >= INSTANT_SAME_PRODUCT_MIN;
+    // Still pointing at the product we just showed, or one we just couldn't find.
+    if (sameAs(instantLastScoredRef.current, INSTANT_RESCAN_COOLDOWN_MS)) return;
+    if (sameAs(instantNoMatchRef.current, INSTANT_NO_MATCH_COOLDOWN_MS)) return;
 
-    const prev = instantFrameRef.current;
-    const sameProduct = !!prev && nameMatchScore(prev.product_name, frame.product_name) >= INSTANT_SAME_PRODUCT_MIN;
-    if (!sameProduct) {
-      // A new product came into view — start over with this frame as its front photo.
-      instantFrontPhotoRef.current = { uri: photo.uri, base64: photo.base64 };
-      instantFrontUploadRef.current = null;
-      instantSkipDbRef.current = false;
-      instantLabelFramesRef.current = 0;
-      setInstantLabelStuck(false);
-      setInstantFoundName(null);
-      setInstantStatus("searching");
-    }
-    const merged = sameProduct && prev ? mergeInstantFrames(prev, frame) : frame;
-    instantFrameRef.current = merged;
-
-    await runInstantAnalysis(merged, instantFrontPhotoRef.current ?? { uri: photo.uri, base64: photo.base64 });
-  }, [runInstantAnalysis]);
+    await runInstantMatch(frame);
+  }, [runInstantMatch]);
 
   useEffect(() => {
     instantLoopActiveRef.current = instantLoopActive;
@@ -1642,13 +1603,6 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     resetPhotoWizard();
     setErrorType(null);
     setScanState("idle");
-  }, [resetPhotoWizard]);
-
-  /** Fallback when the ingredients panel never reads: the original 3-photo capture. */
-  const switchToPhotoWizard = useCallback(() => {
-    resetPhotoWizard();
-    setPhotoCaptureStyle("wizard");
-    setScanGuidance("Scan the package in 3 quick photos.");
   }, [resetPhotoWizard]);
 
   const handleScanModeChange = (mode: ScanMode) => {
@@ -1776,8 +1730,61 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     ]),
   );
 
+  /**
+   * "Not this product?" on a photo match: offer the next likely US products.
+   * Picking one replaces the wrong scan (it's removed from history) with the
+   * right one; "None of these" goes to barcode scanning.
+   */
+  const handleNotThisProduct = useCallback(() => {
+    const reading = photoMatchReadingRef.current;
+    if (!reading || photoMatchOthers.length === 0) return;
+    const current = currentScanResultRef.current;
+    const switchTo = async (pick: ProductInfo) => {
+      track("photo_match_corrected", { from: variant });
+      const wrongScanId = savedScanIdRef.current;
+      const remaining = photoMatchOthers.filter((p) => p.barcode !== pick.barcode);
+      setShowResult(false);
+      setSavedScanId(null);
+      savedScanIdRef.current = null;
+      setSavedAlternatives(null);
+      if (wrongScanId) {
+        try {
+          const { data } = await supabase.auth.getUser();
+          if (data.user) await supabase.from("meal_scans").delete().eq("id", wrongScanId).eq("user_id", data.user.id);
+        } catch {
+          // The wrong scan stays in history; the right one is still saved below.
+        }
+      }
+      await runBarcodeAnalysisRef.current(pick.barcode, { via: "photo", reading, others: remaining });
+    };
+    const label = (p: ProductInfo) => {
+      const name = [p.brand, p.name].filter(Boolean).join(" ");
+      return name.length > 60 ? `${name.slice(0, 57)}…` : name;
+    };
+    Alert.alert(
+      "Which one is it?",
+      current?.product_name ? `We matched it to ${current.product_name}.` : undefined,
+      [
+        ...photoMatchOthers.map((p) => ({ text: label(p), onPress: () => void switchTo(p) })),
+        {
+          text: "None of these, scan barcode",
+          onPress: () => {
+            track("photo_match_rejected", { from: variant });
+            handleDismissRef.current?.();
+            setScanMode("barcode");
+            setPhotoCaptureStyle(DEFAULT_PHOTO_CAPTURE_STYLE);
+            setScanGuidance("");
+          },
+        },
+        { text: "Cancel", style: "cancel" },
+      ],
+    );
+  }, [photoMatchOthers, variant]);
+
   const resetScanAfterDismiss = useCallback(() => {
     setShowResult(false);
+    setPhotoMatchOthers([]);
+    photoMatchReadingRef.current = null;
     setCurrentScanResult(null);
     setScanned(false);
     setSavedScanId(null);
@@ -1856,6 +1863,9 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       handleDismiss();
     }
   };
+
+  const handleDismissRef = useRef<(() => void) | null>(null);
+  handleDismissRef.current = handleDismiss;
 
   const handleScanAgain = () => {
     handleDismiss();
@@ -2021,7 +2031,12 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           barcodeTypes: ["qr", "ean13", "ean8", "upc_a", "upc_e", "code128", "code39"],
         }}
         onBarcodeScanned={
-          scanned || isAnalyzing || showResult || scanMode !== "barcode" ? undefined : handleBarCodeScanned
+          scanned ||
+          isAnalyzing ||
+          showResult ||
+          !(scanMode === "barcode" || (scanMode === "photo" && photoCaptureStyle === "instant"))
+            ? undefined
+            : handleBarCodeScanned
         }
         enableTorch={flashEnabled}
       />
@@ -2071,7 +2086,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           ) : null}
 
           {errorType === "product_not_found" && scanMode === "barcode" ? (
-            <TouchableOpacity style={styles.photoModeSuggestion} onPress={switchToPhotoMode} activeOpacity={0.85}>
+            <TouchableOpacity style={styles.photoModeSuggestion} onPress={() => switchToPhotoMode()} activeOpacity={0.85}>
               <Ionicons name="camera-outline" size={rp(18)} color={Colors.backgroundWhite} />
               <Text style={styles.photoModeSuggestionText}>
                 {DEFAULT_PHOTO_CAPTURE_STYLE === "instant"
@@ -2191,7 +2206,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           ]}
         >
           {(scanMode === "barcode" && isActivelyScanning && !showResult && !scanned && !isAnalyzing) ||
-          (isInstantPhoto && !showResult && (isAnalyzing || instantStatus === "needs_label")) ? (
+          (isInstantPhoto && !showResult && isAnalyzing) ? (
             <Animated.View
               pointerEvents="none"
               style={[
@@ -2302,30 +2317,27 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
                 {scanGuidance || "Product found"} · {analysisStageMessage}
               </Text>
             </View>
-          ) : instantStatus === "needs_label" && instantFoundName ? (
-            <View style={styles.instantPill}>
-              <Ionicons name="sync" size={rf(16)} color={Colors.backgroundWhite} />
+          ) : instantStatus === "no_match" && instantNoMatch ? (
+            <TouchableOpacity
+              style={styles.instantPill}
+              onPress={() => handleScanModeChange("barcode")}
+              activeOpacity={0.85}
+              accessibilityRole="button"
+              accessibilityHint="Switches to barcode scanning"
+            >
+              <Ionicons name="barcode-outline" size={rf(16)} color={Colors.backgroundWhite} />
               <Text style={styles.instantPillText} numberOfLines={2}>
-                Found {instantFoundName}. Turn it to show the ingredients list.
+                {instantNoMatch.reason === "search_failed"
+                  ? "Couldn't search right now. Tap to scan the barcode instead."
+                  : `Couldn't find ${instantNoMatch.name}. Tap to scan its barcode.`}
               </Text>
-            </View>
+            </TouchableOpacity>
           ) : (
             <View style={styles.instantPill}>
               <View style={styles.instantLiveDot} />
-              <Text style={styles.instantPillText}>Looking for a product…</Text>
+              <Text style={styles.instantPillText}>Point at the front of a package</Text>
             </View>
           )}
-
-          {instantLabelStuck && !isAnalyzing ? (
-            <TouchableOpacity
-              style={styles.instantFallbackLink}
-              onPress={switchToPhotoWizard}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-            >
-              <Text style={styles.instantFallbackText}>Can't read the label? Take 3 photos instead</Text>
-            </TouchableOpacity>
-          ) : null}
         </View>
       ) : null}
 
@@ -2396,6 +2408,18 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           </Animated.View>
 
           <Animated.View style={{ transform: [{ translateY: resultSheetTranslateY }] }}>
+            {photoMatchOthers.length > 0 && !persistError ? (
+              <TouchableOpacity
+                style={styles.notThisProductButton}
+                onPress={handleNotThisProduct}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+                accessibilityHint="Shows other products that match the photo"
+              >
+                <Ionicons name="swap-horizontal" size={rp(16)} color="#FFFFFF" />
+                <Text style={styles.notThisProductText}>Not this product?</Text>
+              </TouchableOpacity>
+            ) : null}
             {persistError ? (
               <TouchableOpacity
                 style={styles.persistErrorBanner}
@@ -3038,6 +3062,22 @@ const styles = StyleSheet.create({
     height: rp(6),
     borderRadius: rp(999),
     backgroundColor: Colors.border,
+  },
+  notThisProductButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    alignSelf: "center",
+    gap: rs(6),
+    marginBottom: rs(8),
+    paddingVertical: rs(8),
+    paddingHorizontal: rs(14),
+    borderRadius: rs(999),
+    backgroundColor: "rgba(20, 20, 20, 0.78)",
+  },
+  notThisProductText: {
+    color: "#FFFFFF",
+    fontSize: rf(13),
+    fontWeight: "600",
   },
   persistErrorBanner: {
     flexDirection: "row",
