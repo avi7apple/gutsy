@@ -39,6 +39,40 @@ function frontImageCandidates(product: Record<string, unknown>): OffFrontImage[]
     const height = typeof full?.h === "number" ? full.h : undefined;
     out.push({ url, lang, width, height });
   }
+  if (out.length === 0) out.push(...searchEngineFrontImages(product));
+  return out;
+}
+
+/** Open Food Facts' photo folder for a barcode: 0016000275645 → 001/600/027/5645. */
+export function offImageFolder(code: string): string | undefined {
+  const digits = code.replace(/\D/g, "");
+  if (!digits) return undefined;
+  if (digits.length <= 8) return digits;
+  return digits.replace(/^(\d{3})(\d{3})(\d{3})(\d+)$/, "$1/$2/$3/$4");
+}
+
+/**
+ * Search-a-licious (since Nov 2026) returns no photo URLs, only
+ * `images.selected.front.<lang> = { rev, sizes.full }`. The 400px URL is built
+ * from the barcode folder and the revision.
+ */
+function searchEngineFrontImages(product: Record<string, unknown>): OffFrontImage[] {
+  const front = asRecord(asRecord(asRecord(product.images)?.selected)?.front) ?? {};
+  const folder = offImageFolder(String(product.code ?? ""));
+  if (!folder) return [];
+  const out: OffFrontImage[] = [];
+  for (const [lang, raw] of Object.entries(front)) {
+    const entry = asRecord(raw);
+    const rev = entry?.rev;
+    if (!/^[a-z]{2,3}$/.test(lang) || (typeof rev !== "number" && typeof rev !== "string")) continue;
+    const full = asRecord(asRecord(entry?.sizes)?.full);
+    out.push({
+      url: `https://images.openfoodfacts.org/images/products/${folder}/front_${lang}.${rev}.400.jpg`,
+      lang,
+      width: typeof full?.w === "number" ? full.w : undefined,
+      height: typeof full?.h === "number" ? full.h : undefined,
+    });
+  }
   return out;
 }
 

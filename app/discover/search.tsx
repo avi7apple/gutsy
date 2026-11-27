@@ -1,7 +1,6 @@
 import { DiscoverBrandReportRow } from "@/components/discover/DiscoverBrandReportRow";
 import { track } from "@/lib/analytics";
 import {
-  BestMatchCard,
   SEARCH_FILTERS,
   SearchFilterChips,
   SearchMessageCard,
@@ -10,7 +9,6 @@ import {
   SectionLabel,
   passesSearchFilter,
   searchFlag,
-  searchReason,
   type SearchFilterId,
 } from "@/components/discover/v2/SearchParts";
 import { ShelfColors } from "@/components/discover/v2/ShelfParts";
@@ -23,7 +21,18 @@ import { useBrandReportSearchQuery } from "@/lib/hooks/use-brand-report-search-q
 import { useCanonicalScores } from "@/lib/hooks/use-canonical-scores";
 import { useDiscoverShelves } from "@/lib/hooks/use-discover-shelves";
 import { usePaidAccess } from "@/lib/hooks/use-paid-access";
-import { nameMatchCount, useProductSearchQuery } from "@/lib/hooks/use-product-search-query";
+import {
+  fillSearchRecords,
+  isSearchPhotoReady,
+  warmUpSearchPhotos,
+  productMatchesQuery,
+  searchDisplayUrl,
+  subscribeSearchFill,
+  useProductSearchQuery,
+} from "@/lib/hooks/use-product-search-query";
+import { useRecentScans } from "@/lib/hooks/use-recent-scans-query";
+import { loadMyProducts, mergeMyProducts, type MyProduct } from "@/lib/live-search";
+import { warmUpProductSearch, type ProductInfo } from "@/lib/product-lookup";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import type { BrandReport } from "@/lib/product-recalls";
 import { buildRecallDetailRouteParams } from "@/lib/recall-detail-params";
@@ -40,9 +49,17 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ActivityIndicator, FlatList, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const DEBOUNCE_MS = 350;
+/** Just enough to skip the letters of a fast burst; each pause in typing searches. */
+const DEBOUNCE_MS = 100;
+/** Scores load only for results still on screen this long after typing stops (OFF read limits). */
+const FILL_AFTER_MS = 300;
+/** How many results get their scores filled per settled search (the visible screen and a bit). */
+const FILL_COUNT = 12;
+/** A search counts as "performed" (analytics) once typing has stopped this long. */
+const SETTLED_MS = 1_500;
+/** Your own matching products at the top. */
+const MAX_MY_PRODUCTS = 4;
 const BG = "#FAF8F3";
-const BEST_MATCH_MIN = 75;
 
 /** Suggested searches, each tied to a Discover shelf so the "Top rated" line is real data. */
 const SUGGESTED: { term: string; aisle: AisleId; leaf: string }[] = [
@@ -70,19 +87,62 @@ export default function DiscoverProductSearchScreen() {
 
   const trimmed = debouncedQuery.trim();
   const filterList = useMemo(() => [...filters], [filters]);
-  const { results, parsed, isLoading, isFetchingNextPage, hasNextPage, fetchNextPage, isBarcode, error, refetch } =
-    useProductSearchQuery(trimmed, filterList);
+  const {
+    results,
+    parsed,
+    isLoading,
+    isUpdating,
+    isFetchingNextPage,
+    hasNextPage,
+    fetchNextPage,
+    isBarcode,
+    didYouMean,
+    error,
+    refetch,
+  } = useProductSearchQuery(trimmed, filterList);
 
   useEffect(() => {
+    // Connect to the search engine now, so the first letter doesn't pay for it.
+    warmUpProductSearch();
+    warmUpSearchPhotos();
     const t = setTimeout(() => inputRef.current?.focus(), 50);
     return () => clearTimeout(t);
   }, []);
+
+  // Products this user scanned or opened: matched on the phone, shown first, no network.
+  const [storedMine, setStoredMine] = useState<MyProduct[]>([]);
+  useEffect(() => {
+    void loadMyProducts().then(setStoredMine);
+  }, []);
+  const { data: recentScans } = useRecentScans(50);
+  const myProducts = useMemo(
+    () =>
+      mergeMyProducts(
+        storedMine,
+        (recentScans ?? [])
+          .filter((r) => r.barcode && (r.product_name || r.food_name))
+          .map((r) => ({
+            barcode: r.barcode!,
+            name: (r.product_name || r.food_name)!,
+            brand: r.brand ?? "",
+            imageUrl: r.image_url ?? undefined,
+            at: Date.parse(r.created_at) || 0,
+          })),
+      ),
+    [storedMine, recentScans],
+  );
+
+  // Re-render when a record or sharp photo lands.
+  const [, setFillVersion] = useState(0);
+  useEffect(() => subscribeSearchFill(() => setFillVersion((v) => v + 1)), []);
 
   useEffect(() => {
     void getRecentSearches().then(setRecentSearches);
   }, []);
 
+  const typedAt = useRef(0);
   useEffect(() => {
+    typedAt.current = Date.now();
     const t = setTimeout(() => setDebouncedQuery(inputValue), DEBOUNCE_MS);
     return () => clearTimeout(t);
   }, [inputValue]);
@@ -126,10 +186,42 @@ export default function DiscoverProductSearchScreen() {
     [router, inputValue, rememberSearch],
   );
 
+  const hasQuery = trimmed.length >= 2;
+
+  const myMatches = useMemo(() => {
+    if (!hasQuery || isBarcode) return [] as MyProduct[];
+    return myProducts.filter((p) => productMatchesQuery(p, parsed.terms)).slice(0, MAX_MY_PRODUCTS);
+  }, [hasQuery, isBarcode, myProducts, parsed.terms]);
+
   // Scores come from the canonical record — the same one the result page shows —
-  // never from the sparse search hit.
-  const resultBarcodes = useMemo(() => results.map((r) => r.barcode), [results]);
-  const canonicalScores = useCanonicalScores(resultBarcodes);
+  // never from the sparse search hit. Records load once typing pauses (below).
+  const resultBarcodes = useMemo(
+    () => [...myMatches.map((p) => p.barcode), ...results.map((r) => r.barcode)],
+    [myMatches, results],
+  );
+  const canonicalScores = useCanonicalScores(resultBarcodes, { resolveMissing: false });
+
+  const fillKey = resultBarcodes.slice(0, FILL_COUNT).join(",");
+  useEffect(() => {
+    if (!fillKey) return;
+    const t = setTimeout(() => {
+      const mine: ProductInfo[] = myMatches.map(
+        (p) => ({ barcode: p.barcode, name: p.name, brand: p.brand, imageUrl: p.imageUrl, nutrition: {}, source: "openfoodfacts" }) as ProductInfo,
+      );
+      void fillSearchRecords([...mine, ...results.map((r) => r.product)].slice(0, FILL_COUNT));
+    }, FILL_AFTER_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `fillKey` captures the visible results
+  }, [fillKey]);
+
+  // Scrolling loaded more: fill those too once the list settles.
+  const moreKey = results.slice(FILL_COUNT).map((r) => r.barcode).join(",");
+  useEffect(() => {
+    if (!moreKey) return;
+    const t = setTimeout(() => void fillSearchRecords(results.slice(FILL_COUNT).map((r) => r.product)), FILL_AFTER_MS);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `moreKey` captures the extra results
+  }, [moreKey]);
 
   // Diet words in the query switch on their chips ("granola no added sugar").
   const queryFilterKey = parsed.filters.join(",");
@@ -139,62 +231,96 @@ export default function DiscoverProductSearchScreen() {
     setFilters((prev) => new Set([...prev, ...(queryFilterKey.split(",") as SearchFilterId[])]));
   }, [queryFilterKey]);
 
-  const rows = useMemo(() => {
-    const queryWords = parsed.terms.split(" ").filter((w) => w.length > 0).length;
-    const scored = results.map((r, index) => {
-      const s = canonicalScores[r.barcode]?.gut_score;
-      // A resolved result already carries its canonical record with the photo URL that was
-      // warmed; a late one picks up its record from the cache once it lands.
-      const late = r.resolved ? null : getCachedCanonicalProduct(r.barcode);
-      const product = late ? { ...late, imageUrl: late.imageUrl ?? r.product.imageUrl } : r.product;
-      const exact = nameMatchCount(product, parsed.terms) >= queryWords;
-      const score = typeof s === "number" ? Math.round(s) : null;
-      // Still being looked up, unless the lookup already gave up (then there's no score to wait for).
-      const scoring = score === null && !recentlyFailed(r.barcode);
-      const photo = Boolean(product.imageUrl);
-      return { barcode: r.barcode, product, index, batch: r.batch, exact, photo, onTime: r.resolved, scoring, score };
-    });
-    const kept = scored.filter((r) => [...filters].every((f) => passesSearchFilter(f, r.product, r.score)));
-    // Within each batch: real packaged products (with a photo) before bare database entries like
-    // a store's generic "Tortilla Chips", then products named for the query, then best score;
-    // unscored keep search order. Batches stay in arrival order and complete results stay above
-    // late ones, so nothing already on screen moves when more arrive.
-    return kept.sort((a, b) => {
-      if (a.batch !== b.batch) return a.batch - b.batch;
-      if (a.onTime !== b.onTime) return a.onTime ? -1 : 1;
-      if (a.photo !== b.photo) return a.photo ? -1 : 1;
-      if (a.exact !== b.exact) return a.exact ? -1 : 1;
-      if (a.score !== null && b.score !== null) return b.score - a.score || a.index - b.index;
-      if (a.score !== null) return -1;
-      if (b.score !== null) return 1;
-      return a.index - b.index;
-    });
-  }, [results, canonicalScores, filters, parsed.terms]);
-
-  // One event per settled search. Searches with no results show which
-  // products and words the catalog is missing.
-  const lastTrackedSearch = useRef<string | null>(null);
-  useEffect(() => {
-    if (!trimmed || isLoading) return;
-    const key = `${trimmed.toLowerCase()}|${filterList.slice().sort().join(",")}`;
-    if (lastTrackedSearch.current === key) return;
-    lastTrackedSearch.current = key;
-    track("search_performed", {
-      query: trimmed.toLowerCase(),
-      results: rows.length,
-      filters: filterList,
-      is_barcode: isBarcode,
-      failed: Boolean(error),
-    });
-  }, [trimmed, isLoading, filterList, rows.length, isBarcode, error]);
-
-  positionOf.current = (barcode: string) => {
-    const i = rows.findIndex((r) => r.barcode === barcode);
-    return i < 0 ? null : i + 1;
+  type Row = {
+    barcode: string;
+    product: ProductInfo;
+    index: number;
+    mine: boolean;
+    hasPhoto: boolean;
+    scoring: boolean;
+    pending: boolean;
+    score: number | null;
+  };
+  const toRow = (hit: ProductInfo, index: number, mine: boolean): Row => {
+    const record = getCachedCanonicalProduct(hit.barcode);
+    const s = canonicalScores[hit.barcode]?.gut_score;
+    const score = typeof s === "number" ? Math.round(s) : null;
+    // The search photo shows at once; the sharp record photo replaces it once downloaded.
+    const hitUrl = searchDisplayUrl(hit.imageUrl);
+    const recordUrl = searchDisplayUrl(record?.imageUrl);
+    const imageUrl = recordUrl && isSearchPhotoReady(recordUrl) ? recordUrl : (hitUrl ?? undefined);
+    const product = { ...(record ?? hit), imageUrl };
+    // Still being looked up, unless the lookup already gave up (then there's no score to wait for).
+    const scoring = score === null && !recentlyFailed(hit.barcode);
+    return { barcode: hit.barcode, product, index, mine, hasPhoto: Boolean(hitUrl), scoring, pending: !record && scoring, score };
   };
 
-  const best = rows[0] && rows[0].exact && rows[0].score !== null && rows[0].score >= BEST_MATCH_MIN ? rows[0] : null;
-  const listRows = best ? rows.slice(1) : rows;
+  const rows = (() => {
+    const mineKeys = new Set(myMatches.map((p) => p.barcode));
+    const mine = myMatches.map((p, i) =>
+      toRow({ barcode: p.barcode, name: p.name, brand: p.brand, imageUrl: p.imageUrl, nutrition: {}, source: "openfoodfacts" } as ProductInfo, i, true),
+    );
+    const found = results.filter((r) => !mineKeys.has(r.barcode)).map((r, i) => toRow(r.product, i, false));
+    // A card whose record hasn't arrived can't be checked yet: keep it until it can.
+    const keep = (r: Row) =>
+      [...filters].every((f) => (r.pending || (f === "top" && r.scoring) ? true : passesSearchFilter(f, r.product, r.score)));
+    const healthiest = filters.has("top");
+    const order = (a: Row, b: Row) => {
+      if (healthiest) {
+        // Scores slide in as they land: scored first (best first), then the rest in search order.
+        if (a.score !== null && b.score !== null) return b.score - a.score || a.index - b.index;
+        if (a.score !== null) return -1;
+        if (b.score !== null) return 1;
+      }
+      // Real packaged products (with a photo) before bare database entries; otherwise best
+      // match, then most scanned, as the search returned them.
+      if (a.hasPhoto !== b.hasPhoto) return a.hasPhoto ? -1 : 1;
+      return a.index - b.index;
+    };
+    return {
+      mine: mine.filter(keep).sort((a, b) => (healthiest ? order(a, b) : a.index - b.index)),
+      found: found.filter(keep).sort(order),
+    };
+  })();
+  const allRows = [...rows.mine, ...rows.found];
+
+  // One event per settled search (typing stopped). Searches with no results show which
+  // products and words the catalog is missing; first_results_ms is how long the list took.
+  const firstResultsMs = useRef<number | null>(null);
+  useEffect(() => {
+    firstResultsMs.current = null;
+  }, [trimmed]);
+  useEffect(() => {
+    if (firstResultsMs.current === null && !isUpdating && !isLoading && results.length > 0) {
+      firstResultsMs.current = Date.now() - typedAt.current;
+    }
+  }, [results, isUpdating, isLoading]);
+  const lastTrackedSearch = useRef<string | null>(null);
+  const rowCount = allRows.length;
+  useEffect(() => {
+    if (!trimmed || isLoading || isUpdating) return;
+    const key = `${trimmed.toLowerCase()}|${filterList.slice().sort().join(",")}`;
+    if (lastTrackedSearch.current === key) return;
+    const t = setTimeout(() => {
+      lastTrackedSearch.current = key;
+      track("search_performed", {
+        query: trimmed.toLowerCase(),
+        results: rowCount,
+        filters: filterList,
+        is_barcode: isBarcode,
+        failed: Boolean(error),
+        did_you_mean: didYouMean,
+        first_results_ms: firstResultsMs.current,
+        your_products: myMatches.length,
+      });
+    }, SETTLED_MS);
+    return () => clearTimeout(t);
+  }, [trimmed, isLoading, isUpdating, filterList, rowCount, isBarcode, error, didYouMean, myMatches.length]);
+
+  positionOf.current = (barcode: string) => {
+    const i = allRows.findIndex((r) => r.barcode === barcode);
+    return i < 0 ? null : i + 1;
+  };
 
   // Discover shelves power the suggested searches and aisle counts.
   const { ready: shelvesReady, shelfFor } = useDiscoverShelves();
@@ -240,7 +366,6 @@ export default function DiscoverProductSearchScreen() {
     inputRef.current?.focus();
   };
 
-  const hasQuery = trimmed.length >= 2;
   const bottomPad = { paddingBottom: insets.bottom + rs(32) };
 
   const renderBody = () => {
@@ -461,14 +586,32 @@ export default function DiscoverProductSearchScreen() {
     }
 
     // ── Products ──
-    if (isLoading && results.length === 0) {
+    const didYouMeanRow = didYouMean ? (
+      <Pressable
+        style={({ pressed }) => [styles.didYouMean, pressed && styles.pressed]}
+        onPress={() => {
+          track("search_did_you_mean_tapped", { query: trimmed.toLowerCase(), suggestion: didYouMean });
+          setInputValue(didYouMean);
+          setDebouncedQuery(didYouMean);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={`Did you mean ${didYouMean}?`}
+      >
+        <Ionicons name="sparkles-outline" size={rs(15)} color={ShelfColors.primary} />
+        <Text style={styles.didYouMeanText}>
+          Did you mean <Text style={styles.didYouMeanTerm}>{didYouMean}</Text>?
+        </Text>
+      </Pressable>
+    ) : null;
+
+    if (isLoading && allRows.length === 0) {
       return (
         <View style={[styles.body, styles.content]}>
           <SearchResultsSkeleton />
         </View>
       );
     }
-    if (error && results.length === 0) {
+    if (error && allRows.length === 0) {
       return (
         <View style={[styles.body, styles.content]}>
           <SearchMessageCard
@@ -481,16 +624,13 @@ export default function DiscoverProductSearchScreen() {
         </View>
       );
     }
-    if (results.length === 0) {
+    if (results.length === 0 && rows.mine.length === 0 && !isUpdating) {
       return (
         <View style={[styles.body, styles.content]}>
-          <SearchMessageCard
-            icon="barcode-outline"
-            title="Not rated yet"
-            body={`We couldn't find “${trimmed}”. Scan the barcode and we'll score it in seconds.`}
-            action="Scan it now"
-            onAction={() => router.replace("/(tabs)/scan")}
-          />
+          {didYouMeanRow}
+          {!didYouMean ? (
+            <SearchMessageCard icon="search-outline" title="No products found" body={`Nothing matches “${trimmed}” yet.`} />
+          ) : null}
         </View>
       );
     }
@@ -498,11 +638,23 @@ export default function DiscoverProductSearchScreen() {
     const filterNames = SEARCH_FILTERS.filter((f) => filters.has(f.id))
       .map((f) => f.label.toLowerCase())
       .join(", ");
+    const renderRow = (item: Row, index: number, count: number) => (
+      <SearchResultRow
+        key={item.barcode}
+        product={item.product}
+        score={item.score}
+        flag={searchFlag(item.product, item.score)}
+        first={index === 0}
+        last={index === count - 1}
+        scoring={item.scoring}
+        onPress={() => openProduct(item.barcode)}
+      />
+    );
     return (
       <FlatList
         style={styles.body}
         contentContainerStyle={[styles.listContent, bottomPad]}
-        data={listRows}
+        data={rows.found}
         keyExtractor={(item) => item.barcode}
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
@@ -522,32 +674,19 @@ export default function DiscoverProductSearchScreen() {
                 <Text style={styles.exactText}>Exact match</Text>
               </View>
             ) : null}
-            {rows.length > 0 ? (
-              <SectionLabel>{`${rows.length} ${rows.length === 1 ? "result" : "results"} · best score first`}</SectionLabel>
+            {didYouMeanRow}
+            {rows.mine.length > 0 ? (
+              <View style={styles.mineBlock}>
+                <SectionLabel>Your products</SectionLabel>
+                <View>{rows.mine.map((r, i) => renderRow(r, i, rows.mine.length))}</View>
+              </View>
             ) : null}
-            {best ? (
-              <BestMatchCard
-                product={best.product}
-                score={best.score!}
-                why={searchReason(best.product)}
-                onPress={() => openProduct(best.barcode)}
-              />
-            ) : null}
+            {rows.found.length > 0 && rows.mine.length > 0 ? <SectionLabel>More results</SectionLabel> : null}
           </View>
         }
-        renderItem={({ item, index }) => (
-          <SearchResultRow
-            product={item.product}
-            score={item.score}
-            flag={searchFlag(item.product, item.score)}
-            first={index === 0}
-            last={index === listRows.length - 1}
-            scoring={item.scoring}
-            onPress={() => openProduct(item.barcode)}
-          />
-        )}
+        renderItem={({ item, index }) => renderRow(item, index, rows.found.length)}
         ListEmptyComponent={
-          rows.length === 0 ? (
+          allRows.length === 0 && results.length > 0 ? (
             <SearchMessageCard
               icon="options-outline"
               title="No matches with these filters"
@@ -763,6 +902,19 @@ const styles = StyleSheet.create({
   reports: { gap: rs(8) },
   hint: { fontFamily: Fonts.body, fontSize: rf(12), color: ShelfColors.secondary, textAlign: "center" },
 
+  didYouMean: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: rs(8),
+    paddingVertical: rs(10),
+    paddingHorizontal: rs(14),
+    borderRadius: rs(14),
+    backgroundColor: "#FFFFFF",
+    marginBottom: rs(10),
+  },
+  didYouMeanText: { fontFamily: Fonts.body, fontSize: rf(14), color: ShelfColors.text },
+  didYouMeanTerm: { fontFamily: Fonts.cardTitle, color: ShelfColors.primary },
+  mineBlock: { gap: rs(10), marginBottom: rs(14) },
   resultsHead: { gap: rs(12), marginBottom: rs(12) },
   exactPill: {
     flexDirection: "row",

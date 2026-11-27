@@ -10,6 +10,7 @@ import {
 import { shouldRetryQuery } from "@/lib/network-errors";
 import { normalizeOffImageUrl } from "@/lib/off-image";
 import { fillSharedProducts, readSharedProducts } from "@/lib/shared-product-cache";
+import { suggestSpelling } from "@/lib/spelling";
 import {
   lookupOffProductByBarcode,
   searchOFFByTerm,
@@ -17,33 +18,29 @@ import {
   searchUsdaByQuery,
   type ProductInfo,
 } from "@/lib/product-lookup";
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery, type InfiniteData } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { useMemo } from "react";
 
 /**
- * One search result. `product` is the canonical record when it resolved in time
- * (the same record the scan page scores), otherwise the search hit itself.
- * `batch` is the order it arrived in: a later batch never jumps above an earlier one.
+ * One search result: the search engine's hit, shown the moment it arrives. Its
+ * score comes later from the canonical record (see fillSearchRecords), the same
+ * record the scan page scores.
  */
-export type SearchResult = { barcode: string; product: ProductInfo; resolved: boolean; batch: number };
+export type SearchResult = { barcode: string; product: ProductInfo; fromTypoSearch: boolean };
 
 const BARCODE_RE = /^\d{8,13}$/;
-/** Hits per search-engine request. */
-const PAGE_SIZE = 20;
-/**
- * Results arrive in batches, each held back until its records and photos are
- * ready, so cards appear complete instead of filling in one by one. OFF answers
- * about five product reads at a time, so the first batch is one screenful (one
- * round of reads) and shows in ~3s; the next batch is warmed in the background
- * while the user looks, so scrolling finds it ready.
- */
-const FIRST_BATCH = 6;
-const BATCH = 10;
-const USDA_FALLBACK_THRESHOLD = 5;
-/** Caps on the wait for a slow network: whatever isn't ready by then fills in afterwards. */
-const RECORD_BUDGET_MS = 5_000;
-const PHOTO_BUDGET_MS = 2_000;
+/** Hits per request while typing: about one screen once duplicates are folded. */
+const LIVE_PAGE_SIZE = 15;
+/** Fewer real matches than this and a typo-tolerant search fills in. */
+const TYPO_SEARCH_BELOW = 5;
+/** USDA is slow (~1 s+): only when a search found nothing at all. */
+const USDA_FALLBACK_THRESHOLD = 1;
+/** A typed search should feel instant; a request this slow is dropped and the last list stays. */
+const LIVE_TIMEOUT_MS = 6_000;
+/** Caps on the wait for one product's record and sharp photo while filling scores. */
+const RECORD_BUDGET_MS = 6_000;
+const PHOTO_BUDGET_MS = 2_500;
 const OFF_FAST_TIMEOUT_MS = 3_500;
 
 // ── Query understanding ──────────────────────────────────────────────────────
@@ -136,45 +133,98 @@ function dedupe(products: ProductInfo[]): ProductInfo[] {
   });
 }
 
-// ── Loading a complete page ──────────────────────────────────────────────────
-
 function after<T>(ms: number, value: T): Promise<T> {
   return new Promise((resolve) => setTimeout(() => resolve(value), ms));
 }
 
-// Shared across batches and the background warm-up, so a product is read and a photo
-// downloaded once even when both ask for it.
+// ── Query matching ──────────────────────────────────────────────────────────
+
+/** True when every typed word starts a word of the product's name, brand or categories. */
+export function productMatchesQuery(product: Pick<ProductInfo, "name" | "brand" | "categories">, terms: string): boolean {
+  return matchesAllWords(product as ProductInfo, queryStems(terms));
+}
+
+/** Products named for every typed word first; otherwise the engine's order (most scanned first). */
+function orderByMatch(products: ProductInfo[], terms: string): ProductInfo[] {
+  const wanted = queryStems(terms).length;
+  return products
+    .map((p, i) => ({ p, i, exact: nameMatchCount(p, terms) >= wanted }))
+    .sort((a, b) => (a.exact === b.exact ? a.i - b.i : a.exact ? -1 : 1))
+    .map((x) => x.p);
+}
+
+// ── Filling in scores and sharp photos ──────────────────────────────────────
+
 const recordReads = new Map<string, Promise<ProductInfo | null>>();
 const photoLoads = new Map<string, Promise<boolean>>();
+const readyPhotos = new Set<string>();
+const fillListeners = new Set<() => void>();
+let notifyTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Batches "a photo or record finished" into one re-render. */
+function notifyFill(): void {
+  if (notifyTimer) return;
+  notifyTimer = setTimeout(() => {
+    notifyTimer = null;
+    for (const listener of fillListeners) listener();
+  }, 80);
+}
+
+export function subscribeSearchFill(listener: () => void): () => void {
+  fillListeners.add(listener);
+  return () => fillListeners.delete(listener);
+}
 
 function warmPhoto(url: string): Promise<boolean> {
   let load = photoLoads.get(url);
   if (!load) {
-    load = Image.prefetch(url, "memory-disk").catch(() => false);
+    load = Image.prefetch(url, "memory-disk")
+      .then((ok) => {
+        if (ok) {
+          readyPhotos.add(url);
+          notifyFill();
+        }
+        return ok;
+      })
+      .catch(() => false);
     photoLoads.set(url, load);
     if (photoLoads.size > 300) photoLoads.delete(photoLoads.keys().next().value as string);
   }
   return load;
 }
 
-function displayUrl(url: string | undefined): string | undefined {
+/** The sharp photo is downloaded, so swapping to it won't flash an empty box. */
+export function isSearchPhotoReady(url: string | undefined): boolean {
+  return !!url && readyPhotos.has(url);
+}
+
+/**
+ * Open the connection to the photo server before the first result needs it.
+ * From far away the handshake alone is ~1 s; photos then share the one
+ * connection (HTTP/2). expo-image has its own connection pool, so this goes
+ * through expo-image, not fetch.
+ */
+export function warmUpSearchPhotos(): void {
+  void Image.prefetch(
+    "https://images.openfoodfacts.org/images/products/001/600/027/5263/front_en.77.100.jpg",
+    "memory",
+  ).catch(() => false);
+}
+
+export function searchDisplayUrl(url: string | undefined): string | undefined {
   return normalizeOffImageUrl(url) ?? url;
 }
 
 /**
- * The full lookup (OFF + USDA, then fallbacks) runs a few at a time and can take
- * several seconds each, which is why scores used to trickle in. OFF's product
- * endpoint alone answers in ~1.5s; a record with label nutrition and ingredients
- * is as good as the full lookup and becomes canonical directly. Only incomplete
- * ones take the slow path.
+ * OFF's product endpoint answers in ~1.5 s; a record with label nutrition and
+ * ingredients is as good as the full lookup and becomes canonical directly.
+ * Only incomplete ones take the slow path.
  */
 async function recordFor(barcode: string, deadline: number, sharedHit = false): Promise<ProductInfo | null> {
   const cached = getCachedCanonicalProduct(barcode);
   if (cached || recentlyFailed(barcode)) return cached;
   const key = canonicalBarcodeKey(barcode) || barcode;
   let read = recordReads.get(key);
-  // The shared cache already gave us OFF's record and it wasn't complete: reading OFF
-  // again would return the same thing, so go straight to the full lookup.
   if (!read && sharedHit) read = Promise.resolve(null);
   if (!read) {
     read = lookupOffProductByBarcode(barcode, OFF_FAST_TIMEOUT_MS)
@@ -191,36 +241,50 @@ async function recordFor(barcode: string, deadline: number, sharedHit = false): 
     .catch(() => null);
 }
 
-/** Resolve each hit to its canonical record and warm its photo, all hits at once. */
-async function completeBatch(hits: ProductInfo[]): Promise<SearchResult[]> {
+const filling = new Set<string>();
+
+/**
+ * Load the canonical record (score) and sharp photo for results on screen.
+ * Called once typing pauses, never per letter: OFF allows ~100 product reads a
+ * minute. Products someone searched before come from our shared cache in one
+ * query; the rest are read from OFF a few at a time and cached for the next person.
+ */
+export async function fillSearchRecords(hits: ProductInfo[]): Promise<void> {
   await hydrateCanonicalProducts();
-  const deadline = Date.now() + RECORD_BUDGET_MS;
-  // Start every photo while the records load.
   for (const hit of hits) {
-    const hitUrl = displayUrl(hit.imageUrl);
-    if (hitUrl) void warmPhoto(hitUrl);
+    const url = searchDisplayUrl(hit.imageUrl);
+    if (url) void warmPhoto(url);
   }
-  // One query for every product someone has searched before, instead of an OFF read each.
-  const needed = hits
-    .map((h) => h.barcode)
-    .filter(
-      (b) => !getCachedCanonicalProduct(b) && !recentlyFailed(b) && !recordReads.has(canonicalBarcodeKey(b) || b),
+  const todo = hits.filter((h) => {
+    const key = canonicalBarcodeKey(h.barcode) || h.barcode;
+    if (filling.has(key)) return false;
+    const cached = getCachedCanonicalProduct(h.barcode);
+    if (cached) {
+      const url = searchDisplayUrl(cached.imageUrl);
+      if (url) void warmPhoto(url);
+      return false;
+    }
+    return !recentlyFailed(h.barcode);
+  });
+  if (todo.length === 0) return;
+  for (const h of todo) filling.add(canonicalBarcodeKey(h.barcode) || h.barcode);
+  try {
+    const needed = todo.map((h) => h.barcode);
+    const shared = await readSharedProducts(needed).catch(() => new Map<string, ProductInfo>());
+    for (const [barcode, info] of shared) adoptCanonicalProduct({ ...info, barcode });
+    fillSharedProducts(needed.filter((b) => !shared.has(b)));
+    const deadline = Date.now() + RECORD_BUDGET_MS;
+    await Promise.all(
+      todo.map(async (hit) => {
+        const record = await recordFor(hit.barcode, deadline, shared.has(hit.barcode));
+        const url = searchDisplayUrl(record?.imageUrl);
+        if (url) await Promise.race([warmPhoto(url), after(PHOTO_BUDGET_MS, false)]);
+        notifyFill();
+      }),
     );
-  const shared = await readSharedProducts(needed);
-  for (const [barcode, info] of shared) adoptCanonicalProduct({ ...info, barcode });
-  // The rest get cached on the server for the next person.
-  fillSharedProducts(needed.filter((b) => !shared.has(b)));
-  return Promise.all(
-    hits.map(async (hit): Promise<SearchResult> => {
-      const record = await recordFor(hit.barcode, deadline, shared.has(hit.barcode));
-      // Keep the search hit's photo when the record has none.
-      const product = record ? { ...record, imageUrl: record.imageUrl ?? hit.imageUrl } : hit;
-      const url = displayUrl(product.imageUrl);
-      if (url) await Promise.race([warmPhoto(url), after(PHOTO_BUDGET_MS, false)]);
-      // `batch` is set from the page's position once it lands in the list.
-      return { barcode: hit.barcode, product: { ...product, imageUrl: url }, resolved: record !== null, batch: 0 };
-    }),
-  );
+  } finally {
+    for (const h of todo) filling.delete(canonicalBarcodeKey(h.barcode) || h.barcode);
+  }
 }
 
 /**
@@ -246,135 +310,152 @@ export function labelClause(filters: SearchFilterId[]): string {
     .join(" ");
 }
 
-/**
- * Where the next batch comes from: labelled matches first (once they run out the
- * plain search continues; labels are sparse), engine page, offset in that page.
- */
-type PageParam = { labeled: boolean; page: number; offset: number };
-type SearchPage = { results: SearchResult[]; next: PageParam | null };
+// ── Live search ─────────────────────────────────────────────────────────────
 
-async function findHits(
+/**
+ * Where the next page comes from: labelled matches first (once they run out the
+ * plain search continues; labels are sparse), then the engine page.
+ */
+type PageParam = { labeled: boolean; page: number };
+type LivePage = { hits: SearchResult[]; next: PageParam | null; didYouMean: string | null };
+
+function isAbort(error: unknown, signal?: AbortSignal): boolean {
+  return !!signal?.aborted || (error instanceof Error && error.name === "AbortError");
+}
+
+async function engineSearch(
   terms: string,
-  page: number,
   clause: string,
+  page: number,
+  signal: AbortSignal | undefined,
+  mode: { prefix?: boolean; fuzzy?: boolean },
 ): Promise<{ hits: ProductInfo[]; hasMore: boolean }> {
   try {
-    const { products, pageCount } = await searchOFFFullText(terms, { page, pageSize: PAGE_SIZE, clause });
+    const { products, pageCount } = await searchOFFFullText(terms, {
+      page,
+      pageSize: LIVE_PAGE_SIZE,
+      clause,
+      signal,
+      timeoutMs: LIVE_TIMEOUT_MS,
+      ...mode,
+    });
     return { hits: products, hasMore: page < pageCount };
   } catch (error) {
-    // Full-text search is down or throttled: the classic CGI search still honours the words
-    // (not the labels; the phone-side filter covers those).
-    if (clause) return { hits: [], hasMore: false };
-    const products = await searchOFFByTerm(terms, PAGE_SIZE, null, {
+    if (isAbort(error, signal) || clause || mode.fuzzy) throw error;
+    // Full-text search is down or throttled: the classic CGI search still honours
+    // whole words (slower, so only as a fallback).
+    const products = await searchOFFByTerm(terms, LIVE_PAGE_SIZE, null, {
       page,
       host: "us",
       preferEnglish: true,
       preferCgi: true,
     });
     if (products.length === 0 && page === 1) throw error;
-    return { hits: products, hasMore: products.length >= PAGE_SIZE };
+    return { hits: products, hasMore: products.length >= LIVE_PAGE_SIZE };
   }
 }
 
-type EnginePage = { matched: ProductInfo[]; hasMore: boolean };
-// One engine request feeds two batches (and the warm-up): keep it for a few minutes.
-const enginePages = new Map<string, { at: number; page: Promise<EnginePage> }>();
-const ENGINE_PAGE_TTL_MS = 5 * 60_000;
+const asResults = (products: ProductInfo[], fromTypoSearch: boolean): SearchResult[] =>
+  products.map((p) => ({ barcode: p.barcode, product: p, fromTypoSearch }));
 
-function enginePage(terms: string, clause: string, param: PageParam): Promise<EnginePage> {
-  const key = `${terms}|${param.labeled ? clause : ""}|${param.page}`;
-  const kept = enginePages.get(key);
-  if (kept && Date.now() - kept.at < ENGINE_PAGE_TTL_MS) return kept.page;
-  const page = (async (): Promise<EnginePage> => {
-    const stems = queryStems(terms);
-    const { hits, hasMore } = await findHits(terms, param.page, param.labeled ? clause : "");
-    let matched = hits.filter((p) => matchesAllWords(p, stems));
-    // USDA only when OFF really has little: it's slower and its photos are sparse.
-    if (!param.labeled && param.page === 1 && matched.length < USDA_FALLBACK_THRESHOLD) {
-      const usda = await searchUsdaByQuery(terms, 10).catch(() => [] as ProductInfo[]);
-      matched = [...matched, ...usda.filter((p) => matchesAllWords(p, stems))];
-    }
-    return { matched: dedupe(matched), hasMore };
-  })();
-  page.catch(() => enginePages.delete(key));
-  enginePages.set(key, { at: Date.now(), page });
-  if (enginePages.size > 40) enginePages.delete(enginePages.keys().next().value as string);
-  return page;
-}
-
-function batchSize(param: PageParam, clause: string): number {
-  const first = param.page === 1 && param.offset === 0 && param.labeled === Boolean(clause);
-  return first ? FIRST_BATCH : BATCH;
-}
-
-function nextParam(param: PageParam, size: number, source: EnginePage): PageParam | null {
-  if (param.offset + size < source.matched.length) return { ...param, offset: param.offset + size };
-  if (source.hasMore) return { labeled: param.labeled, page: param.page + 1, offset: 0 };
-  return param.labeled ? { labeled: false, page: 1, offset: 0 } : null;
-}
-
-function notSeen(products: ProductInfo[], seen: Set<string>): ProductInfo[] {
-  return products.filter((p) => !seen.has(canonicalBarcodeKey(p.barcode) || p.barcode));
-}
-
-/** Read the next batch's records and photos ahead of time, so scrolling finds it ready. */
-async function warmBatch(terms: string, clause: string, param: PageParam, seen: Set<string>): Promise<void> {
-  const source = await enginePage(terms, clause, param);
-  const hits = notSeen(source.matched.slice(param.offset, param.offset + batchSize(param, clause)), seen);
-  await completeBatch(hits);
-}
-
-async function fetchProductBatch(
+export async function fetchLivePage(
   terms: string,
   clause: string,
   param: PageParam,
-  seen: Set<string>,
-): Promise<SearchPage> {
-  let at: PageParam | null = param;
-  // Skip over batches that turn out empty (everything already shown) instead of returning nothing.
-  for (let hops = 0; at && hops < 4; hops++) {
-    const source = await enginePage(terms, clause, at);
-    const size = batchSize(at, clause);
-    const hits = notSeen(source.matched.slice(at.offset, at.offset + size), seen);
-    const next = nextParam(at, size, source);
-    if (hits.length > 0 || !next) {
-      const results = await completeBatch(hits);
-      if (next) {
-        const shown = new Set(seen);
-        for (const r of results) shown.add(canonicalBarcodeKey(r.barcode) || r.barcode);
-        void warmBatch(terms, clause, next, shown).catch(() => undefined);
-      }
-      return { results, next };
-    }
-    at = next;
+  signal?: AbortSignal,
+): Promise<LivePage> {
+  const stems = queryStems(terms);
+  const typedWords = terms.split(" ").filter(Boolean);
+  // Mid-word, the last word can be too short for the engine ("oreo t") or a word it
+  // ignores ("peanut but"). Then search the finished words and narrow on the phone.
+  const finished = typedWords.slice(0, -1).join(" ");
+  const lastIsPartial = typedWords.length > 1 && typedWords[typedWords.length - 1].length < 2;
+  const search = (words: string) =>
+    engineSearch(words, param.labeled ? clause : "", param.page, signal, { prefix: true });
+  let { hits, hasMore } = await search(lastIsPartial ? finished : terms);
+  let matched = orderByMatch(dedupe(hits.filter((p) => matchesAllWords(p, stems))), terms);
+  if (matched.length === 0 && !lastIsPartial && finished) {
+    ({ hits, hasMore } = await search(finished));
+    matched = orderByMatch(dedupe(hits.filter((p) => matchesAllWords(p, stems))), terms);
   }
-  return { results: [], next: at };
+  const next: PageParam | null = hasMore
+    ? { labeled: param.labeled, page: param.page + 1 }
+    : param.labeled
+      ? { labeled: false, page: 1 }
+      : null;
+
+  const first = param.page === 1 && param.labeled === Boolean(clause);
+  if (!first || matched.length >= TYPO_SEARCH_BELOW) {
+    return { hits: asResults(matched, false), next, didYouMean: null };
+  }
+
+  // Few real matches: maybe a typo. Words are allowed one edit each.
+  let didYouMean: string | null = null;
+  let extra: ProductInfo[] = [];
+  try {
+    const fuzzy = await engineSearch(terms, "", 1, signal, { fuzzy: true });
+    didYouMean = suggestSpelling(terms, fuzzy.hits);
+    if (didYouMean) {
+      const fixedStems = queryStems(didYouMean);
+      extra = orderByMatch(dedupe(fuzzy.hits.filter((p) => matchesAllWords(p, fixedStems))), didYouMean);
+    }
+  } catch (error) {
+    if (isAbort(error, signal)) throw error;
+  }
+  const shown = new Set(matched.map((p) => canonicalBarcodeKey(p.barcode) || p.barcode));
+  extra = dedupe([...matched, ...extra]).filter((p) => !shown.has(canonicalBarcodeKey(p.barcode) || p.barcode));
+
+  if (matched.length + extra.length < USDA_FALLBACK_THRESHOLD && !param.labeled) {
+    const usda = await searchUsdaByQuery(terms, 10).catch(() => [] as ProductInfo[]);
+    return { hits: asResults(usda.filter((p) => matchesAllWords(p, stems)), false), next: null, didYouMean };
+  }
+  return { hits: [...asResults(matched, false), ...asResults(extra, true)], next, didYouMean };
 }
 
 async function fetchBarcodeProduct(barcode: string): Promise<SearchResult | null> {
   const product = await resolveCanonicalProduct(barcode);
   if (!product) return null;
-  const url = normalizeOffImageUrl(product.imageUrl) ?? product.imageUrl;
-  if (url) await Promise.race([Image.prefetch(url, "memory-disk").catch(() => false), after(PHOTO_BUDGET_MS, false)]);
-  return { barcode, product: { ...product, imageUrl: url }, resolved: true, batch: 0 };
+  const url = searchDisplayUrl(product.imageUrl);
+  if (url) await Promise.race([warmPhoto(url), after(PHOTO_BUDGET_MS, false)]);
+  return { barcode, product: { ...product, imageUrl: url }, fromTypoSearch: false };
 }
 
 export type ProductSearchResult = {
   results: SearchResult[];
   /** What the query was understood as (search words + diet filters). */
   parsed: ParsedSearch;
+  /** Nothing to show yet for this query (no earlier list to narrow either). */
   isLoading: boolean;
+  /** A request for the typed text is still out; the list on screen is from a shorter query. */
+  isUpdating: boolean;
   isFetchingNextPage: boolean;
   hasNextPage: boolean;
   fetchNextPage: () => void;
   isBarcode: boolean;
+  /** A corrected spelling the typo search found ("cherios" → "cheerios"). */
+  didYouMean: string | null;
   error: Error | null;
   refetch: () => void;
 };
 
+type LiveData = InfiniteData<LivePage, PageParam>;
+
+/** Earlier results narrowed on the phone to what's typed now, shown while the new request runs. */
+function narrowed(previous: LiveData | undefined, terms: string): LiveData | undefined {
+  const page = previous?.pages[0];
+  if (!page) return undefined;
+  const stems = queryStems(terms);
+  const hits = previous!.pages.flatMap((p) => p.hits).filter((r) => matchesAllWords(r.product, stems));
+  if (hits.length === 0) return undefined;
+  return { pages: [{ hits, next: null, didYouMean: null }], pageParams: [previous!.pageParams[0]] };
+}
+
 /**
- * @param filters chips switched on in the screen; together with the diet words in
- * the query they narrow the search on the engine, not just on the phone.
+ * Search as you type. Each settled keystroke asks the engine (word-start match
+ * on the last word), cancels the request for what was typed before, and shows
+ * hits right away; scores fill in through fillSearchRecords.
+ * @param filters chips switched on in the screen; together with the diet words
+ * in the query they narrow the search on the engine, not just on the phone.
  */
 export function useProductSearchQuery(query: string, filters: SearchFilterId[] = []): ProductSearchResult {
   const trimmed = query.trim();
@@ -392,33 +473,31 @@ export function useProductSearchQuery(query: string, filters: SearchFilterId[] =
   });
 
   const textQuery = useInfiniteQuery({
-    // Keyed by words + engine filters: "granola no added sugar" and "granola" + the chip share results.
-    queryKey: ["productSearch", "v3", parsed.terms, clause],
-    queryFn: ({ pageParam, client, queryKey }) => {
-      // Later batches skip products an earlier batch already showed (only earlier ones:
-      // a refetch of the first batch must not count its own old results).
-      const prev = client.getQueryData<{ pages: SearchPage[]; pageParams: PageParam[] }>(queryKey);
-      const at = (prev?.pageParams ?? []).findIndex(
-        (p) => p.labeled === pageParam.labeled && p.page === pageParam.page && p.offset === pageParam.offset,
-      );
-      const earlier = at >= 0 ? prev!.pages.slice(0, at) : (prev?.pages ?? []);
-      const seen = new Set(earlier.flatMap((p) => p.results.map((r) => canonicalBarcodeKey(r.barcode) || r.barcode)));
-      return fetchProductBatch(parsed.terms, clause, pageParam, seen);
-    },
-    initialPageParam: { labeled: Boolean(clause), page: 1, offset: 0 } as PageParam,
-    getNextPageParam: (last: SearchPage) => last.next ?? undefined,
-    // Tapping a chip re-asks the engine; keep today's list (filtered on the phone) up meanwhile.
-    placeholderData: (previous, previousQuery) => (previousQuery?.queryKey[2] === parsed.terms ? previous : undefined),
+    queryKey: ["productSearch", "live-v1", parsed.terms, clause],
+    queryFn: ({ pageParam, signal }) => fetchLivePage(parsed.terms, clause, pageParam, signal),
+    initialPageParam: { labeled: Boolean(clause), page: 1 } as PageParam,
+    getNextPageParam: (last: LivePage) => last.next ?? undefined,
+    placeholderData: (previous) => narrowed(previous as LiveData | undefined, parsed.terms),
     enabled: !isBarcode && parsed.terms.length >= 2,
     staleTime: 5 * 60_000,
     gcTime: 10 * 60_000,
-    retry: shouldRetryQuery,
+    // A typed search is replaced by the next keystroke; one quick retry at most.
+    retry: (count, error) => count < 1 && shouldRetryQuery(count, error),
   });
 
-  const textResults = useMemo(
-    () => (textQuery.data?.pages ?? []).flatMap((p, batch) => p.results.map((r) => ({ ...r, batch }))),
-    [textQuery.data],
-  );
+  const textResults = useMemo(() => {
+    const seen = new Set<string>();
+    const out: SearchResult[] = [];
+    for (const page of textQuery.data?.pages ?? []) {
+      for (const r of page.hits) {
+        const key = canonicalBarcodeKey(r.barcode) || r.barcode;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        out.push({ ...r, product: { ...r.product, imageUrl: searchDisplayUrl(r.product.imageUrl) } });
+      }
+    }
+    return out;
+  }, [textQuery.data]);
 
   if (isBarcode) {
     const hit = barcodeQuery.data ?? null;
@@ -426,10 +505,12 @@ export function useProductSearchQuery(query: string, filters: SearchFilterId[] =
       results: hit ? [hit] : [],
       parsed,
       isLoading: barcodeQuery.isLoading,
+      isUpdating: false,
       isFetchingNextPage: false,
       hasNextPage: false,
       fetchNextPage: () => {},
       isBarcode: true,
+      didYouMean: null,
       error: barcodeQuery.error as Error | null,
       refetch: () => {
         void barcodeQuery.refetch();
@@ -441,12 +522,14 @@ export function useProductSearchQuery(query: string, filters: SearchFilterId[] =
     results: textResults,
     parsed,
     isLoading: textQuery.isLoading,
+    isUpdating: textQuery.isPlaceholderData && textQuery.isFetching,
     isFetchingNextPage: textQuery.isFetchingNextPage,
     hasNextPage: textQuery.hasNextPage,
     fetchNextPage: () => {
       void textQuery.fetchNextPage();
     },
     isBarcode: false,
+    didYouMean: textQuery.isPlaceholderData ? null : (textQuery.data?.pages[0]?.didYouMean ?? null),
     error: textQuery.error as Error | null,
     refetch: () => {
       void textQuery.refetch();

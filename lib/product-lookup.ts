@@ -118,10 +118,18 @@ async function fetchWithTimeout(
 ): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  // A caller's signal (e.g. a search the user typed past) cancels too.
+  const outer = init?.signal;
+  const onOuterAbort = () => controller.abort();
+  if (outer) {
+    if (outer.aborted) controller.abort();
+    else outer.addEventListener("abort", onOuterAbort);
+  }
   try {
     const res = await fetch(url, { ...init, signal: controller.signal });
     return res;
   } catch (e) {
+    if (outer?.aborted) throw e; // cancelled by the caller, not a timeout: no log
     if (e instanceof Error && e.name === "AbortError") {
       console.warn("[fetchWithTimeout] Request timed out after", timeoutMs, "ms for", url);
       throw new Error(`Request timeout: ${url}`);
@@ -130,6 +138,7 @@ async function fetchWithTimeout(
     throw e;
   } finally {
     clearTimeout(timer);
+    outer?.removeEventListener("abort", onOuterAbort);
   }
 }
 
@@ -169,6 +178,8 @@ export interface ProductInfo {
   serving_g?: number;
   /** Open Food Facts countries it's sold in ("en:united-states"…), when known. */
   countries?: string[];
+  /** How many different people scanned it on Open Food Facts (search hits only). */
+  scans?: number;
   /** Which database the product was found in */
   source: "openfoodfacts" | "usda" | "upcitemdb" | "barcodelookup" | "chain_menu";
   /**
@@ -578,6 +589,7 @@ function offHitToProductInfo(p: any, preferEnglish = false): ProductInfo | null 
     name: String(name).trim(),
     brand: brandFromProductName(String(name), normalizeOffBrand(String(p.brands || "").trim())),
     barcode: String(p.code || p._id || ""),
+    scans: typeof p.unique_scans_n === "number" ? p.unique_scans_n : undefined,
     imageUrl: frontImage?.url,
     imageMinSide: frontImage?.width && frontImage?.height ? Math.min(frontImage.width, frontImage.height) : undefined,
     imageLang: frontImage?.lang,
@@ -776,6 +788,8 @@ export async function searchOFFByTerm(
 }
 
 const OFF_FULL_TEXT_SEARCH_URL = "https://search.openfoodfacts.org/search";
+// Since Nov 2026 Search-a-licious returns no nutriments, so a hit can't be scored
+// like a barcode lookup; scores come from the product record (fillSearchRecords).
 const OFF_FULL_TEXT_FIELDS =
   "code,lang,product_name,product_name_en,generic_name,generic_name_en,brands,categories,nutriments,serving_size,quantity,countries,images,selected_images,image_front_url,image_front_small_url,unique_scans_n";
 
@@ -786,6 +800,30 @@ const OFF_FULL_TEXT_FIELDS =
 export function searchTagToText(tag: string): string {
   const text = tag.replace(/^[a-z]{2}:/i, "").trim();
   return /^[a-z0-9]+(-[a-z0-9]+)+$/.test(text) ? text.replace(/-/g, " ") : text;
+}
+
+/**
+ * Clean words → engine syntax. `prefix` adds a wildcard to the last word (2+
+ * letters; a 1-letter wildcard matches half the catalog). `fuzzy` allows one
+ * edit in words of 4+ letters. Numbers are left exact either way.
+ */
+export function toEngineWords(words: string, options?: { prefix?: boolean; fuzzy?: boolean }): string {
+  const list = words.split(" ").filter(Boolean);
+  return list
+    .map((w, i) => {
+      const numeric = /^\d+$/.test(w);
+      if (options?.fuzzy && !numeric && w.length >= 4) return `${w}~1`;
+      if (options?.prefix && i === list.length - 1 && !numeric && w.length >= 2) return `${w}*`;
+      return w;
+    })
+    .join(" ");
+}
+
+/** Opens the connection to the search engine early, so the first typed letter doesn't pay for it. */
+export function warmUpProductSearch(): void {
+  void fetch(`${OFF_FULL_TEXT_SEARCH_URL}?q=a&page_size=1&fields=code`, {
+    headers: { "User-Agent": "Gutsy/1.0 (https://github.com/gutsy-app)" },
+  }).catch(() => undefined);
 }
 
 export type OFFFullTextPage = { products: ProductInfo[]; pageCount: number };
@@ -807,6 +845,12 @@ export async function searchOFFFullText(
     pageSize?: number;
     /** Extra query clause built by the app (e.g. a labels filter), not user text. */
     clause?: string;
+    /** Treat the last word as the start of a word, for search as you type ("chee" → Cheerios). */
+    prefix?: boolean;
+    /** Allow one typo in each word of 4+ letters ("cherios" → Cheerios). */
+    fuzzy?: boolean;
+    signal?: AbortSignal;
+    timeoutMs?: number;
   },
 ): Promise<OFFFullTextPage> {
   // Lowercase and strip query syntax: "/" starts a regex and AND/OR/NOT are
@@ -819,15 +863,16 @@ export async function searchOFFFullText(
     .replace(/\s+/g, " ")
     .trim();
   if (!words || isRateLimited("off-search")) return { products: [], pageCount: 0 };
+  const engineWords = toEngineWords(words, options);
   const page = Math.max(1, options?.page ?? 1);
   const pageSize = Math.min(Math.max(1, options?.pageSize ?? 20), 50);
   const clause = options?.clause ? ` ${options.clause}` : "";
   // Search-a-licious field names (not the product API's *_tags names): countries, labels.
-  const q = encodeURIComponent(`${words}${clause} countries:"${getActiveMarket().offCountryTag}"`);
+  const q = encodeURIComponent(`${engineWords}${clause} countries:"${getActiveMarket().offCountryTag}"`);
   const res = await fetchWithTimeout(
     `${OFF_FULL_TEXT_SEARCH_URL}?q=${q}&page=${page}&page_size=${pageSize}&sort_by=-unique_scans_n&fields=${OFF_FULL_TEXT_FIELDS}`,
-    { headers: { "User-Agent": "Gutsy/1.0 (https://github.com/gutsy-app)" } },
-    8_000,
+    { headers: { "User-Agent": "Gutsy/1.0 (https://github.com/gutsy-app)" }, signal: options?.signal },
+    options?.timeoutMs ?? 8_000,
   );
   if (res.status === 429) {
     markRateLimited("off-search");
@@ -840,14 +885,12 @@ export async function searchOFFFullText(
   for (const raw of hits) {
     const p = raw as Record<string, unknown>;
     // Search-a-licious returns lists where the product API returns strings.
-    const info = offHitToProductInfo(
-      {
-        ...p,
-        brands: Array.isArray(p.brands) ? p.brands.map((b) => searchTagToText(String(b))).join(",") : p.brands,
-        categories: Array.isArray(p.categories) ? p.categories.join(", ") : p.categories,
-      },
-      true,
-    );
+    const asProduct = {
+      ...p,
+      brands: Array.isArray(p.brands) ? p.brands.map((b) => searchTagToText(String(b))).join(",") : p.brands,
+      categories: Array.isArray(p.categories) ? p.categories.join(", ") : p.categories,
+    };
+    const info = offHitToProductInfo(asProduct, true);
     if (info?.barcode) products.push(info);
   }
   return { products, pageCount: typeof data?.page_count === "number" ? data.page_count : 0 };
@@ -1581,6 +1624,8 @@ export async function lookupOffProductByBarcode(
 /** Image-only lookup via UPCItemDB and Barcode Lookup (skips OFF / USDA). */
 export async function lookupProductImageFromFallbackApis(
   barcode: string,
+  /** Only take a photo from a record this accepts (e.g. its name matches the product). */
+  accept?: (hit: ProductInfo) => boolean,
 ): Promise<string | undefined> {
   const variants = getBarcodeVariants(barcode);
   if (variants.length === 0) return undefined;
@@ -1598,7 +1643,7 @@ export async function lookupProductImageFromFallbackApis(
   const results = await Promise.all(tasks);
   for (const hit of results) {
     const url = hit?.imageUrl?.trim();
-    if (url) return url;
+    if (url && (!accept || accept(hit!))) return url;
   }
   return undefined;
 }

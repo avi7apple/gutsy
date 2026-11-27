@@ -16,7 +16,17 @@ import { useEffect, useMemo, useState } from "react";
  * record is resolved — render no score rather than a number that could change
  * when the product is opened.
  */
-export function useCanonicalScores(barcodes: string[]): Record<string, ComputedScores> {
+export function useCanonicalScores(
+  barcodes: string[],
+  options?: {
+    /**
+     * false: only read records that are already cached and re-render as more
+     * land; the caller decides what to fetch (search fetches only once typing pauses).
+     */
+    resolveMissing?: boolean;
+  },
+): Record<string, ComputedScores> {
+  const resolveMissing = options?.resolveMissing ?? true;
   const [profile, setProfile] = useState<OnboardingProfile | null | undefined>(undefined);
   const [version, setVersion] = useState(0);
   const key = barcodes.join(",");
@@ -40,6 +50,7 @@ export function useCanonicalScores(barcodes: string[]): Record<string, ComputedS
     void hydrateCanonicalProducts().then(() => {
       if (cancelled) return;
       setVersion((v) => v + 1);
+      if (!resolveMissing) return;
       for (const barcode of barcodes) {
         if (!barcode || getCachedCanonicalProduct(barcode) || recentlyFailed(barcode)) continue;
         void resolveCanonicalProduct(barcode).catch(() => undefined);

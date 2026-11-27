@@ -24,6 +24,7 @@ import { getPendingScanResult } from "@/lib/scan-result-store";
 import { isNetworkRequestFailure } from "@/lib/network-errors";
 import { supabase } from "@/lib/supabase";
 import type { ScanResult } from "@/types/scan";
+import { rememberMyProduct } from "@/lib/live-search";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
@@ -438,6 +439,13 @@ export default function ScanResultScreen() {
         setResult(scanResult);
         setLoading(false);
         setSavedAlternatives(null);
+        // Opened products show first in search next time, straight from the phone.
+        rememberMyProduct({
+          barcode: scanResult.barcode ?? discoverScan.barcode,
+          name: scanResult.product_name ?? scanResult.food_name ?? "",
+          brand: scanResult.manufacturer ?? "",
+          imageUrl: scanResult.image_url,
+        });
         if (viewOnly) {
           void loadAlternativesForResult(scanResult, activeProfile, {
             persist: false,

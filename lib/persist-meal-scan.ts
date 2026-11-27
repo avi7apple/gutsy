@@ -1,3 +1,4 @@
+import { rememberMyProduct } from "@/lib/live-search";
 import {
   serializeAlternativesForStorage,
   type AlternativeProduct,
@@ -186,6 +187,15 @@ export async function persistMealScan(
   options: PersistMealScanOptions,
 ): Promise<PersistMealScanResult> {
   const { result, alternatives, existingScanId, queryClient, forceCoreColumns } = options;
+  if (result.barcode) {
+    // Scanned products show first in search, straight from the phone.
+    rememberMyProduct({
+      barcode: result.barcode,
+      name: result.product_name ?? result.food_name ?? "",
+      brand: result.manufacturer ?? "",
+      imageUrl: result.image_url,
+    });
+  }
 
   try {
     const user = await resolveAuthUserForPersist();
