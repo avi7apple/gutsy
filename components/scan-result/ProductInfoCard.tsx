@@ -40,6 +40,8 @@ interface ProductInfoCardProps {
   hookIngredient?: string;
   captureMethod?: ScanResult["capture_method"];
   scanConfidence?: ScanResult["confidence"];
+  /** The AI explanation and recall check are still loading: show placeholders, not stand-in text. */
+  pending?: boolean;
 }
 
 export function ProductInfoCard({
@@ -56,6 +58,7 @@ export function ProductInfoCard({
   hookIngredient,
   captureMethod,
   scanConfidence,
+  pending = false,
 }: ProductInfoCardProps) {
   const [selectedImpact, setSelectedImpact] = useState<ImpactAreaId | null>(null);
 
@@ -239,9 +242,24 @@ export function ProductInfoCard({
         </View>
       ) : null}
 
-      <Text style={styles.healthSummary}>{insight.healthSummary ?? insight.gutReaction}</Text>
+      {pending ? (
+        <View style={styles.summaryPending} accessibilityLabel="Writing your gut summary">
+          <Shimmer height={rf(14)} borderRadius={rs(7)} />
+          <Shimmer height={rf(14)} borderRadius={rs(7)} />
+          <Shimmer width="62%" height={rf(14)} borderRadius={rs(7)} />
+        </View>
+      ) : (
+        <Text style={styles.healthSummary}>{insight.healthSummary ?? insight.gutReaction}</Text>
+      )}
 
-      {recallStatus === "found" ? null : recallLocked && recallStatus === "clear" && insight.recallHistory ? (
+      {pending && recallStatus !== "found" ? (
+        <View style={[styles.recallRow, styles.recallUnknown]}>
+          <Ionicons name="shield-outline" size={rp(20)} color={ScanResultColors.textMuted} />
+          <View style={styles.recallText}>
+            <Text style={styles.recallUnknownTitle}>Checking the FDA recall list…</Text>
+          </View>
+        </View>
+      ) : recallStatus === "found" ? null : recallLocked && recallStatus === "clear" && insight.recallHistory ? (
         <View style={[styles.recallRow, styles.recallSafe]}>
           <DesignIcon name="shield" size={rp(20)} color={ScanResultColors.riskGreenText} />
           <View style={styles.recallText}>
@@ -378,6 +396,7 @@ const styles = StyleSheet.create({
     lineHeight: rf(18),
     color: ScanResultColors.riskRedText,
   },
+  summaryPending: { gap: rs(9), paddingVertical: rs(4) },
   healthSummary: {
     fontFamily: "Manrope_400Regular",
     fontSize: rf(15),

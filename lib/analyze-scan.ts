@@ -1040,20 +1040,22 @@ export async function analyzeScan(
           ingredients: parsedIngredients,
         };
 
-        // 4. Show result immediately (before LLM)
-        if (onQuickResult) onQuickResult(baseResult);
+        // 4. Show result immediately (before LLM): score and flags are final, the
+        // AI explanation and recall check fill in when they're back.
+        const pendingResult: ScanResult = { ...baseResult, analysis_pending: true };
+        if (onQuickResult) onQuickResult(pendingResult);
 
         if (!imageUrl) {
           void imageRecoveryPromise.then((recovered) => {
             if (recovered && onQuickResult) {
-              onQuickResult({ ...baseResult, image_url: recovered });
+              onQuickResult({ ...pendingResult, image_url: recovered });
             }
           });
         } else {
           void imageRecoveryPromise.then((recovered) => {
             const best = pickBestAlternativeImage(imageUrl, recovered);
             if (best && best !== imageUrl && onQuickResult) {
-              onQuickResult({ ...baseResult, image_url: best });
+              onQuickResult({ ...pendingResult, image_url: best });
             }
           });
         }

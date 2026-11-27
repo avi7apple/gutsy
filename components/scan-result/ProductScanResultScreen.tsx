@@ -311,6 +311,7 @@ export function ProductScanResultScreen({
           impactDetails={result.analysis.impactDetails}
           captureMethod={result.capture_method}
           scanConfidence={result.confidence}
+          pending={Boolean(result.analysis_pending)}
           onRecallPress={onRecallPress}
         />
         <View style={styles.gap} />

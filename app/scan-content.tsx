@@ -252,6 +252,8 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   const scanRunTokenRef = useRef(0);
   /** The photo reading behind the result on screen, so "Not this product?" can offer the rest. */
   const photoMatchReadingRef = useRef<InstantProductFrame | null>(null);
+  /** The scan the user rejected with "Not this product?" (its run token): never saved. */
+  const rejectedRunTokenRef = useRef<number | null>(null);
   const instantLoopActiveRef = useRef(false);
   const instantLastScoredRef = useRef<{ name: string; at: number } | null>(null);
   const insets = useSafeAreaInsets();
@@ -1025,66 +1027,10 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     if (hasAutoBarcodeRunRef.current) return;
     hasAutoBarcodeRunRef.current = true;
 
-    const run = async () => {
-      try {
-        // Switch to barcode mode and immediately analyze the provided barcode.
-        setScanMode("barcode");
-        setScanned(true);
-        setIsActivelyScanning(false);
-        setIsAnalyzing(true);
-        setScanState("analyzing");
-        setAnalysisProgress(25);
-        setLookupPhase("searching");
-
-        prefetchBarcodeScan(barcode);
-
-        const result = await analyzeScan({ scan_type: "barcode", barcode }, profile, (quickResult) => {
-          if (!isMountedRef.current) return;
-          setAnalysisProgress(100);
-          setLookupPhase("searching");
-          setCurrentScanResult(quickResult);
-        });
-
-        if (!isMountedRef.current) return;
-        setAnalysisProgress(100);
-        setScanState("complete");
-        presentScanResult(result);
-        void loadAlternativesForResult(result);
-        await persistScanResult(result);
-      } catch (err) {
-        if (!isMountedRef.current) return;
-        console.warn("[scan-auto] Barcode analysis failed:", err);
-        if (err instanceof ProductNotFoundError) {
-          showBarcodeNotFoundPrompt();
-        } else if (isNetworkRequestFailure(err)) {
-          track("scan_failed", { method: "barcode", reason: "network_error", from: variant });
-          setErrorType("network_error");
-          setScanState("error");
-          Alert.alert(
-            "Connection Issue",
-            "We couldn't reach the lookup service. Check your connection and try again.",
-            [{ text: "OK", onPress: () => resetScanState() }],
-          );
-        } else {
-          track("scan_failed", { method: "barcode", reason: "analysis_error", from: variant });
-          Alert.alert("Scan Error", "Unable to process this barcode. Please try again.");
-        }
-      } finally {
-        if (isMountedRef.current) setIsAnalyzing(false);
-      }
-    };
-
-    void run();
-  }, [
-    barcode,
-    profile,
-    analyzeScan,
-    presentScanResult,
-    loadAlternativesForResult,
-    persistScanResult,
-    showBarcodeNotFoundPrompt,
-    variant,
-  ]);
+    // Same pipeline as a live barcode scan: the card opens as soon as the score is ready.
+    setScanMode("barcode");
+    void runBarcodeAnalysisRef.current(barcode);
+  }, [barcode, profile]);
 
   /**
    * The barcode pipeline: look the code up, score it, show the card. A photo
@@ -1107,23 +1053,13 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
 
     prefetchBarcodeScan(barcodeData);
 
-    try {
-      const result = await analyzeScan(
-        {
-          scan_type: "barcode",
-          barcode: barcodeData,
-        },
-        profile,
-        (quickResult) => {
-          if (!isMountedRef.current) return;
-          setAnalysisProgress(100);
-          setLookupPhase("searching");
-          // Only update current result, don't present yet - wait for full analysis
-          setCurrentScanResult(quickResult);
-        },
-      );
-
-      if (!isMountedRef.current) return;
+    const runToken = scanRunTokenRef.current;
+    // The card opens as soon as the product and score are ready; the AI
+    // explanation and recall check fill in a few seconds later.
+    let presented = false;
+    let finished = false;
+    const present = (result: ScanResult) => {
+      presented = true;
       setAnalysisProgress(100);
       setScanState("complete");
       if (source.via === "barcode") triggerHapticFeedback("success");
@@ -1136,10 +1072,45 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         setPhotoMatchOthers([]);
       }
       presentScanResult(result, method);
+    };
+    // Still showing this scan (not dismissed, no newer scan started)?
+    const stillCurrent = () => isMountedRef.current && scanRunTokenRef.current === runToken;
+
+    try {
+      const result = await analyzeScan(
+        {
+          scan_type: "barcode",
+          barcode: barcodeData,
+        },
+        profile,
+        (quickResult) => {
+          if (finished || !stillCurrent()) return;
+          if (presented) setCurrentScanResult(quickResult);
+          else present(quickResult);
+        },
+      );
+      finished = true;
+
+      if (!isMountedRef.current) return;
+      if (rejectedRunTokenRef.current === runToken) return;
+      if (!stillCurrent()) {
+        // The user moved on to another scan before this one finished: save it as its
+        // own row, without touching the card now on screen.
+        await persistMealScan({ result, queryClient }).catch(() => undefined);
+        return;
+      }
+      if (!presented) present(result);
+      else setCurrentScanResult(result);
       void loadAlternativesForResult(result);
       await persistScanResult(result);
     } catch (error) {
+      finished = true;
       if (!isMountedRef.current) return;
+      if (presented) {
+        // The card is already up with its score; only the explanation failed.
+        if (stillCurrent()) setCurrentScanResult((prev) => (prev ? { ...prev, analysis_pending: false } : prev));
+        return;
+      }
       setLookupPhase("notfound");
       if (error instanceof ProductNotFoundError && source.via === "photo") {
         // The match had no usable record after all: same as finding nothing.
@@ -1174,8 +1145,11 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       setScanned(false);
       setIsActivelyScanning(false);
     } finally {
-      if (isMountedRef.current) setIsAnalyzing(false);
-      isProcessingScanRef.current = false;
+      // A newer scan owns these now (this one was closed or replaced while loading).
+      if (scanRunTokenRef.current === runToken) {
+        if (isMountedRef.current) setIsAnalyzing(false);
+        isProcessingScanRef.current = false;
+      }
     }
   };
   const runBarcodeAnalysisRef = useRef(runBarcodeAnalysis);
@@ -1742,6 +1716,8 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     const switchTo = async (pick: ProductInfo) => {
       track("photo_match_corrected", { from: variant });
       const wrongScanId = savedScanIdRef.current;
+      // Its explanation may still be loading; when it lands, it must not be saved.
+      rejectedRunTokenRef.current = scanRunTokenRef.current;
       const remaining = photoMatchOthers.filter((p) => p.barcode !== pick.barcode);
       setShowResult(false);
       setSavedScanId(null);
@@ -1782,6 +1758,9 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   }, [photoMatchOthers, variant]);
 
   const resetScanAfterDismiss = useCallback(() => {
+    // A scan whose explanation is still loading finishes in the background (it
+    // still saves) without reopening or changing anything on screen.
+    scanRunTokenRef.current += 1;
     setShowResult(false);
     setPhotoMatchOthers([]);
     photoMatchReadingRef.current = null;

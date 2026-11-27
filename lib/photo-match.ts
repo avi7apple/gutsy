@@ -67,31 +67,46 @@ function wordsMatch(a: string, b: string): boolean {
   return a === b || (a.length > 3 && b.length > 3 && (a.startsWith(b) || b.startsWith(a)));
 }
 
-/** Share of identity words the two have in common (Jaccard, with plural/prefix tolerance). */
-function overlap(a: Set<string>, b: Set<string>): number {
-  if (a.size === 0 || b.size === 0) return 0;
+/**
+ * How well a record's words fit the package's words (1 = same words). A word
+ * on the record that isn't on the package ("Baked" Cheetos, "Multi Grain"
+ * Cheerios) means a different product, so it costs a full point; a package
+ * word the record leaves out ("cheese" on Cheetos Crunchy) is usually just
+ * description, so it costs half.
+ */
+function overlap(pkg: Set<string>, record: Set<string>): number {
+  if (pkg.size === 0 || record.size === 0) return 0;
   let shared = 0;
-  for (const w of a) if ([...b].some((x) => wordsMatch(w, x))) shared++;
-  return shared / (a.size + b.size - shared);
+  for (const w of pkg) if ([...record].some((x) => wordsMatch(w, x))) shared++;
+  const extra = [...record].filter((x) => ![...pkg].some((w) => wordsMatch(w, x))).length;
+  const missing = pkg.size - shared;
+  return shared / (shared + 0.5 * missing + extra);
 }
 
 function brandKey(brand: string | undefined): string {
   return words(brand).join("");
 }
 
+/**
+ * true: same maker. Also true when the record's brand is a sub-brand named on
+ * the package ("Goldfish" records for a Pepperidge Farm Goldfish box).
+ */
 function brandsAgree(reading: PhotoReading, hit: ProductInfo): boolean | null {
   const want = brandKey(reading.brand);
   const have = brandKey(hit.brand);
   if (!want || !have) return null;
   if (have.includes(want) || want.includes(have)) return true;
   // The brand is sometimes only in the record's name ("General Mills Cheerios").
-  return brandKey(hit.name).includes(want) ? true : false;
+  if (brandKey(hit.name).includes(want)) return true;
+  return brandKey(`${reading.product_name} ${reading.variant ?? ""}`).includes(have);
 }
 
 /**
  * How well one search hit fits the package: overlap of identity words (brand +
  * name + flavor), plus a bonus when the brand agrees and a penalty when both
  * brands are known and differ (a store-brand copy is not the product in hand).
+ * When the brands agree, the brand words may also be left out on both sides,
+ * so a record filed under a sub-brand isn't marked down for not repeating the maker.
  */
 export function scorePhotoHit(reading: PhotoReading, hit: ProductInfo): number {
   const brandWords = identityWords(reading.brand);
@@ -101,12 +116,30 @@ export function scorePhotoHit(reading: PhotoReading, hit: ProductInfo): number {
   for (const w of brandWords) if (!readWords.has(w)) readWords.add(w);
   let score = overlap(readWords, hitWords);
   const agree = brandsAgree(reading, hit);
-  if (agree === true) score += 0.15;
-  else if (agree === false) score -= 0.25;
+  if (agree === true) {
+    const makerWords = new Set([...brandWords, ...identityWords(hit.brand)]);
+    const without = (set: Set<string>) => new Set([...set].filter((w) => !makerWords.has(w)));
+    const nameOnly = identityWords(reading.product_name, reading.variant);
+    score = Math.max(score, overlap(without(nameOnly), without(identityWords(hit.name)))) + 0.15;
+  } else if (agree === false) score -= 0.25;
   return Math.max(0, Math.min(1, score));
 }
 
-/** Rank search hits. Ties keep the search order (most-scanned first), so the common record wins. */
+/**
+ * A record good enough to show as "the product": its own package photo and a
+ * brand. Open Food Facts holds many bare copies of popular products (old
+ * imports with no photo, no brand, never scanned) that match the name just as well.
+ */
+export function isShowableRecord(hit: ProductInfo): boolean {
+  return Boolean(hit.imageUrl?.trim() && hit.brand?.trim());
+}
+
+/**
+ * Rank search hits. Best match first; among equally good matches the record
+ * more people scanned wins (the common package, not a one-off upload). Only
+ * showable records are picked; bare copies can still be offered as "others"
+ * when nothing better fits.
+ */
 export function rankPhotoHits(reading: PhotoReading, hits: ProductInfo[]): PhotoMatch {
   const seen = new Set<string>();
   const scored = hits
@@ -115,13 +148,14 @@ export function rankPhotoHits(reading: PhotoReading, hits: ProductInfo[]): Photo
       seen.add(h.barcode);
       return true;
     })
-    .map((hit, index) => ({ hit, index, score: scorePhotoHit(reading, hit) }))
-    .sort((a, b) => b.score - a.score || a.index - b.index);
+    .map((hit, index) => ({ hit, index, score: scorePhotoHit(reading, hit), showable: isShowableRecord(hit) }))
+    .sort((a, b) => b.score - a.score || (b.hit.scans ?? 0) - (a.hit.scans ?? 0) || a.index - b.index);
 
-  const top = scored[0];
-  const best = top && top.score >= PHOTO_MATCH_MIN ? top.hit : null;
+  const pick = scored.find((s) => s.showable && s.score >= PHOTO_MATCH_MIN);
+  const best = pick?.hit ?? null;
   const others = scored
     .filter((s) => s.hit !== best && s.score >= PHOTO_CANDIDATE_MIN)
+    .sort((a, b) => Number(b.showable) - Number(a.showable))
     .slice(0, MAX_OTHERS)
     .map((s) => s.hit);
   return { best, others };

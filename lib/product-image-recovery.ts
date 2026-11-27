@@ -1,7 +1,8 @@
 import { canonicalBarcodeKey, getGtinLookupVariants } from "@/lib/barcode-normalize";
+import { isShowableRecord, PHOTO_MATCH_MIN, scorePhotoHit } from "@/lib/photo-match";
 import {
   lookupProductImageFromFallbackApis,
-  searchOFFByTerm,
+  searchOFFFullText,
   type ProductInfo,
 } from "@/lib/product-lookup";
 import {
@@ -30,26 +31,6 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number, fallback: T): Pr
     promise,
     new Promise<T>((resolve) => setTimeout(() => resolve(fallback), timeoutMs)),
   ]);
-}
-
-function toTokens(text: string): string[] {
-  return text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .split(/\s+/)
-    .filter((t) => t.length > 1);
-}
-
-function tokenJaccard(a: string[], b: string[]): number {
-  if (a.length === 0 || b.length === 0) return 0;
-  const setA = new Set(a);
-  const setB = new Set(b);
-  let intersection = 0;
-  for (const token of setA) {
-    if (setB.has(token)) intersection += 1;
-  }
-  const union = setA.size + setB.size - intersection;
-  return union === 0 ? 0 : intersection / union;
 }
 
 function setCachedProductImageUrl(barcode: string, url: string): void {
@@ -113,34 +94,46 @@ export async function fetchOffImageByBarcode(barcode: string): Promise<string | 
 
 export { getCuratedSeedImageUrl, isGoodOffImageUrl, pickBestAlternativeImage } from "@/lib/product-image-display";
 
+/**
+ * Whether another record is the same product as the one we need a photo for.
+ * Same test the photo scan uses to pick a product, so a borrowed photo is never
+ * of something else (a tub of Fromage Blanc on a box of Goldfish).
+ */
+function isSameProduct(name: string, brand: string, other: ProductInfo): boolean {
+  if (!name.trim()) return false;
+  return scorePhotoHit({ product_name: name, brand: brand || undefined }, other) >= PHOTO_MATCH_MIN;
+}
+
+/**
+ * A photo from another record of the same product (another size or an older
+ * upload). Uses the search engine that honours the words (the classic search
+ * ignores them and returns popular products), and only takes a close match.
+ */
 async function searchOffImageByName(
   name: string,
   brand?: string,
   excludeBarcode?: string,
 ): Promise<string | undefined> {
-  const query = [name, brand].filter(Boolean).join(" ").trim();
+  const query = [brand && !name.toLowerCase().includes(brand.toLowerCase()) ? brand : "", name]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
   if (!query) return undefined;
 
   const hits = await withTimeout(
-    searchOFFByTerm(query, IMAGE_RECOVERY_SEARCH_PAGE_SIZE, excludeBarcode).catch(() => []),
+    searchOFFFullText(query, { pageSize: IMAGE_RECOVERY_SEARCH_PAGE_SIZE })
+      .then((r) => r.products)
+      .catch(() => [] as ProductInfo[]),
     IMAGE_RECOVERY_TIMEOUT_MS,
     [] as ProductInfo[],
   );
-  if (hits.length === 0) return undefined;
-
-  const sourceTokens = toTokens(name);
-  const sourceBrandTokens = toTokens(brand ?? "");
-  const bestHit = hits
-    .filter((h) => !!h.imageUrl)
-    .sort((a, b) => {
-      const aName = tokenJaccard(sourceTokens, toTokens(a.name));
-      const bName = tokenJaccard(sourceTokens, toTokens(b.name));
-      const aBrand = tokenJaccard(sourceBrandTokens, toTokens(a.brand ?? ""));
-      const bBrand = tokenJaccard(sourceBrandTokens, toTokens(b.brand ?? ""));
-      return bName + bBrand * 0.25 - (aName + aBrand * 0.25);
-    })[0];
-
-  return bestHit?.imageUrl;
+  const excluded = canonicalBarcodeKey(excludeBarcode ?? "");
+  const best = hits
+    .filter((h) => isShowableRecord(h) && (!excluded || canonicalBarcodeKey(h.barcode) !== excluded))
+    .map((h, index) => ({ h, index, score: scorePhotoHit({ product_name: name, brand: brand || undefined }, h) }))
+    .filter((x) => x.score >= PHOTO_MATCH_MIN)
+    .sort((a, b) => b.score - a.score || (b.h.scans ?? 0) - (a.h.scans ?? 0) || a.index - b.index)[0];
+  return best?.h.imageUrl;
 }
 
 export type ResolveProductImageInput = {
@@ -188,7 +181,10 @@ export async function resolveProductImageUrl(
 
     const [freshOff, fallbackImage, searchImage] = await Promise.all([
       fetchOffImageByBarcode(barcode),
-      lookupProductImageFromFallbackApis(barcode).catch(() => undefined),
+      // Same barcode in another database, but those mix products up: the name must match too.
+      lookupProductImageFromFallbackApis(barcode, (hit) => !name.trim() || isSameProduct(name, brand, hit)).catch(
+        () => undefined,
+      ),
       name.trim()
         ? searchOffImageByName(name, brand, excludeBarcode)
         : Promise.resolve(undefined),

@@ -199,6 +199,11 @@ export interface ScanResult {
   capture_method?: ProductPhotoCaptureMethod;
   /** Parsed ingredients list (e.g. from barcode product data) */
   ingredients?: string[];
+  /**
+   * Shown before the AI explanation and recall check are back: the score and
+   * flags are final, the summary and recall rows show a loading state.
+   */
+  analysis_pending?: boolean;
 }
 
 /** Request body for analyze-scan */
