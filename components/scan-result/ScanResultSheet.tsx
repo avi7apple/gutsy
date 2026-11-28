@@ -379,7 +379,17 @@ function ProductScanResultSheet({
           else expandSheet();
         }}
       />
-      <Animated.View style={[styles.sheetContent, { paddingTop: statusBarPadding }]}>{content}</Animated.View>
+      {/* While collapsed the content can't scroll, so trying to scroll it drags
+          the sheet instead: it follows the finger and springs open on release.
+          Many people never notice the handle. Taps still reach the cards (the
+          drag only claims moves past a few points), and once open the
+          handlers come off so the content scrolls normally. */}
+      <Animated.View
+        style={[styles.sheetContent, { paddingTop: statusBarPadding }]}
+        {...(scrollEnabled ? null : panResponder.panHandlers)}
+      >
+        {content}
+      </Animated.View>
     </View>
   );
 }
