@@ -1,0 +1,7716 @@
+[
+ {
+  "id": "en:salt",
+  "name": "Salt",
+  "rank": 1,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:natural-flavouring",
+  "name": "Natural Flavoring",
+  "rank": 2,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:water",
+  "name": "Water",
+  "rank": 3,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sugar",
+  "name": "Sugar",
+  "rank": 4,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sea-salt",
+  "name": "Sea Salt",
+  "rank": 5,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e330",
+  "name": "Citric Acid",
+  "rank": 6,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e375",
+  "name": "Nicotinic Acid",
+  "rank": 7,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:folic-acid",
+  "name": "Folic Acid",
+  "rank": 8,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:wheat-flour",
+  "name": "Wheat Flour",
+  "rank": 9,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cane-sugar",
+  "name": "Cane Sugar",
+  "rank": 10,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:soya-lecithin",
+  "name": "Soy Lecithin",
+  "rank": 11,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:sunflower-oil",
+  "name": "Sunflower Oil",
+  "rank": 12,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:thiamin-mononitrate",
+  "name": "Thiamin Mononitrate",
+  "rank": 13,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:spice",
+  "name": "Spice",
+  "rank": 14,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e500ii",
+  "name": "Sodium Bicarbonate",
+  "rank": 15,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:canola-oil",
+  "name": "Canola Oil",
+  "rank": 16,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:garlic",
+  "name": "Garlic",
+  "rank": 17,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e101",
+  "name": "Riboflavins",
+  "rank": 18,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:enzyme",
+  "name": "Enzyme",
+  "rank": 19,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:colour",
+  "name": "Color",
+  "rank": 20,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:onion",
+  "name": "Onion",
+  "rank": 21,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:reduced-iron",
+  "name": "Reduced Iron",
+  "rank": 22,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:soya-oil",
+  "name": "Soybean Oil",
+  "rank": 23,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vegetable-oil",
+  "name": "Vegetable Oil",
+  "rank": 24,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:milk",
+  "name": "Milk",
+  "rank": 25,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:palm-oil",
+  "name": "Palm Oil",
+  "rank": 26,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:corn-starch",
+  "name": "Corn Starch",
+  "rank": 27,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:maltodextrin",
+  "name": "Maltodextrin",
+  "rank": 28,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:dextrose",
+  "name": "Dextrose",
+  "rank": 29,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:yeast",
+  "name": "Yeast",
+  "rank": 30,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:skimmed-milk",
+  "name": "Skim Milk",
+  "rank": 31,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:flour",
+  "name": "Flour",
+  "rank": 32,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e300",
+  "name": "Ascorbic Acid",
+  "rank": 33,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:soya-bean",
+  "name": "Soya Bean",
+  "rank": 34,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e415",
+  "name": "Xanthan Gum",
+  "rank": 35,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cocoa-butter",
+  "name": "Cocoa Butter",
+  "rank": 36,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:thiamin",
+  "name": "Thiamin",
+  "rank": 37,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:whey",
+  "name": "Whey",
+  "rank": 38,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cream",
+  "name": "Cream",
+  "rank": 39,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:retinyl-palmitate",
+  "name": "Retinyl Palmitate",
+  "rank": 40,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e955",
+  "name": "Sucralose",
+  "rank": 41,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cholecalciferol",
+  "name": "Cholecalciferol",
+  "rank": 42,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:yeast-extract",
+  "name": "Yeast Extract",
+  "rank": 43,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vinegar",
+  "name": "Vinegar",
+  "rank": 44,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (positive at 0 → positive at 1)"
+  ]
+ },
+ {
+  "id": "en:corn-syrup",
+  "name": "Corn Syrup",
+  "rank": 45,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:natural-and-artificial-flavouring",
+  "name": "Natural And Artificial Flavoring",
+  "rank": 46,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:almond",
+  "name": "Almond",
+  "rank": 47,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:preservative",
+  "name": "Preservative",
+  "rank": 48,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pyridoxine-hydrochloride",
+  "name": "Pyridoxine Hydrochloride",
+  "rank": 49,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:filtered-water",
+  "name": "Filtered Water",
+  "rank": 50,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:honey",
+  "name": "Honey",
+  "rank": 51,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:lactic-ferments",
+  "name": "Lactic Ferments",
+  "rank": 52,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e270",
+  "name": "Lactic Acid",
+  "rank": 53,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:chocolate",
+  "name": "Chocolate",
+  "rank": 54,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e412",
+  "name": "Guar Gum",
+  "rank": 55,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:corn",
+  "name": "Corn",
+  "rank": 56,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:oat",
+  "name": "Oat",
+  "rank": 57,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e170i",
+  "name": "Calcium Carbonate",
+  "rank": 58,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:tapioca",
+  "name": "Tapioca",
+  "rank": 59,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:vitamins",
+  "name": "Vitamins",
+  "rank": 60,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vitamin-b6",
+  "name": "Vitamin B6",
+  "rank": 61,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vitamin-c",
+  "name": "Vitamin C",
+  "rank": 62,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e150a",
+  "name": "Plain Caramel",
+  "rank": 63,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sunflower-lecithin",
+  "name": "Sunflower Lecithin",
+  "rank": 64,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:e306",
+  "name": "Tocopherol-Rich Extract",
+  "rank": 65,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vitamin-e",
+  "name": "Vitamin E",
+  "rank": 66,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:peanut",
+  "name": "Peanut",
+  "rank": 67,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:wheat-gluten",
+  "name": "Wheat Gluten",
+  "rank": 68,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:wheat",
+  "name": "Wheat",
+  "rank": 69,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sodium-citrate",
+  "name": "Sodium Citrate",
+  "rank": 70,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:e101i",
+  "name": "Riboflavin",
+  "rank": 71,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e160b",
+  "name": "Annatto",
+  "rank": 72,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:paprika",
+  "name": "Paprika",
+  "rank": 73,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:fortified-wheat-flour",
+  "name": "Fortified Wheat Flour",
+  "rank": 74,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:modified-corn-starch",
+  "name": "Modified Corn Starch",
+  "rank": 75,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:molasses",
+  "name": "Molasses",
+  "rank": 76,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:barley-malt-flour",
+  "name": "Barley Malt Flour",
+  "rank": 77,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:whey-protein",
+  "name": "Whey Protein",
+  "rank": 78,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:iron",
+  "name": "Iron",
+  "rank": 79,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:rice-flour",
+  "name": "Rice Flour",
+  "rank": 80,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vitamin-b12",
+  "name": "Vitamin B12",
+  "rank": 81,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:onion-powder",
+  "name": "Onion Powder",
+  "rank": 82,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e341i",
+  "name": "Monocalcium Phosphate",
+  "rank": 83,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:coconut-oil",
+  "name": "Coconut Oil",
+  "rank": 84,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:concentrated-lemon-juice",
+  "name": "Concentrated Lemon Juice",
+  "rank": 85,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vanilla-extract",
+  "name": "Vanilla Extract",
+  "rank": 86,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:e950",
+  "name": "Acesulfame Potassium",
+  "rank": 87,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:carbonated-water",
+  "name": "Carbonated Water",
+  "rank": 88,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:garlic-powder",
+  "name": "Garlic Powder",
+  "rank": 89,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:high-fructose-corn-syrup",
+  "name": "High Fructose Corn Syrup",
+  "rank": 90,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cinnamon",
+  "name": "Cinnamon",
+  "rank": 91,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cocoa",
+  "name": "Cocoa",
+  "rank": 92,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:palm-kernel-oil",
+  "name": "Palm Kernel Oil",
+  "rank": 93,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:tomato",
+  "name": "Tomato",
+  "rank": 94,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:butter",
+  "name": "Butter",
+  "rank": 95,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:black-pepper",
+  "name": "Black Pepper",
+  "rank": 96,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:potato",
+  "name": "Potato",
+  "rank": 97,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:e471",
+  "name": "Mono- And Diglycerides Of Fatty Acids",
+  "rank": 98,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:carrot",
+  "name": "Carrot",
+  "rank": 99,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e422",
+  "name": "Glycerol",
+  "rank": 100,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cheddar",
+  "name": "Cheddar",
+  "rank": 101,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e202",
+  "name": "Potassium Sorbate",
+  "rank": 102,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:oat-flakes",
+  "name": "Oat Flakes",
+  "rank": 103,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e960",
+  "name": "Steviol Glycosides",
+  "rank": 104,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e414",
+  "name": "Acacia Gum",
+  "rank": 105,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:buttermilk",
+  "name": "Buttermilk",
+  "rank": 106,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:tomato-concentrate",
+  "name": "Tomato Concentrate",
+  "rank": 107,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:whole-wheat-flour",
+  "name": "Whole Wheat Flour",
+  "rank": 108,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e160c",
+  "name": "Paprika Extract",
+  "rank": 109,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:distilled-vinegar",
+  "name": "Distilled Vinegar",
+  "rank": 110,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:modified-starch",
+  "name": "Modified Starch",
+  "rank": 111,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:turmeric",
+  "name": "Turmeric",
+  "rank": 112,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cyanocobalamin",
+  "name": "Cyanocobalamin",
+  "rank": 113,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e410",
+  "name": "Locust Bean Gum",
+  "rank": 114,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e407",
+  "name": "Carrageenan",
+  "rank": 115,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:potato-starch",
+  "name": "Potato Starch",
+  "rank": 116,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:brown-sugar",
+  "name": "Brown Sugar",
+  "rank": 117,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e296",
+  "name": "Malic Acid",
+  "rank": 118,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e466",
+  "name": "Sodium Carboxy Methyl Cellulose",
+  "rank": 119,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e508",
+  "name": "Potassium Chloride",
+  "rank": 120,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e621",
+  "name": "Monosodium Glutamate",
+  "rank": 121,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e450i",
+  "name": "Disodium Diphosphate",
+  "rank": 122,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e102",
+  "name": "Tartrazine",
+  "rank": 123,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:microbial-culture",
+  "name": "Microbial Culture",
+  "rank": 124,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:artificial-flavouring",
+  "name": "Artificial Flavoring",
+  "rank": 125,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:red-bell-pepper",
+  "name": "Red Bell Pepper",
+  "rank": 126,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:flax-seed",
+  "name": "Flax Seed",
+  "rank": 127,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:soy-protein-isolate",
+  "name": "Soy Protein Isolate",
+  "rank": 128,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vegetable-juice",
+  "name": "Vegetable Juice",
+  "rank": 129,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:parsley",
+  "name": "Parsley",
+  "rank": 130,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:skimmed-milk-powder",
+  "name": "Skim Milk Powder",
+  "rank": 131,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:egg",
+  "name": "Egg",
+  "rank": 132,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:flavouring",
+  "name": "Flavoring",
+  "rank": 133,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:e129",
+  "name": "Allura Red",
+  "rank": 134,
+  "failures": [],
+  "flags": [
+   "fewer than 2 positives"
+  ]
+ },
+ {
+  "id": "en:canola",
+  "name": "Canola Oil",
+  "rank": 135,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e211",
+  "name": "Sodium Benzoate",
+  "rank": 136,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e339",
+  "name": "Sodium Phosphates",
+  "rank": 137,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e392",
+  "name": "Extracts Of Rosemary",
+  "rank": 138,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:pea-protein",
+  "name": "Pea Protein",
+  "rank": 139,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:strawberry",
+  "name": "Strawberry",
+  "rank": 140,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:brown-rice-syrup",
+  "name": "Brown Rice Syrup",
+  "rank": 141,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cocoa-powder",
+  "name": "Cocoa Powder",
+  "rank": 142,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e133",
+  "name": "Brilliant Blue FCF",
+  "rank": 143,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sunflower-seed",
+  "name": "Sunflower Seed",
+  "rank": 144,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e418",
+  "name": "Gellan Gum",
+  "rank": 145,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e631",
+  "name": "Disodium Inosinate",
+  "rank": 146,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:extra-virgin-olive-oil",
+  "name": "Extra Virgin Olive Oil",
+  "rank": 147,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e440a",
+  "name": "Pectin",
+  "rank": 148,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e110",
+  "name": "Sunset Yellow FCF",
+  "rank": 149,
+  "failures": [],
+  "flags": [
+   "fewer than 2 positives"
+  ]
+ },
+ {
+  "id": "en:olive-oil",
+  "name": "Olive Oil",
+  "rank": 150,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:avocado-oil",
+  "name": "Avocado Oil",
+  "rank": 151,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e200",
+  "name": "Sorbic Acid",
+  "rank": 152,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cocoa-processed-with-alkali",
+  "name": "Cocoa Processed With Alkali",
+  "rank": 153,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:coconut",
+  "name": "Coconut",
+  "rank": 154,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:raising-agent",
+  "name": "Raising Agent",
+  "rank": 155,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:e282",
+  "name": "Calcium Propionate",
+  "rank": 156,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:rice",
+  "name": "Rice",
+  "rank": 157,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:dehydrated-onion",
+  "name": "Dehydrated Onion",
+  "rank": 158,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:minerals",
+  "name": "Minerals",
+  "rank": 159,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e160ai",
+  "name": "Beta-Carotene",
+  "rank": 160,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:ferrous-sulfate",
+  "name": "Ferrous Sulfate",
+  "rank": 161,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:caffeine",
+  "name": "Caffeine",
+  "rank": 162,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e627",
+  "name": "Disodium Guanylate",
+  "rank": 163,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:streptococcus-thermophilus",
+  "name": "Streptococcus Thermophilus",
+  "rank": 164,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:high-oleic-sunflower-oil",
+  "name": "High Oleic Sunflower Oil",
+  "rank": 165,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:egg-yolk",
+  "name": "Egg Yolk",
+  "rank": 166,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cocoa-paste",
+  "name": "Cocoa Paste",
+  "rank": 167,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:milkfat",
+  "name": "Milkfat",
+  "rank": 168,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:tapioca-syrup",
+  "name": "Tapioca Syrup",
+  "rank": 169,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:blueberry",
+  "name": "Blueberry",
+  "rank": 170,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:brown-rice-flour",
+  "name": "Brown Rice Flour",
+  "rank": 171,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:egg-white",
+  "name": "Egg White",
+  "rank": 172,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:soya-flour",
+  "name": "Soya Flour",
+  "rank": 173,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e332ii",
+  "name": "Tripotassium Citrate",
+  "rank": 174,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:lactobacillus-bulgaricus",
+  "name": "Lactobacillus Bulgaricus",
+  "rank": 175,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:milk-protein-concentrate",
+  "name": "Milk Protein Concentrate",
+  "rank": 176,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:spinach",
+  "name": "Spinach",
+  "rank": 177,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:tomato-puree",
+  "name": "Tomato Puree",
+  "rank": 178,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:brown-rice",
+  "name": "Brown Rice",
+  "rank": 179,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e340ii",
+  "name": "Dipotassium Phosphate",
+  "rank": 180,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:chicory-fibre",
+  "name": "Chicory Fiber",
+  "rank": 181,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:whey-protein-isolate",
+  "name": "Whey Protein Isolate",
+  "rank": 182,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:lactose",
+  "name": "Lactose",
+  "rank": 183,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:quinoa",
+  "name": "Quinoa",
+  "rank": 184,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:safflower-oil",
+  "name": "Safflower Oil",
+  "rank": 185,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:apple",
+  "name": "Apple",
+  "rank": 186,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:celery",
+  "name": "Celery",
+  "rank": 187,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:parmigiano-reggiano",
+  "name": "Parmigiano Reggiano",
+  "rank": 188,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e509",
+  "name": "Calcium Chloride",
+  "rank": 189,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:e385",
+  "name": "Calcium Disodium Ethylenediaminetetraacetate",
+  "rank": 190,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e428",
+  "name": "Gelatine",
+  "rank": 191,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:e301",
+  "name": "Sodium Ascorbate",
+  "rank": 192,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sesame-seeds",
+  "name": "Sesame Seeds",
+  "rank": 193,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:emulsifier",
+  "name": "Emulsifier",
+  "rank": 194,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:fruit-pectin",
+  "name": "Fruit Pectin",
+  "rank": 195,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:lemon-juice",
+  "name": "Lemon Juice",
+  "rank": 196,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:soya",
+  "name": "Soya",
+  "rank": 197,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:chia-seed",
+  "name": "Chia Seed",
+  "rank": 198,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:inulin",
+  "name": "Inulin",
+  "rank": 199,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:barley-malt-extract",
+  "name": "Barley Malt Extract",
+  "rank": 200,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e968",
+  "name": "Erythritol",
+  "rank": 201,
+  "failures": [],
+  "flags": [
+   "study language: \"clinical\""
+  ]
+ },
+ {
+  "id": "en:ginger",
+  "name": "Ginger",
+  "rank": 202,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:chocolate-chunk",
+  "name": "Chocolate Chunk",
+  "rank": 203,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:chili-pepper",
+  "name": "Chili Pepper",
+  "rank": 204,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:lactobacillus-acidophilus",
+  "name": "Lactobacillus Acidophilus",
+  "rank": 205,
+  "failures": [],
+  "flags": [
+   "health claim in whatItIs: \"microbiome\""
+  ]
+ },
+ {
+  "id": "en:monk-fruit-extract",
+  "name": "Monk Fruit Extract",
+  "rank": 206,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:fruit",
+  "name": "Fruit",
+  "rank": 207,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:biotin",
+  "name": "Biotin",
+  "rank": 208,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:wheat-starch",
+  "name": "Wheat Starch",
+  "rank": 209,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:chicken",
+  "name": "Chicken",
+  "rank": 210,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vitamin-a",
+  "name": "Vitamin A",
+  "rank": 211,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:rice-starch",
+  "name": "Rice Starch",
+  "rank": 212,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:oat-fibre",
+  "name": "Oat Fiber",
+  "rank": 213,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:corn-flour",
+  "name": "Corn Flour",
+  "rank": 214,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:oat-flour",
+  "name": "Oat Flour",
+  "rank": 215,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cranberry",
+  "name": "Cranberry",
+  "rank": 216,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e341",
+  "name": "Calcium Phosphates",
+  "rank": 217,
+  "failures": [],
+  "flags": [
+   "study language: \"according to\""
+  ]
+ },
+ {
+  "id": "en:cashew-nuts",
+  "name": "Cashew Nuts",
+  "rank": 218,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cider-vinegar",
+  "name": "Cider Vinegar",
+  "rank": 219,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:calcium-pantothenate",
+  "name": "Calcium Pantothenate",
+  "rank": 220,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cornmeal",
+  "name": "Cornmeal",
+  "rank": 221,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:peanut-butter",
+  "name": "Peanut Butter",
+  "rank": 222,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e472e",
+  "name": "Mono- And Diacetyltartaric Acid Esters Of Mono- And Diglycerides Of Fatty Acids",
+  "rank": 223,
+  "failures": [],
+  "flags": [
+   "study language: \"studies\""
+  ]
+ },
+ {
+  "id": "en:apple-juice",
+  "name": "Apple Juice",
+  "rank": 224,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:zinc-oxide",
+  "name": "Zinc Oxide",
+  "rank": 225,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:ergocalciferol",
+  "name": "Ergocalciferol",
+  "rank": 226,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e338",
+  "name": "Phosphoric Acid",
+  "rank": 227,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:wheat-bran",
+  "name": "Wheat Bran",
+  "rank": 228,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e516",
+  "name": "Calcium Sulphate",
+  "rank": 229,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:corn-syrup-solids",
+  "name": "Corn Syrup Solids",
+  "rank": 230,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:invert-sugar",
+  "name": "Invert Sugar",
+  "rank": 231,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:chicken-broth",
+  "name": "Chicken Broth",
+  "rank": 232,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:broccoli",
+  "name": "Broccoli",
+  "rank": 233,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:corn-maltodextrin",
+  "name": "Corn Maltodextrin",
+  "rank": 234,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:date",
+  "name": "Date",
+  "rank": 235,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:ferric-orthophosphate",
+  "name": "Ferric Orthophosphate",
+  "rank": 236,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:chickpea",
+  "name": "Chickpea",
+  "rank": 237,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:milk-protein-isolate",
+  "name": "Milk Protein Isolate",
+  "rank": 238,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pumpkin-seed",
+  "name": "Pumpkin Seed",
+  "rank": 239,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:lactase",
+  "name": "Lactase",
+  "rank": 240,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:soluble-corn-fiber",
+  "name": "Soluble Corn Fiber",
+  "rank": 241,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:raspberry",
+  "name": "Raspberry",
+  "rank": 242,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sodium-caseinate",
+  "name": "Sodium Caseinate",
+  "rank": 243,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:fructose",
+  "name": "Fructose",
+  "rank": 244,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e903",
+  "name": "Carnauba Wax",
+  "rank": 245,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:basil",
+  "name": "Basil",
+  "rank": 246,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pantothenic-acid",
+  "name": "Pantothenic Acid",
+  "rank": 247,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:banana",
+  "name": "Banana",
+  "rank": 248,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:soy-sauce",
+  "name": "Soy Sauce",
+  "rank": 249,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e452i",
+  "name": "Sodium Polyphosphate",
+  "rank": 250,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:jalapeno-pepper",
+  "name": "Jalapeno Pepper",
+  "rank": 251,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:corn-oil",
+  "name": "Corn Oil",
+  "rank": 252,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:thiamin-hydrochloride",
+  "name": "Thiamin Hydrochloride",
+  "rank": 253,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e551",
+  "name": "Silicon Dioxide",
+  "rank": 254,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:coconut-sugar",
+  "name": "Coconut Sugar",
+  "rank": 255,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:coating",
+  "name": "Coating",
+  "rank": 256,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:soured-milk",
+  "name": "Soured Milk",
+  "rank": 257,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:dried-garlic",
+  "name": "Dried Garlic",
+  "rank": 258,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e123",
+  "name": "Amaranth",
+  "rank": 259,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:baking-powder",
+  "name": "Baking Powder",
+  "rank": 260,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sunflower",
+  "name": "Sunflower",
+  "rank": 261,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:taurine",
+  "name": "Taurine",
+  "rank": 262,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:beef",
+  "name": "Beef",
+  "rank": 263,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:peanut-oil",
+  "name": "Peanut Oil",
+  "rank": 264,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:peanut-flour",
+  "name": "Peanut Flour",
+  "rank": 265,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:roasted-peanut",
+  "name": "Roasted Peanut",
+  "rank": 266,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:raisin",
+  "name": "Raisin",
+  "rank": 267,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:mustard-seed",
+  "name": "Mustard Seed",
+  "rank": 268,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e341iii",
+  "name": "Tricalcium Phosphate",
+  "rank": 269,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:romano-cheese",
+  "name": "Romano Cheese",
+  "rank": 270,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:oil",
+  "name": "Oil",
+  "rank": 271,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:semi-skimmed-milk",
+  "name": "Semi-Skimmed Milk",
+  "rank": 272,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:potassium-iodide",
+  "name": "Potassium Iodide",
+  "rank": 273,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:yellow-corn-flour",
+  "name": "Yellow Corn Flour",
+  "rank": 274,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:calcium-caseinate",
+  "name": "Calcium Caseinate",
+  "rank": 275,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pasteurized-skimmed-milk",
+  "name": "Pasteurized Skimmed Milk",
+  "rank": 276,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pasteurized-semi-skimmed-milk",
+  "name": "Pasteurized Semi-Skimmed Milk",
+  "rank": 277,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e951",
+  "name": "Aspartame",
+  "rank": 278,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e297",
+  "name": "Fumaric Acid",
+  "rank": 279,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:millet",
+  "name": "Millet",
+  "rank": 280,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e100",
+  "name": "Curcumin",
+  "rank": 281,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:sour-cream",
+  "name": "Sour Cream",
+  "rank": 282,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:bifidus",
+  "name": "Bifidus",
+  "rank": 283,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:whole-milk-powder",
+  "name": "Whole Milk Powder",
+  "rank": 284,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:soy-protein",
+  "name": "Soy Protein",
+  "rank": 285,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e322i",
+  "name": "Lecithin",
+  "rank": 286,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:vanilla",
+  "name": "Vanilla",
+  "rank": 287,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e339ii",
+  "name": "Disodium Phosphate",
+  "rank": 288,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e321",
+  "name": "Butylated Hydroxytoluene",
+  "rank": 289,
+  "failures": [],
+  "flags": [
+   "fewer than 2 positives"
+  ]
+ },
+ {
+  "id": "en:e250",
+  "name": "Sodium Nitrite",
+  "rank": 290,
+  "failures": [],
+  "flags": [
+   "fewer than 2 positives"
+  ]
+ },
+ {
+  "id": "en:cherry",
+  "name": "Cherry",
+  "rank": 291,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:beetroot",
+  "name": "Beetroot",
+  "rank": 292,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:chicken-fat",
+  "name": "Chicken Fat",
+  "rank": 293,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:maple-syrup",
+  "name": "Maple Syrup",
+  "rank": 294,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:lactobacillus-casei",
+  "name": "Lactobacillus Casei",
+  "rank": 295,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pecan-nut",
+  "name": "Pecan Nut",
+  "rank": 296,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:milk-chocolate",
+  "name": "Milk Chocolate",
+  "rank": 297,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:spring-onion",
+  "name": "Spring Onion",
+  "rank": 298,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:white-distilled-vinegar",
+  "name": "White Distilled Vinegar",
+  "rank": 299,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:cottonseed-oil",
+  "name": "Cottonseed Oil",
+  "rank": 300,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:hydrolysed-soy-protein",
+  "name": "Hydrolyzed Soy Protein",
+  "rank": 301,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e420",
+  "name": "Sorbitol",
+  "rank": 302,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cow-s-milk",
+  "name": "Cow's Milk",
+  "rank": 303,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:dark-chocolate",
+  "name": "Dark Chocolate",
+  "rank": 304,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e503ii",
+  "name": "Ammonium Hydrogen Carbonate",
+  "rank": 305,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:sesame-oil",
+  "name": "Sesame Oil",
+  "rank": 306,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:hazelnut",
+  "name": "Hazelnut",
+  "rank": 307,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:rye-flour",
+  "name": "Rye Flour",
+  "rank": 308,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:acid",
+  "name": "Acid",
+  "rank": 309,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e481",
+  "name": "Sodium Stearoyl-2-Lactylate",
+  "rank": 310,
+  "failures": [],
+  "flags": [
+   "contains a number"
+  ]
+ },
+ {
+  "id": "en:rapeseed-oil",
+  "name": "Rapeseed Oil",
+  "rank": 311,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:shiitake",
+  "name": "Shiitake",
+  "rank": 312,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:tapioca-flour",
+  "name": "Tapioca Flour",
+  "rank": 313,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review",
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:celery-powder",
+  "name": "Celery Powder",
+  "rank": 314,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vitamin-d",
+  "name": "Vitamin D",
+  "rank": 315,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:durum-wheat-flour",
+  "name": "Durum Wheat Flour",
+  "rank": 316,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:oregano",
+  "name": "Oregano",
+  "rank": 317,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e212",
+  "name": "Potassium Benzoate",
+  "rank": 318,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:grain-vinegar",
+  "name": "Grain Vinegar",
+  "rank": 319,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:pork",
+  "name": "Pork",
+  "rank": 320,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vegetable-pigment",
+  "name": "Vegetable Pigment",
+  "rank": 321,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:coconut-water",
+  "name": "Coconut Water",
+  "rank": 322,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:whole-egg",
+  "name": "Whole Egg",
+  "rank": 323,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:hydrogenated-vegetable-oil",
+  "name": "Hydrogenated Vegetable Oil",
+  "rank": 324,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e440",
+  "name": "Pectins",
+  "rank": 325,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:e340iii",
+  "name": "Tripotassium Phosphate",
+  "rank": 326,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:walnut",
+  "name": "Walnut",
+  "rank": 327,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sweet-potato",
+  "name": "Sweet Potato",
+  "rank": 328,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:antioxidant",
+  "name": "Antioxidant",
+  "rank": 329,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:manganese-sulfate",
+  "name": "Manganese Sulfate",
+  "rank": 330,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:mustard",
+  "name": "Mustard",
+  "rank": 331,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:dl-alpha-tocopheryl-acetate",
+  "name": "DL-Alpha Tocopheryl Acetate",
+  "rank": 332,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:brown-sugar-syrup",
+  "name": "Brown Sugar Syrup",
+  "rank": 333,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:agave-syrup",
+  "name": "Agave Syrup",
+  "rank": 334,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cumin",
+  "name": "Cumin",
+  "rank": 335,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e262ii",
+  "name": "Sodium Diacetate",
+  "rank": 336,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:whey-powder",
+  "name": "Whey Powder",
+  "rank": 337,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:semolina",
+  "name": "Semolina",
+  "rank": 338,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e445",
+  "name": "Glycerol Esters Of Wood Rosin",
+  "rank": 339,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e530",
+  "name": "Magnesium Oxide",
+  "rank": 340,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:d-alpha-tocopheryl-acetate",
+  "name": "D-Alpha Tocopheryl Acetate",
+  "rank": 341,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e235",
+  "name": "Natamycin",
+  "rank": 342,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:kale",
+  "name": "Kale",
+  "rank": 343,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:zinc",
+  "name": "Zinc",
+  "rank": 344,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:tomato-powder",
+  "name": "Tomato Powder",
+  "rank": 345,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:anti-caking-agent",
+  "name": "Anti-Caking Agent",
+  "rank": 346,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:coriander-leaf",
+  "name": "Coriander Leaf",
+  "rank": 347,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:orange-juice",
+  "name": "Orange Juice",
+  "rank": 348,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:coffee",
+  "name": "Coffee",
+  "rank": 349,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:white-pepper",
+  "name": "White Pepper",
+  "rank": 350,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:whole-wheat",
+  "name": "Whole Wheat",
+  "rank": 351,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:barley",
+  "name": "Barley",
+  "rank": 352,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vegetable",
+  "name": "Vegetable",
+  "rank": 353,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (positive at 0 → positive at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e460",
+  "name": "Cellulose",
+  "rank": 354,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cabbage",
+  "name": "Cabbage",
+  "rank": 355,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:popcorn",
+  "name": "Popcorn",
+  "rank": 356,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:glucose-syrup",
+  "name": "Glucose Syrup",
+  "rank": 357,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e260",
+  "name": "Acetic Acid",
+  "rank": 358,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:autolyzed-yeast-extract",
+  "name": "Autolyzed Yeast Extract",
+  "rank": 359,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e965",
+  "name": "Maltitol",
+  "rank": 360,
+  "failures": [],
+  "flags": [
+   "health claim in whatItIs: \"blood sugar\""
+  ]
+ },
+ {
+  "id": "en:cane-sugar-syrup",
+  "name": "Cane Sugar Syrup",
+  "rank": 361,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e343i",
+  "name": "Monomagnesium Phosphate",
+  "rank": 362,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:calcium-d-pantothenate",
+  "name": "Calcium D-Pantothenate",
+  "rank": 363,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:apple-puree",
+  "name": "Apple Puree",
+  "rank": 364,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:flour-treatment-agent",
+  "name": "Flour Treatment Agent",
+  "rank": 365,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review",
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:hydrolysed-corn-protein",
+  "name": "Hydrolyzed Corn Protein",
+  "rank": 366,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:tomato-juice",
+  "name": "Tomato Juice",
+  "rank": 367,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:coriander",
+  "name": "Coriander",
+  "rank": 368,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sodium-molybdate",
+  "name": "Sodium Molybdate",
+  "rank": 369,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:natural-vanilla-flavouring",
+  "name": "Natural Vanilla Flavoring",
+  "rank": 370,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:coconut-milk",
+  "name": "Coconut Milk",
+  "rank": 371,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:torula-yeast",
+  "name": "Torula Yeast",
+  "rank": 372,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:mango",
+  "name": "Mango",
+  "rank": 373,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e340i",
+  "name": "Monopotassium Phosphate",
+  "rank": 374,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e1400",
+  "name": "Dextrin",
+  "rank": 375,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:palm",
+  "name": "Palm Oil",
+  "rank": 376,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:vitamin-and-mineral-blend",
+  "name": "Vitamin And Mineral Blend",
+  "rank": 377,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e1200",
+  "name": "Polydextrose",
+  "rank": 378,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e319",
+  "name": "Tertiary-Butylhydroquinone (TBHQ)",
+  "rank": 379,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sodium-selenite",
+  "name": "Sodium Selenite",
+  "rank": 380,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e316",
+  "name": "Sodium Erythorbate",
+  "rank": 381,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pistachio-nuts",
+  "name": "Pistachio Nuts",
+  "rank": 382,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:green-tea-extract",
+  "name": "Green Tea Extract",
+  "rank": 383,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:strawberry-puree",
+  "name": "Strawberry Puree",
+  "rank": 384,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:garlic-puree",
+  "name": "Garlic Puree",
+  "rank": 385,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e327",
+  "name": "Calcium Lactate",
+  "rank": 386,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review",
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:lactobacillus-rhamnosus",
+  "name": "Lactobacillus Rhamnosus",
+  "rank": 387,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e340",
+  "name": "Potassium Phosphates",
+  "rank": 388,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:himalayan-pink-salt",
+  "name": "Himalayan Pink Salt",
+  "rank": 389,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cane-invert-syrup",
+  "name": "Cane Invert Syrup",
+  "rank": 390,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:butterfat",
+  "name": "Butterfat",
+  "rank": 391,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:malted-barley",
+  "name": "Malted Barley",
+  "rank": 392,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:potato-flour",
+  "name": "Potato Flour",
+  "rank": 393,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:green-bell-pepper",
+  "name": "Green Bell Pepper",
+  "rank": 394,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:blackberry",
+  "name": "Blackberry",
+  "rank": 395,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cottonseed",
+  "name": "Cottonseed",
+  "rank": 396,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:tahini",
+  "name": "Tahini",
+  "rank": 397,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:semi-sweet-chocolate",
+  "name": "Semi-Sweet Chocolate",
+  "rank": 398,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pepper",
+  "name": "Pepper",
+  "rank": 399,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (positive at 0 → positive at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:chickpea-flour",
+  "name": "Chickpea Flour",
+  "rank": 400,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:wholemeal-oat-flour",
+  "name": "Wholemeal Oat Flour",
+  "rank": 401,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:roasted-almonds",
+  "name": "Roasted Almonds",
+  "rank": 402,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:malt-extract",
+  "name": "Malt Extract",
+  "rank": 403,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vital-wheat-gluten",
+  "name": "Vital Wheat Gluten",
+  "rank": 404,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e406",
+  "name": "Agar",
+  "rank": 405,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:green-tea",
+  "name": "Green Tea",
+  "rank": 406,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:carrot-juice",
+  "name": "Carrot Juice",
+  "rank": 407,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e511",
+  "name": "Magnesium Chloride",
+  "rank": 408,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:poppyseed",
+  "name": "Poppyseed",
+  "rank": 409,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:lime",
+  "name": "Lime",
+  "rank": 410,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vanillin",
+  "name": "Vanillin",
+  "rank": 411,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:buckwheat",
+  "name": "Buckwheat",
+  "rank": 412,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cucumber",
+  "name": "Cucumber",
+  "rank": 413,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:fruit-juice",
+  "name": "Fruit Juice",
+  "rank": 414,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:phylloquinone",
+  "name": "Phylloquinone",
+  "rank": 415,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:inositol",
+  "name": "Inositol",
+  "rank": 416,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e132",
+  "name": "Indigotine",
+  "rank": 417,
+  "failures": [],
+  "flags": [
+   "study language: \"study\"",
+   "fewer than 2 positives"
+  ]
+ },
+ {
+  "id": "en:lime-juice",
+  "name": "Lime Juice",
+  "rank": 418,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:calcium",
+  "name": "Calcium",
+  "rank": 419,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e541",
+  "name": "Sodium Aluminium Phosphate",
+  "rank": 420,
+  "failures": [],
+  "flags": [
+   "fewer than 2 positives"
+  ]
+ },
+ {
+  "id": "en:seed",
+  "name": "Seed",
+  "rank": 421,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:wheat-protein-isolate",
+  "name": "Wheat Protein Isolate",
+  "rank": 422,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:tree-nut",
+  "name": "Tree Nut",
+  "rank": 423,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:coconut-cream",
+  "name": "Coconut Cream",
+  "rank": 424,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:peach",
+  "name": "Peach",
+  "rank": 425,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:retinyl-acetate",
+  "name": "Retinyl Acetate",
+  "rank": 426,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:modified-wheat-starch",
+  "name": "Modified Wheat Starch",
+  "rank": 427,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:rice-syrup",
+  "name": "Rice Syrup",
+  "rank": 428,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e336i",
+  "name": "Monopotassium Tartrate",
+  "rank": 429,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:zinc-gluconate",
+  "name": "Zinc Gluconate",
+  "rank": 430,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:psyllium",
+  "name": "Psyllium",
+  "rank": 431,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:yellow-corn",
+  "name": "Yellow Corn",
+  "rank": 432,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:black-bean",
+  "name": "Black Bean",
+  "rank": 433,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:rye",
+  "name": "Rye",
+  "rank": 434,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:celery-seed",
+  "name": "Celery Seed",
+  "rank": 435,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:malt-syrup",
+  "name": "Malt Syrup",
+  "rank": 436,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:barley-malt-syrup",
+  "name": "Barley Malt Syrup",
+  "rank": 437,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:chromium-chloride",
+  "name": "Chromium Chloride",
+  "rank": 438,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:natural-smoke-flavouring",
+  "name": "Natural Smoke Flavoring",
+  "rank": 439,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:thyme",
+  "name": "Thyme",
+  "rank": 440,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vanilla-pod",
+  "name": "Vanilla Pod",
+  "rank": 441,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:flax",
+  "name": "Flax",
+  "rank": 442,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:concentrated-grape-juice",
+  "name": "Concentrated Grape Juice",
+  "rank": 443,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e401",
+  "name": "Sodium Alginate",
+  "rank": 444,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:wheat-protein",
+  "name": "Wheat Protein",
+  "rank": 445,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:copper-gluconate",
+  "name": "Copper Gluconate",
+  "rank": 446,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:stabiliser",
+  "name": "Stabiliser",
+  "rank": 447,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review",
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:red-chili-pepper",
+  "name": "Red Chili Pepper",
+  "rank": 448,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e223",
+  "name": "Sodium Metabisulphite",
+  "rank": 449,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cassava-flour",
+  "name": "Cassava Flour",
+  "rank": 450,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e171",
+  "name": "Titanium Dioxide",
+  "rank": 451,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pineapple",
+  "name": "Pineapple",
+  "rank": 452,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cassava",
+  "name": "Cassava",
+  "rank": 453,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:vegetable-extract",
+  "name": "Vegetable Extract",
+  "rank": 454,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:sesame",
+  "name": "Sesame",
+  "rank": 455,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review",
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:malt-flavouring",
+  "name": "Malt Flavoring",
+  "rank": 456,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e461",
+  "name": "Methylcellulose",
+  "rank": 457,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:microbial-coagulating-enzyme",
+  "name": "Microbial Coagulating Enzyme",
+  "rank": 458,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:turkey",
+  "name": "Turkey",
+  "rank": 459,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sorghum-flour",
+  "name": "Sorghum Flour",
+  "rank": 460,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e501ii",
+  "name": "Potassium Hydrogen Carbonate",
+  "rank": 461,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:grape",
+  "name": "Grape",
+  "rank": 462,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:whole-milk",
+  "name": "Whole Milk",
+  "rank": 463,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:oat-bran",
+  "name": "Oat Bran",
+  "rank": 464,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:zinc-sulfate",
+  "name": "Zinc Sulfate",
+  "rank": 465,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e334",
+  "name": "Tartaric Acid",
+  "rank": 466,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:yogurt",
+  "name": "Yogurt",
+  "rank": 467,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:orange",
+  "name": "Orange",
+  "rank": 468,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:safflower",
+  "name": "Safflower",
+  "rank": 469,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:pear",
+  "name": "Pear",
+  "rank": 470,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vegetable-broth",
+  "name": "Vegetable Broth",
+  "rank": 471,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:concentrated-pineapple-juice",
+  "name": "Concentrated Pineapple Juice",
+  "rank": 472,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e341ii",
+  "name": "Dicalcium Phosphate",
+  "rank": 473,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:white-vinegar",
+  "name": "White Vinegar",
+  "rank": 474,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:black-tea",
+  "name": "Black Tea",
+  "rank": 475,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:l-carnitine-l-tartrate",
+  "name": "L-Carnitine L-Tartrate",
+  "rank": 476,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:bifidobacterium-lactis",
+  "name": "Bifidobacterium Lactis",
+  "rank": 477,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e435",
+  "name": "Polyoxyethylene Sorbitan Monostearate",
+  "rank": 478,
+  "failures": [],
+  "flags": [
+   "contains a number"
+  ]
+ },
+ {
+  "id": "en:cayenne-pepper",
+  "name": "Cayenne Pepper",
+  "rank": 479,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:chives",
+  "name": "Chives",
+  "rank": 480,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sugar-coating",
+  "name": "Sugar Coating",
+  "rank": 481,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:strawberry-juice-concentrate",
+  "name": "Strawberry Juice Concentrate",
+  "rank": 482,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:wheat-semolina",
+  "name": "Wheat Semolina",
+  "rank": 483,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:turkey-breast",
+  "name": "Turkey Breast",
+  "rank": 484,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:durum-wheat-semolina",
+  "name": "Durum Wheat Semolina",
+  "rank": 485,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:triticale",
+  "name": "Triticale",
+  "rank": 486,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:citrus-fibre",
+  "name": "Citrus Fiber",
+  "rank": 487,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:chicory-root",
+  "name": "Chicory Root",
+  "rank": 488,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:guarana-seed-extract",
+  "name": "Guarana Seed Extract",
+  "rank": 489,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pumpkin",
+  "name": "Pumpkin",
+  "rank": 490,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:alcohol",
+  "name": "Alcohol",
+  "rank": 491,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:hydrogenated-soy-oil",
+  "name": "Hydrogenated Soy Oil",
+  "rank": 492,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:modified-tapioca-starch",
+  "name": "Modified Tapioca Starch",
+  "rank": 493,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pea",
+  "name": "Pea",
+  "rank": 494,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:dried-apple",
+  "name": "Dried Apple",
+  "rank": 495,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e501i",
+  "name": "Potassium Carbonate",
+  "rank": 496,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:e500i",
+  "name": "Sodium Carbonate",
+  "rank": 497,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:yogurt-culture",
+  "name": "Yogurt Culture",
+  "rank": 498,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:mango-puree",
+  "name": "Mango Puree",
+  "rank": 499,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cocoa-powder-processed-with-alkali",
+  "name": "Cocoa Powder Processed With Alkali",
+  "rank": 500,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pasta",
+  "name": "Pasta",
+  "rank": 501,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:flour-blend",
+  "name": "Flour Blend",
+  "rank": 502,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:peanut-paste",
+  "name": "Peanut Paste",
+  "rank": 503,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:mushroom",
+  "name": "Mushroom",
+  "rank": 504,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e333",
+  "name": "Calcium Citrates",
+  "rank": 505,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:cauliflower",
+  "name": "Cauliflower",
+  "rank": 506,
+  "failures": [
+   "overclaim: \"detox\""
+  ],
+  "flags": []
+ },
+ {
+  "id": "en:rye-flakes",
+  "name": "Rye Flakes",
+  "rank": 507,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:monterey-jack",
+  "name": "Monterey Jack",
+  "rank": 508,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e150",
+  "name": "Caramel",
+  "rank": 509,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:modified-potato-starch",
+  "name": "Modified Potato Starch",
+  "rank": 510,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:greek-yogurt",
+  "name": "Greek Yogurt",
+  "rank": 511,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:chia",
+  "name": "Chia Seeds",
+  "rank": 512,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:glucuronolactone",
+  "name": "Glucuronolactone",
+  "rank": 513,
+  "failures": [],
+  "flags": [
+   "fewer than 2 positives"
+  ]
+ },
+ {
+  "id": "en:leek",
+  "name": "Leek",
+  "rank": 514,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:glucose",
+  "name": "Glucose",
+  "rank": 515,
+  "failures": [],
+  "flags": [
+   "fewer than 2 positives"
+  ]
+ },
+ {
+  "id": "en:e476",
+  "name": "Polyglycerol Polyricinoleate",
+  "rank": 516,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pasteurised-whole-milk",
+  "name": "Pasteurized Whole Milk",
+  "rank": 517,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:white-rice-flour",
+  "name": "White Rice Flour",
+  "rank": 518,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e519",
+  "name": "Copper Sulphate",
+  "rank": 519,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:spinach-powder",
+  "name": "Spinach Powder",
+  "rank": 520,
+  "failures": [
+   "overclaim: \"detox\""
+  ],
+  "flags": []
+ },
+ {
+  "id": "en:dill",
+  "name": "Dill",
+  "rank": 521,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:icing-sugar",
+  "name": "Icing Sugar",
+  "rank": 522,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e290",
+  "name": "Carbon Dioxide",
+  "rank": 523,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:white-beans",
+  "name": "White Beans",
+  "rank": 524,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:sauce",
+  "name": "Sauce",
+  "rank": 525,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:lemon",
+  "name": "Lemon",
+  "rank": 526,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:chicken-breast",
+  "name": "Chicken Breast",
+  "rank": 527,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:arrowroot",
+  "name": "Arrowroot",
+  "rank": 528,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:chromium-nicotinate",
+  "name": "Chromium Nicotinate",
+  "rank": 529,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:diced-tomatoes-in-tomato-juice",
+  "name": "Diced Tomatoes In Tomato Juice",
+  "rank": 530,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:beef-broth",
+  "name": "Beef Broth",
+  "rank": 531,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:buckwheat-flour",
+  "name": "Buckwheat Flour",
+  "rank": 532,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:spelt-flour",
+  "name": "Spelt Flour",
+  "rank": 533,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:acidity-regulator",
+  "name": "Acidity Regulator",
+  "rank": 534,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:green-peas",
+  "name": "Green Peas",
+  "rank": 535,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (positive at 0 → positive at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:ginger-extract",
+  "name": "Ginger Extract",
+  "rank": 536,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:concentrated-apple-juice",
+  "name": "Concentrated Apple Juice",
+  "rank": 537,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:nutmeg",
+  "name": "Nutmeg",
+  "rank": 538,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vegetable-shortening",
+  "name": "Vegetable Shortening",
+  "rank": 539,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:beetroot-powder",
+  "name": "Beetroot Powder",
+  "rank": 540,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e460ii",
+  "name": "Powdered Cellulose",
+  "rank": 541,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:apple-juice-from-concentrate",
+  "name": "Apple Juice From Concentrate",
+  "rank": 542,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sorghum",
+  "name": "Sorghum",
+  "rank": 543,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:green-chili-pepper",
+  "name": "Green Chili Pepper",
+  "rank": 544,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sodium-chloride",
+  "name": "Sodium Chloride",
+  "rank": 545,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:lime-juice-concentrate",
+  "name": "Lime Juice Concentrate",
+  "rank": 546,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:starch",
+  "name": "Starch",
+  "rank": 547,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:citrus-pectin",
+  "name": "Citrus Pectin",
+  "rank": 548,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:milk-powder",
+  "name": "Milk Powder",
+  "rank": 549,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:maple-sugar",
+  "name": "Maple Sugar",
+  "rank": 550,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:rapeseed",
+  "name": "Rapeseed",
+  "rank": 551,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:barley-flour",
+  "name": "Barley Flour",
+  "rank": 552,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e452vi",
+  "name": "Sodium Tripolyphosphate",
+  "rank": 553,
+  "failures": [],
+  "flags": [
+   "fewer than 2 positives"
+  ]
+ },
+ {
+  "id": "en:mustard-powder",
+  "name": "Mustard Powder",
+  "rank": 554,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e967",
+  "name": "Xylitol",
+  "rank": 555,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:grape-juice",
+  "name": "Grape Juice",
+  "rank": 556,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:almond-butter",
+  "name": "Almond Butter",
+  "rank": 557,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:celery-juice",
+  "name": "Celery Juice",
+  "rank": 558,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:green-bean",
+  "name": "Green Bean",
+  "rank": 559,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:bay-leaf",
+  "name": "Bay Leaf",
+  "rank": 560,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:spirulina-concentrate",
+  "name": "Spirulina Concentrate",
+  "rank": 561,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:lemon-juice-from-concentrate",
+  "name": "Lemon Juice From Concentrate",
+  "rank": 562,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:mozzarella",
+  "name": "Mozzarella",
+  "rank": 563,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:filling",
+  "name": "Filling",
+  "rank": 564,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:roasted-peanuts",
+  "name": "Roasted Peanuts",
+  "rank": 565,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e518",
+  "name": "Magnesium Sulfate",
+  "rank": 566,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vegetable-fiber",
+  "name": "Vegetable Fiber",
+  "rank": 567,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:macadamia-nut",
+  "name": "Macadamia Nut",
+  "rank": 568,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e307a",
+  "name": "D-Alpha-Tocopherol",
+  "rank": 569,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:blueberry-juice",
+  "name": "Blueberry Juice",
+  "rank": 570,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:lactobacillus-lactis",
+  "name": "Lactobacillus Lactis",
+  "rank": 571,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:rice-protein",
+  "name": "Rice Protein",
+  "rank": 572,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:wheat-germ",
+  "name": "Wheat Germ",
+  "rank": 573,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e433",
+  "name": "Polyoxyethylene Sorbitan Monooleate",
+  "rank": 574,
+  "failures": [],
+  "flags": [
+   "contains a number",
+   "fewer than 2 positives"
+  ]
+ },
+ {
+  "id": "en:concentrated-orange-juice",
+  "name": "Concentrated Orange Juice",
+  "rank": 575,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:low-moisture-part-skim-mozzarella",
+  "name": "Low Moisture Part Skim Mozzarella",
+  "rank": 576,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:breadcrumbs",
+  "name": "Breadcrumbs",
+  "rank": 577,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:grade-a-milk",
+  "name": "Grade A Milk",
+  "rank": 578,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:quinoa-flour",
+  "name": "Quinoa Flour",
+  "rank": 579,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:gluten-free-oats",
+  "name": "Gluten Free Oats",
+  "rank": 580,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:tamari",
+  "name": "Tamari",
+  "rank": 581,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:pasteurized-milk-and-cream",
+  "name": "Pasteurized Milk And Cream",
+  "rank": 582,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:seaweed",
+  "name": "Seaweed",
+  "rank": 583,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e460i",
+  "name": "Microcrystalline Cellulose",
+  "rank": 584,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:tamarind",
+  "name": "Tamarind",
+  "rank": 585,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:kiwifruit",
+  "name": "Kiwifruit",
+  "rank": 586,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:rice-vinegar",
+  "name": "Rice Vinegar",
+  "rank": 587,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:heavy-cream",
+  "name": "Heavy Cream",
+  "rank": 588,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:balsamic-vinegar",
+  "name": "Balsamic Vinegar",
+  "rank": 589,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e320",
+  "name": "Butylated Hydroxyanisole (BHA)",
+  "rank": 590,
+  "failures": [],
+  "flags": [
+   "study language: \"studies\"",
+   "contains a number"
+  ]
+ },
+ {
+  "id": "en:red-quinoa",
+  "name": "Red Quinoa",
+  "rank": 591,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:acai-berry",
+  "name": "Acai Berry",
+  "rank": 592,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:nut",
+  "name": "Nut",
+  "rank": 593,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:gum-base",
+  "name": "Gum Base",
+  "rank": 594,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:non-gmo-canola-oil",
+  "name": "Non-Gmo Canola Oil",
+  "rank": 595,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:collagen",
+  "name": "Collagen",
+  "rank": 596,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:sodium-selenate",
+  "name": "Sodium Selenate",
+  "rank": 597,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e339iii",
+  "name": "Trisodium Phosphate",
+  "rank": 598,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:clove",
+  "name": "Clove",
+  "rank": 599,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:almond-flour",
+  "name": "Almond Flour",
+  "rank": 600,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:rosemary",
+  "name": "Rosemary",
+  "rank": 601,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:potassium",
+  "name": "Potassium",
+  "rank": 602,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:cherry-juice",
+  "name": "Cherry Juice",
+  "rank": 603,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:invert-sugar-syrup",
+  "name": "Invert Sugar Syrup",
+  "rank": 604,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:millet-flour",
+  "name": "Millet Flour",
+  "rank": 605,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:coconut-flour",
+  "name": "Coconut Flour",
+  "rank": 606,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e917",
+  "name": "Potassium Iodate",
+  "rank": 607,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:vegetable-fat",
+  "name": "Vegetable Fat",
+  "rank": 608,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:pineapple-juice",
+  "name": "Pineapple Juice",
+  "rank": 609,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:buttermilk-powder",
+  "name": "Buttermilk Powder",
+  "rank": 610,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:blue-cheese",
+  "name": "Blue Cheese",
+  "rank": 611,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:crushed-tomato",
+  "name": "Crushed Tomato",
+  "rank": 612,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pea-protein-isolate",
+  "name": "Pea Protein Isolate",
+  "rank": 613,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:black-sesame",
+  "name": "Black Sesame",
+  "rank": 614,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:graham-flour",
+  "name": "Graham Flour",
+  "rank": 615,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:fig-paste",
+  "name": "Fig Paste",
+  "rank": 616,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:red-and-green-bell-peppers",
+  "name": "Red And Green Bell Peppers",
+  "rank": 617,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:magnesium",
+  "name": "Magnesium",
+  "rank": 618,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sardine",
+  "name": "Sardine",
+  "rank": 619,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:blackcurrant",
+  "name": "Blackcurrant",
+  "rank": 620,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e1100",
+  "name": "Alpha-Amylase",
+  "rank": 621,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:onion-extract",
+  "name": "Onion Extract",
+  "rank": 622,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:rennet",
+  "name": "Rennet",
+  "rank": 623,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:choline-chloride",
+  "name": "Choline Chloride",
+  "rank": 624,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:broth",
+  "name": "Broth",
+  "rank": 625,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e491",
+  "name": "Sorbitan Monostearate",
+  "rank": 626,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cheese",
+  "name": "Cheese",
+  "rank": 627,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:bell-pepper",
+  "name": "Bell Pepper",
+  "rank": 628,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e965ii",
+  "name": "Maltitol Syrup",
+  "rank": 629,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:carob-bean",
+  "name": "Carob Bean",
+  "rank": 630,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:pear-juice-from-concentrate",
+  "name": "Pear Juice From Concentrate",
+  "rank": 631,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e572",
+  "name": "Magnesium Stearate",
+  "rank": 632,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:ferric-diphosphate",
+  "name": "Ferric Diphosphate",
+  "rank": 633,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review",
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:white-wine",
+  "name": "White Wine",
+  "rank": 634,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:fruit-juice-concentrate",
+  "name": "Fruit Juice Concentrate",
+  "rank": 635,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:chipotle",
+  "name": "Chipotle",
+  "rank": 636,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:chicken-flavouring",
+  "name": "Chicken Flavoring",
+  "rank": 637,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e326",
+  "name": "Potassium Lactate",
+  "rank": 638,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:ricotta",
+  "name": "Ricotta",
+  "rank": 639,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e450iii",
+  "name": "Tetrasodium Diphosphate",
+  "rank": 640,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:quinoa-seeds",
+  "name": "Quinoa Seeds",
+  "rank": 641,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:acerola-powder",
+  "name": "Acerola Powder",
+  "rank": 642,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:peeled-tomatoes",
+  "name": "Peeled Tomatoes",
+  "rank": 643,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:chlorella",
+  "name": "Chlorella",
+  "rank": 644,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:green-tea-leaf",
+  "name": "Green Tea Leaf",
+  "rank": 645,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:hemp-seed",
+  "name": "Hemp Seed",
+  "rank": 646,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:watermelon",
+  "name": "Watermelon",
+  "rank": 647,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e517",
+  "name": "Ammonium Sulphate",
+  "rank": 648,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:courgette",
+  "name": "Courgette",
+  "rank": 649,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:brown-cane-sugar",
+  "name": "Brown Cane Sugar",
+  "rank": 650,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:mushroom-extract",
+  "name": "Mushroom Extract",
+  "rank": 651,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:rice-bran",
+  "name": "Rice Bran",
+  "rank": 652,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:smoke-flavouring",
+  "name": "Smoke Flavoring",
+  "rank": 653,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pear-juice-concentrate",
+  "name": "Pear Juice Concentrate",
+  "rank": 654,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:date-paste",
+  "name": "Date Paste",
+  "rank": 655,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sourdough-starter",
+  "name": "Sourdough Starter",
+  "rank": 656,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:almond-milk",
+  "name": "Almond Milk",
+  "rank": 657,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:buttermilk-solids",
+  "name": "Buttermilk Solids",
+  "rank": 658,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:tea",
+  "name": "Tea",
+  "rank": 659,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:tapioca-dextrin",
+  "name": "Tapioca Dextrin",
+  "rank": 660,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e444",
+  "name": "Sucrose Acetate Isobutyrate",
+  "rank": 661,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:fragrance",
+  "name": "Fragrance",
+  "rank": 662,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:lactiplantibacillus-plantarum",
+  "name": "Lactiplantibacillus Plantarum",
+  "rank": 663,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:garlic-extract",
+  "name": "Garlic Extract",
+  "rank": 664,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:rice-bran-oil",
+  "name": "Rice Bran Oil",
+  "rank": 665,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:fruit-puree",
+  "name": "Fruit Purée",
+  "rank": 666,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:palm-and-palm-kernel-oil",
+  "name": "Palm And Palm Kernel Oil",
+  "rank": 667,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:anchovy",
+  "name": "Anchovy",
+  "rank": 668,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:beef-fat",
+  "name": "Beef Fat",
+  "rank": 669,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:chili-powder",
+  "name": "Chili Powder",
+  "rank": 670,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e524",
+  "name": "Sodium Hydroxide",
+  "rank": 671,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:avocado",
+  "name": "Avocado",
+  "rank": 672,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e325",
+  "name": "Sodium Lactate",
+  "rank": 673,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review",
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:grade-a-nonfat-milk",
+  "name": "Grade A Nonfat Milk",
+  "rank": 674,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:brown-flax-seeds",
+  "name": "Brown Flax Seeds",
+  "rank": 675,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:edamame",
+  "name": "Edamame",
+  "rank": 676,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:potato-fiber",
+  "name": "Potato Fiber",
+  "rank": 677,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:lemon-oil",
+  "name": "Lemon Oil",
+  "rank": 678,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:grass-fed-beef",
+  "name": "Grass-Fed Beef",
+  "rank": 679,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:fiber",
+  "name": "Fiber",
+  "rank": 680,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (positive at 0 → positive at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:cocoa-bean",
+  "name": "Cocoa Bean",
+  "rank": 681,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:lemongrass",
+  "name": "Lemongrass",
+  "rank": 682,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (positive at 0 → positive at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:muesli",
+  "name": "Müesli",
+  "rank": 683,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:fat",
+  "name": "Fat",
+  "rank": 684,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e525",
+  "name": "Potassium Hydroxide",
+  "rank": 685,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review",
+   "moderate rating with 0 concerns",
+   "fewer than 2 positives"
+  ]
+ },
+ {
+  "id": "en:white-corn",
+  "name": "White Corn",
+  "rank": 686,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:textured-soy-protein",
+  "name": "Textured Soy Protein",
+  "rank": 687,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:spice-extract",
+  "name": "Spice Extract",
+  "rank": 688,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:orange-zest",
+  "name": "Orange Zest",
+  "rank": 689,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:dark-chocolate-chunks",
+  "name": "Dark Chocolate Chunks",
+  "rank": 690,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cheddar-powder",
+  "name": "Cheddar Powder",
+  "rank": 691,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:malt",
+  "name": "Malt",
+  "rank": 692,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:asiago",
+  "name": "Asiago",
+  "rank": 693,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:potato-flakes",
+  "name": "Potato Flakes",
+  "rank": 694,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:glucose-fructose-syrup",
+  "name": "Glucose-Fructose Syrup",
+  "rank": 695,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:fennel",
+  "name": "Fennel",
+  "rank": 696,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:hydrogenated-palm-kernel-oil",
+  "name": "Hydrogenated Palm Kernel Oil",
+  "rank": 697,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:beef-extract",
+  "name": "Beef Extract",
+  "rank": 698,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:long-grain-parboiled-rice",
+  "name": "Long Grain Parboiled Rice",
+  "rank": 699,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review",
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:peppermint-oil",
+  "name": "Peppermint Oil",
+  "rank": 700,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e575",
+  "name": "Glucono-Delta-Lactone",
+  "rank": 701,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review",
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:olive",
+  "name": "Olive",
+  "rank": 702,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:black-quinoa",
+  "name": "Black Quinoa",
+  "rank": 703,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e210",
+  "name": "Benzoic Acid",
+  "rank": 704,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sprouted-wheat",
+  "name": "Sprouted Wheat",
+  "rank": 705,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:virgin-coconut-oil",
+  "name": "Virgin Coconut Oil",
+  "rank": 706,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:brown-rice-protein",
+  "name": "Brown Rice Protein",
+  "rank": 707,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sweetener",
+  "name": "Sweetener",
+  "rank": 708,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:white-sesame-seeds",
+  "name": "White Sesame Seeds",
+  "rank": 709,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e552",
+  "name": "Calcium Silicate",
+  "rank": 710,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:elderberry-juice-concentrate",
+  "name": "Elderberry Juice Concentrate",
+  "rank": 711,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:yogurt-powder",
+  "name": "Yogurt Powder",
+  "rank": 712,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:puffed-rice",
+  "name": "Puffed Rice",
+  "rank": 713,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:chickpea-protein",
+  "name": "Chickpea Protein",
+  "rank": 714,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e930",
+  "name": "Calcium Peroxide",
+  "rank": 715,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:korean-ginseng",
+  "name": "Korean Ginseng",
+  "rank": 716,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e421",
+  "name": "Mannitol",
+  "rank": 717,
+  "failures": [],
+  "flags": [
+   "health claim in whatItIs: \"blood sugar\""
+  ]
+ },
+ {
+  "id": "en:nutritional-yeast",
+  "name": "Nutritional Yeast",
+  "rank": 718,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:lentils",
+  "name": "Lentils",
+  "rank": 719,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vegetable-oil-blend",
+  "name": "Vegetable Oil Blend",
+  "rank": 720,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e304i",
+  "name": "Ascorbyl Palmitate",
+  "rank": 721,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e464",
+  "name": "Hydroxypropyl Methyl Cellulose",
+  "rank": 722,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e281",
+  "name": "Sodium Propionate",
+  "rank": 723,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:white-wine-vinegar",
+  "name": "White Wine Vinegar",
+  "rank": 724,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (positive at 0 → positive at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:red-wine-vinegar",
+  "name": "Red Wine Vinegar",
+  "rank": 725,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (positive at 0 → positive at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:concentrated-white-grape-juice",
+  "name": "Concentrated White Grape Juice",
+  "rank": 726,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:vanilla-flavouring",
+  "name": "Vanilla Flavoring",
+  "rank": 727,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:sodium",
+  "name": "Sodium",
+  "rank": 728,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:corn-fiber",
+  "name": "Corn Fiber",
+  "rank": 729,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:spring-water",
+  "name": "Spring Water",
+  "rank": 730,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:milk-proteins",
+  "name": "Milk Proteins",
+  "rank": 731,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:extract",
+  "name": "Extract",
+  "rank": 732,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review",
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:wild-blueberry",
+  "name": "Wild Blueberry",
+  "rank": 733,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:kelp",
+  "name": "Kelp",
+  "rank": 734,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:feta",
+  "name": "Feta",
+  "rank": 735,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:isomalto-oligosaccharide",
+  "name": "Isomalto-Oligosaccharide",
+  "rank": 736,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review",
+   "contains a number"
+  ]
+ },
+ {
+  "id": "en:kombucha-culture",
+  "name": "Kombucha Culture",
+  "rank": 737,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:shallot",
+  "name": "Shallot",
+  "rank": 738,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e220",
+  "name": "Sulphur Dioxide",
+  "rank": 739,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:clarified-butter",
+  "name": "Clarified Butter",
+  "rank": 740,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:chocolate-coating",
+  "name": "Chocolate Coating",
+  "rank": 741,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:broad-bean-protein",
+  "name": "Broad Bean Protein",
+  "rank": 742,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:crust",
+  "name": "Crust",
+  "rank": 743,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e570",
+  "name": "Fatty Acids",
+  "rank": 744,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review",
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:flavour-enhancer",
+  "name": "Flavor Enhancer",
+  "rank": 745,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:juice",
+  "name": "Juice",
+  "rank": 746,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:black-carrot-juice",
+  "name": "Black Carrot Juice",
+  "rank": 747,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:cardamom",
+  "name": "Cardamom",
+  "rank": 748,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pinto-beans",
+  "name": "Pinto Beans",
+  "rank": 749,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:beans",
+  "name": "Beans",
+  "rank": 750,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:toasted-sesame-oil",
+  "name": "Toasted Sesame Oil",
+  "rank": 751,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:fully-hydrogenated-vegetable-oil",
+  "name": "Fully Hydrogenated Vegetable Oil",
+  "rank": 752,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sprouted-millet",
+  "name": "Sprouted Millet",
+  "rank": 753,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:brussels-sprouts",
+  "name": "Brussels Sprouts",
+  "rank": 754,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:asparagus",
+  "name": "Asparagus",
+  "rank": 755,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:disodium-edta",
+  "name": "Disodium EDTA",
+  "rank": 756,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:thickener",
+  "name": "Thickener",
+  "rank": 757,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:sugarcane-fiber",
+  "name": "Sugarcane Fiber",
+  "rank": 758,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:pomegranate-juice",
+  "name": "Pomegranate Juice",
+  "rank": 759,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e1101",
+  "name": "Protease",
+  "rank": 760,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:chicken-meat",
+  "name": "Chicken Meat",
+  "rank": 761,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:lemon-peel",
+  "name": "Lemon Peel",
+  "rank": 762,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:guarana-extract",
+  "name": "Guarana Extract",
+  "rank": 763,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:rose-hip",
+  "name": "Rose Hip",
+  "rank": 764,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:noodle",
+  "name": "Noodle",
+  "rank": 765,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:dried-oregano",
+  "name": "Dried Oregano",
+  "rank": 766,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e450",
+  "name": "Diphosphates",
+  "rank": 767,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:milk-chocolate-chips",
+  "name": "Milk Chocolate Chips",
+  "rank": 768,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e554",
+  "name": "Sodium Aluminium Silicate",
+  "rank": 769,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:tomato-sauce",
+  "name": "Tomato Sauce",
+  "rank": 770,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:iodised-salt",
+  "name": "Iodised Salt",
+  "rank": 771,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pomegranate",
+  "name": "Pomegranate",
+  "rank": 772,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e920",
+  "name": "L-Cysteine",
+  "rank": 773,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:vanilla-powder",
+  "name": "Vanilla Powder",
+  "rank": 774,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:linseed-oil",
+  "name": "Linseed Oil",
+  "rank": 775,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e120",
+  "name": "Cochineal",
+  "rank": 776,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:butter-natural-flavouring",
+  "name": "Butter Natural Flavoring",
+  "rank": 777,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pea-starch",
+  "name": "Pea Starch",
+  "rank": 778,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e280",
+  "name": "Propionic Acid",
+  "rank": 779,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:glycerin",
+  "name": "Glycerin",
+  "rank": 780,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:dijon-mustard",
+  "name": "Dijon Mustard",
+  "rank": 781,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e1510",
+  "name": "Ethanol",
+  "rank": 782,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:hot-sauce",
+  "name": "Hot Sauce",
+  "rank": 783,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:tapioca-maltodextrin",
+  "name": "Tapioca Maltodextrin",
+  "rank": 784,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:white-chocolate",
+  "name": "White Chocolate",
+  "rank": 785,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pasteurised-milk",
+  "name": "Pasteurized Milk",
+  "rank": 786,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:spelt",
+  "name": "Spelt",
+  "rank": 787,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:khorasan-wheat",
+  "name": "Khorasan Wheat",
+  "rank": 788,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sprouted-soybeans",
+  "name": "Sprouted Soybeans",
+  "rank": 789,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:bulgur",
+  "name": "Bulgur",
+  "rank": 790,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:himalayan-salt",
+  "name": "Himalayan Salt",
+  "rank": 791,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e222",
+  "name": "Sodium Bisulphite",
+  "rank": 792,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:unrefined-cane-sugar",
+  "name": "Unrefined Cane Sugar",
+  "rank": 793,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:whole-grain-oat-flakes",
+  "name": "Whole Grain Oat Flakes",
+  "rank": 794,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:spirulina",
+  "name": "Spirulina",
+  "rank": 795,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:passion-fruit-juice",
+  "name": "Passion Fruit Juice",
+  "rank": 796,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:natural-strawberry-flavouring",
+  "name": "Natural Strawberry Flavoring",
+  "rank": 797,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:radish",
+  "name": "Radish",
+  "rank": 798,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:shrimp",
+  "name": "Shrimp",
+  "rank": 799,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:tea-extract",
+  "name": "Tea Extract",
+  "rank": 800,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:colour-retention-agent",
+  "name": "Color Retention Agent",
+  "rank": 801,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:fig",
+  "name": "Fig",
+  "rank": 802,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (positive at 0 → positive at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:protein",
+  "name": "Protein",
+  "rank": 803,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (positive at 0 → positive at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:beetroot-juice-concentrate",
+  "name": "Beetroot Juice Concentrate",
+  "rank": 804,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (positive at 0 → positive at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e329",
+  "name": "Magnesium Lactate",
+  "rank": 805,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:choline-bitartrate",
+  "name": "Choline Bitartrate",
+  "rank": 806,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:red-onion",
+  "name": "Red Onion",
+  "rank": 807,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:vitamin-k",
+  "name": "Vitamin K",
+  "rank": 808,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e405",
+  "name": "Propane-1,2-Diol Alginate",
+  "rank": 809,
+  "failures": [],
+  "flags": [
+   "contains a number"
+  ]
+ },
+ {
+  "id": "en:iron-fumarate",
+  "name": "Iron Fumarate",
+  "rank": 810,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:white-quinoa",
+  "name": "White Quinoa",
+  "rank": 811,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:millet-seed",
+  "name": "Millet Seed",
+  "rank": 812,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sprouted-barley",
+  "name": "Sprouted Barley",
+  "rank": 813,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sprouted-lentils",
+  "name": "Sprouted Lentils",
+  "rank": 814,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sprouted-spelt",
+  "name": "Sprouted Spelt",
+  "rank": 815,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:fruit-extract",
+  "name": "Fruit Extract",
+  "rank": 816,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:maize-bran",
+  "name": "Maize Bran",
+  "rank": 817,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:brazil-nut",
+  "name": "Brazil Nut",
+  "rank": 818,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:unsalted-butter",
+  "name": "Unsalted Butter",
+  "rank": 819,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:natural-almond-flavouring",
+  "name": "Natural Almond Flavoring",
+  "rank": 820,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:hydrolyzed-collagen",
+  "name": "Hydrolyzed Collagen",
+  "rank": 821,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:light-tuna",
+  "name": "Light Tuna",
+  "rank": 822,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:raspberry-puree",
+  "name": "Raspberry Puree",
+  "rank": 823,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:citrus-fruit-extract",
+  "name": "Citrus Fruit Extract",
+  "rank": 824,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:lentil-flour",
+  "name": "Lentil Flour",
+  "rank": 825,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:natural-caffeine",
+  "name": "Natural Caffeine",
+  "rank": 826,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:savoy-cabbage",
+  "name": "Savoy Cabbage",
+  "rank": 827,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:casein",
+  "name": "Casein",
+  "rank": 828,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e1104",
+  "name": "Lipase",
+  "rank": 829,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review",
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:red-bean",
+  "name": "Red Bean",
+  "rank": 830,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:sweetened-condensed-milk",
+  "name": "Sweetened Condensed Milk",
+  "rank": 831,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:turmeric-powder",
+  "name": "Turmeric Powder",
+  "rank": 832,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:beetroot-juice",
+  "name": "Beetroot Juice",
+  "rank": 833,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:oat-milk",
+  "name": "Oat Milk",
+  "rank": 834,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:wine-vinegar",
+  "name": "Wine Vinegar",
+  "rank": 835,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e526",
+  "name": "Calcium Hydroxide",
+  "rank": 836,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e417",
+  "name": "Tara Gum",
+  "rank": 837,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:e475",
+  "name": "Polyglycerol Esters Of Fatty Acids",
+  "rank": 838,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:herb",
+  "name": "Herb",
+  "rank": 839,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (positive at 0 → positive at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:golden-flax-seeds",
+  "name": "Golden Flax Seeds",
+  "rank": 840,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:green-pepper",
+  "name": "Green Pepper",
+  "rank": 841,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:basmati-rice",
+  "name": "Basmati Rice",
+  "rank": 842,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:caraway",
+  "name": "Caraway",
+  "rank": 843,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:palm-olein",
+  "name": "Palm Olein",
+  "rank": 844,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:roselle-flower",
+  "name": "Roselle Flower",
+  "rank": 845,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:sage",
+  "name": "Sage",
+  "rank": 846,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:guava",
+  "name": "Guava",
+  "rank": 847,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:lemon-extract",
+  "name": "Lemon Extract",
+  "rank": 848,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:bacillus-coagulans",
+  "name": "Bacillus Coagulans",
+  "rank": 849,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:hydrolyzed-wheat-protein",
+  "name": "Hydrolyzed Wheat Protein",
+  "rank": 850,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:propylene-glycol",
+  "name": "Propylene Glycol",
+  "rank": 851,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:tuna",
+  "name": "Tuna",
+  "rank": 852,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:creatine-monohydrate",
+  "name": "Creatine Monohydrate",
+  "rank": 853,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:evaporated-cane-juice",
+  "name": "Evaporated Cane Juice",
+  "rank": 854,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cellulase",
+  "name": "Cellulase",
+  "rank": 855,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:alfalfa",
+  "name": "Alfalfa",
+  "rank": 856,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:skimmed-milk-yogurt-powder",
+  "name": "Skimmed Milk Yogurt Powder",
+  "rank": 857,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:papaya",
+  "name": "Papaya",
+  "rank": 858,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pecorino-romano",
+  "name": "Pecorino Romano",
+  "rank": 859,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:fractionated-palm-kernel-oil",
+  "name": "Fractionated Palm Kernel Oil",
+  "rank": 860,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cocoa-nibs",
+  "name": "Cocoa Nibs",
+  "rank": 861,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:acacia-fibre",
+  "name": "Acacia Fiber",
+  "rank": 862,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:white-cheddar",
+  "name": "White Cheddar",
+  "rank": 863,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:allspice",
+  "name": "Allspice",
+  "rank": 864,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:glucose-fructose",
+  "name": "Glucose-Fructose",
+  "rank": 865,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:textured-plant-protein",
+  "name": "Textured Plant Protein",
+  "rank": 866,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:concord-grape-juice",
+  "name": "Concord Grape Juice",
+  "rank": 867,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:raspberry-juice",
+  "name": "Raspberry Juice",
+  "rank": 868,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:dairy",
+  "name": "Dairy",
+  "rank": 869,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:sucrose",
+  "name": "Sucrose",
+  "rank": 870,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:orange-extract",
+  "name": "Orange Extract",
+  "rank": 871,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:mustard-oil",
+  "name": "Mustard Oil",
+  "rank": 872,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:microbial-rennet",
+  "name": "Microbial Rennet",
+  "rank": 873,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:pineapple-juice-from-concentrate",
+  "name": "Pineapple Juice From Concentrate",
+  "rank": 874,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:phenoxyethanol",
+  "name": "Phenoxyethanol",
+  "rank": 875,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:pure-maple-syrup",
+  "name": "Pure Maple Syrup",
+  "rank": 876,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pasteurised-egg-yolk",
+  "name": "Pasteurized Egg Yolk",
+  "rank": 877,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cumin-seeds",
+  "name": "Cumin Seeds",
+  "rank": 878,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cottage-cheese",
+  "name": "Cottage Cheese",
+  "rank": 879,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cooked-pasta",
+  "name": "Cooked Pasta",
+  "rank": 880,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:liquid-sugar",
+  "name": "Liquid Sugar",
+  "rank": 881,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:defatted-soy-flour",
+  "name": "Defatted Soy Flour",
+  "rank": 882,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:cream-cheese",
+  "name": "Cream Cheese",
+  "rank": 883,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e521",
+  "name": "Aluminium Sodium Sulphate",
+  "rank": 884,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:sprouted-buckwheat",
+  "name": "Sprouted Buckwheat",
+  "rank": 885,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:hydrogenated-palm-oil",
+  "name": "Hydrogenated Palm Oil",
+  "rank": 886,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:lion-s-mane",
+  "name": "Lion's Mane",
+  "rank": 887,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:red-raspberries",
+  "name": "Red Raspberries",
+  "rank": 888,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pine-nuts",
+  "name": "Pine Nuts",
+  "rank": 889,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:barley-flakes",
+  "name": "Barley Flakes",
+  "rank": 890,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:garlic-oil",
+  "name": "Garlic Oil",
+  "rank": 891,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:ginger-powder",
+  "name": "Ginger Powder",
+  "rank": 892,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:oat-base",
+  "name": "Oat Base",
+  "rank": 893,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:natural-lemon-flavouring",
+  "name": "Natural Lemon Flavoring",
+  "rank": 894,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:hydrolysed-vegetable-protein",
+  "name": "Hydrolyzed Vegetable Protein",
+  "rank": 895,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:ham",
+  "name": "Ham",
+  "rank": 896,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:lime-oil",
+  "name": "Lime Oil",
+  "rank": 897,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:yellow-pea",
+  "name": "Yellow Pea",
+  "rank": 898,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:sesame-paste",
+  "name": "Sesame Paste",
+  "rank": 899,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:thai-rice",
+  "name": "Thai Rice",
+  "rank": 900,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:corn-dextrose",
+  "name": "Corn Dextrose",
+  "rank": 901,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:white-grape-juice-from-concentrate",
+  "name": "White Grape Juice From Concentrate",
+  "rank": 902,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:desiccated-coconut",
+  "name": "Desiccated Coconut",
+  "rank": 903,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e1202",
+  "name": "Polyvinylpolypyrrolidone",
+  "rank": 904,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review",
+   "contains a number"
+  ]
+ },
+ {
+  "id": "en:caraway-seed",
+  "name": "Caraway Seed",
+  "rank": 905,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:baker-s-yeast",
+  "name": "Baker's Yeast",
+  "rank": 906,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e160e",
+  "name": "Beta-Apo-8′-Carotenal",
+  "rank": 907,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review",
+   "contains a number",
+   "fewer than 2 positives"
+  ]
+ },
+ {
+  "id": "en:e492",
+  "name": "Sorbitan Tristearate",
+  "rank": 908,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:tomatillo",
+  "name": "Tomatillo",
+  "rank": 909,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e641",
+  "name": "Leucine",
+  "rank": 910,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:parsnip",
+  "name": "Parsnip",
+  "rank": 911,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:tortilla",
+  "name": "Tortilla",
+  "rank": 912,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:worcestershire-sauce",
+  "name": "Worcestershire Sauce",
+  "rank": 913,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:habanero-chili",
+  "name": "Habanero Chili",
+  "rank": 914,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:strawberry-powder",
+  "name": "Strawberry Powder",
+  "rank": 915,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:bacon",
+  "name": "Bacon",
+  "rank": 916,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:minced-beef",
+  "name": "Minced Beef",
+  "rank": 917,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e127",
+  "name": "Erythrosine",
+  "rank": 918,
+  "failures": [],
+  "flags": [
+   "study language: \"studies\""
+  ]
+ },
+ {
+  "id": "en:turbinado-sugar",
+  "name": "Turbinado Sugar",
+  "rank": 919,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:granulated-sugar",
+  "name": "Granulated Sugar",
+  "rank": 920,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:grape-juice-from-concentrate",
+  "name": "Grape Juice From Concentrate",
+  "rank": 921,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:carrot-powder",
+  "name": "Carrot Powder",
+  "rank": 922,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:teff",
+  "name": "Teff",
+  "rank": 923,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sodium-stearate",
+  "name": "Sodium Stearate",
+  "rank": 924,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review",
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:wheat-sourdough",
+  "name": "Wheat Sourdough",
+  "rank": 925,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e451i",
+  "name": "Pentasodium Triphosphate",
+  "rank": 926,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:natural-blueberry-flavouring",
+  "name": "Natural Blueberry Flavoring",
+  "rank": 927,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:oyster",
+  "name": "Oyster",
+  "rank": 928,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:swiss-cheese",
+  "name": "Swiss Cheese",
+  "rank": 929,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:blue-corn",
+  "name": "Blue Corn",
+  "rank": 930,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:yogurt-coating",
+  "name": "Yogurt Coating",
+  "rank": 931,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:wholemeal-oat",
+  "name": "Wholemeal Oat",
+  "rank": 932,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e500",
+  "name": "Sodium Carbonates",
+  "rank": 933,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:chinese-cabbage",
+  "name": "Chinese Cabbage",
+  "rank": 934,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:lard",
+  "name": "Lard",
+  "rank": 935,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:mixed-condiments",
+  "name": "Mixed Condiments",
+  "rank": 936,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:fresh-garlic",
+  "name": "Fresh Garlic",
+  "rank": 937,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:coconut-flakes",
+  "name": "Coconut Flakes",
+  "rank": 938,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e224",
+  "name": "Potassium Metabisulphite",
+  "rank": 939,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:sugar-syrup",
+  "name": "Sugar Syrup",
+  "rank": 940,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:aniseed",
+  "name": "Aniseed",
+  "rank": 941,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:smoked-paprika",
+  "name": "Smoked Paprika",
+  "rank": 942,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:selenium",
+  "name": "Selenium",
+  "rank": 943,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:firming-agent",
+  "name": "Firming Agent",
+  "rank": 944,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review",
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:pear-puree",
+  "name": "Pear Puree",
+  "rank": 945,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:orange-essential-oil",
+  "name": "Orange Essential Oil",
+  "rank": 946,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:prune",
+  "name": "Prune",
+  "rank": 947,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e262i",
+  "name": "Sodium Acetate",
+  "rank": 948,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:ghee",
+  "name": "Ghee",
+  "rank": 949,
+  "failures": [],
+  "flags": [
+   "moderate rating with 1 concern"
+  ]
+ },
+ {
+  "id": "en:blood-orange-juice",
+  "name": "Blood Orange Juice",
+  "rank": 950,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:oligofructose",
+  "name": "Oligofructose",
+  "rank": 951,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:vegetable-blend",
+  "name": "Vegetable Blend",
+  "rank": 952,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:strawberry-juice-from-concentrate",
+  "name": "Strawberry Juice From Concentrate",
+  "rank": 953,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:bread",
+  "name": "Bread",
+  "rank": 954,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:green-lentils",
+  "name": "Green Lentils",
+  "rank": 955,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:black-carrot-extract",
+  "name": "Black Carrot Extract",
+  "rank": 956,
+  "failures": [],
+  "flags": [
+   "moderate rating with 0 concerns"
+  ]
+ },
+ {
+  "id": "en:lettuce",
+  "name": "Lettuce",
+  "rank": 957,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e221",
+  "name": "Sodium Sulphite",
+  "rank": 958,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:apricot",
+  "name": "Apricot",
+  "rank": 959,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (positive at 0 → positive at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e620",
+  "name": "Glutamic Acid",
+  "rank": 960,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review",
+   "moderate rating with 1 concern",
+   "study language: \"according to\""
+  ]
+ },
+ {
+  "id": "en:e535",
+  "name": "Sodium Ferrocyanide",
+  "rank": 961,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:durum-wheat-semolina-pasta",
+  "name": "Durum Wheat Semolina Pasta",
+  "rank": 962,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:citric-acid",
+  "name": "Citric Acid",
+  "rank": 963,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:mandarin",
+  "name": "Mandarin",
+  "rank": 964,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:fish",
+  "name": "Fish",
+  "rank": 965,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:acerola",
+  "name": "Acerola",
+  "rank": 966,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:red-beetroot",
+  "name": "Red Beetroot",
+  "rank": 967,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:butternut-squash",
+  "name": "Butternut Squash",
+  "rank": 968,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:durum-wheat",
+  "name": "Durum Wheat",
+  "rank": 969,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:pink-salmon",
+  "name": "Pink Salmon",
+  "rank": 970,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:menthol",
+  "name": "Menthol",
+  "rank": 971,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:wild-rice",
+  "name": "Wild Rice",
+  "rank": 972,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:peppermint",
+  "name": "Peppermint",
+  "rank": 973,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:mayonnaise",
+  "name": "Mayonnaise",
+  "rank": 974,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:semolina-flour",
+  "name": "Semolina Flour",
+  "rank": 975,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:mushroom-powder",
+  "name": "Mushroom Powder",
+  "rank": 976,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:gouda",
+  "name": "Gouda",
+  "rank": 977,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:tofu",
+  "name": "Tofu",
+  "rank": 978,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:mint",
+  "name": "Mint",
+  "rank": 979,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e585",
+  "name": "Ferrous Lactate",
+  "rank": 980,
+  "failures": [],
+  "flags": [
+   "rating adjusted to fit the scale (neutral at 1 → moderate at 1)",
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:fractionated-palm-oil",
+  "name": "Fractionated Palm Oil",
+  "rank": 981,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:extra-virgin-coconut-oil",
+  "name": "Extra Virgin Coconut Oil",
+  "rank": 982,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:dipropylene-glycol",
+  "name": "Dipropylene Glycol",
+  "rank": 983,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:e322",
+  "name": "Lecithins",
+  "rank": 984,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:black-cherry",
+  "name": "Black Cherry",
+  "rank": 985,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:butter-flavouring",
+  "name": "Butter Flavoring",
+  "rank": 986,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:e504i",
+  "name": "Magnesium Carbonate",
+  "rank": 987,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:maitake-mushroom",
+  "name": "Maitake Mushroom",
+  "rank": 988,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:fat-reduced-cocoa-powder",
+  "name": "Fat Reduced Cocoa Powder",
+  "rank": 989,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:low-erucic-acid-rapeseed-oil",
+  "name": "Low Erucic Acid Rapeseed Oil",
+  "rank": 990,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:lupin-bean",
+  "name": "Lupin Bean",
+  "rank": 991,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:dough",
+  "name": "Dough",
+  "rank": 992,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:water-chestnut",
+  "name": "Water Chestnut",
+  "rank": 993,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:strawberry-juice",
+  "name": "Strawberry Juice",
+  "rank": 994,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:concentrate",
+  "name": "Concentrate",
+  "rank": 995,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:tangerine-juice",
+  "name": "Tangerine Juice",
+  "rank": 996,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:invert-cane-sugar",
+  "name": "Invert Cane Sugar",
+  "rank": 997,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:hass-avocado",
+  "name": "Hass Avocado",
+  "rank": 998,
+  "failures": [],
+  "flags": []
+ },
+ {
+  "id": "en:marjoram",
+  "name": "Marjoram",
+  "rank": 999,
+  "failures": [],
+  "flags": [
+   "rating proposed by AI: needs review"
+  ]
+ },
+ {
+  "id": "en:white-chicken-meat",
+  "name": "White Chicken Meat",
+  "rank": 1000,
+  "failures": [],
+  "flags": []
+ }
+]

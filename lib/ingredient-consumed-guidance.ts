@@ -94,6 +94,7 @@ export async function fetchConsumedGuidance(
         ],
         max_tokens: 220,
         temperature: 0.25,
+        feature: "consumed_guidance",
       },
       controller.signal,
     );

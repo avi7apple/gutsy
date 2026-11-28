@@ -24,6 +24,9 @@
 //     is aborted and gets a 429. If the counter itself fails, the request is
 //     allowed (a DB hiccup shouldn't break scanning).
 //
+// Logs: one `ai_call` line per provider call with the app's `feature` label
+// (e.g. "scan_explain", "photo_frame"), so token use per feature can be summed.
+//
 // Deploy:
 //   supabase secrets set GROQ_API_KEY=gsk_...      (may already be set from analyze-scan)
 //   supabase db push                               (creates the counter table + function)
@@ -137,7 +140,7 @@ function buildUpstream(model: string, messages: unknown[], maxTokens: number, te
 }
 
 /** Token counts only — never prompt or reply text (it can hold users' health details). */
-function logUsage(up: Upstream, status: number, ms: number, responseText: string): void {
+function logUsage(up: Upstream, feature: string, status: number, ms: number, responseText: string): void {
   let usage: { prompt_tokens?: number; completion_tokens?: number } | undefined;
   try {
     usage = JSON.parse(responseText)?.usage;
@@ -147,6 +150,7 @@ function logUsage(up: Upstream, status: number, ms: number, responseText: string
   console.log(
     JSON.stringify({
       event: "ai_call",
+      feature,
       provider: up.provider,
       model: up.model,
       status,
@@ -165,9 +169,11 @@ const UPSTREAM_TIMEOUT_MS = 35_000;
 
 // The current instant photo loop can read ~1 frame/second, so the per-minute
 // caps leave room for it. Pre-signup IPs can be shared (carrier NAT), so they
-// aren't set too low either.
+// aren't set too low either. A heavy day (10 scans of ~4 calls plus a shopping
+// trip of photo scans) is well under 300 calls, so the daily caps only stop
+// runaway loops and abuse; 1,500 calls is roughly US$1–4 at Flash-Lite prices.
 const LIMITS = {
-  user: { perMinute: 90, perDay: 3000 },
+  user: { perMinute: 90, perDay: 1500 },
   anon: { perMinute: 60, perDay: 600 },
 } as const;
 
@@ -300,6 +306,9 @@ Deno.serve(async (req) => {
     clampNumber(body.temperature, 0, 1, 0.2),
   );
 
+  // Label for the logs. Old app builds don't send one.
+  const feature = typeof body.feature === "string" && /^[a-z_]{1,32}$/.test(body.feature) ? body.feature : "unlabeled";
+
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
   const startedAt = Date.now();
@@ -323,7 +332,7 @@ Deno.serve(async (req) => {
 
     const upstream = await upstreamPromise;
     const text = await upstream.text();
-    logUsage(up, upstream.status, Date.now() - startedAt, text);
+    logUsage(up, feature, upstream.status, Date.now() - startedAt, text);
     return new Response(text, {
       status: upstream.status,
       headers: { "Content-Type": "application/json", ...corsHeaders },

@@ -37,6 +37,7 @@ export async function readHaulPhoto(base64: string): Promise<RawHaulItem[]> {
     ],
     GROQ_VISION_MODEL,
     HAUL_REQUEST_TIMEOUT_MS,
+    "haul_read",
   );
   return parseHaulResponse(raw);
 }

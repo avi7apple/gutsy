@@ -1,0 +1,345 @@
+<title>Gutsy Ingredient Review</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one review column like a stack of label panels; a sticky bar carries progress and filters. */
+:root {
+  --bg: #f6f7f2;
+  --panel: #ffffff;
+  --ink: #18211b;
+  --muted: #5c675f;
+  --line: #d9ded5;
+  --accent: #2f6b45;
+  --accent-ink: #ffffff;
+  --hi: #b3361f;
+  --hi-bg: #fbe7e2;
+  --med: #a4650a;
+  --med-bg: #fbefd9;
+  --ben: #2f7a3f;
+  --ben-bg: #e2f1e3;
+  --neu: #5f6b64;
+  --neu-bg: #eceee9;
+  --flag-bg: #fff4d6;
+  --flag-ink: #6d5200;
+  --focus: #1f5fbf;
+  --display: "Archivo", "Helvetica Neue", Arial, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111613; --panel: #1a211d; --ink: #e6ece7; --muted: #9aa69e; --line: #2c3630;
+    --accent: #6fbf8a; --accent-ink: #0d1510;
+    --hi: #f08a75; --hi-bg: #3a1f19; --med: #f0b45a; --med-bg: #3a2c14; --ben: #7fd08f; --ben-bg: #183020;
+    --neu: #aab4ad; --neu-bg: #252d28; --flag-bg: #3a3215; --flag-ink: #f3d77a; --focus: #7fb0ff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111613; --panel: #1a211d; --ink: #e6ece7; --muted: #9aa69e; --line: #2c3630;
+  --accent: #6fbf8a; --accent-ink: #0d1510;
+  --hi: #f08a75; --hi-bg: #3a1f19; --med: #f0b45a; --med-bg: #3a2c14; --ben: #7fd08f; --ben-bg: #183020;
+  --neu: #aab4ad; --neu-bg: #252d28; --flag-bg: #3a3215; --flag-ink: #f3d77a; --focus: #7fb0ff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink); font: 15px/1.55 var(--body);
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--bg); }
+.wrap { max-width: 860px; margin: 0 auto; padding-block: 28px 64px; }
+h1 { font: 800 clamp(26px, 5vw, 36px)/1.1 var(--display); letter-spacing: -0.01em; margin: 0 0 8px; text-wrap: balance; }
+.lede { color: var(--muted); max-width: 62ch; margin: 0 0 20px; }
+.bar {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: var(--bg);
+  padding-block: 12px; border-bottom: 1px solid var(--line); display: grid; gap: 10px;
+}
+.progress { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; font-variant-numeric: tabular-nums; }
+.progress strong { font: 700 20px var(--display); }
+.meter { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.meter > span { display: block; height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; }
+.filters button {
+  font: 500 13px var(--body); border: 1px solid var(--line); background: var(--panel); color: var(--ink);
+  padding: 5px 11px; border-radius: 999px; cursor: pointer;
+}
+.filters button[aria-pressed="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+.status-note { font-size: 13px; color: var(--muted); }
+.list { display: grid; gap: 14px; margin-top: 16px; }
+.entry { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; display: grid; gap: 12px; min-width: 0; }
+.entry.done { opacity: .72; }
+.head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; }
+.rank { font: 500 12px var(--mono); color: var(--muted); }
+.name { font: 700 20px/1.2 var(--display); margin: 0; }
+.uses { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: 600 12px var(--body); padding: 3px 9px; border-radius: 999px; letter-spacing: .02em; }
+.lv-hi { background: var(--hi-bg); color: var(--hi); }
+.lv-med { background: var(--med-bg); color: var(--med); }
+.lv-ben { background: var(--ben-bg); color: var(--ben); }
+.lv-neutral { background: var(--neu-bg); color: var(--neu); }
+.chip.src { background: var(--neu-bg); color: var(--neu); }
+.chip.proposed { background: var(--flag-bg); color: var(--flag-ink); }
+.chip.state-approved, .chip.state-edited { background: var(--ben-bg); color: var(--ben); }
+.chip.state-rejected { background: var(--hi-bg); color: var(--hi); }
+.flags { margin: 0; padding: 8px 12px; background: var(--flag-bg); color: var(--flag-ink); border-radius: 6px; font-size: 13px; list-style: none; display: grid; gap: 2px; }
+.fields { display: grid; gap: 10px; }
+.field { display: grid; gap: 3px; min-width: 0; }
+.label { font: 600 11px var(--body); text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.field p, .field ul { margin: 0; }
+.field ul { padding-left: 18px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
+@media (max-width: 560px) { .two { grid-template-columns: 1fr; } }
+textarea, select, input[type=text] {
+  width: 100%; font: 14px/1.5 var(--body); color: var(--ink); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px;
+}
+textarea { resize: vertical; min-height: 64px; }
+.hint { font-size: 12px; color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { font: 600 14px var(--body); border-radius: 7px; padding: 7px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--ink); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.danger { color: var(--hi); border-color: var(--hi); }
+.btn:disabled { opacity: .5; cursor: default; }
+button:focus-visible, textarea:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.saved { font-size: 13px; color: var(--muted); }
+.empty { padding: 32px; text-align: center; color: var(--muted); background: var(--panel); border: 1px dashed var(--line); border-radius: 10px; }
+.mono { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { .meter > span { transition: none; } }
+</style>
+
+<div class="wrap">
+  <h1>Ingredient library review</h1>
+  <p class="lede">These are the 200 most common ingredients on US products. Gutsy will show this text on the ingredient cards instead of asking the AI on every scan. Approve an entry, fix it with Edit, or reject it so the scan falls back to the rules. A yellow box marks what the automatic checks want a person to look at, and a "Rating from AI" chip marks a rating Gutsy's rules didn't have.</p>
+
+  <div class="bar">
+    <div class="progress"><strong id="count">0 of 0</strong><span id="breakdown" class="status-note">Loading entries…</span></div>
+    <div class="meter" aria-hidden="true"><span id="meter"></span></div>
+    <div class="filters" role="group" aria-label="Show">
+      <button type="button" data-filter="todo" aria-pressed="true">To review</button>
+      <button type="button" data-filter="flagged" aria-pressed="false">Flagged</button>
+      <button type="button" data-filter="proposed" aria-pressed="false">Rating from AI</button>
+      <button type="button" data-filter="done" aria-pressed="false">Reviewed</button>
+      <button type="button" data-filter="all" aria-pressed="false">All</button>
+    </div>
+    <div id="storeNote" class="status-note" hidden></div>
+  </div>
+
+  <div id="list" class="list" aria-live="polite">
+    <div class="empty">Loading the 200 entries…</div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const LEVEL = { negative: "hi", moderate: "med", positive: "ben", neutral: "neutral" };
+  const LEVEL_LABEL = { hi: "Concern", med: "Moderate", ben: "Beneficial", neutral: "Neutral" };
+  const STATE_LABEL = { approved: "Approved", edited: "Edited", rejected: "Rejected" };
+
+  let entries = [];
+  let reviews = {};          // id -> review doc body
+  let filter = "todo";
+  let editing = null;        // id being edited
+  let db = null;
+  let readOnly = false;
+
+  const $ = (s, el = document) => el.querySelector(s);
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "class") n.className = v;
+      else if (k === "text") n.textContent = v;
+      else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+      else if (v !== false && v != null) n.setAttribute(k, v === true ? "" : v);
+    }
+    for (const kid of kids.flat()) if (kid != null && kid !== false) n.append(kid);
+    return n;
+  };
+
+  function merged(e) {
+    const r = reviews[e.id];
+    return r && r.edits ? { ...e, ...r.edits, rating: { ...e.rating, ...(r.edits.rating || {}) } } : e;
+  }
+
+  function visible() {
+    return entries.filter((e) => {
+      const r = reviews[e.id];
+      if (filter === "todo") return !r;
+      if (filter === "done") return !!r;
+      if (filter === "flagged") return !r && e.flags.length > 0;
+      if (filter === "proposed") return e.rating.source === "proposed";
+      return true;
+    });
+  }
+
+  function renderProgress() {
+    const done = entries.filter((e) => reviews[e.id]).length;
+    const by = { approved: 0, edited: 0, rejected: 0 };
+    for (const e of entries) { const r = reviews[e.id]; if (r) by[r.status] = (by[r.status] || 0) + 1; }
+    $("#count").textContent = `${done} of ${entries.length} reviewed`;
+    $("#breakdown").textContent = `${by.approved} approved · ${by.edited} edited · ${by.rejected} rejected`;
+    $("#meter").style.width = entries.length ? `${(100 * done) / entries.length}%` : "0";
+  }
+
+  function listField(label, items) {
+    return el("div", { class: "field" }, el("span", { class: "label", text: label }),
+      items.length ? el("ul", {}, items.map((t) => el("li", { text: t }))) : el("p", { class: "hint", text: "None" }));
+  }
+  function textField(label, text) {
+    return el("div", { class: "field" }, el("span", { class: "label", text: label }), el("p", { text: text || "—" }));
+  }
+
+  function viewCard(e) {
+    const m = merged(e);
+    const r = reviews[e.id];
+    const lv = LEVEL[m.rating.impact] || "neutral";
+    const card = el("article", { class: `entry${r ? " done" : ""}`, id: `e-${e.rank}` },
+      el("div", { class: "head" },
+        el("span", { class: "rank", text: `#${e.rank}` }),
+        el("h2", { class: "name", text: m.name }),
+        el("span", { class: "uses", text: `on ${e.products.toLocaleString("en-US")} of 10,000 top products` })),
+      el("div", { class: "chips" },
+        el("span", { class: `chip lv-${lv}`, text: `${LEVEL_LABEL[lv]} · risk ${m.rating.riskLevel}/4` }),
+        m.rating.source === "proposed"
+          ? el("span", { class: "chip proposed", text: "Rating from AI" })
+          : el("span", { class: "chip src", text: "Rating from Gutsy rules" }),
+        m.rating.category ? el("span", { class: "chip src", text: m.rating.category.replace("_", " ") }) : null,
+        r ? el("span", { class: `chip state-${r.status}`, text: STATE_LABEL[r.status] }) : null),
+      !r && e.flags.length ? el("ul", { class: "flags" }, e.flags.map((f) => el("li", { text: f }))) : null,
+      el("div", { class: "fields" },
+        textField("Why it matters", m.why),
+        textField("What it is", m.whatItIs),
+        el("div", { class: "two" }, listField("Upsides", m.positives), listField("Concerns", m.concerns)),
+        el("div", { class: "two" }, textField("Risk context", m.riskContext),
+          textField("FDA status", (m.regulatoryStatus[0] || {}).status)),
+        el("div", { class: "mono", text: `${e.id} · matches: ${m.aliases.join(", ")}` })),
+      r && r.note ? textField("Your note", r.note) : null,
+      el("div", { class: "actions" },
+        r
+          ? el("button", { class: "btn", type: "button", disabled: readOnly, onclick: () => reopen(e.id) }, "Review again")
+          : [
+              el("button", { class: "btn primary", type: "button", disabled: readOnly, onclick: () => save(e.id, { status: "approved" }) }, "Approve"),
+              el("button", { class: "btn", type: "button", disabled: readOnly, onclick: () => { editing = e.id; render(); } }, "Edit"),
+              el("button", { class: "btn danger", type: "button", disabled: readOnly, onclick: () => { editing = `reject:${e.id}`; render(); } }, "Reject"),
+            ],
+        el("span", { class: "saved", id: `s-${e.rank}` })));
+    return card;
+  }
+
+  function editCard(e) {
+    const m = merged(e);
+    const ta = (id, label, value, hint) => el("label", { class: "field", for: id },
+      el("span", { class: "label", text: label }),
+      el("textarea", { id, rows: Math.min(8, Math.max(2, Math.ceil(value.length / 70))) }, value),
+      hint ? el("span", { class: "hint", text: hint }) : null);
+    const proposed = e.rating.source === "proposed";
+    const card = el("article", { class: "entry", id: `e-${e.rank}` },
+      el("div", { class: "head" }, el("span", { class: "rank", text: `#${e.rank}` }), el("h2", { class: "name", text: `Editing ${m.name}` })),
+      el("label", { class: "field", for: "f-name" }, el("span", { class: "label", text: "Name on the card" }), el("input", { id: "f-name", type: "text", value: m.name })),
+      proposed ? el("div", { class: "two" },
+        el("label", { class: "field", for: "f-impact" }, el("span", { class: "label", text: "Rating" }),
+          el("select", { id: "f-impact" }, ["negative", "moderate", "positive", "neutral"].map((v) =>
+            el("option", { value: v, selected: v === m.rating.impact }, { negative: "Concern", moderate: "Moderate", positive: "Beneficial", neutral: "Neutral" }[v])))),
+        el("label", { class: "field", for: "f-risk" }, el("span", { class: "label", text: "Risk level (0–4)" }),
+          el("select", { id: "f-risk" }, [0, 1, 2, 3, 4].map((v) => el("option", { value: String(v), selected: v === m.rating.riskLevel }, String(v)))))) : null,
+      ta("f-why", "Why it matters", m.why),
+      ta("f-what", "What it is", m.whatItIs, "2–3 sentences: what it is, how it's made, what it does in food. No health claims."),
+      el("div", { class: "two" },
+        ta("f-pos", "Upsides", m.positives.join("\n"), "One per line."),
+        ta("f-con", "Concerns", m.concerns.join("\n"), "One per line.")),
+      ta("f-risk-ctx", "Risk context", m.riskContext),
+      el("div", { class: "actions" },
+        el("button", { class: "btn primary", type: "button", onclick: () => {
+          const lines = (id) => $(`#${id}`).value.split("\n").map((s) => s.trim()).filter(Boolean);
+          const edits = {
+            name: $("#f-name").value.trim() || m.name,
+            why: $("#f-why").value.trim(),
+            whatItIs: $("#f-what").value.trim(),
+            positives: lines("f-pos"),
+            concerns: lines("f-con"),
+            riskContext: $("#f-risk-ctx").value.trim(),
+          };
+          if (proposed) edits.rating = { impact: $("#f-impact").value, riskLevel: Number($("#f-risk").value) };
+          editing = null;
+          save(e.id, { status: "edited", edits });
+        } }, "Save edits"),
+        el("button", { class: "btn", type: "button", onclick: () => { editing = null; render(); } }, "Cancel")));
+    return card;
+  }
+
+  function rejectCard(e) {
+    return el("article", { class: "entry", id: `e-${e.rank}` },
+      el("div", { class: "head" }, el("span", { class: "rank", text: `#${e.rank}` }), el("h2", { class: "name", text: `Reject ${e.name}?` })),
+      el("p", { class: "hint", text: "Scans then use Gutsy's rules for this ingredient, and it goes back for a new draft." }),
+      el("label", { class: "field", for: "f-note" }, el("span", { class: "label", text: "What's wrong (for the redraft)" }), el("textarea", { id: "f-note", rows: 3 })),
+      el("div", { class: "actions" },
+        el("button", { class: "btn danger", type: "button", onclick: () => { const note = $("#f-note").value.trim(); editing = null; save(e.id, { status: "rejected", note }); } }, "Reject entry"),
+        el("button", { class: "btn", type: "button", onclick: () => { editing = null; render(); } }, "Cancel")));
+  }
+
+  function render() {
+    renderProgress();
+    const list = $("#list");
+    const items = visible();
+    list.replaceChildren();
+    if (!entries.length) { list.append(el("div", { class: "empty", text: "No entries loaded." })); return; }
+    if (!items.length) {
+      list.append(el("div", { class: "empty", text: filter === "todo" ? "Everything here is reviewed. Pick Reviewed or All to look back." : "Nothing in this view." }));
+      return;
+    }
+    for (const e of items) {
+      if (editing === e.id) list.append(editCard(e));
+      else if (editing === `reject:${e.id}`) list.append(rejectCard(e));
+      else list.append(viewCard(e));
+    }
+  }
+
+  function note(text) { const n = $("#storeNote"); n.hidden = !text; n.textContent = text || ""; }
+
+  async function save(id, body) {
+    reviews = { ...reviews, [id]: { ...body, at: new Date().toISOString() } };
+    render();
+    if (!db) { note("Can't save right now: the review store isn't available in this view."); return; }
+    try {
+      await db.collection("reviews").doc(id).set({ ...body, at: new Date().toISOString() });
+    } catch (err) {
+      if (err && err.code === "invalid_argument") { readOnly = true; note("You can read this page but not save reviews."); }
+      else note("That decision didn't save. Check your connection and try again.");
+      const next = { ...reviews }; delete next[id]; reviews = next; render();
+    }
+  }
+
+  async function reopen(id) {
+    const prev = reviews[id];
+    const next = { ...reviews }; delete next[id]; reviews = next; render();
+    if (!db) return;
+    try { await db.collection("reviews").doc(id).delete(); }
+    catch { reviews = { ...reviews, [id]: prev }; render(); note("Couldn't reopen that entry. Try again."); }
+  }
+
+  document.querySelectorAll(".filters button").forEach((b) => b.addEventListener("click", () => {
+    filter = b.dataset.filter; editing = null;
+    document.querySelectorAll(".filters button").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+    render();
+  }));
+
+  fetch("review-data.json").then((r) => r.json()).then((data) => { entries = data; render(); })
+    .catch(() => { $("#list").replaceChildren(el("div", { class: "empty", text: "The entries didn't load. Reload the page." })); });
+
+  (async () => {
+    db = window.claude ? await window.claude.use("db") : null;
+    if (!db) { note("Reviews can't be saved in this view. Open the page on claude.ai while signed in."); readOnly = true; render(); return; }
+    const timer = setTimeout(() => note("Your saved reviews haven't loaded yet. They'll appear when the store answers."), 10000);
+    db.collection("reviews").onSnapshot((snap) => {
+      if (!snap.metadata.fromCache) { clearTimeout(timer); note(""); }
+      const next = {};
+      for (const d of snap.docs) next[d.id] = d.data();
+      reviews = next;
+      if (!editing) render(); else renderProgress();
+    }, (err) => { clearTimeout(timer); note(err && err.code === "revoked" ? "" : "Saved reviews couldn't be loaded."); });
+  })();
+})();
+</script>

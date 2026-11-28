@@ -36,6 +36,7 @@ import { mapAnalysisItemsToProductIngredients, mergeProductIngredients } from "@
 import { buildProductInsight } from "@/lib/product-insight-generation";
 import {
   fetchGroqChat,
+  type AiFeature,
   GROQ_TEXT_MODEL,
   GROQ_VISION_MODEL,
   isGroqAvailable,
@@ -200,6 +201,7 @@ export async function callGroqRaw(
   messages: GroqMessage[],
   model: string,
   timeoutMs = REQUEST_TIMEOUT_MS,
+  feature?: AiFeature,
 ): Promise<string> {
   if (!isGroqAvailable()) {
     throw new Error("AI is not configured: EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY are missing.");
@@ -210,7 +212,7 @@ export async function callGroqRaw(
 
   let res: Response;
   try {
-    res = await fetchGroqChat({ model, messages, max_tokens: 2048, temperature: 0.1 }, controller.signal);
+    res = await fetchGroqChat({ model, messages, max_tokens: 2048, temperature: 0.1, feature }, controller.signal);
   } catch (fetchErr) {
     clearTimeout(timeout);
     const msg = fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
@@ -318,6 +320,8 @@ async function generateAnalysisText(
         { role: "user", content: userText },
       ],
       GROQ_TEXT_MODEL,
+      REQUEST_TIMEOUT_MS,
+      "scan_explain",
     ),
   ]);
 
@@ -442,6 +446,8 @@ async function extractProductFrontFromImage(
       },
     ],
     GROQ_VISION_MODEL,
+    REQUEST_TIMEOUT_MS,
+    "photo_front",
   );
   const parsed = safeParse<{ product_name?: string; brand?: string }>(raw);
   return {
@@ -468,6 +474,8 @@ async function extractIngredientsFromImage(imageBase64: string, mimeType: string
       },
     ],
     GROQ_VISION_MODEL,
+    REQUEST_TIMEOUT_MS,
+    "photo_ingredients",
   );
   const parsed = safeParse<{ ingredients?: string | string[] }>(raw);
   const rawIngredients = parsed?.ingredients;
@@ -506,6 +514,8 @@ async function extractNutritionFromImage(
       },
     ],
     GROQ_VISION_MODEL,
+    REQUEST_TIMEOUT_MS,
+    "photo_nutrition",
   );
   const parsed = safeParse<{
     serving_size_g?: unknown;
@@ -549,6 +559,7 @@ export async function validatePhotoStepImage(
       ],
       GROQ_VISION_MODEL,
       STEP_VALIDATION_TIMEOUT_MS,
+      "photo_check",
     );
     const parsed = safeParse<{ valid?: boolean; reason?: string }>(raw);
     if (parsed?.valid === false) {
@@ -594,6 +605,7 @@ export async function readInstantProductFrame(
       ],
       GROQ_VISION_MODEL,
       INSTANT_FRAME_TIMEOUT_MS,
+      "photo_frame",
     );
     const parsed = safeParse<{ is_product?: boolean; product_name?: string; brand?: string; variant?: string }>(raw);
     if (!parsed) return empty;

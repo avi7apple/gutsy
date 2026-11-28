@@ -1,0 +1,1484 @@
+{
+ "en:salt": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:natural-flavouring": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:water": {
+  "status": "edited",
+  "edits": {
+   "positives": [
+    "Essential for hydration",
+    "Adds no calories, sugar or sodium"
+   ]
+  },
+  "note": "dropped 'universal solvent'",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:sugar": {
+  "status": "edited",
+  "edits": {
+   "why": "Frequent high intake is tied to weight gain, insulin resistance and blood sugar spikes."
+  },
+  "note": "'drives chronic inflammation' stated as fact",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:sea-salt": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e330": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e375": {
+  "status": "edited",
+  "edits": {
+   "why": "An essential B vitamin that helps turn food into energy; only very high supplement doses cause flushing."
+  },
+  "note": "dropped 'liver strain' (not relevant at food levels)",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:folic-acid": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:wheat-flour": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:cane-sugar": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:soya-lecithin": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:sunflower-oil": {
+  "status": "edited",
+  "edits": {
+   "why": "A refined seed oil very high in omega-6 fat; some experts think diets now carry too much of it.",
+   "concerns": [
+    "Very high in omega-6 fat, which most diets already have plenty of",
+    "Some experts link a high omega-6 intake to inflammation, though evidence is mixed",
+    "Can oxidize when reused for frying or stored long"
+   ]
+  },
+  "note": "omega-6 inflammation stated as settled; evidence is mixed",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:thiamin-mononitrate": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:spice": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e500ii": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:canola-oil": {
+  "status": "edited",
+  "edits": {
+   "why": "An industrially refined seed oil; its omega-6 content and high-heat processing are why Gutsy rates it lower.",
+   "concerns": [
+    "Contains more omega-6 than omega-3 fat",
+    "Refined with high heat and solvents, which can create small amounts of oxidation products",
+    "Some experts link a high omega-6 intake to inflammation, though evidence is mixed"
+   ],
+   "riskContext": "One of the most widely used edible oils in North America, found in dressings, margarines and fried snacks."
+  },
+  "note": "'margaritas' typo, 'Frequenly' typo, GMO isn't a health concern",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:garlic": {
+  "status": "edited",
+  "edits": {
+   "why": "A flavorful allium with natural sulfur compounds; a FODMAP that bothers some sensitive stomachs."
+  },
+  "note": "'documented cardiovascular and immune benefits' overclaims",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e101": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:enzyme": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:colour": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:onion": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:reduced-iron": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:soya-oil": {
+  "status": "edited",
+  "edits": {
+   "why": "A heavily refined oil very high in omega-6 fat; some experts think diets now carry too much of it.",
+   "concerns": [
+    "High ratio of omega-6 to omega-3 fat",
+    "Some experts link a high omega-6 intake to inflammation, though evidence is mixed",
+    "Undergoes heavy industrial refining",
+    "Very common in ultra-processed foods"
+   ]
+  },
+  "note": "softened inflammation claims",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:vegetable-oil": {
+  "status": "edited",
+  "edits": {
+   "why": "Usually a refined seed oil blend high in omega-6 fat; the label rarely says which oils are inside.",
+   "concerns": [
+    "High ratio of omega-6 to omega-3 fat",
+    "Some experts link a high omega-6 intake to inflammation, though evidence is mixed",
+    "Label does not say which oils are used"
+   ]
+  },
+  "note": "softened; added real label-opacity concern",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:milk": {
+  "status": "edited",
+  "edits": {
+   "why": "A good source of protein and calcium, but lactose and milk proteins cause digestive upset or allergy for some people."
+  },
+  "note": "why tied acne to lactose intolerance",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:palm-oil": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:corn-starch": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:maltodextrin": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:dextrose": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:yeast": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:skimmed-milk": {
+  "status": "edited",
+  "edits": {
+   "why": "Protein and calcium without the fat, but lactose and milk proteins bother some people."
+  },
+  "note": "same as milk",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:flour": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e300": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:soya-bean": {
+  "status": "edited",
+  "edits": {
+   "concerns": [
+    "Major food allergen requiring mandatory labeling",
+    "Can cause gas or bloating for some people"
+   ]
+  },
+  "note": "'heavily treated industrial crops' is vague fear",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e415": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:cocoa-butter": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:thiamin": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:whey": {
+  "status": "edited",
+  "edits": {
+   "why": "A complete protein, but as a dairy ingredient it can bother people with milk allergy or lactose intolerance.",
+   "concerns": [
+    "Contains milk allergens",
+    "Can cause bloating or gas in people with lactose intolerance",
+    "Some people notice skin breakouts with frequent use"
+   ]
+  },
+  "note": "toned down acne line",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:cream": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:retinyl-palmitate": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e955": {
+  "status": "edited",
+  "edits": {
+   "concerns": [
+    "May change the balance of gut bacteria",
+    "May affect blood sugar control in some people"
+   ]
+  },
+  "note": "dropped 'cravings and overeating' (weak evidence)",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:cholecalciferol": {
+  "status": "edited",
+  "edits": {
+   "why": "Added vitamin D supports bones and immunity and helps fill one of the most common nutrient gaps.",
+   "positives": [
+    "Helps the body absorb calcium",
+    "Supports immune function",
+    "Fills a common nutrient gap"
+   ]
+  },
+  "note": "'mood and vitality' overclaims",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:yeast-extract": {
+  "status": "edited",
+  "edits": {
+   "concerns": [
+    "Contains free glutamate, which some people say bothers them",
+    "Often signals a heavily processed recipe"
+   ]
+  },
+  "note": "headache/flushing claims not well supported",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:vinegar": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:corn-syrup": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:natural-and-artificial-flavouring": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:almond": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:preservative": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:pyridoxine-hydrochloride": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:filtered-water": {
+  "status": "edited",
+  "edits": {
+   "why": "Plain water used as a base; it adds nothing harmful on its own."
+  },
+  "note": "why talked about sweetened drinks",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:honey": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:lactic-ferments": {
+  "status": "edited",
+  "edits": {
+   "why": "Live cultures used to ferment foods like yogurt and cheese; most people tolerate them well.",
+   "positives": [
+    "Used to make yogurt, cheese and other fermented foods",
+    "May help some people digest lactose",
+    "Long history of safe use"
+   ]
+  },
+  "note": "rating OK; 'supports microbiome diversity' overclaims",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e270": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:chocolate": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e412": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:corn": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:oat": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e170i": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:tapioca": {
+  "status": "edited",
+  "edits": {
+   "concerns": [
+    "Mostly starch, with little fiber or protein"
+   ]
+  },
+  "note": "rating OK; added the honest downside",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:vitamins": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:vitamin-b6": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:vitamin-c": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e150a": {
+  "status": "edited",
+  "edits": {
+   "why": "A coloring made by heating sugar; it is used in small amounts for color, not nutrition.",
+   "concerns": [
+    "Adds color only, with no nutritional value",
+    "Heating sugar creates browning compounds"
+   ]
+  },
+  "note": "'adds hidden sugars' is wrong at coloring amounts",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:sunflower-lecithin": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e306": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:vitamin-e": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:peanut": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:wheat-gluten": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:wheat": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:sodium-citrate": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e101i": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e160b": {
+  "status": "edited",
+  "edits": {
+   "concerns": [
+    "Rare allergic reactions in sensitive people"
+   ]
+  },
+  "note": "dropped vague 'skin sensitivity'",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:paprika": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:fortified-wheat-flour": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:modified-corn-starch": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:molasses": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:barley-malt-flour": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:whey-protein": {
+  "status": "edited",
+  "edits": {
+   "why": "A highly digestible complete protein, but as a dairy ingredient it can bother people with milk allergy or lactose intolerance.",
+   "concerns": [
+    "Contains milk allergens",
+    "Can cause bloating or gas in people with lactose intolerance",
+    "Some people notice skin breakouts with frequent use"
+   ]
+  },
+  "note": "toned down acne line",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:iron": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:rice-flour": {
+  "status": "edited",
+  "edits": {
+   "rating": {
+    "impact": "moderate",
+    "riskLevel": 1
+   },
+   "why": "A gluten-free flour; refined white versions digest quickly and carry little fiber.",
+   "concerns": [
+    "Refined white rice flour is low in fiber",
+    "Digests quickly into glucose"
+   ]
+  },
+  "note": "neutral@0 is for inert things like water; set moderate@1 to sit below wheat flour",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:vitamin-b12": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:onion-powder": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e341i": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:coconut-oil": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:concentrated-lemon-juice": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:vanilla-extract": {
+  "status": "edited",
+  "edits": {
+   "why": "A natural flavoring used in tiny amounts; it poses little concern.",
+   "concerns": [
+    "Contains alcohol, though very little remains in finished foods"
+   ]
+  },
+  "note": "odd concern and 'completely benign'",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e950": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:carbonated-water": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:garlic-powder": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:high-fructose-corn-syrup": {
+  "status": "edited",
+  "edits": {
+   "why": "A concentrated added sugar; frequent intake is tied to weight gain, fatty liver and metabolic strain.",
+   "concerns": [
+    "Raises blood sugar and insulin quickly",
+    "High fructose intake is tied to fatty liver and weight gain",
+    "Adds calories without making you feel full"
+   ]
+  },
+  "note": "trimmed weaker claims (energy crashes, promotes overeating)",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:cinnamon": {
+  "status": "edited",
+  "edits": {
+   "why": "A warming spice that adds sweetness and flavor without sugar or sodium."
+  },
+  "note": "'moderates blood sugar' overclaims at food amounts",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:cocoa": {
+  "status": "edited",
+  "edits": {
+   "why": "Cocoa naturally contains flavanols, plant compounds also found in tea and berries."
+  },
+  "note": "'supports vascular health, mood' overclaims",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:palm-kernel-oil": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:tomato": {
+  "status": "edited",
+  "edits": {
+   "why": "A fruit rich in lycopene and vitamin C; cooked tomato products concentrate the lycopene."
+  },
+  "note": "dropped heart and skin claims",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:butter": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:black-pepper": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:potato": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e471": {
+  "status": "edited",
+  "edits": {
+   "why": "Processed emulsifiers that can carry trace trans fats; early lab research raises questions about emulsifiers and gut health.",
+   "concerns": [
+    "May contain trace trans fats",
+    "Early lab research raises questions about emulsifiers and gut health",
+    "Signals a highly processed recipe"
+   ]
+  },
+  "note": "gut claim stated too firmly",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:carrot": {
+  "status": "edited",
+  "edits": {
+   "why": "A fiber-rich root vegetable high in beta-carotene, which the body turns into vitamin A."
+  },
+  "note": "dropped 'steady energy'",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e422": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:cheddar": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e202": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:oat-flakes": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e960": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e414": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:buttermilk": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:tomato-concentrate": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:whole-wheat-flour": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e160c": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:distilled-vinegar": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:modified-starch": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:turmeric": {
+  "status": "edited",
+  "edits": {
+   "why": "A bright yellow spice containing curcumin; it adds color and earthy flavor in small amounts."
+  },
+  "note": "anti-inflammatory and metabolic claims overreach at food amounts",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:cyanocobalamin": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e410": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e407": {
+  "status": "edited",
+  "edits": {
+   "why": "A seaweed thickener whose effect on the gut is debated; some lab and animal research links it to gut inflammation.",
+   "concerns": [
+    "Some lab and animal research links it to gut inflammation",
+    "May bother people with sensitive digestion or bowel disease",
+    "Its safety at everyday intake is still debated among scientists"
+   ]
+  },
+  "note": "animal/cell findings were stated as proven in people",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:potato-starch": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:brown-sugar": {
+  "status": "edited",
+  "edits": {
+   "why": "Sugar with a little molasses; frequent intake is tied to weight gain, insulin resistance and blood sugar spikes.",
+   "concerns": [
+    "Raises blood sugar quickly",
+    "Frequent intake is tied to insulin resistance and weight gain",
+    "Contributes to tooth decay"
+   ]
+  },
+  "note": "dropped 'chronic systemic inflammation'; molasses adds almost nothing",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e296": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e466": {
+  "status": "edited",
+  "edits": {
+   "why": "A synthetic thickener; early research suggests it can thin the gut's protective mucus layer and shift gut bacteria.",
+   "concerns": [
+    "May thin the gut's protective mucus layer",
+    "May shift the balance of gut bacteria",
+    "A possible link to gut inflammation is still being studied"
+   ]
+  },
+  "note": "trimmed 4 firm claims to 3 hedged ones",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e508": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e621": {
+  "status": "edited",
+  "edits": {
+   "concerns": [
+    "Some people report headaches or flushing, though controlled tests rarely confirm it",
+    "Adds sodium"
+   ],
+   "positives": [
+    "Enhances savory flavor",
+    "Can lower total sodium compared with salt alone",
+    "Glutamate occurs naturally in tomatoes and cheese"
+   ]
+  },
+  "note": "headache claim overstated; capitalized",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e450i": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e102": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:microbial-culture": {
+  "status": "edited",
+  "edits": {
+   "why": "Live cultures used to ferment foods like yogurt, cheese and bread; most people tolerate them well.",
+   "positives": [
+    "Used to make yogurt, cheese and other fermented foods",
+    "Helps preserve food naturally",
+    "Creates complex flavors"
+   ]
+  },
+  "note": "rating OK; 'diverse microbiome' overclaims",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:artificial-flavouring": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:red-bell-pepper": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:flax-seed": {
+  "status": "edited",
+  "edits": {
+   "why": "Seeds that provide plant omega-3 fats, fiber and minerals."
+  },
+  "note": "'calm inflammation' overclaims",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:soy-protein-isolate": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:vegetable-juice": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:parsley": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:skimmed-milk-powder": {
+  "status": "edited",
+  "edits": {
+   "why": "Concentrated dairy protein and calcium, but lactose and milk proteins bother some people."
+  },
+  "note": "toned down skin claim",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:egg": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:flavouring": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e129": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:canola": {
+  "status": "edited",
+  "edits": {
+   "rating": {
+    "impact": "negative",
+    "riskLevel": 3
+   },
+   "why": "An industrially refined seed oil; its omega-6 content and high-heat processing are why Gutsy rates it lower.",
+   "concerns": [
+    "Contains more omega-6 than omega-3 fat",
+    "Refined with high heat and solvents, which can create small amounts of oxidation products",
+    "Some experts link a high omega-6 intake to inflammation, though evidence is mixed"
+   ],
+   "positives": [
+    "Low in saturated fat",
+    "Neutral flavor",
+    "Performs well at high cooking temperatures"
+   ]
+  },
+  "note": "matched to Canola Oil's rule rating (negative@3); GMO isn't a health concern",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e211": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e339": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e392": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:pea-protein": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:strawberry": {
+  "status": "edited",
+  "edits": {
+   "why": "A fruit with fiber, vitamin C and natural plant compounds."
+  },
+  "note": "dropped 'combat oxidative stress' and skin claims",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:brown-rice-syrup": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:cocoa-powder": {
+  "status": "edited",
+  "edits": {
+   "why": "Cocoa naturally contains flavanols, plant compounds also found in tea and berries."
+  },
+  "note": "heart and 'cellular defense' claims overreach",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e133": {
+  "status": "edited",
+  "edits": {
+   "why": "A synthetic dye used only for color; some research ties synthetic dyes to behavior changes in sensitive children.",
+   "concerns": [
+    "Adds color only, with no nutritional value",
+    "Some research ties synthetic dyes to behavior changes in sensitive children",
+    "Can trigger rare allergic reactions"
+   ]
+  },
+  "note": "study wording",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:sunflower-seed": {
+  "status": "edited",
+  "edits": {
+   "why": "Seeds with unsaturated fats, fiber, vitamin E and minerals.",
+   "positives": [
+    "Rich in unsaturated fats and vitamin E",
+    "Provides fiber, plant protein and minerals",
+    "Adds crunch and nutty flavor"
+   ]
+  },
+  "note": "'reduce inflammation' and skin claims",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e418": {
+  "status": "edited",
+  "edits": {
+   "why": "A fermented thickener that is well tolerated in the small amounts used in foods.",
+   "concerns": [
+    "May cause mild bloating in sensitive people at high amounts",
+    "Adds texture only, with no nutritional value"
+   ]
+  },
+  "note": "study wording",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e631": {
+  "status": "edited",
+  "edits": {
+   "concerns": [
+    "Usually signals a heavily processed recipe",
+    "Contains purines, which people with gout may need to limit"
+   ]
+  },
+  "note": "asthma claim swapped for the real purine/gout caveat",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:extra-virgin-olive-oil": {
+  "status": "edited",
+  "edits": {
+   "why": "Rich in monounsaturated fats and natural polyphenols; a well-regarded everyday fat."
+  },
+  "note": "'reduce inflammation' overclaims",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e440a": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e110": {
+  "status": "edited",
+  "edits": {
+   "concerns": [
+    "Associated with behavior changes in sensitive children",
+    "Can trigger allergic reactions and hives"
+   ]
+  },
+  "note": "dropped vague 'contaminants' line",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:olive-oil": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:avocado-oil": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e200": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:cocoa-processed-with-alkali": {
+  "status": "edited",
+  "edits": {
+   "concerns": [
+    "Alkali processing lowers cocoa's natural flavanols",
+    "Often paired with added sugar in drink mixes and baked goods"
+   ]
+  },
+  "note": "'higher sodium' isn't reliably true",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:coconut": {
+  "status": "edited",
+  "edits": {
+   "concerns": [
+    "High in saturated fat",
+    "Rarely causes allergic reactions"
+   ]
+  },
+  "note": "FDA no longer lists coconut as a tree nut",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:raising-agent": {
+  "status": "edited",
+  "edits": {
+   "rating": {
+    "impact": "moderate",
+    "riskLevel": 1
+   },
+   "concerns": [
+    "The label doesn't say which leavening is used; some are phosphate salts"
+   ]
+  },
+  "note": "neutral@0 is for inert things; set moderate@1 like sodium bicarbonate",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e282": {
+  "status": "edited",
+  "edits": {
+   "why": "A common bread preservative; early research links high intake to changes in post-meal insulin.",
+   "concerns": [
+    "Early research links high intake to changes in post-meal insulin",
+    "Signals a commercially baked, longer-lasting product"
+   ]
+  },
+  "note": "headache claim weak; hedged research line",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:rice": {
+  "status": "edited",
+  "edits": {
+   "rating": {
+    "impact": "moderate",
+    "riskLevel": 1
+   },
+   "why": "A staple grain; most rice in packaged foods is white rice, which has little fiber.",
+   "positives": [
+    "Naturally gluten-free",
+    "Easy to digest",
+    "Provides steady energy as part of a meal"
+   ],
+   "concerns": [
+    "White rice is low in fiber and digests quickly",
+    "Rice can carry trace arsenic from soil, which the FDA monitors"
+   ]
+  },
+  "note": "generic 'rice' is usually white rice; set moderate@1 (brown rice stays positive)",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:dehydrated-onion": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:minerals": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e160ai": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:ferrous-sulfate": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:caffeine": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e627": {
+  "status": "edited",
+  "edits": {
+   "concerns": [
+    "Usually signals a heavily processed recipe",
+    "Contains purines, which people with gout may need to limit"
+   ]
+  },
+  "note": "same fix as disodium inosinate",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:streptococcus-thermophilus": {
+  "status": "edited",
+  "edits": {
+   "why": "A live culture used to make yogurt; it helps break down the milk's lactose.",
+   "positives": [
+    "Helps digest lactose in yogurt",
+    "Traditional yogurt culture",
+    "Long history of safe use"
+   ]
+  },
+  "note": "'improve mood, skin' overclaims",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:high-oleic-sunflower-oil": {
+  "status": "edited",
+  "edits": {
+   "why": "Bred to be high in monounsaturated fat, so it is more stable and lower in omega-6 than regular sunflower oil, though still refined."
+  },
+  "note": "'less inflammatory' overstates",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:egg-yolk": {
+  "status": "edited",
+  "edits": {
+   "why": "Rich in choline, B vitamins and fat; also a natural emulsifier and a common allergen."
+  },
+  "note": "dropped skin/energy claims",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:cocoa-paste": {
+  "status": "edited",
+  "edits": {
+   "why": "Ground cocoa beans with their natural fat; it contains flavanols, plant compounds also found in tea and berries."
+  },
+  "note": "vascular and mood claims",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:milkfat": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:tapioca-syrup": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:blueberry": {
+  "status": "edited",
+  "edits": {
+   "why": "A fruit with fiber, vitamin C and natural plant compounds."
+  },
+  "note": "same as strawberry",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:brown-rice-flour": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:egg-white": {
+  "status": "edited",
+  "edits": {
+   "why": "Almost pure protein with very little fat; a common allergen."
+  },
+  "note": "egg white has little choline (that's the yolk)",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:soya-flour": {
+  "status": "edited",
+  "edits": {
+   "concerns": [
+    "Major food allergen requiring label warnings",
+    "Can cause gas or bloating for some people"
+   ]
+  },
+  "note": "GMO isn't a health concern",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e332ii": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:lactobacillus-bulgaricus": {
+  "status": "edited",
+  "edits": {
+   "why": "A live culture used to make yogurt; it helps break down the milk's lactose.",
+   "positives": [
+    "Helps digest lactose in yogurt",
+    "Traditional yogurt culture",
+    "Long history of safe use"
+   ]
+  },
+  "note": "'improve mood, skin' overclaims",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:milk-protein-concentrate": {
+  "status": "edited",
+  "edits": {
+   "why": "Concentrated dairy protein, but milk proteins can bother people with milk allergy or sensitivity.",
+   "concerns": [
+    "Contains milk allergens",
+    "May cause digestive discomfort for some people",
+    "Some people notice skin breakouts with frequent dairy"
+   ]
+  },
+  "note": "toned down acne line",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:spinach": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:tomato-puree": {
+  "status": "edited",
+  "edits": {
+   "name": "Tomato Puree",
+   "positives": [
+    "High in lycopene",
+    "Adds natural flavor and color",
+    "Provides vitamin C and potassium"
+   ]
+  },
+  "note": "name capitalization bug; dropped heart claim",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:brown-rice": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e340ii": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:chicory-fibre": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:whey-protein-isolate": {
+  "status": "edited",
+  "edits": {
+   "why": "A high-quality protein with most lactose removed, but milk proteins can still bother people with milk allergy."
+  },
+  "note": "toned down acne line",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:lactose": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:quinoa": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:safflower-oil": {
+  "status": "edited",
+  "edits": {
+   "why": "A refined seed oil very high in omega-6 fat; some experts think diets now carry too much of it.",
+   "concerns": [
+    "Very high in omega-6 fat, which most diets already have plenty of",
+    "Some experts link a high omega-6 intake to inflammation, though evidence is mixed",
+    "Refining strips out natural plant compounds"
+   ]
+  },
+  "note": "same as sunflower oil",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:apple": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:celery": {
+  "status": "edited",
+  "edits": {
+   "concerns": [
+    "Can cause allergic reactions in some people"
+   ]
+  },
+  "note": "celery is a major allergen in the EU, not the US",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:parmigiano-reggiano": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e509": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e385": {
+  "status": "edited",
+  "edits": {
+   "concerns": [
+    "Can bind dietary minerals and reduce how much you absorb",
+    "Signals a heavily processed recipe"
+   ]
+  },
+  "note": "dropped vague animal-study line",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e428": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e301": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:sesame-seeds": {
+  "status": "edited",
+  "edits": {
+   "why": "Seeds with unsaturated fats, fiber and minerals; sesame is a major US allergen."
+  },
+  "note": "'lower inflammation' overclaims",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:emulsifier": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:fruit-pectin": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:lemon-juice": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:soya": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:chia-seed": {
+  "status": "edited",
+  "edits": {
+   "why": "Seeds that provide plant omega-3 fats, fiber and minerals."
+  },
+  "note": "same as flax",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:inulin": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:barley-malt-extract": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-11-28T10:31:39.465Z"
+ }
+}

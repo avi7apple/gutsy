@@ -18,7 +18,23 @@ export type GroqChatBody = {
   messages: unknown[];
   max_tokens: number;
   temperature: number;
+  /** Which part of the app made the call (proxy logs only), e.g. "scan_explain". */
+  feature?: AiFeature;
 };
+
+export type AiFeature =
+  | "scan_explain"
+  | "ingredients"
+  | "ingredients_translate"
+  | "product_summary"
+  | "ingredient_details"
+  | "consumed_guidance"
+  | "photo_frame"
+  | "photo_front"
+  | "photo_ingredients"
+  | "photo_nutrition"
+  | "photo_check"
+  | "haul_read";
 
 /** False when the build has no Supabase config — callers fall back to rule-based output. */
 export function isGroqAvailable(): boolean {

@@ -5,6 +5,7 @@
  */
 
 import { buildAtAGlance, gutsyScoreToHealthGrade } from "@/lib/product-at-a-glance";
+import { INGREDIENT_TEXT_SOURCE } from "@/lib/ingredient-library/config";
 import { buildHealthFlags } from "@/lib/health-flags";
 import { stripIngredientMarkup } from "@/lib/ingredient-normalize";
 import { enrichIngredientCopy } from "@/lib/ingredient-staple-copy";
@@ -20,7 +21,7 @@ import type {
   ProductInsight,
 } from "@/types/product-scan";
 
-import { fetchGroqChat, GROQ_TEXT_MODEL, isGroqAvailable } from "@/lib/groq-client";
+import { type AiFeature, fetchGroqChat, GROQ_TEXT_MODEL, isGroqAvailable } from "@/lib/groq-client";
 
 /** Fast overview: grade, summary, flags. */
 const SUMMARY_MAX_TOKENS = 1_400;
@@ -107,13 +108,14 @@ async function callGroq(
   messages: { role: string; content: string }[],
   maxTokens: number,
   timeoutMs: number,
+  feature: AiFeature,
 ): Promise<string> {
   if (!isGroqAvailable()) throw new Error("AI proxy not configured");
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
   try {
     const res = await fetchGroqChat(
-      { model: GROQ_TEXT_MODEL, messages, max_tokens: maxTokens, temperature: 0.15 },
+      { model: GROQ_TEXT_MODEL, messages, max_tokens: maxTokens, temperature: 0.15, feature },
       controller.signal,
     );
     const data = (await res.json()) as Record<string, unknown>;
@@ -225,6 +227,7 @@ async function fetchProductSummaryLlm(
       ],
       SUMMARY_MAX_TOKENS,
       SUMMARY_TIMEOUT_MS,
+      "product_summary",
     );
     return safeParse<LlmProductSummary>(raw);
   } catch {
@@ -252,6 +255,7 @@ async function fetchProductIngredientsLlm(
       ],
       INGREDIENTS_MAX_TOKENS,
       INGREDIENTS_TIMEOUT_MS,
+      "ingredient_details",
     );
     return safeParse<LlmProductIngredients>(raw);
   } catch {
@@ -283,7 +287,9 @@ export async function buildProductInsight(
     ? `User goal: ${profile.goal ?? "none"}. Trigger: ${profile.trigger ?? "none"}. When writing ingredient healthImpact and concerns, emphasize angles relevant to this user's goal when applicable.`
     : "";
 
-  const hasIngredientText = Boolean(product.ingredients?.trim());
+  // In library mode the ingredient cards are written from the bundled library (see
+  // libraryAnalyzeIngredients), so the per-product ingredient AI call is skipped.
+  const hasIngredientText = Boolean(product.ingredients?.trim()) && INGREDIENT_TEXT_SOURCE === "ai";
   const [summaryLlm, ingredientsLlm] = await Promise.all([
     fetchProductSummaryLlm(product, gutsyScore, atAGlance, profileCtx),
     hasIngredientText

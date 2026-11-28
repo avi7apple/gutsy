@@ -22,6 +22,9 @@ import {
 } from "@/lib/ingredient-db";
 
 import { fetchGroqChat, GROQ_TEXT_MODEL, isGroqAvailable } from "@/lib/groq-client";
+import { lookupIngredient, type IngredientLibraryEntry } from "@/lib/ingredient-library";
+import { INGREDIENT_TEXT_SOURCE } from "@/lib/ingredient-library/config";
+import type { RegulatoryStatus } from "@/types/product-scan";
 
 const REQUEST_TIMEOUT_MS = 12_000;
 
@@ -37,6 +40,10 @@ export interface AnalyzedIngredient {
   positives?: string[];
   tier?: IngredientTier;
   estimatedGrams?: number;
+  /** One line on regulatory status or typical exposure (from the ingredient library). */
+  riskContext?: string;
+  /** Regulatory status rows (from the ingredient library). */
+  regulatoryStatus?: RegulatoryStatus[];
 }
 
 export interface IngredientAnalysisResult {
@@ -502,6 +509,7 @@ async function callGroqForIngredients(
         ],
         max_tokens: 3800,
         temperature: 0.2,
+        feature: "ingredients",
       },
       controller.signal,
     );
@@ -603,6 +611,7 @@ async function normalizeIngredientsWithLlm(
         ],
         max_tokens: 1200,
         temperature: 0.1,
+        feature: "ingredients_translate",
       },
       controller.signal,
     );
@@ -644,6 +653,68 @@ async function prepareIngredientsForAnalysis(
 }
 
 /**
+ * Rules rate, the ingredient library writes: no AI call.
+ *
+ * Gutsy's rules decide every rating, exactly as in the rule-based fallback.
+ * Each item then takes its card text from the bundled ingredient library:
+ *  - the full text (why, positives, concerns) only when the library entry's
+ *    rating matches the rating the rules gave here, so the words always agree
+ *    with the score (an ultra-processed demotion, say, keeps the rules' line);
+ *  - otherwise just the neutral "what it is" and regulatory lines.
+ * An ingredient the rules don't know takes the library's rating only when a
+ * person reviewed it (source "rules"); unreviewed AI ratings never ship.
+ */
+export function libraryAnalyzeIngredients(prepared: string[], productName?: string): IngredientAnalysisResult {
+  const ruled = ruleBasedAnalyzeIngredients(prepared, productName);
+
+  // Label token for each item, keyed the way ruleBasedAnalyzeIngredients keys items.
+  const tokenByKey = new Map<string, string>();
+  for (const raw of prepared) {
+    const matched = matchIngredientPattern(raw);
+    const key = (matched ? matched.displayName : englishIngredientDisplayName(raw)).toLowerCase();
+    if (!tokenByKey.has(key)) tokenByKey.set(key, raw);
+  }
+
+  const items = ruled.items.map((item): AnalyzedIngredient => {
+    const raw = tokenByKey.get(item.displayName.toLowerCase());
+    // The printed text first: it is more specific than the rules' display name
+    // ("coconut water" must not read as "Coconut").
+    const byLabel = raw ? lookupIngredient(raw) : null;
+    const entry: IngredientLibraryEntry | null = byLabel ?? lookupIngredient(item.displayName);
+    if (!entry) return item;
+
+    const ruleKnown = raw ? matchIngredientPattern(raw) !== null : matchIngredientPattern(item.displayName) !== null;
+    const vitaminFallback = VITAMIN_MINERAL_RE.test((raw ?? item.displayName).toLowerCase());
+    let impact = item.impact;
+    // The label matched a library entry directly: its name is the more specific one.
+    let displayName = byLabel ? byLabel.name : item.displayName;
+    if (!ruleKnown && !vitaminFallback && entry.rating.source === "rules") {
+      // The rules only had their "unknown ingredient" caution; a reviewed rating is better.
+      impact = enforceInertOnlyNeutral(entry.rating.impact, entry.name);
+      displayName = entry.name;
+    }
+
+    const shared = {
+      ...item,
+      displayName,
+      impact,
+      whatItIs: entry.whatItIs,
+      riskContext: entry.riskContext,
+      regulatoryStatus: entry.regulatoryStatus,
+    };
+    if (impact !== entry.rating.impact) return shared;
+    return {
+      ...shared,
+      whyMatters: enrichWhyMatters(displayName, impact, entry.why),
+      positives: entry.positives,
+      concerns: entry.concerns,
+    };
+  });
+
+  return buildCounts(items);
+}
+
+/**
  * Analyze raw ingredients and return a populated `IngredientAnalysisResult`.
  *
  * Resilience strategy:
@@ -666,6 +737,8 @@ export async function analyzeIngredients(
   }
 
   const prepared = await prepareIngredientsForAnalysis(nonEmpty, productName);
+
+  if (INGREDIENT_TEXT_SOURCE === "library") return libraryAnalyzeIngredients(prepared, productName);
 
   // No AI proxy configured → deterministic rule-based analysis only.
   if (!isGroqAvailable()) {

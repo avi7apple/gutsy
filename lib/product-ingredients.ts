@@ -294,8 +294,10 @@ export function mapAnalysisItemsToProductIngredients(
       healthImpact: "",
       positives,
       concerns,
-      riskContext: additive?.safetyStatus ? firstRegulatoryLine(additive.safetyStatus) : "",
-      regulatoryStatus: [{ body: "FDA", flag: "🇺🇸", status: "Generally recognized" }],
+      riskContext: item.riskContext || (additive?.safetyStatus ? firstRegulatoryLine(additive.safetyStatus) : ""),
+      regulatoryStatus: item.regulatoryStatus?.length
+        ? item.regulatoryStatus
+        : [{ body: "FDA", flag: "🇺🇸", status: "Generally recognized" }],
     };
   });
 }
