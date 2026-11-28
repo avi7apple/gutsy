@@ -41,12 +41,19 @@ import * as SplashScreen from "expo-splash-screen";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useRef, useState } from "react";
-import { LogBox, View } from "react-native";
+import { Appearance, LogBox, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 
 // A full-screen modal covers the whole iPad window; "contained" presents it
 // inside the app's phone-shaped column instead (see lib/tablet-frame.ts).
 const FULL_SCREEN_MODAL = IS_TABLET_FRAMED ? "containedModal" : "fullScreenModal";
+
+// The app is designed light-only. app.json sets this for new native builds,
+// but a build made before that (or any native view that reads the system
+// trait, like Liquid Glass in the tab bar) would still turn grey in dark mode.
+// This overrides the trait on every window at runtime, so it holds via a JS
+// update too.
+Appearance.setColorScheme("light");
 
 SplashScreen.preventAutoHideAsync();
 initSentry();
