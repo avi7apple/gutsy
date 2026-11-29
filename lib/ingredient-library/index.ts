@@ -12,6 +12,8 @@ import type { IngredientLibraryEntry, IngredientLibraryFile } from "./types";
 export type { IngredientLibraryEntry } from "./types";
 
 let aliasIndex: Map<string, IngredientLibraryEntry> | null = null;
+/** Alias keys bucketed by first letter, for the typo-tolerant pass. */
+let fuzzyBuckets: Map<string, string[]> | null = null;
 let eNumberIndex: Map<string, IngredientLibraryEntry> | null = null;
 
 function load(): void {
@@ -30,6 +32,41 @@ function load(): void {
     if (nameKey && !aliasIndex.has(nameKey)) aliasIndex.set(nameKey, e);
     if (e.eNumber) eNumberIndex.set(e.eNumber.toLowerCase(), e);
   }
+  fuzzyBuckets = new Map();
+  for (const key of aliasIndex.keys()) {
+    if (key.length < 6) continue;
+    const bucket = fuzzyBuckets.get(key[0]) ?? [];
+    bucket.push(key);
+    fuzzyBuckets.set(key[0], bucket);
+  }
+}
+
+/** Edit distance with an early exit once it passes `max`. */
+function withinEdits(a: string, b: string, max: number): boolean {
+  if (Math.abs(a.length - b.length) > max) return false;
+  let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 1; i <= a.length; i++) {
+    const row = [i];
+    let best = i;
+    for (let j = 1; j <= b.length; j++) {
+      const v = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+      row.push(v);
+      if (v < best) best = v;
+    }
+    if (best > max) return false;
+    prev = row;
+  }
+  return prev[b.length] <= max;
+}
+
+/** Label typos ("cyanocobalmin", "setvia leaf extract"): one edit, two for long names. */
+function byTypo(key: string): IngredientLibraryEntry | null {
+  if (key.length < 6) return null;
+  const max = key.length >= 10 ? 2 : 1;
+  for (const cand of fuzzyBuckets!.get(key[0]) ?? []) {
+    if (withinEdits(key, cand, max)) return aliasIndex!.get(cand) ?? null;
+  }
+  return null;
 }
 
 const QUALIFIERS =
@@ -84,8 +121,39 @@ export function lookupIngredient(token: string): IngredientLibraryEntry | null {
   }
   // "Color (Red 40)" / "Vitamin B1 (Thiamin Mononitrate)": try the bracketed name too.
   const inner = token.match(/\(([^()]{2,60})\)/)?.[1];
-  if (inner && !inner.includes(",")) return byKey(normalizeLabelText(inner));
-  return null;
+  if (inner && !inner.includes(",")) {
+    const hit = byKey(normalizeLabelText(inner));
+    if (hit) return hit;
+  }
+  // "Vanilla / Vanillin", "Tapioca / Arrowroot Starch": the first option that matches.
+  if (token.includes("/")) {
+    for (const part of token.split("/")) {
+      const hit = byKey(normalizeLabelText(part));
+      if (hit) return hit;
+    }
+  }
+  return byTypo(normalizeLabelText(token));
+}
+
+const NOT_INGREDIENT =
+  /\b(?:recycl\w*|packed in|packaged in|however|facility|shared equipment|processed on|manufactured (?:in|on|by)|produced (?:in|on)|made (?:in|on) (?:a|equipment)|may contain|bioengineered|phenylketonurics|daily values?|% ?dv|amount ?\/ ?serving|not a significant source|calorie diet|calories a day|in rare cases|distributed by|distribuido|best by|keep refrigerated|equivalent to|trivial source|calorie\w*|calorias|llc|inc|ltd|corp|lane|street|bakeries|sales arm)\b/i;
+const QUALIFIER_ONLY =
+  /^(?:organic|non[- ]?gmo|natural|grass[- ]?fed|no calories|gluten[- ]free|vegan|kosher|certified|whole grains?|created|and|or|contains)\W*$/i;
+
+/**
+ * Text that isn't an ingredient but lands in ingredient lists: allergen and
+ * facility statements, nutrition-panel text read by OCR, lone marketing words.
+ * These should not become ingredient cards.
+ */
+export function isNotAnIngredient(token: string): boolean {
+  const t = token.trim();
+  if (t.length < 2) return true;
+  if (isAllergenStatement(t) || NOT_INGREDIENT.test(t) || QUALIFIER_ONLY.test(t)) return true;
+  // Nutrition-panel fragments: "Og Sugars Og Protein", "Sodium Omg", "% Dv".
+  if (/\b\d*\s?o?m?g\b.*\b(?:sugars?|protein|sodium|fat|carb)/i.test(t) && /\b(?:og|omg|\d+\s?mg|\d+\s?g)\b/i.test(t)) return true;
+  // Mostly symbols or digits: OCR noise.
+  const letters = (t.match(/[a-z]/gi) ?? []).length;
+  return letters < t.length * 0.6;
 }
 
 /** Library entries for the sub-ingredients inside a token's brackets, e.g. enriched flour (…). */

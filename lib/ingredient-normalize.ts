@@ -237,8 +237,8 @@ export function splitIngredientsRespectingParens(raw: string): string[] {
       (i + 1 >= normalized.length || " \t\n".includes(normalized[i + 1])) &&
       !(i > 0 && /\d/.test(normalized[i - 1])) &&
       // Genus abbreviations in cultures: "L. acidophilus", "S. thermophilus", "B. lactis".
-      // A lone capital before the period, not a vitamin letter ("Vitamin D. Sugar" still splits).
-      !(/(?:^|[\s(,])[A-Z]$/.test(current) && !/vitamin\s+[A-Z]$/i.test(current) && /[A-Za-z]/.test(normalized[i + 2] ?? ""));
+      // A lone letter before the period (a genus initial), not a vitamin letter ("Vitamin D. Sugar" still splits).
+      !(/(?:^|[\s(,])[A-Za-z]$/.test(current) && !/vitamin\s+[A-Za-z]$/i.test(current) && /[A-Za-z]/.test(normalized[i + 2] ?? ""));
 
     if (c === "," || c === ";" || c === "\n" || isPeriodSep) {
       const trimmed = current.trim();

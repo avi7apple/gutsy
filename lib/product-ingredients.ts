@@ -7,6 +7,7 @@ import { lookupAdditiveProfile } from "@/lib/additive-profiles";
 import {
   getGenericHonestPositives,
   getStaplePositives,
+  getCategoryWhatItIs,
   getStapleWhatItIs,
   isThinWhatItIs,
 } from "@/lib/ingredient-staple-copy";
@@ -255,7 +256,7 @@ function buildWhatItIsFromItem(
 
   if (staple) return staple;
 
-  return `${item.displayName} is a food ingredient produced or refined for use in packaged products, where it contributes to flavor, texture, or shelf stability.`;
+  return getCategoryWhatItIs(item.displayName);
 }
 
 export function mapAnalysisItemsToProductIngredients(

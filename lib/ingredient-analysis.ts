@@ -11,7 +11,9 @@ import {
   translateIngredientList,
   translateIngredientToken,
 } from "@/lib/ingredient-normalize";
-import { enrichIngredientCopy } from "@/lib/ingredient-staple-copy";
+import { enrichIngredientCopy, getStapleWhatItIs } from "@/lib/ingredient-staple-copy";
+import { lookupAdditiveProfile } from "@/lib/additive-profiles";
+import { fallbackKey, getIngredientFallbacks } from "@/lib/ingredient-library/fallback";
 import {
   INGREDIENT_DB,
   isKnownInert,
@@ -22,7 +24,7 @@ import {
 } from "@/lib/ingredient-db";
 
 import { fetchGroqChat, GROQ_TEXT_MODEL, isGroqAvailable } from "@/lib/groq-client";
-import { lookupIngredient, type IngredientLibraryEntry } from "@/lib/ingredient-library";
+import { isNotAnIngredient, lookupIngredient, type IngredientLibraryEntry } from "@/lib/ingredient-library";
 import { INGREDIENT_TEXT_SOURCE } from "@/lib/ingredient-library/config";
 import type { RegulatoryStatus } from "@/types/product-scan";
 
@@ -664,7 +666,16 @@ async function prepareIngredientsForAnalysis(
  * An ingredient the rules don't know takes the library's rating only when a
  * person reviewed it (source "rules"); unreviewed AI ratings never ship.
  */
-export function libraryAnalyzeIngredients(prepared: string[], productName?: string): IngredientAnalysisResult {
+export function libraryAnalyzeIngredients(tokens: string[], productName?: string): IngredientAnalysisResult {
+  return libraryAnalyze(tokens, productName).result;
+}
+
+function libraryAnalyze(
+  tokens: string[],
+  productName?: string,
+): { result: IngredientAnalysisResult; labels: (string | undefined)[] } {
+  // Allergen and facility statements, nutrition-panel OCR text, lone marketing words.
+  const prepared = tokens.filter((t) => !isNotAnIngredient(t));
   const ruled = ruleBasedAnalyzeIngredients(prepared, productName);
 
   // Label token for each item, keyed the way ruleBasedAnalyzeIngredients keys items.
@@ -675,8 +686,10 @@ export function libraryAnalyzeIngredients(prepared: string[], productName?: stri
     if (!tokenByKey.has(key)) tokenByKey.set(key, raw);
   }
 
+  const labels: (string | undefined)[] = [];
   const items = ruled.items.map((item): AnalyzedIngredient => {
     const raw = tokenByKey.get(item.displayName.toLowerCase());
+    labels.push(raw);
     // The printed text first: it is more specific than the rules' display name
     // ("coconut water" must not read as "Coconut").
     const byLabel = raw ? lookupIngredient(raw) : null;
@@ -711,6 +724,53 @@ export function libraryAnalyzeIngredients(prepared: string[], productName?: stri
     };
   });
 
+  return { result: buildCounts(items), labels };
+}
+
+/** Built-in text the card would use for an item the library doesn't know. */
+function hasBuiltInCopy(name: string): boolean {
+  if (getStapleWhatItIs(name)) return true;
+  const additive = lookupAdditiveProfile(name);
+  return Boolean(additive?.whatItIs && additive.whatItIs.trim().length >= 80);
+}
+
+/**
+ * Library path plus the shared fallback: items with no library entry and no
+ * built-in text get card text from public.ingredient_copy (written once per
+ * ingredient by the AI, for every user). The rules' rating is kept; the text
+ * was written to agree with it. Anything slow or missing keeps its category text.
+ */
+async function libraryAnalyzeWithFallback(tokens: string[], productName?: string): Promise<IngredientAnalysisResult> {
+  const { result, labels } = libraryAnalyze(tokens, productName);
+  const needs = result.items
+    .map((item, i) => ({ item, label: labels[i] ?? item.displayName }))
+    .filter(({ item }) => !item.whatItIs && !hasBuiltInCopy(item.displayName));
+  if (needs.length === 0) return result;
+
+  const copies = await getIngredientFallbacks(
+    needs.map(({ item, label }) => ({ label, impact: item.impact, tier: item.tier })),
+  );
+  if (copies.size === 0) return result;
+
+  const byItem = new Map(needs.map(({ item, label }) => [item, copies.get(fallbackKey(label, item.impact))]));
+  const items = result.items.flatMap((item): AnalyzedIngredient[] => {
+    const copy = byItem.get(item);
+    if (!copy) return [item];
+    // The label fragment wasn't an ingredient (a slogan, an address): drop it, unless the rules flagged it.
+    if (copy.notIngredient) return item.impact === "negative" ? [item] : [];
+    return [
+      {
+        ...item,
+        displayName: copy.name || item.displayName,
+        whatItIs: copy.whatItIs,
+        whyMatters: copy.why ? enrichWhyMatters(copy.name || item.displayName, item.impact, copy.why) : item.whyMatters,
+        positives: copy.positives,
+        concerns: copy.concerns,
+        riskContext: copy.riskContext,
+        regulatoryStatus: copy.regulatoryStatus,
+      },
+    ];
+  });
   return buildCounts(items);
 }
 
@@ -738,7 +798,7 @@ export async function analyzeIngredients(
 
   const prepared = await prepareIngredientsForAnalysis(nonEmpty, productName);
 
-  if (INGREDIENT_TEXT_SOURCE === "library") return libraryAnalyzeIngredients(prepared, productName);
+  if (INGREDIENT_TEXT_SOURCE === "library") return libraryAnalyzeWithFallback(prepared, productName);
 
   // No AI proxy configured → deterministic rule-based analysis only.
   if (!isGroqAvailable()) {
