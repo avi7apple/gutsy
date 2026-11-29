@@ -34,6 +34,8 @@ import { getCuratedIdentityForBarcode, resolveDiscoverScanDisplay } from "@/lib/
 import { nameMatchScore, searchProductByName, type ProductInfo } from "@/lib/product-lookup";
 import { mapAnalysisItemsToProductIngredients, mergeProductIngredients } from "@/lib/product-ingredients";
 import { buildProductInsight } from "@/lib/product-insight-generation";
+import { buildChipExplanations } from "@/lib/chip-explanations";
+import { SCAN_TEXT_SOURCE } from "@/lib/scan-text-config";
 import {
   fetchGroqChat,
   type AiFeature,
@@ -93,6 +95,11 @@ goalPrediction (object: forecast array of {time string, risk string, description
 personalizedInsights (array of 3 objects: type "trigger"|"quick_win"|"pattern"|"great_choice"|"warning", title string, detail string, tip string optional, stat string optional, swap object optional {from string, to string, scoreChange string}),
 ingredientAnalysis (object: items array of {displayName string, impact string "negative"|"moderate"|"positive", whyMatters string}, redCount number, yellowCount number, greenCount number).
 Output valid JSON only: no trailing commas, no unescaped newlines inside string values.`;
+
+// Rules mode: the chip sheets come from the scoring engine, so the AI only writes the summary.
+const SUMMARY_ONLY_JSON_SCHEMA = `Respond with exactly one JSON object, no markdown or extra text. You are NOT computing scores — the scores are already calculated. Key (required):
+summary (string, 1-2 sentence overview of how this product affects overall health — metabolic, cardiovascular, inflammatory, or regulatory risks first; mention digestion only when central).
+Output valid JSON only.`;
 
 // ---------------------------------------------------------------------------
 // JSON helpers
@@ -202,6 +209,7 @@ export async function callGroqRaw(
   model: string,
   timeoutMs = REQUEST_TIMEOUT_MS,
   feature?: AiFeature,
+  maxTokens = 2048,
 ): Promise<string> {
   if (!isGroqAvailable()) {
     throw new Error("AI is not configured: EXPO_PUBLIC_SUPABASE_URL / EXPO_PUBLIC_SUPABASE_ANON_KEY are missing.");
@@ -212,7 +220,7 @@ export async function callGroqRaw(
 
   let res: Response;
   try {
-    res = await fetchGroqChat({ model, messages, max_tokens: 2048, temperature: 0.1, feature }, controller.signal);
+    res = await fetchGroqChat({ model, messages, max_tokens: maxTokens, temperature: 0.1, feature }, controller.signal);
   } catch (fetchErr) {
     clearTimeout(timeout);
     const msg = fetchErr instanceof Error ? fetchErr.message : String(fetchErr);
@@ -308,24 +316,42 @@ async function generateAnalysisText(
       })()
     : Promise.resolve(null);
 
-  const system = `You are a holistic food health analyst for the Gutsy app. The product and scores are already determined — do NOT change them. Your job is to explain WHY the product received these scores from an overall health perspective (metabolic, cardiovascular, inflammatory, endocrine, carcinogenic) and give personalized, actionable advice. Mention digestion only when directly relevant. ${ctx}${ANALYSIS_JSON_SCHEMA}`;
+  const rulesText = SCAN_TEXT_SOURCE === "rules";
+  const system = `You are a holistic food health analyst for the Gutsy app. The product and scores are already determined — do NOT change them. Your job is to explain WHY the product received these scores from an overall health perspective (metabolic, cardiovascular, inflammatory, endocrine, carcinogenic) and give personalized, actionable advice. Mention digestion only when directly relevant. ${ctx}${rulesText ? SUMMARY_ONLY_JSON_SCHEMA : ANALYSIS_JSON_SCHEMA}`;
 
   const userText = `${productDesc}\nNutrition per 100g: ${nutritionDesc || "not available"}\nComputed scores: ${scoresDesc}\n\nExplain why this product got these scores. Be specific about which ingredients or nutritional values drive each score. All tips and insights must be specific to "${product.name}", not generic.`;
 
   const [ingredientAnalysis, raw] = await Promise.all([
     ingredientPromise,
-    callGroqRaw(
-      [
-        { role: "system", content: system },
-        { role: "user", content: userText },
-      ],
-      GROQ_TEXT_MODEL,
-      REQUEST_TIMEOUT_MS,
-      "scan_explain",
-    ),
+    (() => {
+      const call = callGroqRaw(
+        [
+          { role: "system", content: system },
+          { role: "user", content: userText },
+        ],
+        GROQ_TEXT_MODEL,
+        REQUEST_TIMEOUT_MS,
+        "scan_explain",
+        rulesText ? 300 : 2048,
+      );
+      // Rules mode: the chips don't depend on the AI, so a failed call just leaves the default summary.
+      return rulesText ? call.catch(() => "") : call;
+    })(),
   ]);
 
   const analysisText = safeParse<AnalysisText>(raw) ?? { summary: `${product.name} analysis completed.`, tips: [] };
+
+  if (rulesText) {
+    // Written from the scoring engine's own reasons, so the words match the chip numbers.
+    analysisText.impactDetails = buildChipExplanations(product, profile);
+    delete analysisText.tips;
+    delete analysisText.skin;
+    delete analysisText.digestion;
+    delete analysisText.mood;
+    delete analysisText.bloatDetails;
+    delete analysisText.goalPrediction;
+    delete analysisText.personalizedInsights;
+  }
 
   // Use our dedicated ingredient analysis if available, otherwise use LLM's attempt
   if (ingredientAnalysis) {

@@ -800,6 +800,12 @@ interface IngredientSignals {
   friedRefinedCount: number;
 }
 
+/** One adjustment a chip score took: how much, and why (a code lib/chip-explanations.ts words). */
+export type ChipReason = { delta: number; code: string };
+export type ChipArea = "bloat" | "digestion" | "skin" | "energy";
+type ChipNote = (delta: number, code: string) => void;
+const noChipNote: ChipNote = () => {};
+
 function analyzeIngredients(product: ProductInfo): IngredientSignals {
   const ing = ingredientsLower(product.ingredients);
   const ordered = splitOrdered(product.ingredients);
@@ -859,13 +865,24 @@ function analyzeIngredients(product: ProductInfo): IngredientSignals {
 // ═══════════════════════════════════════════════════════════════════════════
 
 // ── BLOATING (0-10, higher = less bloating) ──────────────────────────────
+//
+// Every adjustment also calls `n(delta, code)` so the chip's explanation
+// (lib/chip-explanations.ts) lists exactly what moved the score. `n` never
+// changes the score.
 
-function scoreBloating(sn: ServingNutrition, cat: FoodCategory, sig: IngredientSignals, product: ProductInfo): number {
+function scoreBloating(
+  sn: ServingNutrition,
+  cat: FoodCategory,
+  sig: IngredientSignals,
+  product: ProductInfo,
+  n: ChipNote = noChipNote,
+): number {
   // Probiotic foods actively REDUCE bloating — start high (8 = user benchmark for kefir)
   if (cat === "probiotic") {
     let s = 8;
-    if (sn.sodium_mg > 600) s -= 1;
-    if (sn.sugar_g > 15) s -= 1;
+    n(2, "probiotic_food");
+    if (sn.sodium_mg > 600) { s -= 1; n(-1, "sodium_high"); }
+    if (sn.sugar_g > 15) { s -= 1; n(-1, "sugar_high"); }
     return clamp(Math.round(s), 0, 10);
   }
 
@@ -878,10 +895,11 @@ function scoreBloating(sn: ServingNutrition, cat: FoodCategory, sig: IngredientS
         : subtype === "instant_noodle" || subtype === "salty_snack" || subtype === "fast_food"
           ? 3
           : 4;
+    n(s - 6, `ultra_${subtype ?? "other"}`);
     const effSodium = effectiveSodiumForPenalty(sn, subtype);
-    if (effSodium > 600) s -= 1;
-    if (sig.sweetenerCount > 0) s -= 1;
-    if (sn.fiber_g >= 2) s += 1;
+    if (effSodium > 600) { s -= 1; n(-1, "sodium_high"); }
+    if (sig.sweetenerCount > 0) { s -= 1; n(-1, "sweeteners"); }
+    if (sn.fiber_g >= 2) { s += 1; n(1, "fiber_some"); }
     return clamp(Math.round(s), 0, 10);
   }
 
@@ -889,51 +907,58 @@ function scoreBloating(sn: ServingNutrition, cat: FoodCategory, sig: IngredientS
   let s = 6;
 
   // Sodium per serving
-  if (sn.sodium_mg > 800) s -= 3;
-  else if (sn.sodium_mg > 600) s -= 2;
-  else if (sn.sodium_mg > 400) s -= 1;
-  else if (sn.sodium_mg < 150) s += 1;
+  if (sn.sodium_mg > 800) { s -= 3; n(-3, "sodium_very_high"); }
+  else if (sn.sodium_mg > 600) { s -= 2; n(-2, "sodium_high"); }
+  else if (sn.sodium_mg > 400) { s -= 1; n(-1, "sodium_moderate"); }
+  else if (sn.sodium_mg < 150) { s += 1; n(1, "sodium_low"); }
 
   // Sugar
-  if (sn.sugar_g > 25) s -= 2;
-  else if (sn.sugar_g > 15) s -= 1;
-  else if (sn.sugar_g < 5) s += 1;
+  if (sn.sugar_g > 25) { s -= 2; n(-2, "sugar_very_high"); }
+  else if (sn.sugar_g > 15) { s -= 1; n(-1, "sugar_high"); }
+  else if (sn.sugar_g < 5) { s += 1; n(1, "sugar_low"); }
 
   // Fiber: moderate = helpful; very high (>10 g/serving) can cause gas
-  if (sn.fiber_g >= 3 && sn.fiber_g <= 8) s += 1;
-  else if (sn.fiber_g > 12) s -= 1;
+  if (sn.fiber_g >= 3 && sn.fiber_g <= 8) { s += 1; n(1, "fiber_good"); }
+  else if (sn.fiber_g > 12) { s -= 1; n(-1, "fiber_very_high"); }
 
   // Sweeteners are a major bloating trigger
-  if (sig.sweetenerCount >= 2) s -= 2;
-  else if (sig.sweetenerCount === 1) s -= 1;
+  if (sig.sweetenerCount >= 2) { s -= 2; n(-2, "sweeteners"); }
+  else if (sig.sweetenerCount === 1) { s -= 1; n(-1, "sweeteners"); }
 
   // Carbonation
   const ing = ingredientsLower(product.ingredients);
-  if (/carbonated|sparkling|soda/.test(ing)) s -= 2;
+  if (/carbonated|sparkling|soda/.test(ing)) { s -= 2; n(-2, "carbonation"); }
 
   // Probiotics / prebiotics help even in non-probiotic products
-  if (sig.liveCultures) s += 1;
-  if (sig.prebiotic) s += 1;
+  if (sig.liveCultures) { s += 1; n(1, "live_cultures"); }
+  if (sig.prebiotic) { s += 1; n(1, "prebiotic"); }
 
   // Gut irritants
-  if (sig.gutIrritantCount >= 3) s -= 2;
-  else if (sig.gutIrritantCount >= 1) s -= 1;
-  if (sig.friedRefinedCount >= 2) s -= 2;
-  else if (sig.friedRefinedCount >= 1) s -= 1;
+  if (sig.gutIrritantCount >= 3) { s -= 2; n(-2, "gut_irritants"); }
+  else if (sig.gutIrritantCount >= 1) { s -= 1; n(-1, "gut_irritants"); }
+  if (sig.friedRefinedCount >= 2) { s -= 2; n(-2, "fried_refined"); }
+  else if (sig.friedRefinedCount >= 1) { s -= 1; n(-1, "fried_refined"); }
 
   // Whole foods are gentler
-  if (cat === "whole_food" || cat === "anti_inflammatory") s += 1;
+  if (cat === "whole_food" || cat === "anti_inflammatory") { s += 1; n(1, "whole_food"); }
 
   return clamp(Math.round(s), 0, 10);
 }
 
 // ── DIGESTION (0-10) ─────────────────────────────────────────────────────
 
-function scoreDigestion(sn: ServingNutrition, cat: FoodCategory, sig: IngredientSignals, product: ProductInfo): number {
+function scoreDigestion(
+  sn: ServingNutrition,
+  cat: FoodCategory,
+  sig: IngredientSignals,
+  product: ProductInfo,
+  n: ChipNote = noChipNote,
+): number {
   if (cat === "probiotic") {
     let s = 9;
+    n(4, "probiotic_food");
     // liveCultures bonus baked into base 9 — don't double-count
-    if (sig.additiveCount > 2) s -= 1;
+    if (sig.additiveCount > 2) { s -= 1; n(-1, "additives_some"); }
     return clamp(Math.round(s), 0, 10);
   }
 
@@ -945,44 +970,51 @@ function scoreDigestion(sn: ServingNutrition, cat: FoodCategory, sig: Ingredient
         : subtype === "instant_noodle" || subtype === "salty_snack" || subtype === "fast_food"
           ? 3
           : 4;
-    if (sn.fiber_g >= 3) s += 1;
-    if (sig.additiveCount > 5) s -= 1;
+    n(s - 5, `ultra_${subtype ?? "other"}`);
+    if (sn.fiber_g >= 3) { s += 1; n(1, "fiber_good"); }
+    if (sig.additiveCount > 5) { s -= 1; n(-1, "additives_many"); }
     return clamp(Math.round(s), 0, 10);
   }
 
   let s = 5;
 
   // Fiber is king for digestion
-  if (sn.fiber_g >= 5) s += 1.5;
-  else if (sn.fiber_g >= 3) s += 1;
+  if (sn.fiber_g >= 5) { s += 1.5; n(1.5, "fiber_high"); }
+  else if (sn.fiber_g >= 3) { s += 1; n(1, "fiber_good"); }
   // Very high fiber in single serving can overwhelm
-  if (sn.fiber_g > 15) s -= 1;
+  if (sn.fiber_g > 15) { s -= 1; n(-1, "fiber_very_high"); }
 
   // Live cultures / probiotics
-  if (sig.liveCultures) s += 2;
-  if (sig.prebiotic) s += 1;
+  if (sig.liveCultures) { s += 2; n(2, "live_cultures"); }
+  if (sig.prebiotic) { s += 1; n(1, "prebiotic"); }
 
   // Whole grain helps
-  if (sig.wholeGrain) s += 1;
+  if (sig.wholeGrain) { s += 1; n(1, "whole_grain"); }
 
   // Irritants
-  if (sig.gutIrritantCount >= 3) s -= 2;
-  else if (sig.gutIrritantCount >= 1) s -= 1;
+  if (sig.gutIrritantCount >= 3) { s -= 2; n(-2, "gut_irritants"); }
+  else if (sig.gutIrritantCount >= 1) { s -= 1; n(-1, "gut_irritants"); }
 
   // Additives
-  if (sig.additiveCount > 5) s -= 2;
-  else if (sig.additiveCount > 2) s -= 1;
-  if (sig.friedRefinedCount >= 2) s -= 1;
+  if (sig.additiveCount > 5) { s -= 2; n(-2, "additives_many"); }
+  else if (sig.additiveCount > 2) { s -= 1; n(-1, "additives_some"); }
+  if (sig.friedRefinedCount >= 2) { s -= 1; n(-1, "fried_refined"); }
 
   // Very high fat slows digestion
-  if (sn.fat_g > 20) s -= 1;
+  if (sn.fat_g > 20) { s -= 1; n(-1, "fat_high"); }
 
   return clamp(Math.round(s), 0, 10);
 }
 
 // ── SKIN (0-10) ──────────────────────────────────────────────────────────
 
-function scoreSkin(sn: ServingNutrition, cat: FoodCategory, sig: IngredientSignals, product: ProductInfo): number {
+function scoreSkin(
+  sn: ServingNutrition,
+  cat: FoodCategory,
+  sig: IngredientSignals,
+  product: ProductInfo,
+  n: ChipNote = noChipNote,
+): number {
   if (cat === "ultra_processed") {
     const subtype = detectUltraProcessedSubtype(product);
     let s =
@@ -993,87 +1025,99 @@ function scoreSkin(sn: ServingNutrition, cat: FoodCategory, sig: IngredientSigna
           : subtype === "salty_snack" || subtype === "fast_food"
             ? 2.5
             : 3;
+    n(s - 5, `ultra_${subtype ?? "other"}`);
     const effSugar = effectiveSugarForPenalty(sn, subtype);
-    if (effSugar > 15) s -= 1;
-    if (sig.artificialColorCount > 0) s -= 1;
+    if (effSugar > 15) { s -= 1; n(-1, "sugar_high"); }
+    if (sig.artificialColorCount > 0) { s -= 1; n(-1, "artificial_colors"); }
     return clamp(Math.round(s), 0, 10);
   }
 
   let s = 5;
 
   // Sugar: inflammation and glycation
-  if (sn.sugar_g > 25) s -= 2;
-  else if (sn.sugar_g > 15) s -= 1.5;
-  else if (sn.sugar_g > 8) s -= 0.5;
-  else if (sn.sugar_g < 3) s += 0.5;
+  if (sn.sugar_g > 25) { s -= 2; n(-2, "sugar_very_high"); }
+  else if (sn.sugar_g > 15) { s -= 1.5; n(-1.5, "sugar_high"); }
+  else if (sn.sugar_g > 8) { s -= 0.5; n(-0.5, "sugar_moderate"); }
+  else if (sn.sugar_g < 3) { s += 0.5; n(0.5, "sugar_low"); }
 
   // Saturated fat
-  if (sn.saturated_fat_g > 8) s -= 1.5;
-  else if (sn.saturated_fat_g > 5) s -= 0.5;
+  if (sn.saturated_fat_g > 8) { s -= 1.5; n(-1.5, "sat_fat_high"); }
+  else if (sn.saturated_fat_g > 5) { s -= 0.5; n(-0.5, "sat_fat_moderate"); }
 
   // Inflammatory ingredients
-  if (sig.inflammatoryCount >= 4) s -= 2;
-  else if (sig.inflammatoryCount >= 2) s -= 1;
+  if (sig.inflammatoryCount >= 4) { s -= 2; n(-2, "inflammatory"); }
+  else if (sig.inflammatoryCount >= 2) { s -= 1; n(-1, "inflammatory"); }
 
   // Positive signals
-  if (sig.omega3) s += 2;
-  if (sig.antioxidants) s += 1;
+  if (sig.omega3) { s += 2; n(2, "omega3"); }
+  if (sig.antioxidants) { s += 1; n(1, "antioxidants"); }
 
   // Skin-positive ingredients (position weighted)
   const ordered = splitOrdered(product.ingredients);
   if (ordered.length > 0) {
     const posW = weightedCount(ordered, SKIN_POSITIVE_KEYWORDS, "good");
-    s += Math.min(posW * 0.8, 2);
+    const bonus = Math.min(posW * 0.8, 2);
+    s += bonus;
+    if (bonus > 0) n(bonus, "skin_positive");
   }
 
   // Artificial colors are directly linked to inflammation
-  if (sig.artificialColorCount >= 3) s -= 1.5;
-  else if (sig.artificialColorCount >= 1) s -= 0.5;
-  if (sig.friedRefinedCount >= 2) s -= 1.5;
-  else if (sig.friedRefinedCount >= 1) s -= 0.5;
+  if (sig.artificialColorCount >= 3) { s -= 1.5; n(-1.5, "artificial_colors"); }
+  else if (sig.artificialColorCount >= 1) { s -= 0.5; n(-0.5, "artificial_colors"); }
+  if (sig.friedRefinedCount >= 2) { s -= 1.5; n(-1.5, "fried_refined"); }
+  else if (sig.friedRefinedCount >= 1) { s -= 0.5; n(-0.5, "fried_refined"); }
 
   // Probiotic foods are good for skin (gut-skin axis)
-  if (cat === "probiotic") s += 1.5;
-  if (cat === "anti_inflammatory") s += 1.5;
-  if (cat === "whole_food") s += 0.5;
+  if (cat === "probiotic") { s += 1.5; n(1.5, "probiotic_food"); }
+  if (cat === "anti_inflammatory") { s += 1.5; n(1.5, "anti_inflammatory"); }
+  if (cat === "whole_food") { s += 0.5; n(0.5, "whole_food"); }
 
   // HFCS is particularly bad for skin
-  if (sig.hfcs) s -= 1;
+  if (sig.hfcs) { s -= 1; n(-1, "hfcs"); }
 
   return clamp(Math.round(s), 0, 10);
 }
 
 // ── ENERGY & MOOD (0-10) ─────────────────────────────────────────────────
 
-function scoreEnergy(sn: ServingNutrition, cat: FoodCategory, sig: IngredientSignals, product: ProductInfo): number {
+function scoreEnergy(
+  sn: ServingNutrition,
+  cat: FoodCategory,
+  sig: IngredientSignals,
+  product: ProductInfo,
+  n: ChipNote = noChipNote,
+): number {
+  // Ultra-processed sets the score outright (below), so notes wait until we know.
+  const notes: [number, string][] = [];
+  const m: ChipNote = (d, c) => notes.push([d, c]);
   let s = 5;
 
   // Protein sustains energy
-  if (sn.protein_g >= 15) s += 2;
-  else if (sn.protein_g >= 8) s += 1;
+  if (sn.protein_g >= 15) { s += 2; m(2, "protein_high"); }
+  else if (sn.protein_g >= 8) { s += 1; m(1, "protein_some"); }
 
   // Fiber sustains energy (slow release)
-  if (sn.fiber_g >= 5) s += 1;
-  else if (sn.fiber_g >= 2) s += 0.5;
+  if (sn.fiber_g >= 5) { s += 1; m(1, "fiber_high"); }
+  else if (sn.fiber_g >= 2) { s += 0.5; m(0.5, "fiber_some"); }
 
   // High sugar = spike then crash
-  if (sn.sugar_g > 25) s -= 2;
-  else if (sn.sugar_g > 15) s -= 1;
+  if (sn.sugar_g > 25) { s -= 2; m(-2, "sugar_very_high"); }
+  else if (sn.sugar_g > 15) { s -= 1; m(-1, "sugar_high"); }
 
   // Very high fat = sluggish
-  if (sn.fat_g > 25) s -= 1;
+  if (sn.fat_g > 25) { s -= 1; m(-1, "fat_high"); }
 
   // Complex carbs vs refined
-  if (sig.wholeGrain) s += 1;
-  if (cat === "refined_grain") s -= 0.5;
+  if (sig.wholeGrain) { s += 1; m(1, "whole_grain"); }
+  if (cat === "refined_grain") { s -= 0.5; m(-0.5, "refined_grain"); }
 
   // B vitamins, caffeine
   const ing = ingredientsLower(product.ingredients);
-  if (/vitamin b|thiamin|riboflavin|niacin|b12|b6/.test(ing)) s += 0.5;
-  if (/caffeine|coffee|guarana|green tea/.test(ing)) s += 0.5;
+  if (/vitamin b|thiamin|riboflavin|niacin|b12|b6/.test(ing)) { s += 0.5; m(0.5, "b_vitamins"); }
+  if (/caffeine|coffee|guarana|green tea/.test(ing)) { s += 0.5; m(0.5, "caffeine"); }
 
   // Probiotic foods support gut-brain axis (moderate boost)
-  if (cat === "probiotic") s += 1;
+  if (cat === "probiotic") { s += 1; m(1, "probiotic_food"); }
 
   // Ultra-processed = energy crash; sub-type bases for differentiation
   if (cat === "ultra_processed") {
@@ -1086,18 +1130,20 @@ function scoreEnergy(sn: ServingNutrition, cat: FoodCategory, sig: IngredientSig
           : subtype === "salty_snack" || subtype === "fast_food"
             ? 3
             : 3.5;
+    n(s - 5, `ultra_${subtype ?? "other"}`);
     return clamp(Math.round(s), 0, 10);
   }
 
-  if (sig.friedRefinedCount >= 2) s -= 2;
-  else if (sig.friedRefinedCount >= 1) s -= 1;
+  if (sig.friedRefinedCount >= 2) { s -= 2; m(-2, "fried_refined"); }
+  else if (sig.friedRefinedCount >= 1) { s -= 1; m(-1, "fried_refined"); }
 
   // Anti-inflammatory = stable energy
-  if (cat === "anti_inflammatory") s += 1;
+  if (cat === "anti_inflammatory") { s += 1; m(1, "anti_inflammatory"); }
 
   // Whole food
-  if (cat === "whole_food") s += 0.5;
+  if (cat === "whole_food") { s += 0.5; m(0.5, "whole_food"); }
 
+  for (const [d, c] of notes) n(d, c);
   return clamp(Math.round(s), 0, 10);
 }
 
@@ -1883,4 +1929,81 @@ export function computeScoresWithBreakdown(
 export function computeScores(product: ProductInfo, profile?: OnboardingProfile | null): ComputedScores {
   const { breakdown: _b, ...scores } = computeScoresWithBreakdown(product, profile);
   return scores;
+}
+
+/** What moved each chip score, for the chip explanations (lib/chip-explanations.ts). */
+export type ChipExplanationInput = {
+  scores: Record<ChipArea, number>;
+  reasons: Record<ChipArea, ChipReason[]>;
+  /** Profile rules that lowered bloat/digestion for this user. */
+  adjustments: UserAdjustment[];
+  serving: { grams: number; sodium_mg: number; sugar_g: number; fiber_g: number; protein_g: number; fat_g: number; saturated_fat_g: number };
+  /** Nutrients the product's data actually gives (a missing one reads as 0 in the scores). */
+  known: Partial<Record<"sodium_mg" | "sugar_g" | "fiber_g" | "protein_g" | "fat_g" | "saturated_fat_g", boolean>>;
+  /** Label names behind ingredient-based reasons, as printed (e.g. "Sucralose"). */
+  matches: Partial<Record<string, string[]>>;
+};
+
+/** The keywords this product's label actually matches, title-cased, deduped ("Sucralose", "Red 40"). */
+function labelMatches(product: ProductInfo, kws: string[], max = 3): string[] {
+  const parts = splitOrdered(product.ingredients).map((p) => p.toLowerCase());
+  const out: string[] = [];
+  for (const k of kws) {
+    if (!parts.some((p) => textHasKw(p, k))) continue;
+    const nice = k.trim().replace(/(^|[\s-])([a-z])/g, (_m, a: string, c: string) => a + c.toUpperCase());
+    // Skip a shorter keyword already covered by a longer one ("Yellow" after "Yellow 5").
+    if (!out.some((o) => o.toLowerCase().includes(nice.toLowerCase()) || nice.toLowerCase().includes(o.toLowerCase()))) out.push(nice);
+    if (out.length >= max) break;
+  }
+  return out;
+}
+
+export function explainChipScores(product: ProductInfo, profile?: OnboardingProfile | null): ChipExplanationInput {
+  const sn = toServing(product);
+  const cat = detectCategory(product);
+  const sig = analyzeIngredients(product);
+  const reasons: Record<ChipArea, ChipReason[]> = { bloat: [], digestion: [], skin: [], energy: [] };
+  const note = (area: ChipArea) => (delta: number, code: string) => {
+    if (delta !== 0) reasons[area].push({ delta, code });
+  };
+  const scores = computeScores(product, profile);
+  scoreBloating(sn, cat, sig, product, note("bloat"));
+  scoreDigestion(sn, cat, sig, product, note("digestion"));
+  scoreSkin(sn, cat, sig, product, note("skin"));
+  scoreEnergy(sn, cat, sig, product, note("energy"));
+  return {
+    scores: {
+      bloat: scores.bloat_score,
+      digestion: scores.digestion_score,
+      skin: scores.skin_score,
+      energy: scores.energy_score,
+    },
+    reasons,
+    adjustments: getUserAdjustments(product, profile),
+    known: Object.fromEntries(
+      (["sodium_mg", "sugar_g", "fiber_g", "protein_g", "fat_g", "saturated_fat_g"] as const).map((k) => [
+        k,
+        typeof product.nutrition?.[k] === "number",
+      ]),
+    ),
+    serving: {
+      grams: Math.round(sn.servingG),
+      sodium_mg: sn.sodium_mg,
+      sugar_g: sn.sugar_g,
+      fiber_g: sn.fiber_g,
+      protein_g: sn.protein_g,
+      fat_g: sn.fat_g,
+      saturated_fat_g: sn.saturated_fat_g,
+    },
+    matches: {
+      sweeteners: labelMatches(product, ARTIFICIAL_SWEETENERS),
+      gut_irritants: labelMatches(product, GUT_IRRITANTS),
+      fried_refined: labelMatches(product, FRIED_REFINED_SIGNALS),
+      additives: labelMatches(product, PROCESSED_ADDITIVES),
+      inflammatory: labelMatches(product, INFLAMMATORY_INGREDIENTS),
+      artificial_colors: labelMatches(product, ARTIFICIAL_COLORS),
+      prebiotic: labelMatches(product, PREBIOTIC_KEYWORDS),
+      skin_positive: labelMatches(product, SKIN_POSITIVE_KEYWORDS),
+    },
+  };
 }
