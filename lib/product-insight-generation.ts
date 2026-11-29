@@ -6,6 +6,10 @@
 
 import { buildAtAGlance, gutsyScoreToHealthGrade } from "@/lib/product-at-a-glance";
 import { INGREDIENT_TEXT_SOURCE } from "@/lib/ingredient-library/config";
+import { SCAN_TEXT_SOURCE } from "@/lib/scan-text-config";
+import { buildVerdict } from "@/lib/verdict";
+import { lookupParentCompany } from "@/lib/brand-owners";
+import { getUserAdjustments } from "@/lib/scoring-engine";
 import { buildHealthFlags } from "@/lib/health-flags";
 import { stripIngredientMarkup } from "@/lib/ingredient-normalize";
 import { enrichIngredientCopy } from "@/lib/ingredient-staple-copy";
@@ -290,8 +294,10 @@ export async function buildProductInsight(
   // In library mode the ingredient cards are written from the bundled library (see
   // libraryAnalyzeIngredients), so the per-product ingredient AI call is skipped.
   const hasIngredientText = Boolean(product.ingredients?.trim()) && INGREDIENT_TEXT_SOURCE === "ai";
+  // Rules mode: the verdict and owner are written below from the score, flags and brand table.
+  const rulesText = SCAN_TEXT_SOURCE === "rules";
   const [summaryLlm, ingredientsLlm] = await Promise.all([
-    fetchProductSummaryLlm(product, gutsyScore, atAGlance, profileCtx),
+    rulesText ? Promise.resolve(null) : fetchProductSummaryLlm(product, gutsyScore, atAGlance, profileCtx),
     hasIngredientText
       ? fetchProductIngredientsLlm(product, gutsyScore, atAGlance, profileCtx)
       : Promise.resolve(null),
@@ -299,7 +305,7 @@ export async function buildProductInsight(
 
   const healthGrade = gutsyScoreToHealthGrade(gutsyScore);
 
-  const parentCo = summaryLlm?.parentCompany?.trim();
+  const parentCo = rulesText ? lookupParentCompany(product.brand) : summaryLlm?.parentCompany?.trim();
   const showParent =
     parentCo && parentCo.toLowerCase() !== brandName.toLowerCase() ? parentCo : undefined;
 
@@ -319,6 +325,14 @@ export async function buildProductInsight(
   const healthFlags = deterministicFlags;
 
   const healthSummary =
+    (rulesText
+      ? buildVerdict({
+          score: gutsyScore,
+          flags: healthFlags,
+          adjustments: getUserAdjustments(product, profile),
+          productName: product.name,
+        })
+      : "") ||
     summaryLlm?.healthSummary?.trim() ||
     summaryLlm?.gutReaction?.trim() ||
     `A Gutsy score of ${gutsyScore} suggests this product has ${gutsyScore >= SCORE_TIER_BREAKS.good ? "solid" : gutsyScore >= SCORE_TIER_BREAKS.okay ? "mixed" : "concerning"} effects on your overall health profile.`;
