@@ -717,7 +717,48 @@ function toServing(product: ProductInfo): ServingNutrition {
 //  2. FOOD CATEGORY DETECTOR
 // ═══════════════════════════════════════════════════════════════════════════
 
-function detectCategory(product: ProductInfo): FoodCategory {
+/**
+ * Packaged foods that contain a whole-food or anti-inflammatory ingredient but
+ * are not themselves one: condiments and sauces (ketchup is mostly tomato),
+ * boxed pasta mixes, and fruit snacks / confectionery (fruit purée + syrup).
+ * Matched on name + categories only.
+ */
+const PROCESSED_LOOKALIKE_RE = new RegExp(
+  [
+    // Condiments & sauces ("applesauce" is one word, so it never matches "sauce")
+    String.raw`\b(?:ketchup|catsup|mayo|mayonnaise|relish|condiments?|salad dressings?|dressings?|barbecue|bbq|sriracha)\b`,
+    String.raw`\bmustard\b(?! greens)`,
+    String.raw`(?<!apple )\bsauces?\b`,
+    // Boxed pasta mixes
+    String.raw`\bmac(?:aroni)?\s*(?:&|and|n'?)\s*cheese\b`,
+    String.raw`\b(?:shells|spirals|pasta)\s*(?:&|and)\s*(?:white\s+)?(?:cheddar|cheese)\b`,
+    String.raw`\bpasta\s+(?:dinner|mix|meal|side)s?\b`,
+    String.raw`\b(?:hamburger helper|rice[- ]a[- ]roni|pasta[- ]roni)\b`,
+    // Fruit snacks & confectionery
+    String.raw`\bfruit\s+(?:snacks?|gumm(?:y|ies)|leathers?|rolls?|roll-ups?|strips?)\b`,
+    String.raw`\bfruit by the foot\b`,
+    String.raw`\b(?:confectioner(?:y|ies)|confections?|candies|gumm(?:y|ies))\b`,
+  ].join("|"),
+  "i",
+);
+
+/** Colour additives and flavour extracts ("turmeric (color)") are not food identity. */
+const ADDITIVE_ITEM_RE = /\bcolou?r(?:s|ing)?\b|\bextracts?\b|\bfor colou?r\b/i;
+
+/**
+ * Text that says what a product *is*: name, categories, and its first few
+ * ingredients (minus colourants). Trace spices and colours further down the
+ * list must not turn mac & cheese into an anti-inflammatory food.
+ */
+function identityText(product: ProductInfo): string {
+  const leading = splitOrdered(product.ingredients)
+    .filter((i) => !ADDITIVE_ITEM_RE.test(i))
+    .slice(0, 3)
+    .join(", ");
+  return `${product.name} ${product.categories ?? ""} ${leading}`.toLowerCase();
+}
+
+export function detectCategory(product: ProductInfo): FoodCategory {
   // Restaurant/chain items are prepared food — never let wholesome-sounding
   // component names ("Chicken Bowl") earn whole-food treatment, nor "Burger"
   // trigger packaged ultra-processed subtypes. They get their own context.
@@ -727,17 +768,21 @@ function detectCategory(product: ProductInfo): FoodCategory {
 
   const text = `${product.name} ${product.categories ?? ""} ${product.ingredients ?? ""}`.toLowerCase();
   const taxonomy = classifyProduct(product);
+  const processedLookalike = PROCESSED_LOOKALIKE_RE.test(`${product.name} ${product.categories ?? ""}`);
+  const identity = identityText(product);
 
   // Order matters — most specific first
   if (PROBIOTIC_KEYWORDS.some((k) => textHasKw(text, k))) return "probiotic";
   if (taxonomy === "sweet_breakfast_cereal") return "ultra_processed";
   if (taxonomy === "snack_bar") return "general";
   if (ULTRA_PROCESSED_KEYWORDS.some((k) => textHasKw(text, k))) return "ultra_processed";
-  if (ANTI_INFLAMMATORY_KEYWORDS.some((k) => textHasKw(text, k))) return "anti_inflammatory";
+  if (!processedLookalike && ANTI_INFLAMMATORY_KEYWORDS.some((k) => textHasKw(identity, k))) {
+    return "anti_inflammatory";
+  }
   if (/\b(?:fruit )?juice\b/.test(text) && !/vegetable juice|lemon juice|lime juice/.test(text)) {
     return "high_sugar";
   }
-  if (WHOLE_FOOD_KEYWORDS.some((k) => textHasKw(text, k))) return "whole_food";
+  if (!processedLookalike && WHOLE_FOOD_KEYWORDS.some((k) => textHasKw(identity, k))) return "whole_food";
   if (REFINED_GRAIN_KEYWORDS.some((k) => textHasKw(text, k))) return "refined_grain";
   if (
     HIGH_FIBER_KEYWORDS.some((k) => {

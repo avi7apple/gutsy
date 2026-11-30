@@ -378,6 +378,56 @@ const tests = [
       source: "openfoodfacts" as const,
     },
   },
+  // Processed foods that contain a whole-food ingredient must not get the
+  // whole-food / anti-inflammatory category bonus (real OFF records, Nov 2026).
+  {
+    label: "Heinz ketchup (OFF)",
+    expected: "38-50",
+    product: {
+      name: "Tomato Ketchup",
+      brand: "Heinz",
+      barcode: "0013000006408",
+      categories: "Ketchup, Groceries",
+      ingredients:
+        "Tomato concentrate from red ripe tomatoes, distilled vinegar, high fructose corn syrup, corn syrup, salt, spice, onion powder, natural flavoring.",
+      nutrition: {
+        calories: 97, protein_g: 1.2, carbs_g: 24, fat_g: 0,
+        fiber_g: 0.7, sugar_g: 23, sodium_mg: 720, saturated_fat_g: 0,
+      },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Kraft mac & cheese (OFF)",
+    expected: "42-55",
+    product: {
+      name: "mac & cheese",
+      brand: "Kraft",
+      barcode: "0021000658831",
+      categories: "Pastas, Macaroni and cheese",
+      ingredients:
+        "MACARONI (70%) (WHEAT FLOUR (45%), DURUM FLOUR (14%), NIACIN (2%), FERROUS SULFATE (2%) (IRON (2%)), THIAMIN MONONITRATE (2%) (VITAMIN B1 (2%)), RIBOFLAVIN (2%), FOLIC ACID (2%)), CHEESE SAUCE MIX (30%) (WHEY (13%), MILKFAT (4%), SALT (2%), MILK PROTEIN CONCENTRATE (2%), SODIUM TRIPHOSPHATE (1%), TAPIOCA FLOUR (1%), CITRIC ACID (1%), CALCIUM PHOSPHATE (1%), SODIUM PHOSPHATE (1%), LACTIC ACID (1%), PAPRIKA (1%), TURMERIC (1%), ANNATTO (1%), CHEESE CULTURE (1%), ENZYMES (1%))",
+      nutrition: {},
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Welch's fruit snacks (OFF)",
+    expected: "38-52",
+    product: {
+      name: "Welch's Fruit snacks",
+      brand: "",
+      barcode: "0034856004080",
+      categories: "Confectioneries",
+      ingredients:
+        "fruit puree (53%) (grape (27%), peach (13%), orange (6%), strawberry (3%), raspberry (3%)), corn syrup (24%), sugar (7%), modified corn starch (7%), gelatin (5%), concord grape juice (3%), citric acid (1%), lactic acid (1%), natural and artificial flavors (0%), ascorbic acid (0%) (vitamin c (0%)), alpha tocopherol acetate (0%) (vitamin e (0%)), vitamin a palmitate (0%), sodium citrate (0%), coconut oil (0%), carnauba wax (0%), annatto (0%) (color (0%)), turmeric (0%) (color (0%)), red 40 (0%), and blue 1 (0%)",
+      nutrition: {
+        calories: 90, protein_g: 1, carbs_g: 22, fat_g: 0,
+        sugar_g: 13, sodium_mg: 33, saturated_fat_g: 0,
+      },
+      source: "openfoodfacts" as const,
+    },
+  },
 ];
 
 let allPass = true;
