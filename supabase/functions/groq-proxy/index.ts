@@ -28,7 +28,7 @@
 // (e.g. "scan_explain", "photo_frame"), so token use per feature can be summed.
 //
 // Deploy:
-//   supabase secrets set GROQ_API_KEY=gsk_...      (may already be set from analyze-scan)
+//   supabase secrets set GROQ_API_KEY=gsk_...
 //   supabase db push                               (creates the counter table + function)
 //   supabase functions deploy groq-proxy
 

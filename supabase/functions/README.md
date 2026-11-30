@@ -32,10 +32,6 @@ The function forwards to one provider, picked by secrets: Azure OpenAI (`AZURE_O
 
 Deploy this **before** shipping an app build that uses it — builds from this change no longer have a Groq key and get no AI text until the function is live (scores still work; AI text falls back to rule-based where a fallback exists).
 
-## analyze-scan (legacy, unused)
-
-An older all-in-one analysis function. The current app doesn't call it — scan analysis runs on the phone and only the Groq calls go through `groq-proxy`. Kept for reference; safe to leave undeployed.
-
 ## delete-account
 
 Permanently deletes the calling user's `auth.users` row using the service-role key. The mobile app cannot call `auth.admin.deleteUser` directly because it only has the anon key; without this function the in-app delete leaves orphan `auth.users` rows, which causes old scans/profile data to reappear when the same Apple/Google identity signs in again.
