@@ -11,7 +11,7 @@ const NON_ENGLISH_CHAR_RE = /[àâäáãåæçèéêëìíîïñòóôõöøùú
  * Used to decide when LLM normalization is required.
  */
 export const FOREIGN_INGREDIENT_WORD_RE =
-  /\b(chocolat|cioccolato|schokolade|kakaomasse|kakaobutter|cacaomassa|cacaoboter|pâte de cacao|pasta di cacao|pasta de cacao|beurre de cacao|burro di cacao|manteca de cacao|manteiga de cacau|sucre|zucker|azúcar|zucchero|suiker|açúcar|cukier|lécithine|lecitina|lecithine|émulsifiant|emulgator|emulsionante|emulgator|vanille|vaniglia|vanillezucker|arôme|aroma|aromi|aromat|lait|milch|latte|leche|melk|noisette|haselnuss|nocciola|avellana|amande|mandel|mandorla|almendra|beurre|butter|burro|mantequilla|boter|huile|öl|olio|aceite|olej|farine|mehl|farina|harina|mąka|sel|salz|sale|sal|zout|woda|eau|wasser|acqua|agua|água|konserwant|conservateur|konservierungsmittel|conservante|konserveermiddel|barwnik|farbstoff|colorante|kleurstof|składnik|zutaten|ingredienser|ingrédients|ingredientes|ingredienti|składniki)\b/i;
+  /\b(chocolat|cioccolato|schokolade|kakaomasse|kakaobutter|cacaomassa|cacaoboter|pâte de cacao|pasta di cacao|pasta de cacao|beurre de cacao|burro di cacao|manteca de cacao|manteiga de cacau|sucre|zucker|azúcar|zucchero|suiker|açúcar|cukier|lécithine|lecitina|lecithine|émulsifiant|emulgator|emulsionante|emulgator|vanille|vaniglia|vanillezucker|arôme|aroma|aromi|aromat|lait|milch|latte|leche|melk|noisette|haselnuss|nocciola|avellana|amande|mandel|mandorla|almendra|beurre|burro|mantequilla|boter|huile|öl|olio|aceite|olej|farine|mehl|harina|mąka|sel|salz|sale|sal|zout|woda|eau|wasser|acqua|agua|água|konserwant|conservateur|konservierungsmittel|conservante|konserveermiddel|barwnik|farbstoff|colorante|kleurstof|składnik|zutaten|ingredienser|ingrédients|ingredientes|ingredienti|składniki)\b/i;
 
 /** Extra deterministic replacements beyond the core map (chocolate, dairy, bakery). */
 export const EXTENDED_FOREIGN_REPLACEMENTS: Array<{ pattern: RegExp; english: string }> = [
@@ -99,8 +99,12 @@ export const EXTENDED_FOREIGN_REPLACEMENTS: Array<{ pattern: RegExp; english: st
 const ENGLISH_FOOD_STEM_RE =
   /\b(sugar|salt|water|oil|flour|milk|cream|butter|cocoa|chocolate|lecithin|vanilla|vanillin|starch|protein|whey|casein|hazelnut|almond|emulsifier|flavor|flavour|caffeine|citric|acid|syrup|honey|oat|rice|wheat|soy|corn|pea|fiber|fibre|preservative|antioxidant|color|colour|dextrose|fructose|glucose|sucrose|lactose|gum|extract|powder|concentrate)\b/i;
 
+/** Accented food words US labels use in English ("jalapeño", "Tajín", "crème fraîche"). */
+const ENGLISH_LOANWORD_RE =
+  /\b(?:jalape[ñn]os?|taj[íi]n|cr[èe]me(?: fra[îi]che| br[ûu]l[ée]e)?|pur[ée]e|caf[ée]|a[çc]a[íi]|pi[ñn][oó]n|pi[ñn]a(?: colada)?|entr[ée]e|saut[ée]ed|flamb[ée]|frapp[ée]|ros[ée]|souffl[ée]|pat[ée]|consomm[ée]|na[ïi]ve|fondue|pr[ée]cis|chipotl[ée]|a[ñn]ejo|cotija|g[ée]nois[e]|dulce de leche|manch[ée]go|jalape[ñn]o)\b/giu;
+
 export function tokenHasNonEnglishCharacters(token: string): boolean {
-  return NON_ENGLISH_CHAR_RE.test(token);
+  return NON_ENGLISH_CHAR_RE.test(token.replace(ENGLISH_LOANWORD_RE, ""));
 }
 
 export function tokenMatchesForeignFoodWord(token: string): boolean {

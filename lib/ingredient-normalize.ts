@@ -182,12 +182,20 @@ export function ingredientLabelNeedsLlmNormalize(raw: string): boolean {
   if (!text) return false;
   if (labelNeedsEnglishNormalization(text)) return true;
 
+  // A map entry only counts when the label's word really differs from its English:
+  // the map also lists English spellings ("water" → "water", "glucose" → "glucose"),
+  // and counting those sent almost every US label to the AI for "translation".
   return (
-    FOREIGN_TERM_REPLACEMENTS.some(({ pattern }) => pattern.test(text)) ||
-    EXTENDED_FOREIGN_REPLACEMENTS.some(({ pattern }) => pattern.test(text)) ||
+    FOREIGN_TERM_REPLACEMENTS.some((r) => isForeignHit(r, text)) ||
+    EXTENDED_FOREIGN_REPLACEMENTS.some((r) => isForeignHit(r, text)) ||
     FOREIGN_INGREDIENT_WORD_RE.test(text) ||
     /<[^>]+>/.test(raw)
   );
+}
+
+function isForeignHit({ pattern, english }: { pattern: RegExp; english: string }, text: string): boolean {
+  const hit = text.match(pattern)?.[0];
+  return Boolean(hit) && stripDiacritics(hit!).toLowerCase().replace(/\s+/g, " ") !== english.toLowerCase();
 }
 
 export function normalizeIngredientLabelString(raw: string): string {
