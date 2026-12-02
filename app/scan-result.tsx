@@ -1,9 +1,10 @@
 import { FadeIn } from "@/components/SkeletonCard";
 import { ScanResultSkeleton } from "@/components/scan-result/ScanResultSkeleton";
-import { Colors } from "@/constants/theme";
+import { Colors, Fonts } from "@/constants/theme";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
-import { analyzeScan } from "@/lib/analyze-scan";
+import { analyzeScan, ProductNotFoundError } from "@/lib/analyze-scan";
+import { isOpenFoodFactsRateLimited } from "@/lib/product-lookup";
 import { loadAlternativesForScanResult } from "@/lib/alternatives-loader";
 import { reconcileAlternatives } from "@/lib/canonical-alternatives";
 import { parseDiscoverScanRouteParams } from "@/lib/curated-product-resolve";
@@ -27,7 +28,7 @@ import type { ScanResult } from "@/types/scan";
 import { rememberMyProduct } from "@/lib/live-search";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Image, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
 import { ScanResultSheet } from "@/components/scan-result/ScanResultSheet";
 import { TRIP_DECISION_BAR_HEIGHT, TripDecisionBar } from "@/components/trip/TripDecisionBar";
@@ -240,6 +241,10 @@ export default function ScanResultScreen() {
     chainId?: string;
     menuItemId?: string;
     viewOnly?: string;
+    /** What the search row showed: only used to say which product failed to load, never for scoring. */
+    hintName?: string;
+    hintBrand?: string;
+    hintImage?: string;
     /** Set when opened from Better Alternatives during a shopping trip: the scanned product this could replace. */
     swapFromName?: string;
     swapFromBrand?: string;
@@ -564,9 +569,17 @@ export default function ScanResultScreen() {
         setSavedAlternatives(null);
       }
     } catch (err) {
-      console.error("Error loading scan result:", err);
+      if (err instanceof ProductNotFoundError) console.warn("Scan result: product not found", params.barcode);
+      else console.error("Error loading scan result:", err);
       if (isNetworkRequestFailure(err)) {
         setLoadError("We couldn't load this scan. Check your connection and try again.");
+      } else if (err instanceof ProductNotFoundError && params.barcode) {
+        // Never a silent dead end: say what happened and offer a retry.
+        setLoadError(
+          isOpenFoodFactsRateLimited()
+            ? "The product database is busy right now. Try again in a few seconds."
+            : "We couldn't find ingredients or nutrition for this product yet.",
+        );
       }
     } finally {
       setLoading(false);
@@ -583,8 +596,22 @@ export default function ScanResultScreen() {
   }
 
   if (!result) {
+    const hintName = params.hintName ? String(params.hintName) : null;
+    const hintBrand = params.hintBrand ? String(params.hintBrand) : null;
+    const hintImage = params.hintImage ? String(params.hintImage) : null;
     return (
       <View style={styles.container}>
+        {hintName ? (
+          <View style={styles.hintCard}>
+            {hintImage ? <Image source={{ uri: hintImage }} style={styles.hintImage} resizeMode="contain" /> : null}
+            <View style={styles.hintText}>
+              <Text style={styles.hintName} numberOfLines={2}>
+                {hintName}
+              </Text>
+              {hintBrand ? <Text style={styles.hintBrand}>{hintBrand}</Text> : null}
+            </View>
+          </View>
+        ) : null}
         <Text style={styles.message}>
           {loadError ?? "No scan result found."}
         </Text>
@@ -692,4 +719,17 @@ const styles = StyleSheet.create({
     color: Colors.primary,
     fontWeight: "600",
   },
+  hintCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: rs(12),
+    alignSelf: "stretch",
+    padding: rs(12),
+    borderRadius: rs(16),
+    backgroundColor: "#FFFFFF",
+  },
+  hintImage: { width: rs(56), height: rs(56), borderRadius: rs(10) },
+  hintText: { flex: 1, minWidth: 0, gap: rs(2) },
+  hintName: { fontFamily: Fonts.cardTitle, fontSize: rf(16), color: Colors.text },
+  hintBrand: { fontFamily: Fonts.body, fontSize: rf(13), color: Colors.textSecondary },
 });

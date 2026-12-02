@@ -21,7 +21,12 @@ import {
 } from "@/lib/curated-product-resolve";
 import { normalizeProductForScoring } from "@/lib/ingredient-normalize";
 import type { OnboardingProfile } from "@/lib/onboarding-storage";
-import { brandFromProductName, lookupProduct, type ProductInfo } from "@/lib/product-lookup";
+import {
+  brandFromProductName,
+  isOpenFoodFactsRateLimited,
+  lookupProduct,
+  type ProductInfo,
+} from "@/lib/product-lookup";
 import { computeScoresWithBreakdown, type ComputedScoresWithBreakdown } from "@/lib/scoring-engine";
 
 const STORAGE_KEY = "gutsy:canonical-products:v2";
@@ -62,6 +67,18 @@ export function isDataBackedProduct(product: ProductInfo | null | undefined): pr
   return [n.calories, n.protein_g, n.carbs_g, n.fat_g, n.sugar_g].some(
     (v) => typeof v === "number" && Number.isFinite(v),
   );
+}
+
+/**
+ * The shared product cache (lib/shared-product-cache.ts), loaded lazily: it pulls in
+ * the Supabase client, which the Node scoring tests don't have. Null when unavailable.
+ */
+function sharedCache(): typeof import("@/lib/shared-product-cache") | null {
+  try {
+    return require("@/lib/shared-product-cache") as typeof import("@/lib/shared-product-cache");
+  } catch {
+    return null;
+  }
 }
 
 /** The one scoring call every surface uses. Same input record → same score. */
@@ -266,12 +283,31 @@ export async function resolveCanonicalProduct(
     const filled = getCachedCanonicalProduct(trimmed);
     if (filled) return filled;
     const resolvedIdentity = identity ?? getCuratedIdentityForBarcode(trimmed);
+    const cache = resolvedIdentity ? null : sharedCache();
+    // 1. Our shared cache: fast, and it doesn't use up this phone's Open Food Facts allowance.
+    const shared = cache
+      ? await cache.readSharedProducts([trimmed]).then((m) => m.get(trimmed) ?? null).catch(() => null)
+      : null;
+    if (isDataBackedProduct(shared)) {
+      remember(trimmed, { ...shared, barcode: trimmed });
+      return getCachedCanonicalProduct(trimmed) ?? shared;
+    }
     const product = resolvedIdentity
       ? await lookupProductForCuratedIdentity(resolvedIdentity)
       : await lookupProduct(trimmed);
     if (isDataBackedProduct(product)) {
       remember(trimmed, product);
       return getCachedCanonicalProduct(trimmed) ?? product;
+    }
+    // 2. Open Food Facts is rate-limiting this phone: our server fetches it instead.
+    // A rate limit is temporary, so the barcode isn't marked as failed.
+    if (cache && isOpenFoodFactsRateLimited()) {
+      const viaServer = await cache.fetchSharedProductNow(trimmed).catch(() => null);
+      if (isDataBackedProduct(viaServer)) {
+        remember(trimmed, { ...viaServer, barcode: trimmed });
+        return getCachedCanonicalProduct(trimmed) ?? viaServer;
+      }
+      return product;
     }
     markFailed(key);
     return product;

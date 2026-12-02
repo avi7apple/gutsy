@@ -9,7 +9,7 @@ import {
 } from "@/lib/canonical-product";
 import { shouldRetryQuery } from "@/lib/network-errors";
 import { normalizeOffImageUrl } from "@/lib/off-image";
-import { fillSharedProducts, readSharedProducts } from "@/lib/shared-product-cache";
+import { fetchSharedProductsNow, readSharedProducts } from "@/lib/shared-product-cache";
 import { suggestSpelling } from "@/lib/spelling";
 import {
   lookupOffProductByBarcode,
@@ -119,18 +119,60 @@ export function nameMatchCount(product: ProductInfo, terms: string): number {
   return stems.filter((s) => nameWords.some((w) => w.startsWith(s))).length;
 }
 
+/** Pack sizes and counts in a name ("5.7 oz", "10 ct", "share pack"): the same product in another size. */
+const SIZE_WORD_RE = /^(?:\d+(?:\.\d+)?(?:oz|g|kg|ml|l|lb|ct|pk|pack|count|x)?|oz|g|kg|ml|lb|ct|pk|pack|packs|count|share|sharing|bar|bars)$/;
+
+/**
+ * A product's identity for spotting duplicates: brand words, then its name without
+ * the brand repeated and without pack sizes. "kinder bueno" by Kinder and "bueno" by
+ * Kinder are one product; "Bueno Mini" stays its own.
+ */
+export function productNameKey(p: Pick<ProductInfo, "name" | "brand">): string {
+  const brand = words(p.brand ?? "").map(stem);
+  const brandSet = new Set(brand);
+  const name = words(p.name)
+    .map(stem)
+    .filter((w) => !brandSet.has(w) && !SIZE_WORD_RE.test(w) && !STOPWORDS.has(w));
+  return `${brand.join(" ")}|${name.join(" ")}`;
+}
+
 /** OFF often has the same product several times (old/new barcode, a leading zero). Keep the first — the most scanned. */
 function dedupe(products: ProductInfo[]): ProductInfo[] {
   const seenCodes = new Set<string>();
   const seenNames = new Set<string>();
   return products.filter((p) => {
     const code = canonicalBarcodeKey(p.barcode) || p.barcode.replace(/\D/g, "");
-    const name = `${words(p.brand ?? "").join(" ")}|${words(p.name).map(stem).join(" ")}`;
+    const name = productNameKey(p);
     if (!code || seenCodes.has(code) || seenNames.has(name)) return false;
     seenCodes.add(code);
     seenNames.add(name);
     return true;
   });
+}
+
+/**
+ * Same brand, same label nutrition and same first ingredients: one product sold under
+ * several barcodes with different names ("Bueno" and "Bueno Crispy Creamy Chocolate
+ * Bar"). Null until the record is loaded with enough data to compare.
+ */
+export function productRecordKey(p: ProductInfo): string | null {
+  const n = p.nutrition ?? {};
+  const nums = [n.calories, n.sugar_g, n.fat_g, n.protein_g];
+  if (nums.some((v) => typeof v !== "number" || !Number.isFinite(v))) return null;
+  const firstIngredients = words(p.ingredients ?? "").slice(0, 4).join(" ");
+  if (!firstIngredients) return null;
+  const brand = words(p.brand ?? "").map(stem).join(" ");
+  if (!brand) return null;
+  return `${brand}|${nums.map((v) => Math.round(v as number)).join(",")}|${p.nutrition_basis ?? "per_100g"}|${firstIngredients}`;
+}
+
+/** Loaded, but missing ingredients or label nutrition: it can't get a proper score. */
+export function hasThinData(p: ProductInfo): boolean {
+  const n = p.nutrition ?? {};
+  const hasNutrition = [n.calories, n.sugar_g, n.fat_g, n.protein_g, n.carbs_g].some(
+    (v) => typeof v === "number" && Number.isFinite(v),
+  );
+  return !p.ingredients?.trim() || !hasNutrition;
 }
 
 function after<T>(ms: number, value: T): Promise<T> {
@@ -244,6 +286,24 @@ async function recordFor(barcode: string, deadline: number, sharedHit = false): 
 const filling = new Set<string>();
 
 /**
+ * Records our server fetched that lack ingredients or label nutrition. They'd never
+ * get a proper score, so the row is tagged "Not enough data" at once instead of
+ * waiting on a full lookup that can't do better.
+ */
+const thinRecords = new Map<string, ProductInfo>();
+
+export function getThinSearchRecord(barcode: string): ProductInfo | null {
+  return thinRecords.get(canonicalBarcodeKey(barcode) || barcode) ?? null;
+}
+
+/** Adopt a cached record as the product's canonical one, or remember it as thin. */
+function takeShared(barcode: string, info: ProductInfo): void {
+  const record = { ...info, barcode };
+  if (hasThinData(record)) thinRecords.set(canonicalBarcodeKey(barcode) || barcode, record);
+  else adoptCanonicalProduct(record);
+}
+
+/**
  * Load the canonical record (score) and sharp photo for results on screen.
  * Called once typing pauses, never per letter: OFF allows ~100 product reads a
  * minute. Products someone searched before come from our shared cache in one
@@ -258,6 +318,7 @@ export async function fillSearchRecords(hits: ProductInfo[]): Promise<void> {
   const todo = hits.filter((h) => {
     const key = canonicalBarcodeKey(h.barcode) || h.barcode;
     if (filling.has(key)) return false;
+    if (getThinSearchRecord(h.barcode)) return false;
     const cached = getCachedCanonicalProduct(h.barcode);
     if (cached) {
       const url = searchDisplayUrl(cached.imageUrl);
@@ -270,13 +331,26 @@ export async function fillSearchRecords(hits: ProductInfo[]): Promise<void> {
   for (const h of todo) filling.add(canonicalBarcodeKey(h.barcode) || h.barcode);
   try {
     const needed = todo.map((h) => h.barcode);
+    // At the same time: read what's already cached, and have our server fetch the
+    // rest from OFF in one go (it isn't held to the phone's per-device limit; it
+    // skips products it already has). Only what neither gets is read from OFF here.
+    const fetching = fetchSharedProductsNow(needed).catch(() => new Map<string, ProductInfo>());
     const shared = await readSharedProducts(needed).catch(() => new Map<string, ProductInfo>());
-    for (const [barcode, info] of shared) adoptCanonicalProduct({ ...info, barcode });
-    fillSharedProducts(needed.filter((b) => !shared.has(b)));
+    for (const [barcode, info] of shared) takeShared(barcode, info);
+    if (shared.size > 0) notifyFill();
+    const fetched = needed.every((b) => shared.has(b)) ? new Map<string, ProductInfo>() : await fetching;
+    for (const b of shared.keys()) fetched.delete(b);
+    for (const [barcode, info] of fetched) {
+      takeShared(barcode, info);
+      shared.set(barcode, info);
+    }
+    if (fetched.size > 0) notifyFill();
     const deadline = Date.now() + RECORD_BUDGET_MS;
     await Promise.all(
       todo.map(async (hit) => {
-        const record = await recordFor(hit.barcode, deadline, shared.has(hit.barcode));
+        const record = getThinSearchRecord(hit.barcode)
+          ? null
+          : await recordFor(hit.barcode, deadline, shared.has(hit.barcode));
         const url = searchDisplayUrl(record?.imageUrl);
         if (url) await Promise.race([warmPhoto(url), after(PHOTO_BUDGET_MS, false)]);
         notifyFill();
@@ -487,12 +561,16 @@ export function useProductSearchQuery(query: string, filters: SearchFilterId[] =
 
   const textResults = useMemo(() => {
     const seen = new Set<string>();
+    const seenNames = new Set<string>();
     const out: SearchResult[] = [];
     for (const page of textQuery.data?.pages ?? []) {
       for (const r of page.hits) {
+        // Each page is deduped on its own; the same product can come back on a later page.
         const key = canonicalBarcodeKey(r.barcode) || r.barcode;
-        if (seen.has(key)) continue;
+        const name = productNameKey(r.product);
+        if (seen.has(key) || seenNames.has(name)) continue;
         seen.add(key);
+        seenNames.add(name);
         out.push({ ...r, product: { ...r.product, imageUrl: searchDisplayUrl(r.product.imageUrl) } });
       }
     }

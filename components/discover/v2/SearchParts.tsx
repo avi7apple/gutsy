@@ -169,11 +169,14 @@ export function SearchResultRow({
   first,
   last,
   scoring = true,
+  thin = false,
   onPress,
 }: {
   product: ProductInfo;
   score: number | null;
   flag: string | null;
+  /** The record lacks ingredients or label nutrition: tag it instead of a score. */
+  thin?: boolean;
   first: boolean;
   last: boolean;
   /** False once the lookup gave up: no score is coming, so don't shimmer. */
@@ -209,7 +212,11 @@ export function SearchResultRow({
               {product.brand}
             </Text>
           ) : null}
-          {flag ? <Text style={styles.flag}>{flag}</Text> : null}
+          {thin ? (
+            <Text style={styles.thinTag}>Not enough data</Text>
+          ) : flag ? (
+            <Text style={styles.flag}>{flag}</Text>
+          ) : null}
         </View>
         {/* ScorePill pins itself to flex-start; the wrapper centers it in the row. */}
         <View>
@@ -396,6 +403,7 @@ const styles = StyleSheet.create({
   rowName: { fontFamily: Fonts.cardTitle, fontSize: rf(15), lineHeight: rf(19), color: ShelfColors.text },
   rowBrand: { fontFamily: Fonts.body, fontSize: rf(12), color: ShelfColors.secondary, marginTop: rs(2) },
   flag: { fontFamily: Fonts.pageTitle, fontSize: rf(11), color: "#A32D2D", marginTop: rs(3) },
+  thinTag: { fontFamily: Fonts.pageTitle, fontSize: rf(11), color: "#8A8A8A", marginTop: rs(3) },
 
   skeleton: { gap: rs(12) },
   skGap: { marginTop: rs(7) },
