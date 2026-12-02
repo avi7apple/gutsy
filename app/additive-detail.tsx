@@ -6,6 +6,7 @@ import {
 } from "@/lib/additive-profiles";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
+import { isOnboardingDetailPreview } from "@/lib/onboarding-preview";
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -64,7 +65,9 @@ function riskBadgeStyles(level: AdditiveRiskLevel) {
 }
 
 export default function AdditiveDetailScreen() {
-  const hasPremiumAccess = usePremiumAccessGuard();
+  // Onboarding's reveal scan and first own scan may open this page before sign-up.
+  const { fromOnboarding: previewParam } = useLocalSearchParams<{ fromOnboarding?: string }>();
+  const hasPremiumAccess = usePremiumAccessGuard({ preview: isOnboardingDetailPreview(previewParam) });
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{

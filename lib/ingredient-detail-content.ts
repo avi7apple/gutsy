@@ -73,12 +73,14 @@ export function uniquePhrases(items: string[]): string[] {
   const out: string[] = [];
   for (const item of items) {
     const parts = item
-      .split(/[,;]|\n+|(?<=\.)\s+(?=[A-Z])/)
+      // Not on commas: "Source of protein, fiber, and niacin" is one point, not three.
+      .split(/;|\n+|(?<=\.)\s+(?=[A-Z])/)
       .map((s) => s.replace(/^[\s•\-–]+/, "").trim())
       .filter((s) => s.length > 3);
     const chunks = parts.length > 0 ? parts : [item.trim()].filter(Boolean);
     for (let chunk of chunks) {
       if (chunk.length > 120) chunk = firstSentence(chunk);
+      chunk = chunk.charAt(0).toUpperCase() + chunk.slice(1);
       if (!isDuplicateText(chunk, out)) out.push(chunk);
     }
   }

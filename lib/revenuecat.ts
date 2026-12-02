@@ -239,8 +239,40 @@ export async function purchaseRevenueCatPackage(
   const ready = await ensureRevenueCatConfigured();
   if (!ready) return null;
   // Purchase errors (including user-cancelled) must surface to the caller.
-  const result = await purchasesModule.purchasePackage(selectedPackage);
-  return result.customerInfo ?? null;
+  try {
+    const result = await purchasesModule.purchasePackage(selectedPackage);
+    return result.customerInfo ?? null;
+  } catch (error) {
+    if (!isRevenueCatInvalidReceipt(error)) throw error;
+    // Apple completed the purchase but RevenueCat couldn't find it in the receipt
+    // it was sent (a known StoreKit lag, common in sandbox). Re-send what the
+    // device has a couple of times before giving up, so a paid user isn't stuck.
+    const recovered = await syncPurchasesUntilEntitled();
+    if (recovered) return recovered;
+    throw new Error(
+      "Apple took your payment, but we couldn't confirm it yet. Tap Restore purchases in a minute, or contact support if it still doesn't unlock.",
+    );
+  }
+}
+
+export function isRevenueCatInvalidReceipt(error: unknown): boolean {
+  const code = (error as PurchasesError | undefined)?.code;
+  return code === PURCHASES_ERROR_CODE.INVALID_RECEIPT_ERROR;
+}
+
+/** Re-post the device's purchases until the entitlement shows up (or give up). */
+async function syncPurchasesUntilEntitled(attempts = 3): Promise<CustomerInfo | null> {
+  if (!purchasesModule) return null;
+  for (let i = 0; i < attempts; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 1500 * (i + 1)));
+    try {
+      const { customerInfo } = await purchasesModule.syncPurchasesForResult();
+      if (hasActiveRevenueCatEntitlement(customerInfo)) return customerInfo;
+    } catch (error) {
+      console.warn("[RC] syncPurchases after invalid receipt failed:", error);
+    }
+  }
+  return null;
 }
 
 /**

@@ -17,6 +17,7 @@ import { prefetchBarcodeScan } from "@/lib/discover-scan-prefetch";
 import { isNetworkRequestFailure } from "@/lib/network-errors";
 import { persistMealScan } from "@/lib/persist-meal-scan";
 import { saveFirstScanSummary } from "@/lib/onboarding-storage";
+import { allowOnboardingDetailPreview } from "@/lib/onboarding-preview";
 import type { AlternativeProduct } from "@/lib/product-alternatives";
 import { findUsProductForPhoto } from "@/lib/photo-match";
 import { nameMatchScore, warmUpConnections } from "@/lib/product-lookup";
@@ -156,6 +157,10 @@ const ScannerStatusBar = React.memo(function ScannerStatusBar({
 
 export function ScanScreenContent({ variant, previousTab, barcode, hookIngredient }: ScanScreenContentProps) {
   const queryClient = useQueryClient();
+  // The user's own first scan in onboarding opens ingredient and additive pages before sign-up.
+  useEffect(() => {
+    if (variant === "onboarding") allowOnboardingDetailPreview();
+  }, [variant]);
   const [hasPermission, setHasPermission] = useState<boolean | null>(null);
   const [scanMode, setScanMode] = useState<ScanMode>("barcode");
   const [scanState, setScanState] = useState<ScanState>("idle");

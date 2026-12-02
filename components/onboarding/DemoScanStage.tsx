@@ -5,6 +5,7 @@ import {
 } from "@/components/onboarding/RescoreVerdict";
 import { ScanResultSheet } from "@/components/scan-result/ScanResultSheet";
 import { Colors, Fonts, ScanResultColors } from "@/constants/theme";
+import { allowOnboardingDetailPreview } from "@/lib/onboarding-preview";
 import { getScoreTier } from "@/lib/scan-result/risk-colors";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import {
@@ -159,6 +160,12 @@ export default function DemoScanStage({
   const sheetY = useRef(new Animated.Value(collapsedHeight + 40)).current;
   const sheetHeight = useRef(new Animated.Value(collapsedHeight)).current;
   const ctaOpacity = useRef(new Animated.Value(0)).current;
+
+  // The reveal scan shows the full result, so its ingredient and additive pages open
+  // before sign-up. The first sample scan (hideDetails) keeps its list hidden.
+  useEffect(() => {
+    if (!hideDetails) allowOnboardingDetailPreview();
+  }, [hideDetails]);
 
   useEffect(() => {
     let cancelled = false;

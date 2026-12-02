@@ -320,9 +320,9 @@ function ProductScanResultSheet({
         onOpenAdditive(params);
         return;
       }
-      router.push({ pathname: "/additive-detail", params });
+      router.push({ pathname: "/additive-detail", params: fromOnboarding ? { ...params, fromOnboarding: "1" } : params });
     },
-    [onOpenAdditive, router],
+    [fromOnboarding, onOpenAdditive, router],
   );
 
   const handleOpenIngredient = useCallback(
@@ -331,9 +331,9 @@ function ProductScanResultSheet({
         onOpenIngredient(params);
         return;
       }
-      router.push({ pathname: "/ingredient-detail", params });
+      router.push({ pathname: "/ingredient-detail", params: fromOnboarding ? { ...params, fromOnboarding: "1" } : params });
     },
-    [onOpenIngredient, router],
+    [fromOnboarding, onOpenIngredient, router],
   );
 
   const content = (

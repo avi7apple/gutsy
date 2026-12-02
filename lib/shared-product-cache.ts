@@ -55,6 +55,58 @@ export async function readSharedProducts(barcodes: string[]): Promise<Map<string
   return found;
 }
 
+/**
+ * One product, fetched by our server right now and read back. For when the phone
+ * can't reach Open Food Facts itself (rate-limited): the server has its own allowance.
+ * Null when the server can't get it either. Never throws.
+ */
+export async function fetchSharedProductNow(barcode: string, timeoutMs = 8_000): Promise<ProductInfo | null> {
+  if (!CODE_RE.test(barcode) || Date.now() < fillsOffUntil) return null;
+  try {
+    const call = supabase.functions.invoke("off-product-cache", { body: { codes: [barcode] }, method: "POST" });
+    const res = await Promise.race([call, new Promise<null>((r) => setTimeout(() => r(null), timeoutMs))]);
+    if (!res) return null;
+    if (res.error) {
+      fillsOffUntil = Date.now() + OFF_DURATION_MS;
+      return null;
+    }
+    fillRequested.add(barcode);
+    return (await readSharedProducts([barcode])).get(barcode) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Have the server fetch these products from OFF now, then read them back: one call
+ * per 10 instead of a phone read per product (~3 s for 10). Products the server
+ * couldn't get are simply missing. Never throws.
+ */
+export async function fetchSharedProductsNow(barcodes: string[], timeoutMs = 6_000): Promise<Map<string, ProductInfo>> {
+  const codes = [...new Set(barcodes.filter((b) => CODE_RE.test(b)))];
+  if (codes.length === 0 || Date.now() < fillsOffUntil) return new Map();
+  for (const c of codes) fillRequested.add(c);
+  const chunks: string[][] = [];
+  for (let i = 0; i < codes.length; i += FILL_CHUNK) chunks.push(codes.slice(i, i + FILL_CHUNK));
+  const results = await Promise.all(
+    chunks.map(async (chunk) => {
+      try {
+        const call = supabase.functions.invoke("off-product-cache", { body: { codes: chunk }, method: "POST" });
+        const res = await Promise.race([call, new Promise<null>((r) => setTimeout(() => r(null), timeoutMs))]);
+        if (!res) return new Map<string, ProductInfo>();
+        if (res.error) {
+          fillsOffUntil = Date.now() + OFF_DURATION_MS;
+          return new Map<string, ProductInfo>();
+        }
+        return await readSharedProducts(chunk);
+      } catch {
+        return new Map<string, ProductInfo>();
+      }
+    }),
+  );
+  return new Map(results.flatMap((m) => [...m]));
+}
+
 /** Ask the server to cache these products for everyone. Fire-and-forget; each barcode once per session. */
 export function fillSharedProducts(barcodes: string[]): void {
   if (Date.now() < fillsOffUntil) return;

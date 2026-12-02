@@ -23,6 +23,9 @@ import { useDiscoverShelves } from "@/lib/hooks/use-discover-shelves";
 import { usePaidAccess } from "@/lib/hooks/use-paid-access";
 import {
   fillSearchRecords,
+  getThinSearchRecord,
+  hasThinData,
+  productRecordKey,
   isSearchPhotoReady,
   warmUpSearchPhotos,
   productMatchesQuery,
@@ -178,10 +181,20 @@ export default function DiscoverProductSearchScreen() {
   // Read through a ref: openProduct is defined before the sorted rows exist.
   const positionOf = useRef<(barcode: string) => number | null>(() => null);
   const openProduct = useCallback(
-    (barcode: string) => {
+    (barcode: string, hint?: ProductInfo) => {
       rememberSearch(inputValue);
       track("search_result_opened", { query: inputValue.trim().toLowerCase(), position: positionOf.current(barcode) });
-      router.push({ pathname: "/scan-result", params: { barcode, viewOnly: "1" } });
+      router.push({
+        pathname: "/scan-result",
+        params: {
+          barcode,
+          viewOnly: "1",
+          // Display only: lets the page name the product if it can't load.
+          ...(hint?.name ? { hintName: hint.name } : {}),
+          ...(hint?.brand ? { hintBrand: hint.brand } : {}),
+          ...(hint?.imageUrl ? { hintImage: hint.imageUrl } : {}),
+        },
+      });
     },
     [router, inputValue, rememberSearch],
   );
@@ -240,9 +253,10 @@ export default function DiscoverProductSearchScreen() {
     scoring: boolean;
     pending: boolean;
     score: number | null;
+    thin: boolean;
   };
   const toRow = (hit: ProductInfo, index: number, mine: boolean): Row => {
-    const record = getCachedCanonicalProduct(hit.barcode);
+    const record = getCachedCanonicalProduct(hit.barcode) ?? getThinSearchRecord(hit.barcode);
     const s = canonicalScores[hit.barcode]?.gut_score;
     const score = typeof s === "number" ? Math.round(s) : null;
     // The search photo shows at once; the sharp record photo replaces it once downloaded.
@@ -252,7 +266,18 @@ export default function DiscoverProductSearchScreen() {
     const product = { ...(record ?? hit), imageUrl };
     // Still being looked up, unless the lookup already gave up (then there's no score to wait for).
     const scoring = score === null && !recentlyFailed(hit.barcode);
-    return { barcode: hit.barcode, product, index, mine, hasPhoto: Boolean(hitUrl), scoring, pending: !record && scoring, score };
+    const thin = Boolean(record && hasThinData(record));
+    return {
+      barcode: hit.barcode,
+      product,
+      index,
+      mine,
+      hasPhoto: Boolean(hitUrl),
+      scoring: scoring && !thin,
+      pending: !record && scoring,
+      score: thin ? null : score,
+      thin,
+    };
   };
 
   const rows = (() => {
@@ -260,7 +285,22 @@ export default function DiscoverProductSearchScreen() {
     const mine = myMatches.map((p, i) =>
       toRow({ barcode: p.barcode, name: p.name, brand: p.brand, imageUrl: p.imageUrl, nutrition: {}, source: "openfoodfacts" } as ProductInfo, i, true),
     );
-    const found = results.filter((r) => !mineKeys.has(r.barcode)).map((r, i) => toRow(r.product, i, false));
+    // One product under several barcodes and names: once records load, keep the first.
+    const seenRecords = new Set<string>();
+    for (const r of mine) {
+      const key = productRecordKey(r.product);
+      if (key) seenRecords.add(key);
+    }
+    const found = results
+      .filter((r) => !mineKeys.has(r.barcode))
+      .map((r, i) => toRow(r.product, i, false))
+      .filter((r) => {
+        const key = r.pending ? null : productRecordKey(r.product);
+        if (!key) return true;
+        if (seenRecords.has(key)) return false;
+        seenRecords.add(key);
+        return true;
+      });
     // A card whose record hasn't arrived can't be checked yet: keep it until it can.
     const keep = (r: Row) =>
       [...filters].every((f) => (r.pending || (f === "top" && r.scoring) ? true : passesSearchFilter(f, r.product, r.score)));
@@ -272,6 +312,8 @@ export default function DiscoverProductSearchScreen() {
         if (a.score !== null) return -1;
         if (b.score !== null) return 1;
       }
+      // Products we can't score properly sink below the rest.
+      if (a.thin !== b.thin) return a.thin ? 1 : -1;
       // Real packaged products (with a photo) before bare database entries; otherwise best
       // match, then most scanned, as the search returned them.
       if (a.hasPhoto !== b.hasPhoto) return a.hasPhoto ? -1 : 1;
@@ -644,10 +686,11 @@ export default function DiscoverProductSearchScreen() {
         product={item.product}
         score={item.score}
         flag={searchFlag(item.product, item.score)}
+        thin={item.thin}
         first={index === 0}
         last={index === count - 1}
         scoring={item.scoring}
-        onPress={() => openProduct(item.barcode)}
+        onPress={() => openProduct(item.barcode, item.product)}
       />
     );
     return (

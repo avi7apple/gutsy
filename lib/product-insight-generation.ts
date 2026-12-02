@@ -7,7 +7,7 @@
 import { buildAtAGlance, gutsyScoreToHealthGrade } from "@/lib/product-at-a-glance";
 import { INGREDIENT_TEXT_SOURCE } from "@/lib/ingredient-library/config";
 import { SCAN_TEXT_SOURCE } from "@/lib/scan-text-config";
-import { buildVerdict } from "@/lib/verdict";
+import { buildScanDescription } from "@/lib/scan-description";
 import { lookupParentCompany } from "@/lib/brand-owners";
 import { getUserAdjustments } from "@/lib/scoring-engine";
 import { buildHealthFlags } from "@/lib/health-flags";
@@ -326,11 +326,11 @@ export async function buildProductInsight(
 
   const healthSummary =
     (rulesText
-      ? buildVerdict({
+      ? buildScanDescription({
           score: gutsyScore,
           flags: healthFlags,
           adjustments: getUserAdjustments(product, profile),
-          productName: product.name,
+          product,
         })
       : "") ||
     summaryLlm?.healthSummary?.trim() ||
