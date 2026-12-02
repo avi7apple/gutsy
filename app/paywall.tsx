@@ -1,11 +1,5 @@
 import { Shimmer } from "@/components/SkeletonCard";
-import {
-  BorderRadius,
-  Colors,
-  Fonts,
-  Shadows,
-  Spacing,
-} from "@/constants/theme";
+import { Fonts, ScanResultColors } from "@/constants/theme";
 import { track } from "@/lib/analytics";
 import { markFunnelPurchased } from "@/lib/hooks/use-funnel-analytics";
 import { syncOnboardingToAccount } from "@/lib/auth";
@@ -13,7 +7,12 @@ import { useBlockBack } from "@/lib/hooks/use-block-back";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { useRestorePurchases } from "@/lib/hooks/use-restore-purchases";
 import { useSubscriptionOffer } from "@/lib/hooks/use-subscription-offer";
-import { getFreeTrialDays } from "@/lib/subscription-offer";
+import {
+  dateAfterDays,
+  getFreeTrialDays,
+  weeklyEquivalent,
+  zeroPrice,
+} from "@/lib/subscription-offer";
 import {
   getRevenueCatOfferings,
   isRevenueCatPurchaseCancelled,
@@ -35,30 +34,54 @@ import {
   recordPaywallFunnelStep,
 } from "@/lib/subscription-access";
 import { supabase } from "@/lib/supabase";
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter, type Href } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
-  SafeAreaView,
+  Image,
+  Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
-  TouchableOpacity,
   View,
 } from "react-native";
+import Animated, { FadeInDown, ReduceMotion } from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const REVENUECAT_UNAVAILABLE_MESSAGE =
   "In-app purchases require a development build. Run `npx expo run:ios` or `npx expo run:android`.";
 
-const BENEFITS = [
-  "Scores checked against your allergies and sensitivities",
-  "Flagged ingredients explained in plain language",
-  "Better picks side by side, whenever we find one",
+// Same look as the onboarding paywall (app/trial-timeline.tsx).
+const BG = "#FAF8F3";
+const PRIMARY = "#325C3A";
+const INK = "#2E2E2E";
+const LOGO = require("@/assets/images/logo1.png");
+
+const BENEFITS: { icon: keyof typeof Ionicons.glyphMap; title: string; body: string }[] = [
+  {
+    icon: "shield-checkmark-outline",
+    title: "Checked against you",
+    body: "Scores that weigh your allergies and sensitivities",
+  },
+  {
+    icon: "reader-outline",
+    title: "Ingredients explained",
+    body: "Flagged ingredients in plain language",
+  },
+  {
+    icon: "swap-horizontal-outline",
+    title: "Better picks",
+    body: "Side by side, whenever we find one",
+  },
 ];
 
 export default function PaywallScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [packages, setPackages] = useState<RevenueCatPackage[]>([]);
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -229,211 +252,191 @@ export default function PaywallScreen() {
     [router, userId],
   );
 
-  const leadTrialDays = useMemo(
-    () =>
-      packages
-        .map((pkg) => getFreeTrialDays(pkg, eligibility))
-        .find((days) => days !== null) ?? null,
-    [packages, eligibility],
+  const selected = useMemo(
+    () => packages.find((pkg) => pkg.identifier === selectedId) ?? packages[0] ?? null,
+    [packages, selectedId],
   );
+  const trialDays = selected ? getFreeTrialDays(selected, eligibility) : null;
+  const interval = selected ? getSubscriptionInterval(selected) : "year";
+  const price = selected?.product.priceString ?? "";
+  const purchasing = purchasingId !== null;
 
-  const renderPackages = useMemo(() => {
-    return packages.map((pkg) => {
-      const trialDays = getFreeTrialDays(pkg, eligibility);
-      const interval = getSubscriptionInterval(pkg);
-      const priceLabel = `${pkg.product.priceString} / ${interval}`;
-      const isProcessing = purchasingId === pkg.identifier;
+  const ctaTitle = trialDays ? `Start my ${trialDays}-day free trial` : "Continue";
+  const ctaCaption = !selected
+    ? null
+    : trialDays
+      ? `${zeroPrice(selected)} today, then ${price} a ${interval}. Cancel anytime.`
+      : `${price} a ${interval}. Cancel anytime.`;
+  const legal = !selected
+    ? "Payment is charged to your Apple ID at confirmation. Subscriptions renew automatically unless cancelled at least 24 hours before the period ends. Manage or cancel in your Apple ID settings."
+    : trialDays
+      ? `Your free trial ends on ${dateAfterDays(trialDays)}. ${price} is then charged to your Apple ID unless you cancel at least 24 hours before. It renews every ${interval} at ${price} unless cancelled at least 24 hours before the period ends. Manage or cancel in your Apple ID settings.`
+      : `${price} is charged to your Apple ID when you confirm. It renews every ${interval} at ${price} unless cancelled at least 24 hours before the period ends. Manage or cancel in your Apple ID settings.`;
 
-      const subtitle = trialDays
-        ? `${trialDays} days free, then billed ${priceLabel}`
-        : `Billed ${priceLabel}`;
-      const buttonLabel = trialDays ? "Start free trial" : "Subscribe";
-
-      return (
-        <View key={pkg.identifier} style={styles.packageCard}>
-          <Text style={styles.packageName}>{pkg.product.title}</Text>
-          <Text style={styles.packagePrice}>{priceLabel}</Text>
-          <Text style={styles.packageTrial}>{subtitle}</Text>
-          <TouchableOpacity
-            style={[styles.ctaButton, isProcessing && styles.ctaButtonDisabled]}
-            activeOpacity={0.9}
-            disabled={isProcessing || restoring}
-            onPress={() => {
-              void handlePurchase(pkg);
-            }}
-          >
-            {isProcessing ? (
-              <ActivityIndicator color="#fff" />
-            ) : (
-              <Text style={styles.ctaButtonText}>{buttonLabel}</Text>
-            )}
-          </TouchableOpacity>
-        </View>
-      );
-    });
-  }, [packages, eligibility, purchasingId, handlePurchase, restoring]);
-
-  if (loading) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
-          scrollEnabled={false}
-        >
-          <Shimmer
-            width={120}
-            height={14}
-            borderRadius={4}
-            style={{ marginTop: Spacing.xxl }}
-          />
-          <Shimmer
-            width="90%"
-            height={28}
-            borderRadius={6}
-            style={{ marginTop: Spacing.sm }}
-          />
-          <Shimmer
-            width="70%"
-            height={28}
-            borderRadius={6}
-            style={{ marginTop: rp(6) }}
-          />
-          <Shimmer
-            width="100%"
-            height={16}
-            borderRadius={4}
-            style={{ marginTop: Spacing.md }}
-          />
-          <Shimmer
-            width="80%"
-            height={16}
-            borderRadius={4}
-            style={{ marginTop: rp(6) }}
-          />
-
-          <View style={styles.benefitsList}>
-            {[1, 2, 3].map((i) => (
-              <View key={i} style={styles.benefitRow}>
-                <Shimmer width={rs(10)} height={rs(10)} borderRadius={rs(5)} />
-                <Shimmer
-                  width={i === 2 ? "70%" : "85%"}
-                  height={15}
-                  borderRadius={4}
-                  style={{ flex: 1 }}
-                />
-              </View>
-            ))}
-          </View>
-
-          <Shimmer
-            width="100%"
-            height={64}
-            borderRadius={rs(12)}
-            style={{ marginTop: Spacing.xl }}
-          />
-
-          <View style={styles.packageCard}>
-            <Shimmer width="50%" height={20} borderRadius={4} />
-            <Shimmer
-              width="40%"
-              height={16}
-              borderRadius={4}
-              style={{ marginTop: Spacing.xs }}
-            />
-            <Shimmer
-              width="60%"
-              height={14}
-              borderRadius={4}
-              style={{ marginTop: Spacing.sm }}
-            />
-            <Shimmer
-              width="100%"
-              height={rf(48)}
-              borderRadius={BorderRadius.lg}
-              style={{ marginTop: Spacing.lg }}
-            />
-          </View>
-
-          <Shimmer
-            width={140}
-            height={14}
-            borderRadius={4}
-            style={{ marginTop: Spacing.xl, alignSelf: "center" }}
-          />
-          {error ? <Text style={styles.error}>{error}</Text> : null}
-        </ScrollView>
-      </SafeAreaView>
-    );
-  }
+  const enter = (delay: number) =>
+    FadeInDown.delay(delay).duration(400).reduceMotion(ReduceMotion.System);
 
   return (
-    <SafeAreaView style={styles.container}>
-      <ScrollView
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
-        {leadTrialDays ? (
-          <Text style={styles.kicker}>{leadTrialDays}-day free trial</Text>
-        ) : null}
-        <Text style={styles.title}>Every food you buy, checked against you.</Text>
-        <Text style={styles.subtitle}>
-          Scan what you buy and see how it scores with your answers.
-        </Text>
-
-        <View style={styles.benefitsList}>
-          {BENEFITS.map((benefit) => (
-            <View key={benefit} style={styles.benefitRow}>
-              <View style={styles.benefitDot} />
-              <Text style={styles.benefitText}>{benefit}</Text>
-            </View>
-          ))}
-        </View>
-
-        {renderPackages}
-
-        {error ? (
-          <>
-            <Text style={styles.error}>{error}</Text>
-            <TouchableOpacity
-              style={styles.secondaryButton}
-              onPress={() => void loadOfferings()}
-            >
-              <Text style={styles.secondaryButtonText}>Refresh options</Text>
-            </TouchableOpacity>
-          </>
-        ) : null}
-
-        <TouchableOpacity
-          style={styles.restoreButton}
-          onPress={() => {
-            void handleRestore();
-          }}
-          disabled={restoring}
+    <View style={styles.container}>
+      <StatusBar barStyle="dark-content" />
+      <View style={[styles.nav, { paddingTop: insets.top + rs(6) }]}>
+        <View />
+        <Pressable
+          onPress={() => void handleRestore()}
+          disabled={restoring || purchasing}
+          hitSlop={12}
+          accessibilityRole="button"
         >
           {restoring ? (
-            <ActivityIndicator size="small" color={Colors.text} />
+            <ActivityIndicator size="small" color={PRIMARY} />
           ) : (
-            <Text style={styles.restoreText}>Restore purchases</Text>
+            <Text style={styles.restore}>Restore</Text>
           )}
-        </TouchableOpacity>
+        </Pressable>
+      </View>
 
-        <Text style={styles.legalCopy}>
-          Payment will be charged to your Apple ID account at confirmation of
-          purchase. Subscription automatically renews unless cancelled at least
-          24 hours before the end of the current period. Manage or cancel
-          anytime in your Apple ID account settings.
-        </Text>
-        <View style={styles.legalLinks}>
-          <TouchableOpacity onPress={() => router.push("/profile/terms-of-use" as Href)}>
-            <Text style={styles.legalLink}>Terms</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => router.push("/profile/privacy" as Href)}>
-            <Text style={styles.legalLink}>Privacy</Text>
-          </TouchableOpacity>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.main}>
+          <Animated.View entering={enter(0)} style={styles.hero}>
+            <View style={styles.logoWrap}>
+              <Image source={LOGO} style={styles.logo} resizeMode="contain" />
+            </View>
+            <Text style={styles.kicker}>Gutsy Pro</Text>
+            <Text style={styles.title}>Every food you buy, checked against you.</Text>
+            <Text style={styles.subtitle}>
+              Scan what you buy and see how it scores with your answers.
+            </Text>
+          </Animated.View>
+
+          <Animated.View entering={enter(80)} style={styles.benefits}>
+            {BENEFITS.map((benefit, i) => (
+              <View
+                key={benefit.title}
+                style={[styles.benefit, i < BENEFITS.length - 1 && styles.benefitDivider]}
+              >
+                <View style={styles.benefitIcon}>
+                  <Ionicons name={benefit.icon} size={rf(19)} color={PRIMARY} />
+                </View>
+                <View style={styles.benefitText}>
+                  <Text style={styles.benefitTitle}>{benefit.title}</Text>
+                  <Text style={styles.benefitBody}>{benefit.body}</Text>
+                </View>
+              </View>
+            ))}
+          </Animated.View>
+
+          <Animated.View entering={enter(160)} style={styles.plans}>
+            {loading ? (
+              <View style={styles.planState}>
+                <Shimmer width="55%" height={rs(16)} borderRadius={4} />
+                <Shimmer width="35%" height={rs(13)} borderRadius={4} style={{ marginTop: rs(8) }} />
+              </View>
+            ) : error || packages.length === 0 ? (
+              <View style={styles.planState}>
+                <Text style={styles.planStateTitle}>We couldn&apos;t load the plans</Text>
+                <Text style={styles.planStateBody}>{error ?? "Check your connection and try again."}</Text>
+                <Pressable
+                  onPress={() => void loadOfferings()}
+                  hitSlop={8}
+                  style={styles.retry}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.retryText}>Try again</Text>
+                </Pressable>
+              </View>
+            ) : (
+              packages.map((pkg) => {
+                const days = getFreeTrialDays(pkg, eligibility);
+                const unit = getSubscriptionInterval(pkg);
+                const isSelected = pkg.identifier === selected?.identifier;
+                return (
+                  <Pressable
+                    key={pkg.identifier}
+                    onPress={() => setSelectedId(pkg.identifier)}
+                    disabled={purchasing}
+                    style={[styles.plan, isSelected && styles.planSelected]}
+                    accessibilityRole="radio"
+                    accessibilityState={{ selected: isSelected }}
+                  >
+                    <View style={[styles.radio, isSelected && styles.radioSelected]}>
+                      {isSelected ? <Ionicons name="checkmark" size={rf(14)} color="#FFFFFF" /> : null}
+                    </View>
+                    <View style={styles.planText}>
+                      <View style={styles.planTitleRow}>
+                        <Text style={styles.planTitle}>{unit === "year" ? "Yearly" : capitalize(`${unit}ly`)}</Text>
+                        {days ? (
+                          <View style={styles.badge}>
+                            <Text style={styles.badgeText}>{days} days free</Text>
+                          </View>
+                        ) : null}
+                      </View>
+                      <Text style={styles.planDetail}>
+                        {unit === "year" ? `${weeklyEquivalent(pkg)}/week, billed yearly` : `Billed every ${unit}`}
+                      </Text>
+                    </View>
+                    <Text style={styles.planPrice}>
+                      {pkg.product.priceString}/{unit === "year" ? "yr" : unit === "month" ? "mo" : "wk"}
+                    </Text>
+                  </Pressable>
+                );
+              })
+            )}
+          </Animated.View>
+
+          {trialDays && selected ? (
+            <Animated.View entering={enter(240)} style={styles.strip}>
+              <View style={styles.stripItem}>
+                <Text style={styles.stripValue}>{zeroPrice(selected)}</Text>
+                <Text style={styles.stripLabel}>Today</Text>
+              </View>
+              <View style={styles.stripLine} />
+              <View style={styles.stripItem}>
+                <Text style={styles.stripValue}>{price}</Text>
+                <Text style={styles.stripLabel}>{shortDate(trialDays)}</Text>
+              </View>
+            </Animated.View>
+          ) : null}
+        </View>
+
+        <View style={styles.fineprint}>
+          <Text style={styles.legal}>{legal}</Text>
+          <View style={styles.links}>
+            <Pressable onPress={() => router.push("/profile/terms-of-use" as Href)} hitSlop={8}>
+              <Text style={styles.link}>Terms</Text>
+            </Pressable>
+            <Pressable onPress={() => router.push("/profile/privacy" as Href)} hitSlop={8}>
+              <Text style={styles.link}>Privacy</Text>
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
-    </SafeAreaView>
+
+      <View style={[styles.footer, { paddingBottom: rs(10) + insets.bottom }]}>
+        <Pressable
+          onPress={() => {
+            if (selected) void handlePurchase(selected);
+          }}
+          disabled={!selected || purchasing || restoring || loading}
+          style={({ pressed }) => [
+            styles.cta,
+            (!selected || loading) && styles.ctaDisabled,
+            pressed && styles.ctaPressed,
+          ]}
+          accessibilityRole="button"
+        >
+          {purchasing ? (
+            <ActivityIndicator color="#FFFFFF" />
+          ) : (
+            <Text style={styles.ctaText}>{ctaTitle}</Text>
+          )}
+        </Pressable>
+        {ctaCaption ? <Text style={styles.ctaCaption}>{ctaCaption}</Text> : null}
+      </View>
+    </View>
   );
 }
 
@@ -445,143 +448,189 @@ function getSubscriptionInterval(pkg: RevenueCatPackage): string {
   return String(pkg.packageType ?? "").toUpperCase() === "WEEKLY" ? "week" : "year";
 }
 
+function capitalize(t: string): string {
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+/** "Dec 5", for the narrow trial strip. */
+function shortDate(days: number): string {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+}
+
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.background,
+  container: { flex: 1, backgroundColor: BG },
+  nav: {
+    minHeight: rs(32),
+    paddingHorizontal: rs(20),
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
-  scrollContent: {
-    paddingHorizontal: Spacing.xl,
-    paddingBottom: Spacing.xxl,
+  restore: { fontFamily: Fonts.cardTitle, fontSize: rf(14), color: PRIMARY },
+  scroll: { flex: 1 },
+  // flexGrow + space-between: the offer sits in the middle of the screen and the
+  // fine print at the bottom, instead of everything bunched under the status bar.
+  content: {
+    flexGrow: 1,
+    justifyContent: "space-between",
+    paddingHorizontal: rs(20),
+    paddingTop: rs(8),
+    paddingBottom: rs(16),
+    gap: rs(20),
   },
+  main: { flexGrow: 1, justifyContent: "center", gap: rs(18) },
+  hero: { alignItems: "center" },
+  logoWrap: {
+    width: rs(68),
+    height: rs(68),
+    borderRadius: rs(20),
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: ScanResultColors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: rs(14),
+  },
+  logo: { width: rs(46), height: rs(36) },
   kicker: {
-    marginTop: Spacing.xxl,
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: Colors.primary,
-    letterSpacing: rp(1),
+    fontFamily: Fonts.cardTitle,
+    fontSize: rf(12.5),
+    letterSpacing: rp(1.2),
     textTransform: "uppercase",
+    color: PRIMARY,
+    marginBottom: rs(6),
   },
   title: {
-    marginTop: Spacing.sm,
-    fontFamily: Fonts.cardTitle,
-    fontSize: rf(28),
-    color: Colors.text,
-    lineHeight: rf(34),
+    fontFamily: Fonts.pageTitle,
+    fontSize: rf(29),
+    lineHeight: rf(35),
+    letterSpacing: rp(-0.7),
+    color: INK,
+    textAlign: "center",
   },
   subtitle: {
-    marginTop: Spacing.md,
-    fontFamily: Fonts.body,
-    fontSize: rf(16),
-    color: Colors.textSecondary,
-    lineHeight: rf(24),
-  },
-  benefitsList: {
-    marginTop: Spacing.xl,
-    gap: Spacing.md,
-  },
-  benefitRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: Spacing.md,
-  },
-  benefitDot: {
-    width: rs(10),
-    height: rs(10),
-    borderRadius: rs(5),
-    backgroundColor: Colors.primary,
-  },
-  benefitText: {
+    marginTop: rs(8),
     fontFamily: Fonts.body,
     fontSize: rf(15),
-    color: Colors.text,
-    flex: 1,
-  },
-  packageCard: {
-    marginTop: Spacing.xl,
-    borderRadius: BorderRadius.xl,
-    padding: Spacing.xl,
-    backgroundColor: "#fff",
-    ...Shadows.lg,
-  },
-  packageName: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: rf(20),
-    color: Colors.text,
-  },
-  packagePrice: {
-    marginTop: Spacing.xs,
-    fontFamily: Fonts.body,
-    fontSize: rf(16),
-    color: Colors.text,
-  },
-  packageTrial: {
-    marginTop: Spacing.sm,
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: Colors.textSecondary,
-  },
-  ctaButton: {
-    marginTop: Spacing.lg,
-    backgroundColor: Colors.primary,
-    borderRadius: BorderRadius.lg,
-    paddingVertical: Spacing.lg,
-    alignItems: "center",
-    ...Shadows.md,
-  },
-  ctaButtonDisabled: {
-    opacity: 0.6,
-  },
-  ctaButtonText: {
-    color: "#fff",
-    fontFamily: Fonts.cardTitle,
-    fontSize: rf(18),
-  },
-  secondaryButton: {
-    marginTop: Spacing.xl,
-    alignItems: "center",
-    paddingVertical: Spacing.sm,
-  },
-  secondaryButtonText: {
-    fontFamily: Fonts.cardTitle,
-    fontSize: rf(14),
-    color: Colors.primary,
-  },
-  restoreButton: {
-    marginTop: Spacing.md,
-    alignItems: "center",
-    paddingVertical: Spacing.sm,
-  },
-  restoreText: {
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: Colors.text,
-  },
-  legalCopy: {
-    marginTop: Spacing.lg,
-    fontFamily: Fonts.body,
-    fontSize: rf(12),
-    color: Colors.textMuted,
+    lineHeight: rf(21),
+    color: ScanResultColors.textSecondary,
     textAlign: "center",
-    lineHeight: rf(18),
+    paddingHorizontal: rs(8),
   },
-  legalLinks: {
-    marginTop: Spacing.md,
-    flexDirection: "row",
+  benefits: {
+    borderRadius: rs(18),
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: ScanResultColors.border,
+    paddingHorizontal: rs(14),
+  },
+  benefit: { flexDirection: "row", alignItems: "center", gap: rs(12), paddingVertical: rs(12) },
+  benefitDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: ScanResultColors.border },
+  benefitIcon: {
+    width: rs(36),
+    height: rs(36),
+    borderRadius: rs(11),
+    backgroundColor: "#EEF2E6",
+    alignItems: "center",
     justifyContent: "center",
-    gap: Spacing.xl,
   },
-  legalLink: {
+  benefitText: { flex: 1, minWidth: 0, gap: rs(1) },
+  benefitTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(15), color: INK },
+  benefitBody: { fontFamily: Fonts.body, fontSize: rf(13), lineHeight: rf(17), color: ScanResultColors.textSecondary },
+  plans: { gap: rs(10) },
+  plan: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: rs(10),
+    paddingVertical: rs(14),
+    paddingHorizontal: rs(14),
+    borderRadius: rs(16),
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1.5,
+    borderColor: ScanResultColors.border,
+  },
+  planSelected: { borderColor: PRIMARY, backgroundColor: "#F4F6EC" },
+  radio: {
+    width: rs(22),
+    height: rs(22),
+    borderRadius: rs(11),
+    borderWidth: 2,
+    borderColor: "#CBD2C6",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  radioSelected: { borderColor: PRIMARY, backgroundColor: PRIMARY },
+  planText: { flex: 1, minWidth: 0, gap: rs(2) },
+  planTitleRow: { flexDirection: "row", alignItems: "center", flexWrap: "wrap", gap: rs(6) },
+  planTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(16), color: INK },
+  badge: { paddingHorizontal: rs(7), paddingVertical: rs(2), borderRadius: rs(8), backgroundColor: PRIMARY },
+  badgeText: { fontFamily: Fonts.cardTitle, fontSize: rf(11), color: "#FFFFFF" },
+  planDetail: { fontFamily: Fonts.body, fontSize: rf(12.5), color: ScanResultColors.textSecondary },
+  planPrice: { fontFamily: Fonts.cardTitle, fontSize: rf(16.5), color: INK },
+  planState: {
+    minHeight: rs(76),
+    alignItems: "center",
+    justifyContent: "center",
+    gap: rs(4),
+    padding: rs(16),
+    borderRadius: rs(16),
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: ScanResultColors.border,
+  },
+  planStateTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(16), color: INK },
+  planStateBody: {
     fontFamily: Fonts.body,
+    fontSize: rf(14),
+    color: ScanResultColors.textSecondary,
+    textAlign: "center",
+  },
+  retry: { marginTop: rs(8) },
+  retryText: { fontFamily: Fonts.cardTitle, fontSize: rf(15), color: PRIMARY },
+  strip: { flexDirection: "row", alignItems: "center", paddingHorizontal: rs(8) },
+  stripItem: { alignItems: "center", gap: rs(2), minWidth: rs(80) },
+  stripLine: { flex: 1, height: 2, borderRadius: 1, backgroundColor: "#DCE3D3", marginHorizontal: rs(8) },
+  stripValue: { fontFamily: Fonts.cardTitle, fontSize: rf(15), color: INK },
+  stripLabel: { fontFamily: Fonts.body, fontSize: rf(12.5), color: ScanResultColors.textSecondary },
+  fineprint: { gap: rs(10) },
+  legal: {
+    fontFamily: Fonts.body,
+    fontSize: rf(11.5),
+    lineHeight: rf(16),
+    textAlign: "center",
+    color: ScanResultColors.textSecondary,
+  },
+  links: { flexDirection: "row", justifyContent: "center", gap: rs(18) },
+  link: {
+    fontFamily: Fonts.cardTitle,
     fontSize: rf(13),
-    color: Colors.textSecondary,
+    color: ScanResultColors.textSecondary,
     textDecorationLine: "underline",
   },
-  error: {
-    marginTop: Spacing.lg,
-    fontFamily: Fonts.body,
-    fontSize: rf(14),
-    color: Colors.error,
+  footer: {
+    paddingHorizontal: rs(20),
+    paddingTop: rs(10),
+    backgroundColor: BG,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: ScanResultColors.border,
+  },
+  cta: {
+    height: rs(54),
+    borderRadius: rs(27),
+    backgroundColor: PRIMARY,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  ctaDisabled: { backgroundColor: "#A8B8AD" },
+  ctaPressed: { opacity: 0.85 },
+  ctaText: { fontFamily: Fonts.cardTitle, fontSize: rf(17), color: "#FFFFFF" },
+  ctaCaption: {
+    marginTop: rs(8),
     textAlign: "center",
+    fontFamily: Fonts.body,
+    fontSize: rf(12.5),
+    color: ScanResultColors.textSecondary,
   },
 });

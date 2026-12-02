@@ -76,3 +76,14 @@ Deploying the DB migration before this function is live (and verified working) w
    (or run `supabase/migrations/20260922000000_lock_subscription_columns.sql` directly in the SQL editor). After this, the fallback direct-write path becomes a harmless no-op — the DB trigger silently reverts it — so this function is the only path that can actually grant access.
 
 `SUPABASE_URL`, `SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY` are auto-injected the same as for `delete-account` — no manual setup needed for those three.
+
+## revenuecat-webhook
+
+Keeps `user_profiles` subscription columns current when the app isn't open (trial ended, renewal, cancellation, refund, billing issue). On every RevenueCat event it takes only the user id(s) from the payload, asks RevenueCat's REST API for that user's real state, and writes it with the service role, so a forged call can't grant access.
+
+Setup:
+
+1. `supabase secrets set REVENUECAT_WEBHOOK_TOKEN=<long random string>` (reuses `REVENUECAT_SECRET_KEY` / `REVENUECAT_ENTITLEMENT_ID` from sync-subscription).
+2. `supabase functions deploy revenuecat-webhook` (JWT verification stays on).
+3. RevenueCat → Integrations → Webhooks: URL `https://<project>.supabase.co/functions/v1/revenuecat-webhook?token=<same string>`, Authorization header `Bearer <anon key>`, both environments.
+4. Send a test event: expect 200.
