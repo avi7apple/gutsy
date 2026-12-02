@@ -36,7 +36,7 @@ import { mapAnalysisItemsToProductIngredients, mergeProductIngredients } from "@
 import { buildProductInsight } from "@/lib/product-insight-generation";
 import { buildChipExplanations } from "@/lib/chip-explanations";
 import { SCAN_TEXT_SOURCE } from "@/lib/scan-text-config";
-import { buildVerdict } from "@/lib/verdict";
+import { buildScanDescription } from "@/lib/scan-description";
 import { buildHealthFlags } from "@/lib/health-flags";
 import { buildAtAGlance } from "@/lib/product-at-a-glance";
 import {
@@ -346,7 +346,7 @@ async function generateAnalysisText(
     // Written from the scoring engine's own reasons, so the words match the chip numbers.
     analysisText.impactDetails = buildChipExplanations(product, profile);
     const atAGlance = buildAtAGlance(product);
-    analysisText.summary = buildVerdict({
+    analysisText.summary = buildScanDescription({
       score: scores.gut_score,
       flags: buildHealthFlags({
         atAGlance,
@@ -356,7 +356,7 @@ async function generateAnalysisText(
         profile,
       }),
       adjustments: getUserAdjustments(product, profile),
-      productName: product.name,
+      product,
     });
     delete analysisText.tips;
     delete analysisText.skin;
