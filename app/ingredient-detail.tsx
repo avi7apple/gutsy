@@ -4,6 +4,7 @@ import { fetchConsumedGuidance } from "@/lib/ingredient-consumed-guidance";
 import { getIngredientCta } from "@/lib/ingredient-detail-trust";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
+import { isOnboardingDetailPreview } from "@/lib/onboarding-preview";
 import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
 import { getScoreRiskColor } from "@/lib/scan-result/risk-colors";
 import type { ProductIngredient } from "@/types/product-scan";
@@ -157,7 +158,9 @@ const cStyles = StyleSheet.create({
 // ─── main screen ────────────────────────────────────────────────────────────
 
 export default function IngredientDetailScreen() {
-  const hasPremiumAccess = usePremiumAccessGuard();
+  // Onboarding's reveal scan and first own scan may open this page before sign-up.
+  const { fromOnboarding: previewParam } = useLocalSearchParams<{ fromOnboarding?: string }>();
+  const hasPremiumAccess = usePremiumAccessGuard({ preview: isOnboardingDetailPreview(previewParam) });
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{
@@ -223,9 +226,10 @@ export default function IngredientDetailScreen() {
 
   const handleCtaPress = useCallback(() => {
     if (!cta) return;
-    if (cta.action === "scan") { router.push("/(tabs)/scan"); return; }
+    // In onboarding the scan tab isn't reachable yet: just go back to the scan.
+    if (cta.action === "scan" && params.fromOnboarding !== "1") { router.push("/(tabs)/scan"); return; }
     handleBack();
-  }, [cta, handleBack, router]);
+  }, [cta, handleBack, params.fromOnboarding, router]);
 
   const openSource = async (url: string) => {
     await openBrowserAsync(url, { presentationStyle: WebBrowserPresentationStyle.AUTOMATIC });

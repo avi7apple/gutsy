@@ -14,11 +14,14 @@ import { useEffect } from "react";
  * }
  * ```
  */
-export function usePremiumAccessGuard() {
+export function usePremiumAccessGuard(options?: { preview?: boolean }) {
+  const preview = Boolean(options?.preview);
   const router = useRouter();
   const { hasPaidAccess, isLoading } = usePaidAccess();
 
   useEffect(() => {
+    // Onboarding preview (see lib/onboarding-preview.ts): open without an account.
+    if (preview) return;
     // Don't redirect while still checking (avoid flickering redirects)
     if (isLoading) return;
 
@@ -26,8 +29,8 @@ export function usePremiumAccessGuard() {
     if (!hasPaidAccess) {
       router.replace("/paywall" as any);
     }
-  }, [hasPaidAccess, isLoading, router]);
+  }, [hasPaidAccess, isLoading, preview, router]);
 
   // Return whether access is granted (useful for conditional rendering)
-  return hasPaidAccess && !isLoading;
+  return preview || (hasPaidAccess && !isLoading);
 }
