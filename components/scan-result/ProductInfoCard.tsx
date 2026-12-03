@@ -15,6 +15,8 @@ import { ImpactRow, type ImpactAreaId, type ImpactChip } from "./ImpactRow";
 import { DesignIcon } from "./DesignIcons";
 import { cardStyles } from "./scan-result-styles";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
+import { useAiScanSummary } from "@/lib/hooks/use-ai-scan-summary";
+import Animated, { FadeIn } from "react-native-reanimated";
 
 export type RecallRouteParams = {
   recallNumber: string;
@@ -249,7 +251,7 @@ export function ProductInfoCard({
           <Shimmer width="62%" height={rf(14)} borderRadius={rs(7)} />
         </View>
       ) : (
-        <Text style={styles.healthSummary}>{insight.healthSummary ?? insight.gutReaction}</Text>
+        <SummaryText insight={insight} />
       )}
 
       {pending && recallStatus !== "found" ? (
@@ -319,6 +321,22 @@ export function ProductInfoCard({
         onClose={() => setSelectedImpact(null)}
       />
     </View>
+  );
+}
+
+/** The rule text at once; the AI rewrite fades in over it when it arrives and passes its checks. */
+function SummaryText({ insight }: { insight: ProductInsight }) {
+  const shown = insight.healthSummary ?? insight.gutReaction;
+  const ai = useAiScanSummary(insight.summaryFacts, shown);
+  if (!ai.text) return <Text style={styles.healthSummary}>{shown}</Text>;
+  return (
+    <Animated.Text
+      key="ai"
+      entering={ai.fresh ? FadeIn.duration(420) : undefined}
+      style={styles.healthSummary}
+    >
+      {ai.text}
+    </Animated.Text>
   );
 }
 

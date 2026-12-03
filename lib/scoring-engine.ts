@@ -1714,6 +1714,17 @@ function matchedLabel(ingredients: string | undefined, re: RegExp): string {
   return re.exec((ingredients ?? "").toLowerCase())?.[0] ?? "";
 }
 
+/**
+ * Ingredient text for the FODMAP check, with oils and lecithin removed: soybean oil
+ * and soy lecithin carry no FODMAPs ("vegetable oil (canola, soybean)" isn't soybeans).
+ */
+function fodmapText(ingredients: string | undefined): string {
+  return (ingredients ?? "")
+    .replace(/\b(?:vegetable|plant|palm|seed)?\s*oils?\s*[([][^)\]]*[)\]]/gi, " ")
+    .replace(/\b(?:high[- ]oleic\s+)?soy(?:bean)?(?:\s+and\/or\s+\w+)?\s+(?:oil|lecithin)\b/gi, " ")
+    .replace(/[([][^)\]]*\boil\b[^)\]]*[)\]]/gi, " ");
+}
+
 const FODMAP_RE =
   /chicory|inulin|\bfos\b|fructooligosaccharide|high fructose|\bfructose\b|agave|onion|garlic|sorbitol|mannitol|xylitol|maltitol|isomalt|apple juice concentrate|pear juice concentrate|\bhoney\b|lentil|chickpea|kidney bean|black bean|\bsoybean\b/;
 const SWEETENER_RE =
@@ -1735,20 +1746,27 @@ export function getUserAdjustments(product: ProductInfo, profile?: OnboardingPro
   const ing = ingredientsLower(product.ingredients);
   const name = product.name.toLowerCase();
   const out: UserAdjustment[] = [];
-  const add = (a: Omit<UserAdjustment, "matched"> & { re: RegExp; fallback?: string }) => {
-    const { re, fallback, ...rest } = a;
-    out.push({ ...rest, matched: matchedLabel(product.ingredients, re) || fallback || "" });
+  const add = (a: Omit<UserAdjustment, "matched"> & { re: RegExp; fallback?: string; source?: string }) => {
+    const { re, fallback, source, ...rest } = a;
+    out.push({ ...rest, matched: matchedLabel(source ?? product.ingredients, re) || fallback || "" });
   };
 
   // Lactose intolerance
   if (/lactose|dairy/.test(trigger)) {
-    const isDairy = /milk|cream|cheese|lactose|whey|casein/.test(ing) || /milk|cream|cheese|yogurt|kefir/.test(name);
-    if (isDairy) {
+    // "creamy peanut butter" and "coconut milk" aren't dairy.
+    const plantMilk = /\b(?:coconut|almond|oat|soy|rice|cashew|hemp|pea) (?:milk|cream)\b/g;
+    const ingDairy = ing.replace(plantMilk, " ");
+    const nameDairy = name.replace(plantMilk, " ");
+    const isDairy =
+      /milk|\bcream\b|cheese|lactose|whey|casein/.test(ingDairy) || /milk|\bcream\b|cheese|yogurt|kefir/.test(nameDairy);
+    // Lactose-free products (Lactaid, lactase added) are made for exactly this answer.
+    const lactoseFree = /lactose[- ]free|\blactase\b/.test(`${name} ${ing} ${(product.brand ?? "").toLowerCase()}`) || /lactaid/i.test(product.brand ?? "");
+    if (isDairy && !lactoseFree) {
       add({
         id: "lactose",
         kind: "sensitivity",
         answer: "lactose",
-        re: /milk|cream|cheese|lactose|whey|casein/,
+        re: /(?<!coconut |almond |oat |soy |rice |cashew |hemp |pea )(?:milk|\bcream\b|cheese|lactose|whey|casein)/,
         fallback: product.name,
         gut: 10,
         bloat: 3,
@@ -1784,8 +1802,9 @@ export function getUserAdjustments(product: ProductInfo, profile?: OnboardingPro
   }
 
   // High-FODMAP ingredients (fermentable fibers, excess fructose, polyols)
-  if (/fodmap/.test(trigger) && FODMAP_RE.test(ing)) {
-    add({ id: "fodmap", kind: "sensitivity", answer: "fodmap", re: FODMAP_RE, gut: 10, bloat: 3, digestion: 2 });
+  const fodmapIng = fodmapText(product.ingredients);
+  if (/fodmap/.test(trigger) && FODMAP_RE.test(fodmapIng.toLowerCase())) {
+    add({ id: "fodmap", kind: "sensitivity", answer: "fodmap", re: FODMAP_RE, source: fodmapIng, gut: 10, bloat: 3, digestion: 2 });
   }
 
   // Artificial sweeteners and sugar alcohols

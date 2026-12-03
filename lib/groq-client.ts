@@ -27,6 +27,7 @@ export type AiFeature =
   | "ingredients"
   | "ingredients_translate"
   | "product_summary"
+  | "scan_summary"
   | "ingredient_details"
   | "consumed_guidance"
   | "photo_frame"

@@ -6,6 +6,7 @@ import React, { useEffect, useRef } from "react";
 import {
   Animated,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
@@ -103,10 +104,50 @@ export function ImpactDetailSheet({
             <Text style={styles.scoreOutOf}>/10</Text>
             <Text style={styles.scoreLabel}>{chip.label}</Text>
           </View>
-          <Text style={styles.body}>{body}</Text>
+          <ScrollView bounces={false} showsVerticalScrollIndicator={false}>
+            {details?.learnMore?.points?.length ? (
+              <SheetParts learnMore={details.learnMore} />
+            ) : (
+              <Text style={styles.body}>{body}</Text>
+            )}
+          </ScrollView>
         </Animated.View>
       </View>
     </Modal>
+  );
+}
+
+type LearnMore = NonNullable<NonNullable<NonNullable<ScanAnalysis["impactDetails"]>["energy"]>["learnMore"]>;
+
+/** The structured sheet: reasons, the other side, the user's own answers, and a tip. */
+function SheetParts({ learnMore }: { learnMore: LearnMore }) {
+  return (
+    <View style={styles.parts}>
+      {learnMore.points?.map((p) => (
+        <View key={p} style={styles.pointRow}>
+          <View style={styles.pointDot} />
+          <Text style={styles.pointText}>{p}</Text>
+        </View>
+      ))}
+      {learnMore.balance ? <Text style={styles.balance}>{learnMore.balance}</Text> : null}
+      {learnMore.forYou?.length ? (
+        <View style={styles.forYou}>
+          <Text style={styles.forYouLabel}>For you</Text>
+          {learnMore.forYou.map((line) => (
+            <Text key={line} style={styles.forYouText}>
+              {line}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+      {learnMore.tip ? (
+        <View style={styles.tipRow}>
+          <Ionicons name="bulb-outline" size={rp(18)} color={ScanResultColors.textSecondary} />
+          <Text style={styles.tipText}>{learnMore.tip}</Text>
+        </View>
+      ) : null}
+      {learnMore.note ? <Text style={styles.note}>{learnMore.note}</Text> : null}
+    </View>
   );
 }
 
@@ -180,6 +221,61 @@ const styles = StyleSheet.create({
     fontSize: rp(15),
     fontFamily: "Manrope_400Regular",
     color: ScanResultColors.textSecondary,
+  },
+  parts: { gap: rp(12), paddingBottom: rp(8) },
+  pointRow: { flexDirection: "row", gap: rp(10), alignItems: "flex-start" },
+  pointDot: {
+    width: rp(6),
+    height: rp(6),
+    borderRadius: rp(3),
+    backgroundColor: ScanResultColors.textMuted,
+    marginTop: rp(9),
+  },
+  pointText: {
+    flex: 1,
+    fontSize: rp(15),
+    fontFamily: "Manrope_400Regular",
+    lineHeight: rp(23),
+    color: ScanResultColors.textBody,
+  },
+  balance: {
+    fontSize: rp(14),
+    fontFamily: "Manrope_400Regular",
+    lineHeight: rp(21),
+    color: ScanResultColors.textSecondary,
+  },
+  forYou: {
+    backgroundColor: "#F3EFE6",
+    borderRadius: rp(14),
+    padding: rp(14),
+    gap: rp(4),
+  },
+  forYouLabel: {
+    fontSize: rp(12),
+    fontFamily: "Manrope_600SemiBold",
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+    color: "#8A6D3B",
+  },
+  forYouText: {
+    fontSize: rp(14),
+    fontFamily: "Manrope_400Regular",
+    lineHeight: rp(21),
+    color: "#4A3B1F",
+  },
+  tipRow: { flexDirection: "row", gap: rp(10), alignItems: "flex-start" },
+  tipText: {
+    flex: 1,
+    fontSize: rp(14),
+    fontFamily: "Manrope_600SemiBold",
+    lineHeight: rp(21),
+    color: ScanResultColors.textPrimary,
+  },
+  note: {
+    fontSize: rp(13),
+    fontFamily: "Manrope_400Regular",
+    lineHeight: rp(19),
+    color: ScanResultColors.textMuted,
   },
   body: {
     fontSize: rp(15),

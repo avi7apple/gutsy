@@ -51,12 +51,30 @@ function gramsFrom(display: string | undefined): number | undefined {
   return Number.isFinite(g) && g > 0 && g <= 1000 ? g : undefined;
 }
 
-type Amounts = { per100: Nutrition; serving?: Nutrition; servingGrams?: number; servingWord?: string };
+/** "1 cup (240 ml)" → 240, for drinks whose label gives only millilitres (read as grams: per-100 values are per 100 ml). */
+function mlFrom(display: string | undefined): number | undefined {
+  if (!display) return undefined;
+  const m = display.match(/(\d+(?:\.\d+)?)\s*ml\b/i);
+  const v = Number(m?.[1]);
+  return Number.isFinite(v) && v > 0 && v <= 2000 ? v : undefined;
+}
+
+type Amounts = {
+  per100: Nutrition;
+  serving?: Nutrition;
+  servingGrams?: number;
+  servingWord?: string;
+  /** "ml" when the label gives the serving in millilitres (a drink); amounts are then per 100 ml. */
+  unit: "g" | "ml";
+};
 
 /** Label values per 100 g and, when the serving weight is known, per serving. */
 export function labelAmounts(p: DescriptionProduct): Amounts {
   const n = p.nutrition ?? {};
-  const labelGrams = num(p.serving_g) ?? gramsFrom(p.serving_size_display);
+  const gramsLabel = num(p.serving_g) ?? gramsFrom(p.serving_size_display);
+  const mlLabel = gramsLabel === undefined ? mlFrom(p.serving_size_display) : undefined;
+  const unit: "g" | "ml" = mlLabel !== undefined ? "ml" : "g";
+  const labelGrams = gramsLabel ?? mlLabel;
   // A serving under 10 g is usually a data-entry slip (one Oreo listed as 3 g); per 100 g reads truer.
   const grams = labelGrams !== undefined && labelGrams >= 10 ? labelGrams : undefined;
   const scale = (from: Nutrition, factor: number): Nutrition => {
@@ -68,13 +86,13 @@ export function labelAmounts(p: DescriptionProduct): Amounts {
     return out;
   };
   // "1 bar (43 g)" → "bar"; "2 cookies (30 g)" → none (the count would read oddly).
-  const unit = /^\s*1\s+([a-z][a-z ]{1,14}?)\s*\(/i.exec(p.serving_size_display ?? "")?.[1]?.toLowerCase().trim();
-  const servingWord = unit && !/serving|portion|g$|oz/.test(unit) ? unit : undefined;
+  const word = /^\s*1\s+([a-z][a-z ]{1,14}?)\s*\(/i.exec(p.serving_size_display ?? "")?.[1]?.toLowerCase().trim();
+  const servingWord = word && !/serving|portion|g$|ml$|oz|cup/.test(word) ? word : undefined;
   if (p.nutrition_basis === "per_serving") {
-    if (!grams) return { per100: {}, serving: labelGrams ? undefined : n, servingWord };
-    return { per100: scale(n, 100 / grams), serving: n, servingGrams: grams, servingWord };
+    if (!grams) return { per100: {}, serving: labelGrams ? undefined : n, servingWord, unit };
+    return { per100: scale(n, 100 / grams), serving: n, servingGrams: grams, servingWord, unit };
   }
-  return { per100: n, serving: grams ? scale(n, grams / 100) : undefined, servingGrams: grams, servingWord };
+  return { per100: n, serving: grams ? scale(n, grams / 100) : undefined, servingGrams: grams, servingWord, unit };
 }
 
 function g(v: number): string {
@@ -144,12 +162,13 @@ function evidence(p: DescriptionProduct, score: number, issue: Issue): string | 
   const per100 = a.per100;
   const use = a.serving ?? per100;
   const grams = a.servingGrams ? Math.round(a.servingGrams) : undefined;
+  const u = a.unit === "ml" ? "ml" : "g";
   const subject = !a.serving
-    ? "Every 100 g"
+    ? `Every 100 ${u}`
     : grams
       ? a.servingWord
-        ? `One ${a.servingWord} (${grams} g)`
-        : `A ${grams} g serving`
+        ? `One ${a.servingWord} (${grams} ${u})`
+        : `A ${grams} ${u} serving`
       : "One serving";
   const facts: string[] = [];
   const good = score >= SCORE_TIER_BREAKS.good;
