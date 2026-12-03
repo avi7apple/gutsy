@@ -178,6 +178,8 @@ export interface ProductInfo {
   serving_g?: number;
   /** Open Food Facts countries it's sold in ("en:united-states"…), when known. */
   countries?: string[];
+  /** Package size as printed ("51 g", "6 x 40 g"), when known. */
+  quantity?: string;
   /** How many different people scanned it on Open Food Facts (search hits only). */
   scans?: number;
   /** Which database the product was found in */
@@ -612,6 +614,8 @@ function offHitToProductInfo(p: any, preferEnglish = false): ProductInfo | null 
             : undefined,
       saturated_fat_g: typeof n["saturated-fat_100g"] === "number" ? Math.min(n["saturated-fat_100g"], 100) : n["saturated-fat"],
     },
+    quantity: typeof p.quantity === "string" && p.quantity.trim() ? p.quantity.trim() : undefined,
+    countries: Array.isArray(p.countries) ? p.countries.map(String) : undefined,
     source: "openfoodfacts",
   };
 }
@@ -794,6 +798,17 @@ const OFF_FULL_TEXT_FIELDS =
   "code,lang,product_name,product_name_en,generic_name,generic_name_en,brands,categories,nutriments,serving_size,quantity,countries,images,selected_images,image_front_url,image_front_small_url,unique_scans_n";
 
 /**
+ * Fields for the search list: enough to name, picture and diet-filter a product
+ * (ingredients), but no nutriments — the list shows no scores.
+ */
+const OFF_FULL_TEXT_LIST_FIELDS =
+  "code,lang,product_name,product_name_en,generic_name,generic_name_en,brands,categories,ingredients_text,ingredients_text_en,quantity,countries,images,selected_images,image_front_url,image_front_small_url,unique_scans_n";
+
+/** Products OFF contributors finished: ingredients, nutrition facts and a chosen front photo. */
+const COMPLETE_PRODUCT_CLAUSE =
+  'states_tags:"en:ingredients-completed" AND states_tags:"en:nutrition-facts-completed" AND states_tags:"en:front-photo-selected"';
+
+/**
  * Search-a-licious returns brands as tags: "xx:General Mills" or
  * "xx:general-mills". Strip the language prefix, and turn a slug back into words.
  */
@@ -851,6 +866,16 @@ export async function searchOFFFullText(
     fuzzy?: boolean;
     signal?: AbortSignal;
     timeoutMs?: number;
+    /**
+     * Only products that are finished on OFF: ingredients and nutrition filled in and a
+     * front photo chosen. Search shows nothing it can't score or picture.
+     */
+    complete?: boolean;
+    /**
+     * "only": products sold in the active market. "outside": everything else, English
+     * labels only (US users read English). Unset: the market is part of the match, as before.
+     */
+    market?: "only" | "outside";
   },
 ): Promise<OFFFullTextPage> {
   // Lowercase and strip query syntax: "/" starts a regex and AND/OR/NOT are
@@ -868,9 +893,22 @@ export async function searchOFFFullText(
   const pageSize = Math.min(Math.max(1, options?.pageSize ?? 20), 50);
   const clause = options?.clause ? ` ${options.clause}` : "";
   // Search-a-licious field names (not the product API's *_tags names): countries, labels.
-  const q = encodeURIComponent(`${engineWords}${clause} countries:"${getActiveMarket().offCountryTag}"`);
+  const country = `countries:"${getActiveMarket().offCountryTag}"`;
+  let query: string;
+  if (options?.complete || options?.market) {
+    const parts = [`(${engineWords})`];
+    if (options.clause) parts.push(options.clause);
+    if (options.complete) parts.push(COMPLETE_PRODUCT_CLAUSE);
+    if (options.market === "only") parts.push(country);
+    if (options.market === "outside") parts.push(`NOT ${country}`, 'lang:"en"');
+    query = parts.join(" AND ");
+  } else {
+    query = `${engineWords}${clause} ${country}`;
+  }
+  const q = encodeURIComponent(query);
+  const fields = options?.complete ? OFF_FULL_TEXT_LIST_FIELDS : OFF_FULL_TEXT_FIELDS;
   const res = await fetchWithTimeout(
-    `${OFF_FULL_TEXT_SEARCH_URL}?q=${q}&page=${page}&page_size=${pageSize}&sort_by=-unique_scans_n&fields=${OFF_FULL_TEXT_FIELDS}`,
+    `${OFF_FULL_TEXT_SEARCH_URL}?q=${q}&page=${page}&page_size=${pageSize}&sort_by=-unique_scans_n&fields=${fields}`,
     { headers: { "User-Agent": "Gutsy/1.0 (https://github.com/gutsy-app)" }, signal: options?.signal },
     options?.timeoutMs ?? 8_000,
   );

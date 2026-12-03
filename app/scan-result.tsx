@@ -1,5 +1,6 @@
 import { FadeIn } from "@/components/SkeletonCard";
 import { ScanResultSkeleton } from "@/components/scan-result/ScanResultSkeleton";
+import { isOwnThumbFor } from "@/lib/search-thumbs";
 import { Colors, Fonts } from "@/constants/theme";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
@@ -591,6 +592,15 @@ export default function ScanResultScreen() {
       <ScanResultSkeleton
         onBack={() => router.back()}
         onScanAgain={params.swapFromName ? undefined : () => router.push("/(tabs)/scan")}
+        preview={
+          hasPremiumAccess && params.hintName
+            ? {
+                name: String(params.hintName),
+                brand: params.hintBrand ? String(params.hintBrand) : null,
+                imageUrl: params.hintImage ? String(params.hintImage) : null,
+              }
+            : undefined
+        }
       />
     );
   }
@@ -661,11 +671,16 @@ export default function ScanResultScreen() {
     }
   };
 
+  // Opened from search with our CDN copy of this product's photo: keep showing it (already
+  // on screen and cached) instead of downloading the same photo again from OFF.
+  const hintPhoto = params.hintImage ? String(params.hintImage) : undefined;
+  const shownResult = isOwnThumbFor(hintPhoto, result.barcode) ? { ...result, image_url: hintPhoto! } : result;
+
   return (
     <FadeIn visible={true} style={{ flex: 1 }}>
       <ScanResultSheet
         variant="page"
-        result={result}
+        result={shownResult}
         profile={profile}
         onDismiss={() => router.back()}
         onContinue={() => {}}
