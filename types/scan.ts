@@ -59,6 +59,17 @@ export interface ProductPhotoCapturePayload {
   nutrition_url?: string;
 }
 
+/** A chip sheet. `content` is the plain-text version; newer scans also carry the parts (lib/chip-explanations.ts). */
+export interface ImpactLearnMore {
+  title: string;
+  content: string;
+  points?: string[];
+  balance?: string;
+  forYou?: string[];
+  tip?: string;
+  note?: string;
+}
+
 export interface ScanAnalysis {
   summary: string;
   tips: string[];
@@ -71,10 +82,10 @@ export interface ScanAnalysis {
   mood?: string;
   /** Detailed personalized descriptions for each impact */
   impactDetails?: {
-    skin?: { description: string; learnMore?: { title: string; content: string; sensitivity?: string } };
-    bloating?: { description: string; learnMore?: { title: string; content: string; timing?: string } };
-    digestion?: { description: string; learnMore?: { title: string; content: string } };
-    energy?: { description: string; learnMore?: { title: string; content: string } };
+    skin?: { description: string; learnMore?: ImpactLearnMore & { sensitivity?: string } };
+    bloating?: { description: string; learnMore?: ImpactLearnMore & { timing?: string } };
+    digestion?: { description: string; learnMore?: ImpactLearnMore };
+    energy?: { description: string; learnMore?: ImpactLearnMore };
   };
   /** Bloat-specific AI content */
   bloatDetails?: {

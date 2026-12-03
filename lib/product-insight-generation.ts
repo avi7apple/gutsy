@@ -8,6 +8,7 @@ import { buildAtAGlance, gutsyScoreToHealthGrade } from "@/lib/product-at-a-glan
 import { INGREDIENT_TEXT_SOURCE } from "@/lib/ingredient-library/config";
 import { SCAN_TEXT_SOURCE } from "@/lib/scan-text-config";
 import { buildScanDescription } from "@/lib/scan-description";
+import { buildSummaryFacts } from "@/lib/ai-scan-summary-facts";
 import { lookupParentCompany } from "@/lib/brand-owners";
 import { getUserAdjustments } from "@/lib/scoring-engine";
 import { buildHealthFlags } from "@/lib/health-flags";
@@ -324,15 +325,17 @@ export async function buildProductInsight(
 
   const healthFlags = deterministicFlags;
 
+  const adjustments = rulesText ? getUserAdjustments(product, profile) : [];
+  const ruleSummary = rulesText
+    ? buildScanDescription({ score: gutsyScore, flags: healthFlags, adjustments, product })
+    : "";
+  // The card may swap in an AI rewrite of the rule text, grounded in these facts only.
+  const summaryFacts = ruleSummary
+    ? buildSummaryFacts({ product, flags: healthFlags, score: gutsyScore, adjustments, goal: profile?.goal, ruleText: ruleSummary })
+    : undefined;
+
   const healthSummary =
-    (rulesText
-      ? buildScanDescription({
-          score: gutsyScore,
-          flags: healthFlags,
-          adjustments: getUserAdjustments(product, profile),
-          product,
-        })
-      : "") ||
+    ruleSummary ||
     summaryLlm?.healthSummary?.trim() ||
     summaryLlm?.gutReaction?.trim() ||
     `A Gutsy score of ${gutsyScore} suggests this product has ${gutsyScore >= SCORE_TIER_BREAKS.good ? "solid" : gutsyScore >= SCORE_TIER_BREAKS.okay ? "mixed" : "concerning"} effects on your overall health profile.`;
@@ -346,6 +349,7 @@ export async function buildProductInsight(
     healthGrade,
     gutReaction: healthSummary,
     healthSummary,
+    summaryFacts,
     recallStatus: recall.status,
     recallDetails: 'details' in recall ? recall.details : undefined,
     recallHistory: 'history' in recall ? recall.history : undefined,

@@ -83,6 +83,13 @@ export interface ProductAlternative {
   mode?: "better" | "peer" | "best_available";
 }
 
+/** Grounding for the AI-written scan summary: the rule text it replaces and the facts block it may use. */
+export interface SummaryFacts {
+  v: 1;
+  ruleText: string;
+  text: string;
+}
+
 export interface ProductInsight {
   productName: string;
   brandName: string;
@@ -98,6 +105,8 @@ export interface ProductInsight {
   gutReaction: string;
   /** Preferred alias for gutReaction in newer payloads. */
   healthSummary?: string;
+  /** What the AI summary may use (lib/ai-scan-summary.ts). Absent on older scans: they keep their text. */
+  summaryFacts?: SummaryFacts;
   /** Result of the openFDA recall lookup; "unknown" when not checked. */
   recallStatus: RecallStatus;
   recallDetails?: RecallDetails;
