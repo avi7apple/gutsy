@@ -8,31 +8,17 @@ import {
   SearchResultsSkeleton,
   SectionLabel,
   passesSearchFilter,
-  searchFlag,
   type SearchFilterId,
 } from "@/components/discover/v2/SearchParts";
 import { ShelfColors } from "@/components/discover/v2/ShelfParts";
 import { Shimmer } from "@/components/SkeletonCard";
 import { Fonts } from "@/constants/theme";
-import { getCachedCanonicalProduct, recentlyFailed } from "@/lib/canonical-product";
-import { DISCOVER_AISLES, type AisleId } from "@/lib/discover-shelves";
 import { getCuratedHomeBrandReports } from "@/lib/home-brand-reports";
 import { useBrandReportSearchQuery } from "@/lib/hooks/use-brand-report-search-query";
-import { useCanonicalScores } from "@/lib/hooks/use-canonical-scores";
-import { useDiscoverShelves } from "@/lib/hooks/use-discover-shelves";
 import { usePaidAccess } from "@/lib/hooks/use-paid-access";
-import {
-  fillSearchRecords,
-  getThinSearchRecord,
-  hasThinData,
-  productRecordKey,
-  isSearchPhotoReady,
-  warmUpSearchPhotos,
-  productMatchesQuery,
-  searchDisplayUrl,
-  subscribeSearchFill,
-  useProductSearchQuery,
-} from "@/lib/hooks/use-product-search-query";
+import { productMatchesQuery, useProductSearchQuery } from "@/lib/hooks/use-product-search-query";
+import { primeStoredSearches } from "@/lib/search-cache-storage";
+import { useSearchPhotos } from "@/lib/search-thumbs";
 import { useRecentScans } from "@/lib/hooks/use-recent-scans-query";
 import { loadMyProducts, mergeMyProducts, type MyProduct } from "@/lib/live-search";
 import { warmUpProductSearch, type ProductInfo } from "@/lib/product-lookup";
@@ -54,24 +40,11 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 /** Just enough to skip the letters of a fast burst; each pause in typing searches. */
 const DEBOUNCE_MS = 100;
-/** Scores load only for results still on screen this long after typing stops (OFF read limits). */
-const FILL_AFTER_MS = 300;
-/** How many results get their scores filled per settled search (the visible screen and a bit). */
-const FILL_COUNT = 12;
 /** A search counts as "performed" (analytics) once typing has stopped this long. */
 const SETTLED_MS = 1_500;
 /** Your own matching products at the top. */
 const MAX_MY_PRODUCTS = 4;
 const BG = "#FAF8F3";
-
-/** Suggested searches, each tied to a Discover shelf so the "Top rated" line is real data. */
-const SUGGESTED: { term: string; aisle: AisleId; leaf: string }[] = [
-  { term: "kombucha", aisle: "drinks", leaf: "kombucha" },
-  { term: "peanut butter", aisle: "pantry", leaf: "peanutButter" },
-  { term: "crackers", aisle: "snacks", leaf: "crackers" },
-  { term: "pasta sauce", aisle: "pantry", leaf: "pastaSauce" },
-  { term: "protein bars", aisle: "snacks", leaf: "proteinBars" },
-];
 
 function ReportGap() {
   return <View style={styles.reportGap} />;
@@ -107,7 +80,7 @@ export default function DiscoverProductSearchScreen() {
   useEffect(() => {
     // Connect to the search engine now, so the first letter doesn't pay for it.
     warmUpProductSearch();
-    warmUpSearchPhotos();
+    void primeStoredSearches();
     const t = setTimeout(() => inputRef.current?.focus(), 50);
     return () => clearTimeout(t);
   }, []);
@@ -134,10 +107,6 @@ export default function DiscoverProductSearchScreen() {
       ),
     [storedMine, recentScans],
   );
-
-  // Re-render when a record or sharp photo lands.
-  const [, setFillVersion] = useState(0);
-  useEffect(() => subscribeSearchFill(() => setFillVersion((v) => v + 1)), []);
 
   useEffect(() => {
     void getRecentSearches().then(setRecentSearches);
@@ -206,36 +175,6 @@ export default function DiscoverProductSearchScreen() {
     return myProducts.filter((p) => productMatchesQuery(p, parsed.terms)).slice(0, MAX_MY_PRODUCTS);
   }, [hasQuery, isBarcode, myProducts, parsed.terms]);
 
-  // Scores come from the canonical record — the same one the result page shows —
-  // never from the sparse search hit. Records load once typing pauses (below).
-  const resultBarcodes = useMemo(
-    () => [...myMatches.map((p) => p.barcode), ...results.map((r) => r.barcode)],
-    [myMatches, results],
-  );
-  const canonicalScores = useCanonicalScores(resultBarcodes, { resolveMissing: false });
-
-  const fillKey = resultBarcodes.slice(0, FILL_COUNT).join(",");
-  useEffect(() => {
-    if (!fillKey) return;
-    const t = setTimeout(() => {
-      const mine: ProductInfo[] = myMatches.map(
-        (p) => ({ barcode: p.barcode, name: p.name, brand: p.brand, imageUrl: p.imageUrl, nutrition: {}, source: "openfoodfacts" }) as ProductInfo,
-      );
-      void fillSearchRecords([...mine, ...results.map((r) => r.product)].slice(0, FILL_COUNT));
-    }, FILL_AFTER_MS);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `fillKey` captures the visible results
-  }, [fillKey]);
-
-  // Scrolling loaded more: fill those too once the list settles.
-  const moreKey = results.slice(FILL_COUNT).map((r) => r.barcode).join(",");
-  useEffect(() => {
-    if (!moreKey) return;
-    const t = setTimeout(() => void fillSearchRecords(results.slice(FILL_COUNT).map((r) => r.product)), FILL_AFTER_MS);
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- `moreKey` captures the extra results
-  }, [moreKey]);
-
   // Diet words in the query switch on their chips ("granola no added sugar").
   const queryFilterKey = parsed.filters.join(",");
   useEffect(() => {
@@ -244,87 +183,26 @@ export default function DiscoverProductSearchScreen() {
     setFilters((prev) => new Set([...prev, ...(queryFilterKey.split(",") as SearchFilterId[])]));
   }, [queryFilterKey]);
 
-  type Row = {
-    barcode: string;
-    product: ProductInfo;
-    index: number;
-    mine: boolean;
-    hasPhoto: boolean;
-    scoring: boolean;
-    pending: boolean;
-    score: number | null;
-    thin: boolean;
-  };
-  const toRow = (hit: ProductInfo, index: number, mine: boolean): Row => {
-    const record = getCachedCanonicalProduct(hit.barcode) ?? getThinSearchRecord(hit.barcode);
-    const s = canonicalScores[hit.barcode]?.gut_score;
-    const score = typeof s === "number" ? Math.round(s) : null;
-    // The search photo shows at once; the sharp record photo replaces it once downloaded.
-    const hitUrl = searchDisplayUrl(hit.imageUrl);
-    const recordUrl = searchDisplayUrl(record?.imageUrl);
-    const imageUrl = recordUrl && isSearchPhotoReady(recordUrl) ? recordUrl : (hitUrl ?? undefined);
-    const product = { ...(record ?? hit), imageUrl };
-    // Still being looked up, unless the lookup already gave up (then there's no score to wait for).
-    const scoring = score === null && !recentlyFailed(hit.barcode);
-    const thin = Boolean(record && hasThinData(record));
-    return {
-      barcode: hit.barcode,
-      product,
-      index,
-      mine,
-      hasPhoto: Boolean(hitUrl),
-      scoring: scoring && !thin,
-      pending: !record && scoring,
-      score: thin ? null : score,
-      thin,
-    };
-  };
-
+  type Row = { barcode: string; product: ProductInfo; mine: boolean };
   const rows = (() => {
     const mineKeys = new Set(myMatches.map((p) => p.barcode));
-    const mine = myMatches.map((p, i) =>
-      toRow({ barcode: p.barcode, name: p.name, brand: p.brand, imageUrl: p.imageUrl, nutrition: {}, source: "openfoodfacts" } as ProductInfo, i, true),
-    );
-    // One product under several barcodes and names: once records load, keep the first.
-    const seenRecords = new Set<string>();
-    for (const r of mine) {
-      const key = productRecordKey(r.product);
-      if (key) seenRecords.add(key);
-    }
-    const found = results
+    // Your own products need a photo too: no half-finished rows anywhere.
+    const mine: Row[] = myMatches
+      .filter((p) => p.imageUrl)
+      .map((p) => ({
+        barcode: p.barcode,
+        product: { barcode: p.barcode, name: p.name, brand: p.brand, imageUrl: p.imageUrl, nutrition: {}, source: "openfoodfacts" } as ProductInfo,
+        mine: true,
+      }));
+    const found: Row[] = results
       .filter((r) => !mineKeys.has(r.barcode))
-      .map((r, i) => toRow(r.product, i, false))
-      .filter((r) => {
-        const key = r.pending ? null : productRecordKey(r.product);
-        if (!key) return true;
-        if (seenRecords.has(key)) return false;
-        seenRecords.add(key);
-        return true;
-      });
-    // A card whose record hasn't arrived can't be checked yet: keep it until it can.
-    const keep = (r: Row) =>
-      [...filters].every((f) => (r.pending || (f === "top" && r.scoring) ? true : passesSearchFilter(f, r.product, r.score)));
-    const healthiest = filters.has("top");
-    const order = (a: Row, b: Row) => {
-      if (healthiest) {
-        // Scores slide in as they land: scored first (best first), then the rest in search order.
-        if (a.score !== null && b.score !== null) return b.score - a.score || a.index - b.index;
-        if (a.score !== null) return -1;
-        if (b.score !== null) return 1;
-      }
-      // Products we can't score properly sink below the rest.
-      if (a.thin !== b.thin) return a.thin ? 1 : -1;
-      // Real packaged products (with a photo) before bare database entries; otherwise best
-      // match, then most scanned, as the search returned them.
-      if (a.hasPhoto !== b.hasPhoto) return a.hasPhoto ? -1 : 1;
-      return a.index - b.index;
-    };
-    return {
-      mine: mine.filter(keep).sort((a, b) => (healthiest ? order(a, b) : a.index - b.index)),
-      found: found.filter(keep).sort(order),
-    };
+      .map((r) => ({ barcode: r.barcode, product: r.product, mine: false }));
+    // Diet chips check the ingredient list each hit carries.
+    const keep = (r: Row) => r.mine ? filters.size === 0 : [...filters].every((f) => passesSearchFilter(f, r.product));
+    return { mine: mine.filter(keep), found: found.filter(keep) };
   })();
   const allRows = [...rows.mine, ...rows.found];
+  const photoFor = useSearchPhotos(allRows.map((r) => ({ barcode: r.barcode, imageUrl: r.product.imageUrl })));
 
   // One event per settled search (typing stopped). Searches with no results show which
   // products and words the catalog is missing; first_results_ms is how long the list took.
@@ -364,20 +242,6 @@ export default function DiscoverProductSearchScreen() {
     return i < 0 ? null : i + 1;
   };
 
-  // Discover shelves power the suggested searches and aisle counts.
-  const { ready: shelvesReady, shelfFor } = useDiscoverShelves();
-  const suggestions = useMemo(
-    () =>
-      SUGGESTED.map((s) => {
-        const top = shelfFor(s.aisle)?.ranked.find((r) => r.product.leaf === s.leaf);
-        return {
-          ...s,
-          note: top ? `Top rated: ${top.product.brand} · ${top.score}` : null,
-        };
-      }),
-    [shelfFor],
-  );
-
   // Brand reports (FDA recalls).
   const { hasPaidAccess } = usePaidAccess();
   const teaserReports = useMemo(
@@ -403,10 +267,6 @@ export default function DiscoverProductSearchScreen() {
     },
     [router, hasPaidAccess],
   );
-  const openRecalls = () => {
-    setRecalls(true);
-    inputRef.current?.focus();
-  };
 
   const bottomPad = { paddingBottom: insets.bottom + rs(32) };
 
@@ -534,94 +394,14 @@ export default function DiscoverProductSearchScreen() {
             </View>
           ) : null}
 
-          <View style={styles.section}>
-            <SectionLabel>Try searching</SectionLabel>
-            <View>
-              {suggestions.map((s, i) => (
-                <Pressable
-                  key={s.term}
-                  style={({ pressed }) => [
-                    styles.suggestRow,
-                    i === suggestions.length - 1 && styles.suggestLast,
-                    pressed && styles.pressed,
-                  ]}
-                  onPress={() => runSearch(s.term)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`Search ${s.term}`}
-                >
-                  <Text style={styles.suggestRank}>{i + 1}</Text>
-                  <View style={styles.suggestText}>
-                    <Text style={styles.suggestTerm}>{s.term.charAt(0).toUpperCase() + s.term.slice(1)}</Text>
-                    {s.note ? (
-                      <Text style={styles.suggestNote} numberOfLines={1}>
-                        {s.note}
-                      </Text>
-                    ) : !shelvesReady ? (
-                      <Shimmer width={rs(130)} height={rs(11)} style={styles.suggestShimmer} />
-                    ) : null}
-                  </View>
-                  <Ionicons name="arrow-forward" size={rs(16)} color={ShelfColors.secondary} />
-                </Pressable>
-              ))}
-            </View>
-          </View>
-
-          <View style={styles.section}>
-            <SectionLabel>Browse aisles</SectionLabel>
-            <View style={styles.aisleGrid}>
-              {DISCOVER_AISLES.map((aisle) => {
-                const count = shelfFor(aisle.id)?.ranked.length;
-                return (
-                  <Pressable
-                    key={aisle.id}
-                    style={({ pressed }) => [styles.aisleTile, pressed && styles.pressed]}
-                    onPress={() => router.push({ pathname: "/discover/shelf", params: { aisle: aisle.id } })}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Browse ${aisle.label}`}
-                  >
-                    <View style={[styles.aisleIcon, { backgroundColor: aisle.tint }]}>
-                      <Ionicons
-                        name={aisle.icon as keyof typeof Ionicons.glyphMap}
-                        size={rs(18)}
-                        color={ShelfColors.primary}
-                      />
-                    </View>
-                    <Text style={styles.aisleLabel} numberOfLines={1}>
-                      {aisle.label}
-                    </Text>
-                    {count !== undefined ? (
-                      <Text style={styles.aisleCount}>{count} products</Text>
-                    ) : (
-                      <Shimmer width={rs(56)} height={rs(11)} style={styles.aisleShimmer} />
-                    )}
-                  </Pressable>
-                );
-              })}
-            </View>
-          </View>
-
-          {teaserReports.length > 0 ? (
-            <Pressable
-              style={({ pressed }) => [styles.safety, pressed && styles.pressed]}
-              onPress={openRecalls}
-              accessibilityRole="button"
-              accessibilityLabel="Search brand safety reports"
-            >
-              <View style={styles.safetyIcon}>
-                <Ionicons name="shield-checkmark-outline" size={rs(18)} color="#A32D2D" />
+          {recentSearches.length === 0 ? (
+            <View style={styles.emptyHint}>
+              <View style={styles.emptyIcon}>
+                <Ionicons name="search" size={rs(22)} color={ShelfColors.primary} />
               </View>
-              <View style={styles.safetyText}>
-                <Text style={styles.safetyTitle}>Brand safety</Text>
-                <Text style={styles.safetyBody}>Search active FDA food recalls by brand</Text>
-              </View>
-              {!hasPaidAccess ? (
-                <View style={styles.proPill}>
-                  <Text style={styles.proText}>Pro</Text>
-                </View>
-              ) : (
-                <Ionicons name="chevron-forward" size={rs(16)} color={ShelfColors.secondary} />
-              )}
-            </Pressable>
+              <Text style={styles.emptyTitle}>Search any product</Text>
+              <Text style={styles.emptyBody}>Type a product or brand to see it, then tap for its score.</Text>
+            </View>
           ) : null}
         </ScrollView>
       );
@@ -680,19 +460,19 @@ export default function DiscoverProductSearchScreen() {
     const filterNames = SEARCH_FILTERS.filter((f) => filters.has(f.id))
       .map((f) => f.label.toLowerCase())
       .join(", ");
-    const renderRow = (item: Row, index: number, count: number) => (
-      <SearchResultRow
-        key={item.barcode}
-        product={item.product}
-        score={item.score}
-        flag={searchFlag(item.product, item.score)}
-        thin={item.thin}
-        first={index === 0}
-        last={index === count - 1}
-        scoring={item.scoring}
-        onPress={() => openProduct(item.barcode, item.product)}
-      />
-    );
+    const renderRow = (item: Row, index: number) => {
+      const photo = photoFor(item.barcode);
+      return (
+        <SearchResultRow
+          key={item.barcode}
+          product={item.product}
+          photoUrl={photo.url}
+          photoReady={photo.ready}
+          index={index}
+          onPress={() => openProduct(item.barcode, { ...item.product, imageUrl: photo.url ?? item.product.imageUrl })}
+        />
+      );
+    };
     return (
       <FlatList
         style={styles.body}
@@ -721,23 +501,22 @@ export default function DiscoverProductSearchScreen() {
             {rows.mine.length > 0 ? (
               <View style={styles.mineBlock}>
                 <SectionLabel>Your products</SectionLabel>
-                <View>{rows.mine.map((r, i) => renderRow(r, i, rows.mine.length))}</View>
+                <View>{rows.mine.map((r, i) => renderRow(r, i))}</View>
               </View>
             ) : null}
-            {rows.found.length > 0 && rows.mine.length > 0 ? <SectionLabel>More results</SectionLabel> : null}
+            {rows.mine.length > 0 && (rows.found.length > 0 || isLoading || isUpdating) ? (
+              <SectionLabel>More results</SectionLabel>
+            ) : null}
+            {rows.found.length === 0 && (isLoading || isUpdating) ? <SearchResultsSkeleton rows={4} /> : null}
           </View>
         }
-        renderItem={({ item, index }) => renderRow(item, index, rows.found.length)}
+        renderItem={({ item, index }) => renderRow(item, index + rows.mine.length)}
         ListEmptyComponent={
           allRows.length === 0 && results.length > 0 ? (
             <SearchMessageCard
               icon="options-outline"
               title="No matches with these filters"
-              body={
-                [...filters].some((f) => f !== "top")
-                  ? `None of the ${results.length} results are confirmed ${filterNames}. Products without an ingredient list are left out.`
-                  : `None of the ${results.length} results score 75 or higher yet.`
-              }
+              body={`None of the ${results.length} results are confirmed ${filterNames} by their ingredient list.`}
               action="Clear filters"
               onAction={() => setFilters(new Set())}
             />
@@ -817,12 +596,15 @@ const styles = StyleSheet.create({
   header: { paddingHorizontal: rs(20), paddingBottom: rs(14), gap: rs(14), backgroundColor: BG },
   searchRow: { flexDirection: "row", alignItems: "center", gap: rs(10) },
   back: {
-    width: rs(40),
-    height: rs(40),
-    borderRadius: rs(20),
-    borderWidth: 1,
-    borderColor: ShelfColors.border,
+    width: rs(44),
+    height: rs(44),
+    borderRadius: rs(22),
     backgroundColor: "#FFFFFF",
+    shadowColor: "#1F2A22",
+    shadowOpacity: 0.07,
+    shadowRadius: rs(12),
+    shadowOffset: { width: 0, height: rs(3) },
+    elevation: 2,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -832,12 +614,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: rs(10),
-    paddingLeft: rs(14),
+    paddingLeft: rs(16),
     paddingRight: rs(11),
-    borderRadius: rs(16),
-    borderWidth: 2,
-    borderColor: ShelfColors.primary,
+    borderRadius: rs(25),
     backgroundColor: "#FFFFFF",
+    shadowColor: "#1F2A22",
+    shadowOpacity: 0.07,
+    shadowRadius: rs(12),
+    shadowOffset: { width: 0, height: rs(3) },
+    elevation: 2,
   },
   input: {
     flex: 1,
@@ -881,66 +666,24 @@ const styles = StyleSheet.create({
   recentMain: { flexDirection: "row", alignItems: "center", gap: rs(6), flexShrink: 1 },
   recentText: { fontFamily: Fonts.cardTitle, fontSize: rf(14), color: ShelfColors.text, flexShrink: 1 },
 
-  suggestRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: rs(14),
-    paddingVertical: rs(12),
-    borderBottomWidth: 1,
-    borderBottomColor: ShelfColors.divider,
-  },
-  suggestLast: { borderBottomWidth: 0 },
-  suggestRank: { width: rs(16), fontFamily: Fonts.pageTitle, fontSize: rf(16), color: ShelfColors.primary },
-  suggestText: { flex: 1, minWidth: 0 },
-  suggestTerm: { fontFamily: Fonts.cardTitle, fontSize: rf(15), color: ShelfColors.text },
-  suggestNote: { fontFamily: Fonts.body, fontSize: rf(12), color: ShelfColors.secondary, marginTop: rs(2) },
-  suggestShimmer: { marginTop: rs(5) },
-
-  aisleGrid: { flexDirection: "row", flexWrap: "wrap", gap: rs(10) },
-  aisleTile: {
-    width: "31.5%",
-    flexGrow: 1,
-    padding: rs(12),
-    borderRadius: rs(16),
-    borderWidth: 1,
-    borderColor: ShelfColors.border,
-    backgroundColor: "#FFFFFF",
-  },
-  aisleIcon: {
-    width: rs(36),
-    height: rs(36),
-    borderRadius: rs(11),
+  emptyHint: { alignItems: "center", paddingTop: rs(48), paddingHorizontal: rs(24), gap: rs(10) },
+  emptyIcon: {
+    width: rs(56),
+    height: rs(56),
+    borderRadius: rs(28),
+    backgroundColor: ShelfColors.goodBg,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: rs(10),
+    marginBottom: rs(4),
   },
-  aisleLabel: { fontFamily: Fonts.cardTitle, fontSize: rf(14), color: ShelfColors.text },
-  aisleCount: { fontFamily: Fonts.body, fontSize: rf(12), color: ShelfColors.secondary, marginTop: rs(2) },
-  aisleShimmer: { marginTop: rs(5) },
-
-  safety: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: rs(12),
-    padding: rs(14),
-    borderRadius: rs(18),
-    borderWidth: 1,
-    borderColor: ShelfColors.border,
-    backgroundColor: "#FFFFFF",
+  emptyTitle: { fontFamily: Fonts.pageTitle, fontSize: rf(18), color: ShelfColors.text, textAlign: "center" },
+  emptyBody: {
+    fontFamily: Fonts.body,
+    fontSize: rf(14),
+    lineHeight: rf(20),
+    color: ShelfColors.secondary,
+    textAlign: "center",
   },
-  safetyIcon: {
-    width: rs(36),
-    height: rs(36),
-    borderRadius: rs(11),
-    backgroundColor: "#FCEBEB",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  safetyText: { flex: 1, minWidth: 0 },
-  safetyTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(14), color: ShelfColors.text },
-  safetyBody: { fontFamily: Fonts.body, fontSize: rf(12), color: ShelfColors.secondary, marginTop: rs(2) },
-  proPill: { backgroundColor: "#FCEBEB", borderRadius: rp(999), paddingHorizontal: rs(9), paddingVertical: rs(3) },
-  proText: { fontFamily: Fonts.pageTitle, fontSize: rf(11), color: "#A32D2D" },
 
   reports: { gap: rs(8) },
   hint: { fontFamily: Fonts.body, fontSize: rf(12), color: ShelfColors.secondary, textAlign: "center" },
@@ -957,7 +700,7 @@ const styles = StyleSheet.create({
   },
   didYouMeanText: { fontFamily: Fonts.body, fontSize: rf(14), color: ShelfColors.text },
   didYouMeanTerm: { fontFamily: Fonts.cardTitle, color: ShelfColors.primary },
-  mineBlock: { gap: rs(10), marginBottom: rs(14) },
+  mineBlock: { gap: rs(12) },
   resultsHead: { gap: rs(12), marginBottom: rs(12) },
   exactPill: {
     flexDirection: "row",

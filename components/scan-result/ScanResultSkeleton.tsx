@@ -1,6 +1,7 @@
 import { Shimmer } from "@/components/SkeletonCard";
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import { rp, rf, rs, screen } from "@/lib/hooks/use-responsive";
+import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -32,16 +33,47 @@ function TextLine({
   );
 }
 
-function ProductCardSkeleton() {
+/** What the page already knows from the row that was tapped: shown while the rest loads. */
+export type ScanResultPreview = { name: string; brand?: string | null; imageUrl?: string | null };
+
+function ProductCardSkeleton({ preview }: { preview?: ScanResultPreview }) {
   const twoPerRow = screen.width < 360;
   return (
     <View style={[cardStyles.card, styles.productCard]}>
       <View style={styles.topRow}>
-        <Shimmer width={rs(104)} height={rs(104)} borderRadius={rs(18)} />
+        {preview?.imageUrl ? (
+          <View style={styles.previewPhoto}>
+            <Image
+              source={{ uri: preview.imageUrl }}
+              style={styles.previewImage}
+              contentFit="contain"
+              cachePolicy="memory-disk"
+              priority="high"
+              transition={120}
+            />
+          </View>
+        ) : (
+          <Shimmer width={rs(104)} height={rs(104)} borderRadius={rs(18)} />
+        )}
         <View style={styles.meta}>
-          <TextLine width="94%" barHeight={rf(19)} lineHeight={rf(29)} />
-          <TextLine width="62%" barHeight={rf(19)} lineHeight={rf(29)} />
-          <TextLine width="46%" barHeight={rf(11)} lineHeight={rf(19)} style={styles.brand} />
+          {preview ? (
+            <>
+              <Text style={styles.previewName} numberOfLines={3}>
+                {preview.name}
+              </Text>
+              {preview.brand ? (
+                <Text style={styles.previewBrand} numberOfLines={1}>
+                  {preview.brand}
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <TextLine width="94%" barHeight={rf(19)} lineHeight={rf(29)} />
+              <TextLine width="62%" barHeight={rf(19)} lineHeight={rf(29)} />
+              <TextLine width="46%" barHeight={rf(11)} lineHeight={rf(19)} style={styles.brand} />
+            </>
+          )}
           <View style={styles.scoreRow}>
             <Shimmer width={rs(50)} height={rf(36)} borderRadius={rs(8)} />
             <View>
@@ -175,7 +207,15 @@ function CollapsedCardSkeleton({ titleWidth, subtitleWidth }: { titleWidth: numb
  * section for section, with the words that never change already in place, so
  * loading only fills in the blanks. Change the two together.
  */
-export function ScanResultSkeleton({ onBack, onScanAgain }: { onBack: () => void; onScanAgain?: () => void }) {
+export function ScanResultSkeleton({
+  onBack,
+  onScanAgain,
+  preview,
+}: {
+  onBack: () => void;
+  onScanAgain?: () => void;
+  preview?: ScanResultPreview;
+}) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -207,7 +247,7 @@ export function ScanResultSkeleton({ onBack, onScanAgain }: { onBack: () => void
         scrollEnabled={false}
       >
         <View accessible accessibilityLabel="Loading scan result" style={styles.sections}>
-          <ProductCardSkeleton />
+          <ProductCardSkeleton preview={preview} />
           <FlagCardSkeleton />
           <BestSwapSkeleton />
           <CollapsedCardSkeleton titleWidth={rs(88)} subtitleWidth={rs(150)} />
@@ -275,6 +315,24 @@ const styles = StyleSheet.create({
 
   productCard: { borderRadius: rs(20), borderColor: "#E8EDEA", gap: rs(16) },
   topRow: { flexDirection: "row", alignItems: "center", gap: rs(14) },
+  previewPhoto: {
+    width: rs(104),
+    height: rs(104),
+    borderRadius: rs(18),
+    backgroundColor: ScanResultColors.neutralBg,
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  previewImage: { width: rs(104), height: rs(104) },
+  previewName: {
+    fontFamily: Fonts.pageTitle,
+    fontSize: rf(24),
+    lineHeight: rf(29),
+    letterSpacing: rp(-0.4),
+    color: ScanResultColors.textPrimary,
+  },
+  previewBrand: { fontFamily: "Manrope_400Regular", fontSize: rf(14), color: SECONDARY, marginTop: rs(2) },
   meta: { flex: 1, minWidth: rs(0) },
   brand: { marginTop: rs(2) },
   scoreRow: { flexDirection: "row", alignItems: "center", gap: rs(8), marginTop: rs(8) },
