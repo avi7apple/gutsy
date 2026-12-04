@@ -680,6 +680,19 @@ function mapOffSearchProducts(
   return out;
 }
 
+/**
+ * Turn raw OFF search rows into products exactly as a live swap search does
+ * (used for rows read back from the shared swap search cache).
+ */
+export function mapOffSearchRows(
+  rows: unknown,
+  excludeBarcode?: string | null,
+  options?: { usOnly?: boolean; preferEnglish?: boolean },
+): ProductInfo[] {
+  const excludeDigits = excludeBarcode ? String(excludeBarcode).replace(/\D/g, "") : "";
+  return mapOffSearchProducts(rows, excludeDigits, options);
+}
+
 async function fetchOFFSearchCgi(
   queryString: string,
   pageSize: number,
