@@ -235,6 +235,32 @@ const DRINK_IDENTITY_RE =
 const ALCOHOL_RE =
   /\b(alcohol|alcoholic|beers?|lager|hard cider|wines?|distilled spirits|vodka|whiske?y|bourbon|rum|tequila|hard seltzer|spiked|abv|white claw|truly hard|high noon|jack daniel'?s)\b/i;
 
+/** Never alcoholic, whatever words they share with drinks (wine vinegar, root beer…). */
+const NOT_ALCOHOL_RE =
+  /\b(non-?alcoholic|alcohol[- ]free|zero[- ]proof|mocktail|0\.0 ?%|vinegar|ginger beers?|root beers?|birch beers?|kombucha|cooking wine|wine sauce|sugar alcohols?)\b/i;
+/** Alcoholic whatever else the record says. */
+const ALCOHOL_STRONG_RE =
+  /\b(hard seltzers?|spiked|hard ciders?|hard lemonade|hard kombucha|hard tea|alcoholic beverages?|alcoholic drinks?|white claw|truly hard|high noon|\d+(?:\.\d+)? ?% ?(?:abv|alc|alcohol))\b/i;
+/** Alcoholic when the product is a drink (not "rum raisin ice cream"). */
+const ALCOHOL_DRINK_WORD_RE =
+  /\b(beers?|lager|ipa|stout|pilsner|ale|wines?|rosé|rose wine|prosecco|champagne|vodka|whiske?y|bourbon|scotch|tequila|mezcal|rum|gin|cognac|brandy|liqueur|sake|seltzer cocktail|canned cocktail|margarita|sangria)\b/i;
+const ALCOHOL_INGREDIENT_RE =
+  /(^|,\s*)(alcohol\b(?! free)|alcohol from fermentation|neutral (grain )?spirits?|distilled spirits|hops\b)/i;
+
+/** A drink that contains alcohol: beer, wine, spirits, hard seltzers and ready-to-drink cocktails. */
+function isAlcoholicDrink(product: ProductInfo): boolean {
+  const label = `${product.name} ${product.brand ?? ""} ${product.categories ?? ""}`;
+  if (NOT_ALCOHOL_RE.test(label)) return false;
+  if (ALCOHOL_STRONG_RE.test(label)) return true;
+  const drink = isDrink(product) || /\b(beers?|wines?|spirits|liquors?|ciders?)\b/i.test(product.categories ?? "");
+  if (!drink) return false;
+  // Name and categories only: a brand like "Accent Wine & Spirits" also bottles water.
+  return (
+    ALCOHOL_DRINK_WORD_RE.test(`${product.name} ${product.categories ?? ""}`) ||
+    ALCOHOL_INGREDIENT_RE.test(product.ingredients ?? "")
+  );
+}
+
 /** Soda brands are sodas whatever their label says. */
 const SODA_BRAND_RE = /\b(coca-?cola|coke|pepsi|sprite|fanta|7 ?up|mountain dew|dr\.? pepper|thums up|mirinda|schweppes|canada dry)\b/i;
 
@@ -2005,6 +2031,10 @@ export function computeScoresWithBreakdown(
     const sugar = sn.sugar_g || product.nutrition?.sugar_g || 0;
     if (sugar >= 12 || sugar === 0) gut = softCap(gut, 30);
   }
+
+  // Alcohol irritates the gut lining whatever the label's sugar or fiber says. Soft, so the
+  // order inside the alcohol aisle (and its swaps) survives.
+  if (isAlcoholicDrink(product)) gut = softCap(gut, 35);
 
   if (ctx.cookieTier === "better_for_you_cookie") gut = softFloor(gut, 53);
   else if (ctx.cookieTier === "conventional_cookie") gut = softCap(gut, 36);

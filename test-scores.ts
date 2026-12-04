@@ -494,6 +494,59 @@ const tests = [
       source: "openfoodfacts" as const,
     },
   },
+  // Alcohol is soft-capped at 35 whatever the label shows (hard seltzers scored up to 80).
+  {
+    label: "Hard seltzer no label",
+    expected: "30-47",
+    product: {
+      name: "Hard Seltzer Natural Lime",
+      brand: "White Claw",
+      barcode: "alcohol-hard-seltzer-no-label",
+      categories: "Hard Seltzers",
+      ingredients: "",
+      nutrition: { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, sugar_g: 0, sodium_mg: 0 },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Light beer",
+    expected: "30-47",
+    product: {
+      name: "Light Beer",
+      brand: "Coors",
+      barcode: "alcohol-light-beer",
+      categories: "Beers",
+      ingredients: "Water, barley malt, corn syrup, yeast, hops",
+      nutrition: { calories: 29, carbs_g: 1.4, sugar_g: 0, protein_g: 0.2, fat_g: 0, sodium_mg: 4 },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Red wine vinegar",
+    expected: "70-90",
+    product: {
+      name: "Red Wine Vinegar",
+      brand: "Pompeian",
+      barcode: "alcohol-red-wine-vinegar",
+      categories: "Vinegars, Condiments",
+      ingredients: "Red wine vinegar",
+      nutrition: { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, sugar_g: 0, sodium_mg: 0 },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Starbucks bottled coffee",
+    expected: "40-80",
+    product: {
+      name: "Frappuccino Chilled Coffee Drink",
+      brand: "Starbucks",
+      barcode: "alcohol-starbucks-bottled-coffee",
+      categories: "Beverages, Coffee drinks",
+      ingredients: "Brewed Starbucks coffee, reduced-fat milk, sugar, pectin",
+      nutrition: { calories: 65, sugar_g: 11, protein_g: 2, fat_g: 1, sodium_mg: 40 },
+      source: "openfoodfacts" as const,
+    },
+  },
 ];
 
 let allPass = true;
