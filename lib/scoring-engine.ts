@@ -221,6 +221,54 @@ const SUGAR_SWEETENED_BEVERAGE_KEYWORDS = [
   "monster",
 ];
 
+/**
+ * Generic drink words that only mean "soda" when the drink is sweetened.
+ * "Carbonated water" alone is seltzer, and a flavor name ("Cherry Cola", "Root Beer")
+ * on a prebiotic soda says nothing about what's in it. Brand names (coke, pepsi…)
+ * and sugary drink types (lemonade, fruit punch) still count as before.
+ * Only drinks are let off: "baking soda" in a cracker is not this rule's business.
+ */
+const GENERIC_DRINK_WORDS = new Set(["soda", "cola", "carbonated", "soft drink"]);
+
+const DRINK_IDENTITY_RE =
+  /\b(waters?|sodas?|beverages?|drinks?|seltzers?|sparkling|carbonated|pop|colas?|tonic|spritzer|mineral)\b/i;
+const ALCOHOL_RE =
+  /\b(alcohol|alcoholic|beers?|lager|hard cider|wines?|distilled spirits|vodka|whiske?y|bourbon|rum|tequila|hard seltzer|spiked|abv|white claw|truly hard|high noon|jack daniel'?s)\b/i;
+
+/** Soda brands are sodas whatever their label says. */
+const SODA_BRAND_RE = /\b(coca-?cola|coke|pepsi|sprite|fanta|7 ?up|mountain dew|dr\.? pepper|thums up|mirinda|schweppes|canada dry)\b/i;
+
+const DRINK_SWEETENER_RE =
+  /\b(sugar|syrup|fructose|glucose|dextrose|sucrose|honey|agave|nectar|sucralose|aspartame|acesulfame|saccharin|neotame|advantame|stevia|steviol|reb ?a|rebaudioside|monk ?fruit|luo han guo|erythritol|allulose)\b|\b(?:e|ins) ?9(?:5[0-5]|6[0-2])\b/i;
+
+const FUNCTIONAL_SODA_RE = /\b(olipop|poppi|zevia|culture pop|virgil'?s|prebiotic soda)\b/i;
+
+function isDrink(product: ProductInfo): boolean {
+  return DRINK_IDENTITY_RE.test(`${product.name} ${product.categories ?? ""}`);
+}
+
+/** A drink whose soda-sounding words shouldn't count: prebiotic sodas, and unsweetened ones. */
+function isUnsweetenedOrFunctionalDrink(product: ProductInfo): boolean {
+  if (!isDrink(product)) return false;
+  // Juice and soda brands keep their existing treatment.
+  if (/\bjuice\b/i.test(product.name) || SODA_BRAND_RE.test(`${product.name} ${product.brand ?? ""}`)) return false;
+  if (ALCOHOL_RE.test(`${product.name} ${product.brand ?? ""} ${product.categories ?? ""} ${product.ingredients ?? ""}`)) return false;
+  const text = `${product.name} ${product.brand ?? ""} ${product.ingredients ?? ""} ${product.categories ?? ""}`;
+  if (FUNCTIONAL_SODA_RE.test(text)) return true;
+  if (/\b(prebiotic|inulin|chicory root|olismart)\b/i.test(text)) return true;
+  const ingredients = product.ingredients?.trim();
+  // An English ingredient list can show the drink is unsweetened; anything else falls to the sugar check.
+  if (ingredients && /[a-z]{4}/i.test(ingredients)) return !DRINK_SWEETENER_RE.test(ingredients);
+  // No readable ingredient list: only clear plain-sounding drinks whose label shows almost no sugar.
+  if (/\b(diet|zero|sugar[- ]free|light)\b/i.test(product.name)) return false;
+  const sugar = product.nutrition?.sugar_g;
+  return sugar != null && sugar <= 1;
+}
+
+function isUnsweetenedDrinkWord(keyword: string, product: ProductInfo): boolean {
+  return GENERIC_DRINK_WORDS.has(keyword) && isUnsweetenedOrFunctionalDrink(product);
+}
+
 /** Separates conventional, diet/zero, and functional sodas for scoring spread. */
 type BeverageQualityTier = "conventional_ssb" | "diet_zero" | "functional";
 
@@ -230,7 +278,7 @@ function detectBeverageQualityTier(product: ProductInfo): BeverageQualityTier | 
   const sugar = product.nutrition?.sugar_g;
   const fiber = product.nutrition?.fiber_g ?? 0;
 
-  if (/\b(olipop|poppi|zevia|culture pop|virgil'?s|prebiotic soda)\b/i.test(text)) {
+  if (FUNCTIONAL_SODA_RE.test(text)) {
     return "functional";
   }
   if (/\b(prebiotic|inulin|chicory root|olismart)\b/i.test(text) && /\b(soda|cola|sparkling)\b/i.test(text)) {
@@ -243,7 +291,7 @@ function detectBeverageQualityTier(product: ProductInfo): BeverageQualityTier | 
     return "diet_zero";
   }
 
-  if (SUGAR_SWEETENED_BEVERAGE_KEYWORDS.some((k) => textHasKw(text, k))) {
+  if (SUGAR_SWEETENED_BEVERAGE_KEYWORDS.some((k) => textHasKw(text, k) && !isUnsweetenedDrinkWord(k, product))) {
     return "conventional_ssb";
   }
   return null;
@@ -775,7 +823,9 @@ export function detectCategory(product: ProductInfo): FoodCategory {
   if (PROBIOTIC_KEYWORDS.some((k) => textHasKw(text, k))) return "probiotic";
   if (taxonomy === "sweet_breakfast_cereal") return "ultra_processed";
   if (taxonomy === "snack_bar") return "general";
-  if (ULTRA_PROCESSED_KEYWORDS.some((k) => textHasKw(text, k))) return "ultra_processed";
+  if (ULTRA_PROCESSED_KEYWORDS.some((k) => textHasKw(text, k) && !isUnsweetenedDrinkWord(k, product))) {
+    return "ultra_processed";
+  }
   if (!processedLookalike && ANTI_INFLAMMATORY_KEYWORDS.some((k) => textHasKw(identity, k))) {
     return "anti_inflammatory";
   }
