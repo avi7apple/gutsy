@@ -81,6 +81,11 @@ import type {
 
 const MAX_RETRIES = 1;
 const RETRY_DELAY_MS = 600;
+/**
+ * The finished result waits this long at most for a better photo. OFF's image server
+ * can take 5+ s; the card fetches a missing photo itself, so the page needn't wait.
+ */
+const IMAGE_RECOVERY_WAIT_MS = 1_500;
 const REQUEST_TIMEOUT_MS = 8_000;
 const STEP_VALIDATION_TIMEOUT_MS = 3_500;
 const INSTANT_FRAME_TIMEOUT_MS = 6_000;
@@ -1097,23 +1102,21 @@ export async function analyzeScan(
         const pendingResult: ScanResult = { ...baseResult, analysis_pending: true };
         if (onQuickResult) onQuickResult(pendingResult);
 
-        if (!imageUrl) {
-          void imageRecoveryPromise.then((recovered) => {
-            if (recovered && onQuickResult) {
-              onQuickResult({ ...pendingResult, image_url: recovered });
-            }
-          });
-        } else {
-          void imageRecoveryPromise.then((recovered) => {
-            const best = pickBestAlternativeImage(imageUrl, recovered);
-            if (best && best !== imageUrl && onQuickResult) {
-              onQuickResult({ ...pendingResult, image_url: best });
-            }
-          });
-        }
+        // A better photo found while the rest loads updates the placeholder. Once the
+        // finished result is out, a late photo must not put the page back to loading.
+        let finished = false;
+        void imageRecoveryPromise.then((recovered) => {
+          const best = imageUrl ? pickBestAlternativeImage(imageUrl, recovered) : recovered;
+          if (!finished && best && best !== imageUrl && onQuickResult) {
+            onQuickResult({ ...pendingResult, image_url: best });
+          }
+        });
 
         const [recoveredImageUrl, llmBundle] = await Promise.all([
-          imageRecoveryPromise,
+          Promise.race([
+            imageRecoveryPromise,
+            new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), IMAGE_RECOVERY_WAIT_MS)),
+          ]),
           (async () => {
             let analysis: AnalysisText = {
               summary: baseResult.analysis.summary,
@@ -1144,6 +1147,7 @@ export async function analyzeScan(
             return { analysis, productInsight };
           })(),
         ]);
+        finished = true;
 
         if (recoveredImageUrl) {
           imageUrl = pickBestAlternativeImage(imageUrl, recoveredImageUrl) ?? imageUrl;

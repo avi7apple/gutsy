@@ -207,6 +207,19 @@ function CollapsedCardSkeleton({ titleWidth, subtitleWidth }: { titleWidth: numb
  * section for section, with the words that never change already in place, so
  * loading only fills in the blanks. Change the two together.
  */
+/** The skeleton's cards alone, for a screen that already shows its own header. */
+export function ScanResultSkeletonSections({ preview }: { preview?: ScanResultPreview }) {
+  return (
+    <View accessible accessibilityLabel="Loading scan result" style={styles.sections}>
+      <ProductCardSkeleton preview={preview} />
+      <FlagCardSkeleton />
+      <BestSwapSkeleton />
+      <CollapsedCardSkeleton titleWidth={rs(88)} subtitleWidth={rs(150)} />
+      <CollapsedCardSkeleton titleWidth={rs(112)} subtitleWidth={rs(130)} />
+    </View>
+  );
+}
+
 export function ScanResultSkeleton({
   onBack,
   onScanAgain,
@@ -246,13 +259,7 @@ export function ScanResultSkeleton({
         showsVerticalScrollIndicator={false}
         scrollEnabled={false}
       >
-        <View accessible accessibilityLabel="Loading scan result" style={styles.sections}>
-          <ProductCardSkeleton preview={preview} />
-          <FlagCardSkeleton />
-          <BestSwapSkeleton />
-          <CollapsedCardSkeleton titleWidth={rs(88)} subtitleWidth={rs(150)} />
-          <CollapsedCardSkeleton titleWidth={rs(112)} subtitleWidth={rs(130)} />
-        </View>
+        <ScanResultSkeletonSections preview={preview} />
       </ScrollView>
 
       {onScanAgain ? (

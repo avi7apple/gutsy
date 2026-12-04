@@ -11,7 +11,7 @@ import type { OnboardingProfile } from "@/lib/onboarding-storage";
 import type { ProductAlternative } from "@/types/product-scan";
 import type { ScanResult } from "@/types/scan";
 import { useRouter } from "expo-router";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef } from "react";
 import { Alert, Animated, Dimensions, PanResponder, StyleSheet, View } from "react-native";
 import { usePaidAccess } from "@/lib/hooks/use-paid-access";
 import { ScanResultSheetChrome } from "@/components/scan-result/ScanResultSheetChrome";
@@ -130,7 +130,6 @@ function ProductScanResultSheet({
 
   const startFullScreen = variant === "page" || (variant === "sheet" && !!initialFullScreen);
 
-  const [scrollEnabled, setScrollEnabled] = useState(startFullScreen);
 
   const internalAnim = useRef(new Animated.Value(startFullScreen ? fullHeight : collapsedHeight)).current;
   const heightAnim = sheetHeightAnim ?? internalAnim;
@@ -168,7 +167,6 @@ function ProductScanResultSheet({
       restSpeedThreshold: 0.4,
     }).start(({ finished }) => {
       if (!finished) return;
-      setScrollEnabled(true);
       onSheetDragEndRef.current?.();
     });
   }, [fullHeight, heightAnim, onSheetStateChange]);
@@ -178,7 +176,6 @@ function ProductScanResultSheet({
     heightAnim.stopAnimation();
     targetFullScreenRef.current = false;
     onSheetStateChange?.(false);
-    setScrollEnabled(false);
     Animated.spring(heightAnim, {
       toValue: collapsedHeight,
       useNativeDriver: false,
@@ -336,6 +333,12 @@ function ProductScanResultSheet({
     [fromOnboarding, onOpenIngredient, router],
   );
 
+  // Scrolling a collapsed sheet's content opens it to full screen, the same as
+  // dragging its handle; the content keeps scrolling as it opens.
+  const handleContentScrollStart = useCallback(() => {
+    if (variant === "sheet" && !targetFullScreenRef.current) expandSheet();
+  }, [expandSheet, variant]);
+
   const content = (
     <ProductScanResultScreen
       result={result}
@@ -344,7 +347,7 @@ function ProductScanResultSheet({
       savedScanId={savedScanId}
       savedAlternatives={savedAlternatives}
       alternativesLoading={alternativesLoading}
-      scrollEnabled={scrollEnabled}
+      onContentScrollStart={handleContentScrollStart}
       clearStatusBar={variant === "page"}
       onDismiss={onDismiss}
       onExpand={variant === "sheet" ? expandSheet : undefined}
@@ -379,15 +382,9 @@ function ProductScanResultSheet({
           else expandSheet();
         }}
       />
-      {/* While collapsed the content can't scroll, so trying to scroll it drags
-          the sheet instead: it follows the finger and springs open on release.
-          Many people never notice the handle. Taps still reach the cards (the
-          drag only claims moves past a few points), and once open the
-          handlers come off so the content scrolls normally. */}
-      <Animated.View
-        style={[styles.sheetContent, { paddingTop: statusBarPadding }]}
-        {...(scrollEnabled ? null : panResponder.panHandlers)}
-      >
+      {/* The content always scrolls; the first scroll of a collapsed sheet opens it
+          (handleContentScrollStart). Many people never notice the handle. */}
+      <Animated.View style={[styles.sheetContent, { paddingTop: statusBarPadding }]}>
         {content}
       </Animated.View>
     </View>
