@@ -12,7 +12,7 @@ import {
 import { isShortScreen, rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { track } from "@/lib/analytics";
 import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
-import { loadAlternativesForScanResult } from "@/lib/alternatives-loader";
+import { loadAlternativesForScanResult, prefetchAlternativesForScan } from "@/lib/alternatives-loader";
 import { prefetchBarcodeScan } from "@/lib/discover-scan-prefetch";
 import { isNetworkRequestFailure } from "@/lib/network-errors";
 import { persistMealScan } from "@/lib/persist-meal-scan";
@@ -1090,6 +1090,8 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         profile,
         (quickResult) => {
           if (finished || !stillCurrent()) return;
+          // Start finding swaps now, while the rest of the scan finishes.
+          prefetchAlternativesForScan(quickResult, profile);
           if (presented) setCurrentScanResult(quickResult);
           else present(quickResult);
         },
@@ -2438,7 +2440,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
                   fromOnboarding={variant === "onboarding"}
                   hookIngredient={hookIngredient}
                   savedAlternatives={savedAlternatives}
-                  alternativesLoading={alternativesLoading || savedAlternatives === null}
+                  alternativesLoading={savedAlternatives === null || (alternativesLoading && savedAlternatives.length === 0)}
                   footerOverlayHeight={tripBarOverlayHeight}
                   peekHeight={collapsedSheetHeight}
                   sheetHeightAnim={sheetHeightAnim}

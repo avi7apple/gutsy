@@ -21,6 +21,7 @@ import { DesignIcon } from "./DesignIcons";
 import { BestSwapSkeleton } from "./ScanResultSkeleton";
 import { cardStyles } from "./scan-result-styles";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
+import { useSearchPhotos } from "@/lib/search-thumbs";
 
 const SECONDARY = "#5F6E62";
 
@@ -133,8 +134,9 @@ export function BestSwapCard({
       ),
     [alternatives],
   );
+  const photoFor = useSearchPhotos(best?.barcode ? [{ barcode: best.barcode, imageUrl: best.imageUrl }] : []);
   const altImage = useProductImage({
-    url: best?.imageUrl,
+    url: (best?.barcode ? photoFor(best.barcode).url : undefined) ?? best?.imageUrl,
     barcode: best?.barcode,
     name: best?.productName ?? "",
     brand: best?.brandName ?? "",

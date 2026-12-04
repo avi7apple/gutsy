@@ -325,28 +325,61 @@ async function loadCuratedCandidates(
   return dedupeCandidates(valid);
 }
 
+/** Open Food Facts search is slow (2–4 s a call) and often refuses; stop waiting after this. */
+const OFF_BUDGET_MS = 3_500;
+/** If the main searches haven't produced anything by now, start the backup terms alongside. */
+const OFF_FALLBACK_AFTER_MS = 1_500;
+
+function within<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  return Promise.race([promise, new Promise<T>((r) => setTimeout(() => r(fallback), ms))]);
+}
+
 async function loadOffCandidates(
   detected: DetectedCategory,
   archetypeId: AlternativeArchetypeId,
   excludeBarcode?: string,
 ): Promise<ProductInfo[]> {
-  const primary = await loadOffCandidatesForTerms(
-    detected,
-    archetypeId,
-    excludeBarcode,
-    getArchetypeOffSearchTerms(archetypeId).slice(0, 3),
-  );
-  if (primary.length > 0) return primary;
-
+  const started = Date.now();
+  const primaryTerms = getArchetypeOffSearchTerms(archetypeId).slice(0, 3);
   const fallbackTerms = [
     ...detected.offCategoryTags.slice(0, 1),
     ...detected.searchTerms.slice(0, 2),
     ...detected.fallbackTerms.slice(0, 1),
   ];
-  if (fallbackTerms.length === 0) return [];
 
-  altDiag("off fallback search", { archetype: archetypeId, terms: fallbackTerms });
-  return loadOffCandidatesForTerms(detected, archetypeId, excludeBarcode, fallbackTerms);
+  const primary = loadOffCandidatesForTerms(detected, archetypeId, excludeBarcode, primaryTerms);
+  if (fallbackTerms.length === 0) return within(primary, OFF_BUDGET_MS, []);
+
+  // Wait a little for the main terms; if they're empty or slow, run the backup terms
+  // at the same time instead of one round after the other.
+  const early = await within(primary, OFF_FALLBACK_AFTER_MS, null);
+  if (early && early.length > 0) return early;
+
+  altDiag("off fallback search", { archetype: archetypeId, terms: fallbackTerms, early: early ? "empty" : "slow" });
+  const left = Math.max(500, OFF_BUDGET_MS - (Date.now() - started));
+  const fallback = loadOffCandidatesForTerms(detected, archetypeId, excludeBarcode, fallbackTerms);
+  if (early) return within(fallback, left, []);
+  const [a, b] = await Promise.all([within(primary, left, []), within(fallback, left, [])]);
+  return dedupeCandidates([...a, ...b]);
+}
+
+/**
+ * OFF search results kept for the session, so scanning several products of the same
+ * kind (a shopping trip) searches once. Keyed by term; the scanned product is removed later.
+ */
+const OFF_TERM_CACHE_MS = 30 * 60_000;
+const offTermCache = new Map<string, { at: number; promise: Promise<ProductInfo[]> }>();
+
+function cachedOffSearch(key: string, run: () => Promise<ProductInfo[]>): Promise<ProductInfo[]> {
+  const hit = offTermCache.get(key);
+  if (hit && Date.now() - hit.at < OFF_TERM_CACHE_MS) return hit.promise;
+  const promise = run().then((rows) => {
+    // Don't keep an empty answer (usually a refusal); try again next time.
+    if (rows.length === 0) offTermCache.delete(key);
+    return rows;
+  });
+  offTermCache.set(key, { at: Date.now(), promise });
+  return promise;
 }
 
 async function loadOffCandidatesForTerms(
@@ -360,11 +393,11 @@ async function loadOffCandidatesForTerms(
   for (const term of terms) {
     if (term.includes("-") && !term.includes(" ")) {
       searches.push(
-        searchOFFByCategory(term, OFF_PAGE_SIZE, excludeBarcode, OFF_SEARCH_OPTIONS),
+        cachedOffSearch(`cat:${term}`, () => searchOFFByCategory(term, OFF_PAGE_SIZE, undefined, OFF_SEARCH_OPTIONS)),
       );
     } else {
       searches.push(
-        searchOFFByTerm(term, OFF_PAGE_SIZE, excludeBarcode, OFF_SEARCH_OPTIONS),
+        cachedOffSearch(`term:${term}`, () => searchOFFByTerm(term, OFF_PAGE_SIZE, undefined, OFF_SEARCH_OPTIONS)),
       );
     }
   }
@@ -386,7 +419,7 @@ async function loadOffCandidatesForTerms(
 
   if (searches.length === 0) return [];
   const results = await Promise.all(searches);
-  return dedupeCandidates(results.flat());
+  return dedupeCandidates(results.flat()).filter((p) => !isExcludedCandidate(p, excludeBarcode));
 }
 
 function buildCurrentComparison(

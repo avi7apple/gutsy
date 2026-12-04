@@ -1,6 +1,13 @@
 /**
  * Shared Better Alternatives loader for scan sheet and scan-result page.
- * Timeout, single retry on empty, and display filter applied consistently.
+ *
+ * Speed (phase 1 of the swap speed-up, 2026-12-04):
+ *   - The saved list for this product (lib/swap-cache-storage.ts) shows at once,
+ *     re-scored from canonical records so it matches each swap's own page.
+ *   - The search can start before the scan finishes (prefetchAlternativesForScan
+ *     from the quick result); the full load reuses that work.
+ *   - Rows that already have a photo show before the slow photo lookups for the rest.
+ *   - If the fresh search comes back empty (rate limit, offline), the saved list stays.
  */
 
 import { reconcileAlternativesFromCache } from "@/lib/canonical-alternatives";
@@ -9,48 +16,89 @@ import {
   enrichAlternativeProductsWithImages,
   getAlternatives,
   getInstantCuratedAlternatives,
+  serializeAlternativesForStorage,
   type AlternativeProduct,
+  type StoredAlternative,
 } from "@/lib/product-alternatives";
 import {
   finalizeAlternativesForDisplay,
   filterAlternativeProductsForScan,
 } from "@/lib/alternative-display-filter";
 import type { OnboardingProfile } from "@/lib/onboarding-storage";
+import { getCuratedSeedImageUrl, pickBestAlternativeImage } from "@/lib/product-image-recovery";
+import { isGoodOffImageUrl } from "@/lib/product-image-display";
+import { getStoredSwaps, primeStoredSwaps, storeSwaps, swapCacheKey } from "@/lib/swap-cache-storage";
 import type { ScanResult } from "@/types/scan";
 
-const ALTERNATIVES_TIMEOUT_MS = 20_000;
-const RETRY_DELAY_MS = 500;
+/** Hard stop for the whole search; the OFF part has its own shorter budget. */
+const ALTERNATIVES_TIMEOUT_MS = 8_000;
+/** A started search is reused by the full load for this long. */
+const INFLIGHT_REUSE_MS = 60_000;
 
-function hasAlternativesCategoryContext(scanResult: ScanResult): boolean {
-  const name = (scanResult.product_name || scanResult.food_name || "").trim();
-  return !!name || !!scanResult.barcode?.trim();
+type Inflight = { at: number; promise: Promise<AlternativeProduct[]> };
+const inflight = new Map<string, Inflight>();
+
+function inflightKey(scanResult: ScanResult, profile: OnboardingProfile | null): string | null {
+  const barcode = scanResult.barcode?.trim();
+  if (!barcode) return null;
+  return swapCacheKey(barcode, profile);
 }
 
-async function getAlternativesWithTimeout(
+function searchWithTimeout(
   scanResult: ScanResult,
   profile: OnboardingProfile | null,
   maxCount: number,
 ): Promise<AlternativeProduct[]> {
   return Promise.race([
-    getAlternatives(scanResult, profile, { maxCount }),
+    getAlternatives(scanResult, profile, { maxCount }).catch(() => [] as AlternativeProduct[]),
     new Promise<AlternativeProduct[]>((resolve) => {
       setTimeout(() => resolve([]), ALTERNATIVES_TIMEOUT_MS);
     }),
   ]);
 }
 
-async function getAlternativesWithRetry(
-  scanResult: ScanResult,
-  profile: OnboardingProfile | null,
-  maxCount: number,
-): Promise<AlternativeProduct[]> {
-  const first = await getAlternativesWithTimeout(scanResult, profile, maxCount);
-  if (first.length > 0 || !hasAlternativesCategoryContext(scanResult)) {
-    return first;
+/** The search for this scan: an already-started one when there is one, else a new one. */
+function search(scanResult: ScanResult, profile: OnboardingProfile | null, maxCount: number): Promise<AlternativeProduct[]> {
+  const key = inflightKey(scanResult, profile);
+  if (key) {
+    const running = inflight.get(key);
+    if (running && Date.now() - running.at < INFLIGHT_REUSE_MS) return running.promise;
   }
+  const promise = searchWithTimeout(scanResult, profile, maxCount);
+  if (key) {
+    inflight.set(key, { at: Date.now(), promise });
+    void promise.finally(() => {
+      // Keep a finished result briefly so the full load right after a prefetch reuses it.
+      setTimeout(() => {
+        if (inflight.get(key)?.promise === promise) inflight.delete(key);
+      }, INFLIGHT_REUSE_MS);
+    });
+  }
+  return promise;
+}
 
-  await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-  return getAlternativesWithTimeout(scanResult, profile, maxCount);
+/**
+ * Start finding swaps as soon as the product is known (the scan's quick result),
+ * while the rest of the scan finishes. Safe to call repeatedly.
+ */
+export function prefetchAlternativesForScan(scanResult: ScanResult, profile: OnboardingProfile | null): void {
+  if (!scanResult.barcode?.trim()) return;
+  void primeStoredSwaps();
+  void search(scanResult, profile, 6);
+}
+
+function fromStored(stored: StoredAlternative[]): AlternativeProduct[] {
+  return stored.map((s) => ({
+    product: s.product,
+    scores: s.scores,
+    whyBetter: s.whyBetter ?? undefined,
+    mode: s.mode,
+  }));
+}
+
+function hasGoodPhoto(alt: AlternativeProduct): boolean {
+  const url = pickBestAlternativeImage(alt.product.imageUrl, getCuratedSeedImageUrl(alt.product.barcode));
+  return !!url && isGoodOffImageUrl(url);
 }
 
 export async function loadAlternativesForScanResult(
@@ -58,36 +106,58 @@ export async function loadAlternativesForScanResult(
   profile: OnboardingProfile | null,
   options?: {
     maxCount?: number;
-    /** Called as soon as candidates are scored, before the full OFF search completes. */
+    /** Called with a list to show now, before the final one (saved list, instant picks, rows with photos). */
     onEarlyResults?: (alts: AlternativeProduct[]) => void;
   },
 ): Promise<AlternativeProduct[]> {
   const maxCount = Math.min(options?.maxCount ?? 6, 6);
+  const key = inflightKey(scanResult, profile);
+  // Start the search before anything else so it runs while the saved list is read.
+  const searching = search(scanResult, profile, maxCount);
 
-  // Emit instant curated results immediately — no network calls. Only ones
-  // whose canonical product record is already known are shown, scored from
-  // that record, so the card always matches the scan page when tapped.
-  if (options?.onEarlyResults) {
-    await hydrateCanonicalProducts();
-    // Same display rules as the final list, so nothing flashes and then vanishes.
-    const instant = finalizeAlternativesForDisplay(
-      scanResult,
-      reconcileAlternativesFromCache(
-        getInstantCuratedAlternatives(scanResult, profile, maxCount),
-        profile,
+  await Promise.all([hydrateCanonicalProducts(), primeStoredSwaps()]);
+
+  // 1. The saved list for this product, re-scored from canonical records.
+  const stored = key ? getStoredSwaps(key) : null;
+  const saved = stored
+    ? finalizeAlternativesForDisplay(
         scanResult,
-      ),
-      maxCount,
-    );
-    if (instant.length > 0) options.onEarlyResults(instant);
+        reconcileAlternativesFromCache(fromStored(stored), profile, scanResult),
+        maxCount,
+      )
+    : [];
+
+  if (options?.onEarlyResults) {
+    if (saved.length > 0) {
+      options.onEarlyResults(saved);
+    } else {
+      // 2. Instant curated picks whose canonical record is already known (no network).
+      const instant = finalizeAlternativesForDisplay(
+        scanResult,
+        reconcileAlternativesFromCache(
+          getInstantCuratedAlternatives(scanResult, profile, maxCount),
+          profile,
+          scanResult,
+        ),
+        maxCount,
+      );
+      if (instant.length > 0) options.onEarlyResults(instant);
+    }
   }
 
-  const alts = await getAlternativesWithRetry(scanResult, profile, maxCount);
+  const alts = await searching;
   const filtered = filterAlternativeProductsForScan(scanResult, alts);
 
-  const enriched = await enrichAlternativeProductsWithImages(
-    filtered,
-    scanResult.barcode?.trim() || undefined,
-  );
-  return finalizeAlternativesForDisplay(scanResult, enriched, maxCount);
+  // 3. Rows that already have a good photo show now; photo lookups for the rest follow.
+  if (options?.onEarlyResults && saved.length === 0) {
+    const withPhotos = finalizeAlternativesForDisplay(scanResult, filtered.filter(hasGoodPhoto), maxCount);
+    if (withPhotos.length > 0) options.onEarlyResults(withPhotos);
+  }
+
+  const enriched = await enrichAlternativeProductsWithImages(filtered, scanResult.barcode?.trim() || undefined);
+  const final = finalizeAlternativesForDisplay(scanResult, enriched, maxCount);
+
+  if (final.length === 0 && saved.length > 0) return saved;
+  if (key && final.length > 0) storeSwaps(key, serializeAlternativesForStorage(final));
+  return final;
 }

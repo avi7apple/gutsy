@@ -17,6 +17,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import Svg, { Circle } from "react-native-svg";
 import { cardStyles } from "./scan-result-styles";
 import { rp } from "@/lib/hooks/use-responsive";
+import { useSearchPhotos } from "@/lib/search-thumbs";
 
 /** Present only during a shopping trip: lets an alternative replace the scanned product in the cart. */
 export type AlternativeSwapControls = {
@@ -376,6 +377,8 @@ export function BetterAlternativesCard({
   swap,
 }: BetterAlternativesCardProps) {
   const visible = useMemo(() => alternatives.slice(0, 6), [alternatives]);
+  // Our CDN copy of each photo when there is one (faster than the OFF photo server).
+  const photoFor = useSearchPhotos(visible.map((a) => ({ barcode: a.barcode ?? "", imageUrl: a.imageUrl })));
   const [openKey, setOpenKey] = useState<string | null>(null);
   const shortName = swap?.scannedShortName || scannedShortName || "This one";
 
@@ -430,7 +433,7 @@ export function BetterAlternativesCard({
             <React.Fragment key={rowKey}>
               <AlternativeRow
                 badge={index === 0 && !alternativesLocked ? "Best match" : undefined}
-                alt={alt}
+                alt={alt.barcode ? { ...alt, imageUrl: photoFor(alt.barcode).url ?? alt.imageUrl } : alt}
                 delta={delta}
                 locked={alternativesLocked}
                 onLockedPress={() => {
