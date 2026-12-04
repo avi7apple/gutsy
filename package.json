@@ -24,6 +24,8 @@
     "test:recall-detail": "npx tsx test-recall-detail.ts",
     "test:photo-match": "npx tsx test-photo-match.ts",
     "test:live-search": "npx tsx test-live-search.ts",
+    "test:onboarding-resume": "npx tsx -r ./scripts/shims/mock-native.cjs -r ./scripts/shims/stub-app-services.cjs test-onboarding-resume.ts",
+    "test:haul-sync": "npx tsx -r ./scripts/shims/mock-native.cjs -r ./scripts/shims/stub-app-services.cjs -r ./scripts/shims/stub-haul-sync.cjs test-haul-sync.ts",
     "postinstall": "node scripts/patch-rnscreens-ios.js && node scripts/patch-expo-modules-jsi-ios.js && node scripts/patch-statuses-codes-json.js && node scripts/patch-react-native-purchases.js && node scripts/patch-expo-apple-authentication.js && node scripts/patch-ws.js && node scripts/patch-babel-plugin-polyfill-corejs3.js && node scripts/patch-stale-expo-nested-deps.js"
   },
   "dependencies": {

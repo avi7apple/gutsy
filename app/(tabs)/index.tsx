@@ -10,7 +10,7 @@ import { useAuthUserQuery } from "@/lib/hooks/use-auth-user-query";
 import { usePaidAccess } from "@/lib/hooks/use-paid-access";
 import { useRecentScans } from "@/lib/hooks/use-recent-scans-query";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
-import { listHauls } from "@/lib/haul/haul-store";
+import { listHauls, syncHauls } from "@/lib/haul/haul-store";
 import type { Haul } from "@/lib/haul/types";
 import { buildCartReceipt, pickSwapCandidates } from "@/lib/home-cart";
 import { useRecallStories } from "@/lib/hooks/use-recall-stories";
@@ -71,10 +71,14 @@ export default function HomeScreen() {
   const activeTrip = useActiveTrip();
   const [hauls, setHauls] = React.useState<Haul[]>([]);
   const [isHaulsLoading, setIsHaulsLoading] = React.useState(true);
-  const reloadHauls = useCallback(() => {
+  const reloadHauls = useCallback((force = false) => {
     void listHauls().then((result) => {
       setHauls(result);
       setIsHaulsLoading(false);
+    });
+    // Hauls saved on another phone (or before a reinstall) come from the account.
+    void syncHauls({ force }).then((changed) => {
+      if (changed) void listHauls().then(setHauls);
     });
   }, []);
   const receipt = useMemo(() => buildCartReceipt(hauls), [hauls]);
@@ -147,7 +151,7 @@ export default function HomeScreen() {
     setIsRefreshing(true);
     refetchRecentScans();
     void refetchRecallStories();
-    reloadHauls();
+    reloadHauls(true);
     void refreshPaidAccess();
   }, [refetchRecentScans, refetchRecallStories, reloadHauls, refreshPaidAccess]);
 

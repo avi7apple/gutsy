@@ -24,6 +24,8 @@ export type Haul = {
   skipped?: { name: string; brand: string | null; score: number | null }[];
   /** Swaps made during the trip: what was replaced and what went in instead. */
   swaps?: HaulSwap[];
+  /** When this phone last saved it; the newer copy wins when syncing. Missing on older hauls (createdAt is used). */
+  updatedAt?: string;
 };
 
 export type HaulSwapProduct = {
