@@ -40,16 +40,459 @@
     "digestion_score": 5,
     "confidence": "high",
     "analysis": {
-      "summary": "Protein Energy Bars Peanut Butter Dark Chocolate by Nature Valley.",
+      "summary": "An okay pick: it's heavy on sugar or refined carbs and it's made with refined seed oils. One bar (40 g) has 7 g of sugar (about 2 teaspoons) and 3.5 g of saturated fat, and its first ingredients are roasted peanuts, soy protein isolate and chicory root extract. Fine now and then; having it with protein or fiber slows the blood-sugar rise.",
       "tips": [],
+      "impactDetails": {
+        "bloating": {
+          "description": "It's heavily processed, made with soy protein isolate, lecithin and natural flavor. Gutsy rates foods like this low for bloating.",
+          "learnMore": {
+            "title": "Might leave you a little bloated",
+            "content": "It's heavily processed, made with soy protein isolate, lecithin and natural flavor. Gutsy rates foods like this low for bloating.\n\nOn the plus side: 6 g fiber per bar (40 g), a gentle amount for your gut.\n\nTip: Keep to one serving, and balance the day with whole foods.",
+            "points": [
+              "It's heavily processed, made with soy protein isolate, lecithin and natural flavor. Gutsy rates foods like this low for bloating."
+            ],
+            "balance": "On the plus side: 6 g fiber per bar (40 g), a gentle amount for your gut.",
+            "tip": "Keep to one serving, and balance the day with whole foods."
+          }
+        },
+        "skin": {
+          "description": "It's heavily processed, made with soy protein isolate, lecithin and natural flavor. Gutsy rates foods like this low for skin.",
+          "learnMore": {
+            "title": "Not great for your skin",
+            "content": "It's heavily processed, made with soy protein isolate, lecithin and natural flavor. Gutsy rates foods like this low for skin.\n\nTip: Keep it to once in a while if skin is your focus.",
+            "points": [
+              "It's heavily processed, made with soy protein isolate, lecithin and natural flavor. Gutsy rates foods like this low for skin."
+            ],
+            "tip": "Keep it to once in a while if skin is your focus."
+          }
+        },
+        "digestion": {
+          "description": "It's heavily processed, made with soy protein isolate, lecithin and natural flavor. Gutsy rates foods like this low for digestion.",
+          "learnMore": {
+            "title": "Okay for digestion",
+            "content": "It's heavily processed, made with soy protein isolate, lecithin and natural flavor. Gutsy rates foods like this low for digestion.\n\nOn the plus side: 6 g fiber per bar (40 g), which helps keep things moving.\n\nTip: Pair it with fruit, veg or whole grains to add some fiber.",
+            "points": [
+              "It's heavily processed, made with soy protein isolate, lecithin and natural flavor. Gutsy rates foods like this low for digestion."
+            ],
+            "balance": "On the plus side: 6 g fiber per bar (40 g), which helps keep things moving.",
+            "tip": "Pair it with fruit, veg or whole grains to add some fiber."
+          }
+        },
+        "energy": {
+          "description": "It's heavily processed, made with soy protein isolate, lecithin and natural flavor. Foods like this tend to give a short burst rather than lasting energy.",
+          "learnMore": {
+            "title": "Some ups and downs",
+            "content": "It's heavily processed, made with soy protein isolate, lecithin and natural flavor. Foods like this tend to give a short burst rather than lasting energy.\n\nTip: Have it with some fruit or veg so it lasts longer.",
+            "points": [
+              "It's heavily processed, made with soy protein isolate, lecithin and natural flavor. Foods like this tend to give a short burst rather than lasting energy."
+            ],
+            "tip": "Have it with some fruit or veg so it lasts longer."
+          }
+        }
+      },
+      "ingredientAnalysis": {
+        "items": [
+          {
+            "displayName": "Peanut",
+            "impact": "positive",
+            "whyMatters": "Provides a nutrient-dense package of plant protein, fiber, and healthy fats, though it is a major food allergen.",
+            "tier": "main",
+            "whatItIs": "Peanuts are the edible seeds of a legume plant that grow underground, native to South America. After harvesting and drying, they are shelled, roasted, and processed into whole nuts, pastes, or flours. They are used in packaged foods to add rich texture, savory flavor, and substantial protein.",
+            "riskContext": "Peanuts are a staple agricultural crop consumed widely around the world, though subject to strict allergen labeling laws.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Allowed as a food"
+              }
+            ],
+            "positives": [
+              "Good source of plant protein",
+              "Contains dietary fiber",
+              "Rich in healthy fats"
+            ],
+            "concerns": [
+              "Major food allergen causing severe reactions"
+            ]
+          },
+          {
+            "displayName": "Soy Protein Isolate",
+            "impact": "moderate",
+            "whyMatters": "Highly processed plant protein; nutritionally solid, but heavy solvent processing and residual phytates can cause digestive discomfort in sensitive eaters.",
+            "tier": "main",
+            "whatItIs": "Soy protein isolate is a highly refined powder derived from defatted soybean flakes. The manufacturing process uses water or chemical solvents to strip away carbohydrates and fats, leaving behind a concentrated protein fraction. It serves as a primary texturizing and protein-boosting agent in plant-based meats, protein bars, and nutritional shakes.",
+            "riskContext": "Widely used in commercial food manufacturing as a standard protein source.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ],
+            "positives": [
+              "Concentrated source of plant-based protein",
+              "Contains all essential amino acids",
+              "Improves texture in meat alternatives"
+            ],
+            "concerns": [
+              "May cause digestive discomfort in sensitive individuals",
+              "Contains soy, a major food allergen",
+              "Highly processed compared to whole soybeans"
+            ]
+          },
+          {
+            "displayName": "Chicory Fiber",
+            "impact": "moderate",
+            "whyMatters": "Prebiotic fiber that feeds beneficial bacteria at moderate doses, but large amounts can cause noticeable bloating and gas.",
+            "tier": "main",
+            "whatItIs": "Chicory fiber is a soluble dietary fiber extracted primarily from the roots of the chicory plant. The roots are harvested, washed, sliced, and hot-water extracted to isolate the inulin-type fructans. In packaged foods, it serves as a bulk sweetener replacement, dietary fiber supplement, and texture enhancer.",
+            "riskContext": "It is widely used as an added fiber source in high-fiber and keto-friendly packaged foods.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ]
+          },
+          {
+            "displayName": "Chocolate",
+            "impact": "moderate",
+            "whyMatters": "It is a confectionery base that is often high in added sugar and saturated fat, though dark chocolate can offer beneficial cocoa polyphenols.",
+            "tier": "main",
+            "whatItIs": "Chocolate is a prepared food product made from roasted and ground cacao seed kernels. It is typically combined with fats, sugar, and sometimes milk solids to create solid bars or flavored coatings. It is used extensively in confectionery, baked goods, and desserts for its rich flavor and melting texture.",
+            "riskContext": "Chocolate is widely consumed globally as a popular treat and baking ingredient.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Allowed as a food"
+              }
+            ],
+            "positives": [
+              "Rich, satisfying flavor",
+              "Contains cocoa polyphenols in dark varieties",
+              "Long culinary history"
+            ],
+            "concerns": [
+              "High in added sugars",
+              "Contains saturated fats",
+              "Calorie-dense food"
+            ]
+          },
+          {
+            "displayName": "Sugar",
+            "impact": "negative",
+            "whyMatters": "Frequent high intake is tied to weight gain, insulin resistance and blood sugar spikes.",
+            "tier": "supporting",
+            "whatItIs": "Sugar is a sweet carbohydrate extracted primarily from sugar cane or sugar beets. The harvested plant juices are clarified, evaporated, and crystallized to produce pure sucrose. It is widely used in foods to impart sweetness, retain moisture, and improve browning.",
+            "riskContext": "Regulated as a standard food ingredient with guidance on dietary limits.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ],
+            "positives": [
+              "Provides rapid dietary energy",
+              "Improves food texture and browning",
+              "Acts as a preservative in jams"
+            ],
+            "concerns": [
+              "Promotes dental decay",
+              "Contributes to weight gain and metabolic strain",
+              "Triggers rapid blood glucose spikes"
+            ]
+          },
+          {
+            "displayName": "Corn Syrup",
+            "impact": "negative",
+            "whyMatters": "Refined liquid sugar rapidly elevates blood glucose and adds empty calories with little satiety, contributing to metabolic strain.",
+            "tier": "supporting",
+            "whatItIs": "Corn syrup is a thick, sweet liquid derived from the hydrolysis of corn starch, breaking complex carbohydrates down into simple sugars. Industrial refiners treat corn starch with acids or enzymes to create a clear syrup composed largely of glucose. It is added to packaged foods to provide sweetness, retain moisture, and prevent crystallization in confections.",
+            "riskContext": "Widely used across the food supply in sweets, baked goods, and sauces under standard regulatory approval.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ],
+            "positives": [
+              "Provides quick dietary energy",
+              "Improves texture and moisture retention",
+              "Prevents sugar crystallization in candies"
+            ],
+            "concerns": [
+              "Rapidly spikes blood glucose levels",
+              "Offers empty calories without satiety",
+              "Contributes to metabolic strain and weight gain"
+            ]
+          },
+          {
+            "displayName": "Whey",
+            "impact": "moderate",
+            "whyMatters": "A complete protein, but as a dairy ingredient it can bother people with milk allergy or lactose intolerance.",
+            "tier": "main",
+            "whatItIs": "Whey is a liquid byproduct of cheese production, derived from the curding of milk. It is processed through filtration, isolation, and drying techniques to concentrate the protein fractions. Food manufacturers use it to boost protein content in shakes, bars, baked goods, and processed snacks.",
+            "riskContext": "It is widely consumed in dairy products and sports nutrition supplements without statutory consumption limits.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Allowed as a food"
+              }
+            ],
+            "positives": [
+              "Provides high quality complete protein",
+              "Supports muscle maintenance",
+              "Adds creamy texture to products"
+            ],
+            "concerns": [
+              "Contains milk allergens",
+              "Can cause bloating or gas in people with lactose intolerance",
+              "Some people notice skin breakouts with frequent use"
+            ]
+          },
+          {
+            "displayName": "Fructose",
+            "impact": "negative",
+            "whyMatters": "Excess intake of refined simple sugars can cause rapid blood sugar spikes and metabolic strain.",
+            "tier": "micro",
+            "whatItIs": "Fructose is a simple monosaccharide sugar naturally found in fruits, honey, and root vegetables, but commercially produced from cornstarch or sucrose. It is refined into a concentrated sweetener through chemical and enzymatic processing of corn syrup. Manufacturers use it to enhance sweetness and moisture retention in packaged foods.",
+            "riskContext": "It is widely found in sweetened beverages, baked goods, and processed snacks.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ],
+            "positives": [
+              "Provides rapid food energy",
+              "Enhances sweetness",
+              "Improves moisture retention"
+            ],
+            "concerns": [
+              "Elevates blood glucose",
+              "Contributes to metabolic stress",
+              "Lacks fiber and nutrients"
+            ]
+          },
+          {
+            "displayName": "Peanut Butter",
+            "impact": "moderate",
+            "whyMatters": "It is rich in heart-healthy fats and plant protein, though its high calorie density requires mindful portions.",
+            "tier": "supporting",
+            "whatItIs": "Peanut butter is a paste made from dry-roasted ground peanuts, which are technically legumes native to South America. The shelled peanuts are roasted, blanched, and ground until the natural oils release to create a smooth or crunchy spread. It is used in packaged foods and snacks to add rich flavor, creamy texture, and substantial protein.",
+            "riskContext": "Peanuts are one of the major food allergens requiring clear labeling on US packaged foods.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Allowed as a food"
+              }
+            ],
+            "positives": [
+              "Good source of plant-based protein",
+              "Rich in beneficial monounsaturated fats",
+              "Satisfying and filling flavor"
+            ],
+            "concerns": [
+              "Can cause severe allergic reactions in sensitive individuals",
+              "High calorie density may lead to excess intake"
+            ]
+          },
+          {
+            "displayName": "Cocoa",
+            "impact": "positive",
+            "whyMatters": "Cocoa naturally contains flavanols, plant compounds also found in tea and berries.",
+            "tier": "supporting",
+            "whatItIs": "Cocoa comes from the roasted, fermented seeds of the cacao tree native to tropical regions. The seeds are pressed to separate the cocoa butter from the solid material, which is then ground into a fine powder. It is used extensively to provide rich chocolate flavor and dark color in various baked goods, snacks, and beverages.",
+            "riskContext": "Consumed globally in a wide variety of food products without special regulatory restrictions.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Allowed as a food"
+              }
+            ],
+            "positives": [
+              "Provides natural antioxidant compounds",
+              "Delivers rich chocolate flavor",
+              "Contains naturally occurring minerals"
+            ],
+            "concerns": []
+          },
+          {
+            "displayName": "Glycerol",
+            "impact": "moderate",
+            "whyMatters": "Humectant and mild sweetener; safe in small amounts but can have a laxative effect at higher doses and marks processed formulation.",
+            "tier": "micro",
+            "whatItIs": "Glycerol is a clear, odorless liquid compound naturally occurring in fats and oils or produced commercially through the hydrolysis of plant oils or animal fats. It is refined and purified into a syrupy substance used primarily as a humectant in food production. Manufacturers rely on it to retain moisture, prevent foods from drying out, and provide a subtle sweet taste in bars and confections.",
+            "riskContext": "It is widely approved for use in processed foods and pharmaceutical formulations.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ],
+            "positives": [
+              "Keeps baked goods moist and soft",
+              "Provides a mild sweetness"
+            ],
+            "concerns": [
+              "Can cause laxative effects in large amounts",
+              "Characteristic of ultra-processed items"
+            ]
+          },
+          {
+            "displayName": "Rice Starch",
+            "impact": "moderate",
+            "whyMatters": "Refined starch used for texture; it spikes blood glucose more quickly than the whole food it came from.",
+            "tier": "supporting",
+            "whatItIs": "Rice starch is a carbohydrate extracted from the endosperm of the rice grain through wet milling and purification. It is processed into a fine white powder that dissolves easily and creates smooth, creamy textures in food. Its usual role is to thicken sauces, stabilize dairy alternatives, and improve moisture retention in baked goods.",
+            "riskContext": "Widely used as a clean-label texturizer across dairy, gluten-free, and prepared convenience foods.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ],
+            "positives": [
+              "Provides quick energy",
+              "Naturally gluten-free",
+              "Creates smooth textures"
+            ],
+            "concerns": [
+              "Rapidly digested and can raise blood sugar",
+              "Lacks the fiber and nutrients of whole grain rice"
+            ]
+          },
+          {
+            "displayName": "Soy Lecithin",
+            "impact": "moderate",
+            "whyMatters": "It is a common emulsifier that is generally well tolerated, though soy-derived versions may bother people sensitive to soy.",
+            "tier": "micro",
+            "whatItIs": "Soy lecithin is a fatty substance extracted commercially from raw soybean oil during the degumming process. It undergoes a series of physical separation and purification steps to isolate the phospholipids from the plant lipids. In packaged foods, it acts as an essential surfactant to blend ingredients like oil and water that normally separate.",
+            "riskContext": "It is widely utilized across the food supply and recognized as safe for the general population.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ],
+            "positives": [
+              "Helps bind ingredients smoothly",
+              "Improves texture in chocolate and baked goods",
+              "Used in very small amounts"
+            ],
+            "concerns": [
+              "May trigger reactions in individuals with soy allergies"
+            ]
+          },
+          {
+            "displayName": "Salt",
+            "impact": "moderate",
+            "whyMatters": "Excess intake can strain the cardiovascular system and contribute to high blood pressure.",
+            "tier": "supporting",
+            "whatItIs": "Salt is a mineral compound composed of sodium and chloride, mined from underground deposits or harvested from evaporated seawater. It is purified and milled into fine crystals for uniform blending. In packaged foods, salt enhances flavor, acts as a preservative, and modifies texture.",
+            "riskContext": "Regulated as a common food substance with widespread dietary consumption.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ],
+            "positives": [
+              "Essential mineral for fluid balance",
+              "Crucial for nerve and muscle function",
+              "Enhances natural food flavors"
+            ],
+            "concerns": [
+              "Can elevate blood pressure",
+              "Drives water retention",
+              "Often overconsumed in processed diets"
+            ]
+          },
+          {
+            "displayName": "Corn Starch",
+            "impact": "moderate",
+            "whyMatters": "Refined thickening starch that digests to glucose rapidly, adding glycemic load without fiber or nutrients.",
+            "tier": "supporting",
+            "whatItIs": "Corn starch is a carbohydrate extracted from the endosperm of the corn kernel through a wet milling process. The corn is steeped in water, ground, separated from the germ, fiber, and protein, and then dried into a fine white powder. It is commonly used as a thickening agent, stabilizer, and anti-caking ingredient in soups, sauces, and baked goods.",
+            "riskContext": "Corn starch is a common food ingredient used extensively in both home cooking and commercial food manufacturing.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Allowed as a food"
+              }
+            ],
+            "positives": [
+              "Effective thickener",
+              "Neutral flavor profile",
+              "Gluten-free"
+            ],
+            "concerns": [
+              "Rapidly digests into glucose",
+              "High glycemic load",
+              "Lacks fiber and micronutrients"
+            ]
+          },
+          {
+            "displayName": "Natural Flavoring",
+            "impact": "moderate",
+            "whyMatters": "While generally safe, this broad term groups numerous proprietary compounds that can occasionally trigger sensitivities.",
+            "tier": "micro",
+            "whatItIs": "Natural flavoring refers to any derivative of plant or animal matter—such as fruits, spices, or roasted meats—whose significant function in food is flavoring rather than nutritional. These extracts are isolated and concentrated in a laboratory before being added to food formulations. They are used to restore or standardize taste lost during intensive food processing.",
+            "riskContext": "Regulated under federal food additive regulations requiring natural origin.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ],
+            "positives": [
+              "Derived from natural sources",
+              "Enhances food appeal and taste",
+              "Long history of safe use"
+            ],
+            "concerns": [
+              "Opaque labeling hides specific ingredients",
+              "May cause allergic reactions in sensitive individuals"
+            ]
+          }
+        ],
+        "redCount": 3,
+        "yellowCount": 11,
+        "greenCount": 2,
+        "tierCounts": {
+          "main": 5,
+          "supporting": 7,
+          "micro": 4
+        }
+      },
       "productInsight": {
         "productName": "Protein Energy Bars Peanut Butter Dark Chocolate",
         "brandName": "Nature Valley",
+        "parentCompany": "General Mills",
         "productImageUrl": "https://images.openfoodfacts.org/images/products/001/600/045/8918/front_en.55.400.jpg",
         "gutsyScore": 44,
         "healthGrade": "Okay",
-        "gutReaction": "A Gutsy score of 44 suggests this product has mixed effects on your overall health profile.",
-        "healthSummary": "A Gutsy score of 44 suggests this product has mixed effects on your overall health profile.",
+        "gutReaction": "An okay pick: it's heavy on sugar or refined carbs and it's made with refined seed oils. One bar (40 g) has 7 g of sugar (about 2 teaspoons) and 3.5 g of saturated fat, and its first ingredients are roasted peanuts, soy protein isolate and chicory root extract. Fine now and then; having it with protein or fiber slows the blood-sugar rise.",
+        "healthSummary": "An okay pick: it's heavy on sugar or refined carbs and it's made with refined seed oils. One bar (40 g) has 7 g of sugar (about 2 teaspoons) and 3.5 g of saturated fat, and its first ingredients are roasted peanuts, soy protein isolate and chicory root extract. Fine now and then; having it with protein or fiber slows the blood-sugar rise.",
+        "summaryFacts": {
+          "v": 1,
+          "ruleText": "An okay pick: it's heavy on sugar or refined carbs and it's made with refined seed oils. One bar (40 g) has 7 g of sugar (about 2 teaspoons) and 3.5 g of saturated fat, and its first ingredients are roasted peanuts, soy protein isolate and chicory root extract. Fine now and then; having it with protein or fiber slows the blood-sugar rise.",
+          "text": "Product: Protein Energy Bars Peanut Butter Dark Chocolate by Nature Valley\nOverall rating: Okay\nLabel per bar (40 g): 190 calories, 7 g sugar, 170 mg sodium, 3.5 g saturated fat, 6 g fiber, 10 g protein\nFirst ingredients: roasted peanuts, soy protein isolate, chicory root extract, semisweet chocolate chips, vegetable oils\nConcerns: Blood sugar spike risk; Inflammatory seed oils; Gut barrier risk; May worsen bloating; Skin stressors\nCurrent description: An okay pick: it's heavy on sugar or refined carbs and it's made with refined seed oils. One bar (40 g) has 7 g of sugar (about 2 teaspoons) and 3.5 g of saturated fat, and its first ingredients are roasted peanuts, soy protein isolate and chicory root extract. Fine now and then; having it with protein or fiber slows the blood-sugar rise."
+        },
         "recallStatus": "clear",
         "recallHistory": {
           "reason": "General Mills announced  a voluntary U.S. recall of multiple skus of Nature Valley Protein Chewy Bars and Nature Valley Simple Nut Bars.  The recall is being issued in association with the expanded recall of sunflower kernels from SunOpta due to the potential presence of Listeria monocytogenes.",
@@ -120,7 +563,439 @@
             "Natural Flavor"
           ]
         },
-        "ingredients": [],
+        "ingredients": [
+          {
+            "name": "Peanut",
+            "role": "Primary ingredient",
+            "level": "ben",
+            "intrinsicLevel": "ben",
+            "badge": "Beneficial",
+            "whatItIs": "Peanuts are the edible seeds of a legume plant that grow underground, native to South America. After harvesting and drying, they are shelled, roasted, and processed into whole nuts, pastes, or flours. They are used in packaged foods to add rich texture, savory flavor, and substantial protein.",
+            "gutImpact": "",
+            "healthImpact": "",
+            "positives": [
+              "Good source of plant protein",
+              "Contains dietary fiber",
+              "Rich in healthy fats"
+            ],
+            "concerns": [
+              "Major food allergen causing severe reactions"
+            ],
+            "riskContext": "Peanuts are a staple agricultural crop consumed widely around the world, though subject to strict allergen labeling laws.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Allowed as a food"
+              }
+            ]
+          },
+          {
+            "name": "Soy Protein Isolate",
+            "role": "Primary ingredient",
+            "level": "med",
+            "intrinsicLevel": "med",
+            "badge": "Warning",
+            "whatItIs": "Soy protein isolate is a highly refined powder derived from defatted soybean flakes. The manufacturing process uses water or chemical solvents to strip away carbohydrates and fats, leaving behind a concentrated protein fraction. It serves as a primary texturizing and protein-boosting agent in plant-based meats, protein bars, and nutritional shakes.",
+            "gutImpact": "",
+            "healthImpact": "",
+            "positives": [
+              "Concentrated source of plant-based protein",
+              "Contains all essential amino acids",
+              "Improves texture in meat alternatives"
+            ],
+            "concerns": [
+              "May cause digestive discomfort in sensitive individuals",
+              "Contains soy, a major food allergen",
+              "Highly processed compared to whole soybeans"
+            ],
+            "riskContext": "Widely used in commercial food manufacturing as a standard protein source.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ]
+          },
+          {
+            "name": "Chicory Fiber",
+            "role": "Primary ingredient",
+            "level": "med",
+            "intrinsicLevel": "med",
+            "badge": "Warning",
+            "whatItIs": "Chicory fiber is a soluble dietary fiber extracted primarily from the roots of the chicory plant. The roots are harvested, washed, sliced, and hot-water extracted to isolate the inulin-type fructans. In packaged foods, it serves as a bulk sweetener replacement, dietary fiber supplement, and texture enhancer.",
+            "gutImpact": "",
+            "healthImpact": "",
+            "positives": [
+              "Prebiotic fiber that feeds beneficial bacteria at moderate doses, but large amounts can cause noticeable bloating and gas."
+            ],
+            "concerns": [
+              "Prebiotic fiber that feeds beneficial bacteria at moderate doses, but large amounts can cause noticeable bloating and gas."
+            ],
+            "riskContext": "It is widely used as an added fiber source in high-fiber and keto-friendly packaged foods.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ]
+          },
+          {
+            "name": "Chocolate",
+            "role": "Primary ingredient",
+            "level": "med",
+            "intrinsicLevel": "med",
+            "badge": "Warning",
+            "whatItIs": "Chocolate is a prepared food product made from roasted and ground cacao seed kernels. It is typically combined with fats, sugar, and sometimes milk solids to create solid bars or flavored coatings. It is used extensively in confectionery, baked goods, and desserts for its rich flavor and melting texture.",
+            "gutImpact": "",
+            "healthImpact": "",
+            "positives": [
+              "Rich, satisfying flavor",
+              "Contains cocoa polyphenols in dark varieties",
+              "Long culinary history"
+            ],
+            "concerns": [
+              "High in added sugars",
+              "Contains saturated fats",
+              "Calorie-dense food"
+            ],
+            "riskContext": "Chocolate is widely consumed globally as a popular treat and baking ingredient.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Allowed as a food"
+              }
+            ]
+          },
+          {
+            "name": "Sugar",
+            "role": "Supporting",
+            "level": "hi",
+            "intrinsicLevel": "hi",
+            "badge": "High risk",
+            "whatItIs": "Sugar is a sweet carbohydrate extracted primarily from sugar cane or sugar beets. The harvested plant juices are clarified, evaporated, and crystallized to produce pure sucrose. It is widely used in foods to impart sweetness, retain moisture, and improve browning.",
+            "gutImpact": "",
+            "healthImpact": "",
+            "positives": [
+              "Provides rapid dietary energy",
+              "Improves food texture and browning",
+              "Acts as a preservative in jams"
+            ],
+            "concerns": [
+              "Promotes dental decay",
+              "Contributes to weight gain and metabolic strain",
+              "Triggers rapid blood glucose spikes"
+            ],
+            "riskContext": "Regulated as a standard food ingredient with guidance on dietary limits.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ]
+          },
+          {
+            "name": "Corn Syrup",
+            "role": "Supporting",
+            "level": "hi",
+            "intrinsicLevel": "hi",
+            "badge": "High risk",
+            "whatItIs": "Corn syrup is a thick, sweet liquid derived from the hydrolysis of corn starch, breaking complex carbohydrates down into simple sugars. Industrial refiners treat corn starch with acids or enzymes to create a clear syrup composed largely of glucose. It is added to packaged foods to provide sweetness, retain moisture, and prevent crystallization in confections.",
+            "gutImpact": "",
+            "healthImpact": "",
+            "positives": [
+              "Provides quick dietary energy",
+              "Improves texture and moisture retention",
+              "Prevents sugar crystallization in candies"
+            ],
+            "concerns": [
+              "Rapidly spikes blood glucose levels",
+              "Offers empty calories without satiety",
+              "Contributes to metabolic strain and weight gain"
+            ],
+            "riskContext": "Widely used across the food supply in sweets, baked goods, and sauces under standard regulatory approval.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ]
+          },
+          {
+            "name": "Whey",
+            "role": "Primary ingredient",
+            "level": "med",
+            "intrinsicLevel": "med",
+            "badge": "Warning",
+            "whatItIs": "Whey is a liquid byproduct of cheese production, derived from the curding of milk. It is processed through filtration, isolation, and drying techniques to concentrate the protein fractions. Food manufacturers use it to boost protein content in shakes, bars, baked goods, and processed snacks.",
+            "gutImpact": "",
+            "healthImpact": "",
+            "positives": [
+              "Provides high quality complete protein",
+              "Supports muscle maintenance",
+              "Adds creamy texture to products"
+            ],
+            "concerns": [
+              "Contains milk allergens",
+              "Can cause bloating or gas in people with lactose intolerance",
+              "Some people notice skin breakouts with frequent use"
+            ],
+            "riskContext": "It is widely consumed in dairy products and sports nutrition supplements without statutory consumption limits.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Allowed as a food"
+              }
+            ]
+          },
+          {
+            "name": "Fructose",
+            "role": "Additive",
+            "level": "hi",
+            "intrinsicLevel": "hi",
+            "badge": "High risk",
+            "whatItIs": "Fructose is a simple monosaccharide sugar naturally found in fruits, honey, and root vegetables, but commercially produced from cornstarch or sucrose. It is refined into a concentrated sweetener through chemical and enzymatic processing of corn syrup. Manufacturers use it to enhance sweetness and moisture retention in packaged foods.",
+            "gutImpact": "",
+            "healthImpact": "",
+            "positives": [
+              "Provides rapid food energy",
+              "Enhances sweetness",
+              "Improves moisture retention"
+            ],
+            "concerns": [
+              "Elevates blood glucose",
+              "Contributes to metabolic stress",
+              "Lacks fiber and nutrients"
+            ],
+            "riskContext": "It is widely found in sweetened beverages, baked goods, and processed snacks.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ]
+          },
+          {
+            "name": "Peanut Butter",
+            "role": "Supporting",
+            "level": "med",
+            "intrinsicLevel": "med",
+            "badge": "Warning",
+            "whatItIs": "Peanut butter is a paste made from dry-roasted ground peanuts, which are technically legumes native to South America. The shelled peanuts are roasted, blanched, and ground until the natural oils release to create a smooth or crunchy spread. It is used in packaged foods and snacks to add rich flavor, creamy texture, and substantial protein.",
+            "gutImpact": "",
+            "healthImpact": "",
+            "positives": [
+              "Good source of plant-based protein",
+              "Rich in beneficial monounsaturated fats",
+              "Satisfying and filling flavor"
+            ],
+            "concerns": [
+              "Can cause severe allergic reactions in sensitive individuals",
+              "High calorie density may lead to excess intake"
+            ],
+            "riskContext": "Peanuts are one of the major food allergens requiring clear labeling on US packaged foods.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Allowed as a food"
+              }
+            ]
+          },
+          {
+            "name": "Cocoa",
+            "role": "Supporting",
+            "level": "ben",
+            "intrinsicLevel": "ben",
+            "badge": "Beneficial",
+            "whatItIs": "Cocoa comes from the roasted, fermented seeds of the cacao tree native to tropical regions. The seeds are pressed to separate the cocoa butter from the solid material, which is then ground into a fine powder. It is used extensively to provide rich chocolate flavor and dark color in various baked goods, snacks, and beverages.",
+            "gutImpact": "",
+            "healthImpact": "",
+            "positives": [
+              "Provides natural antioxidant compounds",
+              "Delivers rich chocolate flavor",
+              "Contains naturally occurring minerals"
+            ],
+            "concerns": [],
+            "riskContext": "Consumed globally in a wide variety of food products without special regulatory restrictions.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Allowed as a food"
+              }
+            ]
+          },
+          {
+            "name": "Glycerol",
+            "role": "Additive",
+            "level": "med",
+            "intrinsicLevel": "med",
+            "badge": "Warning",
+            "whatItIs": "Glycerol is a clear, odorless liquid compound naturally occurring in fats and oils or produced commercially through the hydrolysis of plant oils or animal fats. It is refined and purified into a syrupy substance used primarily as a humectant in food production. Manufacturers rely on it to retain moisture, prevent foods from drying out, and provide a subtle sweet taste in bars and confections.",
+            "gutImpact": "",
+            "healthImpact": "",
+            "positives": [
+              "Keeps baked goods moist and soft",
+              "Provides a mild sweetness"
+            ],
+            "concerns": [
+              "Can cause laxative effects in large amounts",
+              "Characteristic of ultra-processed items"
+            ],
+            "riskContext": "It is widely approved for use in processed foods and pharmaceutical formulations.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ]
+          },
+          {
+            "name": "Rice Starch",
+            "role": "Supporting",
+            "level": "med",
+            "intrinsicLevel": "med",
+            "badge": "Warning",
+            "whatItIs": "Rice starch is a carbohydrate extracted from the endosperm of the rice grain through wet milling and purification. It is processed into a fine white powder that dissolves easily and creates smooth, creamy textures in food. Its usual role is to thicken sauces, stabilize dairy alternatives, and improve moisture retention in baked goods.",
+            "gutImpact": "",
+            "healthImpact": "",
+            "positives": [
+              "Provides quick energy",
+              "Naturally gluten-free",
+              "Creates smooth textures"
+            ],
+            "concerns": [
+              "Rapidly digested and can raise blood sugar",
+              "Lacks the fiber and nutrients of whole grain rice"
+            ],
+            "riskContext": "Widely used as a clean-label texturizer across dairy, gluten-free, and prepared convenience foods.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ]
+          },
+          {
+            "name": "Soy Lecithin",
+            "role": "Additive",
+            "level": "med",
+            "intrinsicLevel": "med",
+            "badge": "Warning",
+            "whatItIs": "Soy lecithin is a fatty substance extracted commercially from raw soybean oil during the degumming process. It undergoes a series of physical separation and purification steps to isolate the phospholipids from the plant lipids. In packaged foods, it acts as an essential surfactant to blend ingredients like oil and water that normally separate.",
+            "gutImpact": "",
+            "healthImpact": "",
+            "positives": [
+              "Helps bind ingredients smoothly",
+              "Improves texture in chocolate and baked goods",
+              "Used in very small amounts"
+            ],
+            "concerns": [
+              "May trigger reactions in individuals with soy allergies"
+            ],
+            "riskContext": "It is widely utilized across the food supply and recognized as safe for the general population.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ]
+          },
+          {
+            "name": "Salt",
+            "role": "Supporting",
+            "level": "med",
+            "intrinsicLevel": "med",
+            "badge": "Warning",
+            "whatItIs": "Salt is a mineral compound composed of sodium and chloride, mined from underground deposits or harvested from evaporated seawater. It is purified and milled into fine crystals for uniform blending. In packaged foods, salt enhances flavor, acts as a preservative, and modifies texture.",
+            "gutImpact": "",
+            "healthImpact": "",
+            "positives": [
+              "Essential mineral for fluid balance",
+              "Crucial for nerve and muscle function",
+              "Enhances natural food flavors"
+            ],
+            "concerns": [
+              "Can elevate blood pressure",
+              "Drives water retention",
+              "Often overconsumed in processed diets"
+            ],
+            "riskContext": "Regulated as a common food substance with widespread dietary consumption.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ]
+          },
+          {
+            "name": "Corn Starch",
+            "role": "Supporting",
+            "level": "med",
+            "intrinsicLevel": "med",
+            "badge": "Warning",
+            "whatItIs": "Corn starch is a carbohydrate extracted from the endosperm of the corn kernel through a wet milling process. The corn is steeped in water, ground, separated from the germ, fiber, and protein, and then dried into a fine white powder. It is commonly used as a thickening agent, stabilizer, and anti-caking ingredient in soups, sauces, and baked goods.",
+            "gutImpact": "",
+            "healthImpact": "",
+            "positives": [
+              "Effective thickener",
+              "Neutral flavor profile",
+              "Gluten-free"
+            ],
+            "concerns": [
+              "Rapidly digests into glucose",
+              "High glycemic load",
+              "Lacks fiber and micronutrients"
+            ],
+            "riskContext": "Corn starch is a common food ingredient used extensively in both home cooking and commercial food manufacturing.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Allowed as a food"
+              }
+            ]
+          },
+          {
+            "name": "Natural Flavoring",
+            "role": "Additive",
+            "level": "med",
+            "intrinsicLevel": "med",
+            "badge": "Warning",
+            "whatItIs": "Natural flavoring refers to any derivative of plant or animal matter—such as fruits, spices, or roasted meats—whose significant function in food is flavoring rather than nutritional. These extracts are isolated and concentrated in a laboratory before being added to food formulations. They are used to restore or standardize taste lost during intensive food processing.",
+            "gutImpact": "",
+            "healthImpact": "",
+            "positives": [
+              "Derived from natural sources",
+              "Enhances food appeal and taste",
+              "Long history of safe use"
+            ],
+            "concerns": [
+              "Opaque labeling hides specific ingredients",
+              "May cause allergic reactions in sensitive individuals"
+            ],
+            "riskContext": "Regulated under federal food additive regulations requiring natural origin.",
+            "regulatoryStatus": [
+              {
+                "body": "FDA",
+                "flag": "🇺🇸",
+                "status": "Generally recognized as safe (GRAS)"
+              }
+            ]
+          }
+        ],
         "healthFlags": [
           {
             "name": "Blood sugar spike risk",
@@ -158,7 +1033,8 @@
             "isRelevant": true
           }
         ],
-        "alternatives": []
+        "alternatives": [],
+        "ingredientsAnalyzedCount": 17
       },
       "serving_size_display": "1 bar (40 g)"
     },

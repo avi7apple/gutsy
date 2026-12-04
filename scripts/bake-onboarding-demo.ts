@@ -1,9 +1,9 @@
 /**
  * Bakes onboarding's demo scan (lib/onboarding-demo-scan.json) by running the
  * app's real barcode pipeline once: Open Food Facts record, scores, health
- * flags, FDA recall check and — when Groq is reachable — the AI-written insight.
+ * flags, FDA recall check and the ingredient cards (from the bundled library).
  *
- * Run (with .env loaded so the Groq/Supabase keys are set):
+ * Run (with .env loaded so the Supabase keys are set):
  *   set -a; source .env; set +a
  *   npx tsx -r ./scripts/shims/mock-native.cjs -r ./scripts/shims/node-app-env.cjs scripts/bake-onboarding-demo.ts
  *
@@ -31,7 +31,7 @@ console.warn = () => {};
   }
   // Alternatives are chosen per user at runtime (getDemoSwap), not baked.
   result.analysis.productInsight.alternatives = [];
-  const aiInsight = (result.analysis.productInsight.ingredients?.length ?? 0) > 0;
+  const cards = result.analysis.productInsight.ingredients?.length ?? 0;
   fs.writeFileSync(
     OUT,
     JSON.stringify(
@@ -44,7 +44,7 @@ console.warn = () => {};
       2,
     ) + "\n",
   );
-  log(`Baked ${product.name}: score ${result.gut_score}, recall ${result.analysis.productInsight.recallStatus}, AI insight ${aiInsight ? "yes" : "no (Groq unreachable — offline fields only)"}`);
+  log(`Baked ${product.name}: score ${result.gut_score}, recall ${result.analysis.productInsight.recallStatus}, ${cards} ingredient cards`);
   process.exit(0);
 })().catch((e) => {
   log("Bake failed:", e);

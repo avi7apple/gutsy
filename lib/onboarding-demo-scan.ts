@@ -11,12 +11,10 @@
  * baked record with `scoreCanonicalProduct`, the same call every scan uses, so
  * the generic score and the "scored for you" score are both genuine.
  *
- * When the network allows, `prefetchDemoScanInsights` re-runs the real scan to
- * pick up the AI-written parts (summary, per-ingredient notes) the offline bake
- * can't contain. Scores still come from the baked record either way.
+ * The bake includes the ingredient cards (from the bundled ingredient library),
+ * so onboarding's demo makes no network or AI calls.
  */
 import bakedSeeds from "@/lib/alternative-seeds/baked-products.json";
-import { analyzeScan } from "@/lib/analyze-scan";
 import { adoptCanonicalProduct, scoreCanonicalProduct } from "@/lib/canonical-product";
 import type { OnboardingProfile } from "@/lib/onboarding-storage";
 import type { AlternativeProduct } from "@/lib/product-alternatives";
@@ -55,46 +53,6 @@ function ensureAdopted(): void {
   if (adopted) return;
   adopted = true;
   adoptCanonicalProduct(DEMO_PRODUCT, { minimum: "data" });
-}
-
-// ── Live enrichment (AI text) ────────────────────────────────────────────────
-
-type DemoEnrichment = Pick<ScanResult["analysis"], "summary" | "tips" | "ingredientAnalysis" | "impactDetails"> & {
-  insight: NonNullable<ScanResult["analysis"]["productInsight"]>;
-};
-let enrichment: DemoEnrichment | null = null;
-let enrichmentStarted = false;
-const enrichmentListeners = new Set<() => void>();
-
-/**
- * Re-run the real scan in the background to pick up the AI-written insight the
- * offline bake doesn't have. Safe to call repeatedly; failures are silent (the
- * baked result is already complete without it).
- */
-export function prefetchDemoScanInsights(): void {
-  if (enrichmentStarted) return;
-  enrichmentStarted = true;
-  ensureAdopted();
-  void analyzeScan({ scan_type: "barcode", barcode: DEMO_PRODUCT.barcode }, null)
-    .then((live) => {
-      const insight = live.analysis.productInsight;
-      // Only worth using if the AI part actually ran (per-ingredient notes present).
-      if (!insight || !insight.ingredients?.length) return;
-      enrichment = {
-        summary: live.analysis.summary,
-        tips: live.analysis.tips,
-        ingredientAnalysis: live.analysis.ingredientAnalysis,
-        impactDetails: live.analysis.impactDetails,
-        insight,
-      };
-      enrichmentListeners.forEach((l) => l());
-    })
-    .catch(() => undefined);
-}
-
-export function subscribeDemoScanInsights(listener: () => void): () => void {
-  enrichmentListeners.add(listener);
-  return () => enrichmentListeners.delete(listener);
 }
 
 // ── Result + rescore ─────────────────────────────────────────────────────────
@@ -153,7 +111,6 @@ export function getDemoScanResult(profile: OnboardingProfile | null): ScanResult
   const scores = scoreCanonicalProduct(DEMO_PRODUCT, profile);
   const baseline = Math.round(scoreCanonicalProduct(DEMO_PRODUCT, null).gut_score);
   const bakedInsight = BAKED_RESULT.analysis.productInsight!;
-  const insight = enrichment?.insight ?? bakedInsight;
   const adjustments = profile ? getDemoAdjustments(profile) : [];
   const score = Math.round(scores.gut_score);
   const summary = profile ? personalizedSummary(score, baseline, adjustments) : undefined;
@@ -167,20 +124,8 @@ export function getDemoScanResult(profile: OnboardingProfile | null): ScanResult
     digestion_score: scores.digestion_score,
     analysis: {
       ...BAKED_RESULT.analysis,
-      ...(enrichment
-        ? {
-            summary: enrichment.summary,
-            tips: enrichment.tips,
-            ingredientAnalysis: enrichment.ingredientAnalysis,
-            impactDetails: enrichment.impactDetails,
-          }
-        : {}),
       productInsight: {
-        ...insight,
-        // Recall result comes from the bake: the live re-run can't add or remove a 2016 recall.
-        recallStatus: bakedInsight.recallStatus,
-        recallHistory: bakedInsight.recallHistory,
-        recallMatchVersion: bakedInsight.recallMatchVersion,
+        ...bakedInsight,
         productImageSource: DEMO_SCAN_PHOTO,
         gutsyScore: scores.gut_score,
         alternatives: [],

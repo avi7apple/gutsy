@@ -165,6 +165,9 @@ export default function ProfileScreen() {
       await clearDeviceSignedInFlag();
       await clearLocalPaywallFunnelStep();
       await supabase.auth.signOut();
+      // The account is gone: its answers and onboarding flags must not steer the next run.
+      await clearOnboardingProfile();
+      await clearOnboardingProgress();
 
       setDeleteVisible(false);
       router.replace("/onboarding/welcome");

@@ -6,10 +6,14 @@ import {
   type OnboardingProfile,
 } from "@/lib/onboarding-storage";
 import {
+  clearLocalPaywallFunnelStep,
+  clearReachedPaywallSection,
   getLocalPaywallFunnelStep,
+  hasReachedPaywallSection,
   resolveAnonymousPostOnboardingRoute,
   routeForLocalPaywallFunnelStep,
 } from "@/lib/paywall-funnel-storage";
+import { getPendingPurchase } from "@/lib/pending-purchase-storage";
 import { evaluateSubscriptionAccess } from "@/lib/subscription-access";
 import { supabase } from "@/lib/supabase";
 
@@ -19,6 +23,14 @@ const QUESTIONNAIRE_COMPLETE_KEY = "onboarding_questionnaire_complete";
 const PRE_GOAL_ROUTES = [
   "/onboarding/welcome",
   "/onboarding/problem-hook",
+] as const;
+
+/** Screens after the questions, before the paywall. They need every answer. */
+const POST_QUESTIONNAIRE_ROUTES = [
+  "/onboarding/building-profile",
+  "/onboarding/gut-score",
+  "/onboarding/your-swap",
+  "/onboarding/scan",
 ] as const;
 
 /** The current 5-question profile block, in order. */
@@ -69,9 +81,20 @@ export async function isOnboardingQuestionnaireComplete(): Promise<boolean> {
   return flag === "1";
 }
 
-/** Clear onboarding-progress flags (last route, questionnaire-complete) — call on sign-out. */
+/** Clear onboarding-progress flags (last route, questionnaire-complete, reached paywall) — call on sign-out. */
 export async function clearOnboardingProgress(): Promise<void> {
   await AsyncStorage.multiRemove([LAST_ROUTE_KEY, QUESTIONNAIRE_COMPLETE_KEY]);
+  await clearReachedPaywallSection();
+}
+
+/**
+ * "Get started" begins a new run: drop completion and paywall markers left by an
+ * earlier run on this device, so quitting mid-run resumes this run's screen.
+ * Answers are kept (the screens prefill them).
+ */
+export async function startNewOnboardingRun(): Promise<void> {
+  await AsyncStorage.removeItem(QUESTIONNAIRE_COMPLETE_KEY);
+  await clearLocalPaywallFunnelStep();
 }
 
 async function fetchCloudOnboarding(userId: string): Promise<Partial<OnboardingProfile> | null> {
@@ -101,28 +124,19 @@ async function getMergedOnboardingProfile(userId?: string): Promise<OnboardingPr
   return mergeOnboardingProfiles(local, cloud);
 }
 
-async function resolvePreGoalRoute(profile: OnboardingProfile): Promise<string> {
-  const lastRoute = await getOnboardingLastRoute();
-  if (lastRoute && PRE_GOAL_ROUTES.includes(lastRoute as (typeof PRE_GOAL_ROUTES)[number])) {
-    return lastRoute;
-  }
-  if (hasAnyQuestionnaireProgress(profile)) {
-    return "/onboarding/goal";
-  }
-  return "/onboarding/welcome";
-}
-
-function resolveQuestionnaireRoute(profile: OnboardingProfile): string {
+function resolveQuestionnaireRoute(profile: OnboardingProfile): string | null {
   for (const step of QUESTIONNAIRE_STEPS) {
     if (!fieldIsAnswered(profile, step.field)) {
       return step.route;
     }
   }
-  return "/onboarding/building-profile";
+  return null;
 }
 
 /**
- * Resume the scan-first onboarding funnel from saved answers and last route.
+ * The screen to reopen for someone who quit onboarding before the paywall: the
+ * exact screen they left, unless it needs answers they haven't given (then the
+ * first unanswered question).
  */
 export async function resolveOnboardingResumeRoute(userId?: string): Promise<string> {
   if (userId) {
@@ -130,27 +144,28 @@ export async function resolveOnboardingResumeRoute(userId?: string): Promise<str
   }
 
   const profile = await getMergedOnboardingProfile(userId);
-
-  if (!profile.goal) {
-    return resolvePreGoalRoute(profile);
-  }
-
-  const questionnaireRoute = resolveQuestionnaireRoute(profile);
-  if (questionnaireRoute !== "/onboarding/building-profile") {
-    return questionnaireRoute;
-  }
-
+  const firstUnanswered = resolveQuestionnaireRoute(profile);
   const lastRoute = await getOnboardingLastRoute();
-  if (
-    lastRoute === "/onboarding/building-profile" ||
-    lastRoute === "/onboarding/gut-score" ||
-    lastRoute === "/onboarding/your-swap" ||
-    lastRoute === "/onboarding/scan"
-  ) {
+
+  if (lastRoute && PRE_GOAL_ROUTES.includes(lastRoute as (typeof PRE_GOAL_ROUTES)[number])) {
     return lastRoute;
   }
 
-  return "/onboarding/building-profile";
+  const questionIndex = QUESTIONNAIRE_STEPS.findIndex((step) => step.route === lastRoute);
+  if (lastRoute && questionIndex >= 0) {
+    const earlierAnswered = QUESTIONNAIRE_STEPS.slice(0, questionIndex).every((step) =>
+      fieldIsAnswered(profile, step.field),
+    );
+    return earlierAnswered ? lastRoute : (firstUnanswered ?? lastRoute);
+  }
+
+  if (lastRoute && POST_QUESTIONNAIRE_ROUTES.includes(lastRoute as (typeof POST_QUESTIONNAIRE_ROUTES)[number])) {
+    return firstUnanswered ?? lastRoute;
+  }
+
+  // No saved screen (new device, or an older build): go by the answers.
+  if (!hasAnyQuestionnaireProgress(profile)) return "/onboarding/welcome";
+  return firstUnanswered ?? "/onboarding/building-profile";
 }
 
 /** User is still in the scan-first block before the 5-question profile. */
@@ -239,16 +254,21 @@ export async function resolvePostQuestionnaireFunnelRoute(
 }
 
 /**
- * Startup route for users who have not finished the onboarding questionnaire.
+ * Startup route for users without a subscription. Signed out (still in the
+ * funnel): the screen they left, until they reach the paywall section; after
+ * that, always the paywall (or account creation once they've paid).
  */
 export async function resolveIncompleteOnboardingRoute(userId?: string): Promise<string> {
-  if (await userHasCompletedQuestionnaire(userId)) {
-    if (userId) {
+  if (userId) {
+    if (await userHasCompletedQuestionnaire(userId)) {
       return resolvePostQuestionnaireFunnelRoute(userId, {
         returningDevice: true,
       });
     }
+    return resolveOnboardingResumeRoute(userId);
+  }
+  if ((await getPendingPurchase()) || (await hasReachedPaywallSection())) {
     return resolveAnonymousPostOnboardingRoute();
   }
-  return resolveOnboardingResumeRoute(userId);
+  return resolveOnboardingResumeRoute();
 }
