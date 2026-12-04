@@ -24,8 +24,9 @@ function pkg(
 }
 
 const threeDays = { price: 0, periodUnit: "DAY", periodNumberOfUnits: 3, cycles: 1 };
-const yearly = pkg("ANNUAL", 49.99, threeDays);
-const weekly = pkg("WEEKLY", 4.99);
+// Live App Store prices (Dec 2026): yearly $59.99 with a 3-day trial, weekly $9.99, exit offer $29.99.
+const yearly = pkg("ANNUAL", 59.99, threeDays);
+const weekly = pkg("WEEKLY", 9.99);
 
 assert.equal(getFreeTrialDays(yearly, {}), 3, "eligible by default");
 assert.equal(getFreeTrialDays(yearly, { "ANNUAL-id": true }), 3);
@@ -33,26 +34,28 @@ assert.equal(getFreeTrialDays(yearly, { "ANNUAL-id": false }), null, "used trial
 assert.equal(getFreeTrialDays(weekly, {}), null, "no intro offer");
 assert.equal(getFreeTrialDays(null, {}), null);
 assert.equal(
-  getFreeTrialDays(pkg("ANNUAL", 49.99, { ...threeDays, price: 0.99 }), {}),
+  getFreeTrialDays(pkg("ANNUAL", 59.99, { ...threeDays, price: 0.99 }), {}),
   null,
   "a paid intro price is not a free trial",
 );
 assert.equal(
-  getFreeTrialDays(pkg("ANNUAL", 49.99, { price: 0, periodUnit: "WEEK", periodNumberOfUnits: 1, cycles: 1 }), {}),
+  getFreeTrialDays(pkg("ANNUAL", 59.99, { price: 0, periodUnit: "WEEK", periodNumberOfUnits: 1, cycles: 1 }), {}),
   7,
 );
 
 assert.equal(findPackage([weekly, yearly], "ANNUAL"), yearly);
 assert.equal(findPackage([yearly], "WEEKLY"), null, "a missing plan must never fall back to another");
 
-assert.equal(yearlySavingsPercent(weekly, yearly), 80);
+assert.equal(yearlySavingsPercent(weekly, yearly), 88, "$59.99 vs 52 × $9.99");
 assert.equal(yearlySavingsPercent(null, yearly), null);
 assert.equal(yearlySavingsPercent(pkg("WEEKLY", 0.5), pkg("ANNUAL", 100)), null, "no saving, no claim");
 
 const offer = pkg("ANNUAL", 29.99, threeDays);
-assert.equal(offerDiscountPercent(yearly, offer), 40);
-assert.equal(offerDiscountPercent(yearly, pkg("ANNUAL", 49.99)), null, "same price is no discount");
-assert.equal(offerDiscountPercent(yearly, pkg("ANNUAL", 59.99)), null, "dearer is no discount");
+assert.equal(offerDiscountPercent(yearly, offer), 50, "$29.99 vs $59.99 shows a clean 50% off");
+assert.equal(offerDiscountPercent(yearly, pkg("ANNUAL", 34.99)), 41, "rounds down, never overstates");
+assert.equal(offerDiscountPercent(pkg("ANNUAL", 49.99), offer), 40, "old $49.99 price gave 40%");
+assert.equal(offerDiscountPercent(yearly, pkg("ANNUAL", 59.99)), null, "same price is no discount");
+assert.equal(offerDiscountPercent(yearly, pkg("ANNUAL", 69.99)), null, "dearer is no discount");
 assert.equal(offerDiscountPercent(yearly, null), null);
 assert.equal(
   offerDiscountPercent(yearly, { ...offer, product: { ...offer.product, currencyCode: "EUR" } } as RevenueCatPackage),
@@ -71,7 +74,7 @@ assert.equal(
 );
 assert.equal(shouldShowExitOffer({ ...firstTimer, offer: null }), false, "no offering, no close button");
 assert.equal(shouldShowExitOffer({ ...firstTimer, regularYearly: null }), false);
-assert.equal(shouldShowExitOffer({ ...firstTimer, offer: pkg("ANNUAL", 49.99) }), false, "no real saving, no offer");
+assert.equal(shouldShowExitOffer({ ...firstTimer, offer: pkg("ANNUAL", 59.99) }), false, "no real saving, no offer");
 
 assert.equal(dateAfterDays(3, new Date(2026, 0, 30)), "February 2, 2026");
 
