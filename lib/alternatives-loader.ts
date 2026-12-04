@@ -28,6 +28,7 @@ import type { OnboardingProfile } from "@/lib/onboarding-storage";
 import { getCuratedSeedImageUrl, pickBestAlternativeImage } from "@/lib/product-image-recovery";
 import { isGoodOffImageUrl } from "@/lib/product-image-display";
 import { getStoredSwaps, primeStoredSwaps, storeSwaps, swapCacheKey } from "@/lib/swap-cache-storage";
+import { track } from "@/lib/analytics";
 import type { ScanResult } from "@/types/scan";
 
 /** Hard stop for the whole search; the OFF part has its own shorter budget. */
@@ -101,6 +102,9 @@ function hasGoodPhoto(alt: AlternativeProduct): boolean {
   return !!url && isGoodOffImageUrl(url);
 }
 
+/** What the first rows on screen came from. */
+type FirstSource = "saved" | "instant" | "photos" | "search";
+
 export async function loadAlternativesForScanResult(
   scanResult: ScanResult,
   profile: OnboardingProfile | null,
@@ -114,6 +118,15 @@ export async function loadAlternativesForScanResult(
   const key = inflightKey(scanResult, profile);
   // Start the search before anything else so it runs while the saved list is read.
   const searching = search(scanResult, profile, maxCount);
+  // Time from when the search started (often the scan's quick result) to rows on screen.
+  const startedAt = (key && inflight.get(key)?.at) || Date.now();
+  const first: { ms?: number; source?: FirstSource } = {};
+  const emit = options?.onEarlyResults
+    ? (alts: AlternativeProduct[], source: FirstSource) => {
+        if (first.source === undefined) Object.assign(first, { ms: Date.now() - startedAt, source });
+        options.onEarlyResults!(alts);
+      }
+    : null;
 
   await Promise.all([hydrateCanonicalProducts(), primeStoredSwaps()]);
 
@@ -127,9 +140,9 @@ export async function loadAlternativesForScanResult(
       )
     : [];
 
-  if (options?.onEarlyResults) {
+  if (emit) {
     if (saved.length > 0) {
-      options.onEarlyResults(saved);
+      emit(saved, "saved");
     } else {
       // 2. Instant curated picks whose canonical record is already known (no network).
       const instant = finalizeAlternativesForDisplay(
@@ -141,7 +154,7 @@ export async function loadAlternativesForScanResult(
         ),
         maxCount,
       );
-      if (instant.length > 0) options.onEarlyResults(instant);
+      if (instant.length > 0) emit(instant, "instant");
     }
   }
 
@@ -149,15 +162,26 @@ export async function loadAlternativesForScanResult(
   const filtered = filterAlternativeProductsForScan(scanResult, alts);
 
   // 3. Rows that already have a good photo show now; photo lookups for the rest follow.
-  if (options?.onEarlyResults && saved.length === 0) {
+  if (emit && saved.length === 0) {
     const withPhotos = finalizeAlternativesForDisplay(scanResult, filtered.filter(hasGoodPhoto), maxCount);
-    if (withPhotos.length > 0) options.onEarlyResults(withPhotos);
+    if (withPhotos.length > 0) emit(withPhotos, "photos");
   }
 
   const enriched = await enrichAlternativeProductsWithImages(filtered, scanResult.barcode?.trim() || undefined);
   const final = finalizeAlternativesForDisplay(scanResult, enriched, maxCount);
 
-  if (final.length === 0 && saved.length > 0) return saved;
+  const shown = final.length === 0 && saved.length > 0 ? saved : final;
   if (key && final.length > 0) storeSwaps(key, serializeAlternativesForStorage(final));
-  return final;
+
+  // One event per swap load on a scan page (not the trip suggestions, which pass no onEarlyResults).
+  if (emit) {
+    const done = Date.now() - startedAt;
+    track("swaps_loaded", {
+      first_ms: first.ms ?? (shown.length > 0 ? done : null),
+      first_source: first.source ?? (shown.length > 0 ? "search" : null),
+      final_ms: done,
+      count: shown.length,
+    });
+  }
+  return shown;
 }

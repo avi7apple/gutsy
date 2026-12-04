@@ -73,6 +73,7 @@ import {
   type ProductInfo,
 } from "@/lib/product-lookup";
 import { computeScores, type ComputedScores } from "@/lib/scoring-engine";
+import { readSharedSwapSearch, swapSearchKey } from "@/lib/swap-search-cache";
 import type { ScanResult } from "@/types/scan";
 
 const MAX_ALTERNATIVES = 6;
@@ -369,17 +370,37 @@ async function loadOffCandidates(
  */
 const OFF_TERM_CACHE_MS = 30 * 60_000;
 const offTermCache = new Map<string, { at: number; promise: Promise<ProductInfo[]> }>();
+/** How long to wait for the shared results before searching live. */
+const SHARED_SEARCH_WAIT_MS = 1_200;
 
-function cachedOffSearch(key: string, run: () => Promise<ProductInfo[]>): Promise<ProductInfo[]> {
+/**
+ * One swap search: the shared results other users' searches left on our server
+ * (lib/swap-search-cache.ts), else a live OFF search.
+ */
+function cachedOffSearch(key: string, live: () => Promise<ProductInfo[]>): Promise<ProductInfo[]> {
   const hit = offTermCache.get(key);
   if (hit && Date.now() - hit.at < OFF_TERM_CACHE_MS) return hit.promise;
-  const promise = run().then((rows) => {
-    // Don't keep an empty answer (usually a refusal); try again next time.
-    if (rows.length === 0) offTermCache.delete(key);
-    return rows;
-  });
+  const started = Date.now();
+  const promise = within(readSharedSwapSearch(key), SHARED_SEARCH_WAIT_MS, null)
+    .then((shared) => {
+      altDiag("shared search", { key, hit: shared !== null, count: shared?.length ?? 0, ms: Date.now() - started });
+      return shared ?? live();
+    })
+    .then((rows) => {
+      // Don't keep an empty answer (usually a refusal); try again next time.
+      if (rows.length === 0) offTermCache.delete(key);
+      return rows;
+    });
   offTermCache.set(key, { at: Date.now(), promise });
   return promise;
+}
+
+function offSearch(kind: "term" | "cat", value: string): Promise<ProductInfo[]> {
+  return cachedOffSearch(swapSearchKey(kind, value), () =>
+    kind === "cat"
+      ? searchOFFByCategory(value, OFF_PAGE_SIZE, undefined, OFF_SEARCH_OPTIONS)
+      : searchOFFByTerm(value, OFF_PAGE_SIZE, undefined, OFF_SEARCH_OPTIONS),
+  );
 }
 
 async function loadOffCandidatesForTerms(
@@ -391,29 +412,13 @@ async function loadOffCandidatesForTerms(
   const searches: Promise<ProductInfo[]>[] = [];
 
   for (const term of terms) {
-    if (term.includes("-") && !term.includes(" ")) {
-      searches.push(
-        cachedOffSearch(`cat:${term}`, () => searchOFFByCategory(term, OFF_PAGE_SIZE, undefined, OFF_SEARCH_OPTIONS)),
-      );
-    } else {
-      searches.push(
-        cachedOffSearch(`term:${term}`, () => searchOFFByTerm(term, OFF_PAGE_SIZE, undefined, OFF_SEARCH_OPTIONS)),
-      );
-    }
+    searches.push(offSearch(term.includes("-") && !term.includes(" ") ? "cat" : "term", term));
   }
 
   if (searches.length === 0) {
     if (getArchetypeOffSearchTerms(archetypeId).length === 0) {
-      for (const tag of detected.offCategoryTags.slice(0, 1)) {
-        searches.push(
-          searchOFFByCategory(tag, OFF_PAGE_SIZE, excludeBarcode, OFF_SEARCH_OPTIONS),
-        );
-      }
-      for (const term of detected.searchTerms.slice(0, 2)) {
-        searches.push(
-          searchOFFByTerm(term, OFF_PAGE_SIZE, excludeBarcode, OFF_SEARCH_OPTIONS),
-        );
-      }
+      for (const tag of detected.offCategoryTags.slice(0, 1)) searches.push(offSearch("cat", tag));
+      for (const term of detected.searchTerms.slice(0, 2)) searches.push(offSearch("term", term));
     }
   }
 
