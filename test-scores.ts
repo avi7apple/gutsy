@@ -428,6 +428,72 @@ const tests = [
       source: "openfoodfacts" as const,
     },
   },
+  // Drinks: soda words only count when the drink is sweetened (plain seltzer was scoring like Coke).
+  {
+    label: "Plain seltzer",
+    expected: "70-90",
+    product: {
+      name: "Seltzer",
+      brand: "Polar",
+      barcode: "drink-plain-seltzer",
+      categories: "waters",
+      ingredients: "Carbonated water",
+      nutrition: { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, sugar_g: 0, sodium_mg: 0 },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Flavored sparkling water",
+    expected: "62-80",
+    product: {
+      name: "Sparkling Water Lime",
+      brand: "LaCroix",
+      barcode: "drink-flavored-sparkling-water",
+      categories: "beverages, carbonated-drinks, waters",
+      ingredients: "Carbonated water, natural flavor",
+      nutrition: { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, sugar_g: 0, sodium_mg: 0 },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Store-brand cola",
+    expected: "18-32",
+    product: {
+      name: "Cola",
+      brand: "Great Value",
+      barcode: "drink-store-brand-cola",
+      categories: "sodas",
+      ingredients: "Carbonated water, high fructose corn syrup, caramel color, phosphoric acid, natural flavors, caffeine",
+      nutrition: { calories: 42, sugar_g: 11, sodium_mg: 10 },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Store-brand diet cola",
+    expected: "38-50",
+    product: {
+      name: "Diet Cola",
+      brand: "Great Value",
+      barcode: "drink-store-brand-diet-cola",
+      categories: "sodas",
+      ingredients: "Carbonated water, caramel color, aspartame, phosphoric acid, potassium benzoate, natural flavors, caffeine",
+      nutrition: { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, sugar_g: 0, sodium_mg: 0 },
+      source: "openfoodfacts" as const,
+    },
+  },
+  {
+    label: "Spiked seltzer",
+    expected: "25-40",
+    product: {
+      name: "Spiked Seltzer Lime",
+      brand: "",
+      barcode: "drink-spiked-seltzer",
+      categories: "beverages",
+      ingredients: "Carbonated water, alcohol, natural flavor",
+      nutrition: { calories: 0, protein_g: 0, carbs_g: 0, fat_g: 0, sugar_g: 0, sodium_mg: 0 },
+      source: "openfoodfacts" as const,
+    },
+  },
 ];
 
 let allPass = true;
