@@ -6,7 +6,7 @@ import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { analyzeScan, ProductNotFoundError } from "@/lib/analyze-scan";
 import { isOpenFoodFactsRateLimited } from "@/lib/product-lookup";
-import { loadAlternativesForScanResult } from "@/lib/alternatives-loader";
+import { loadAlternativesForScanResult, prefetchAlternativesForScan } from "@/lib/alternatives-loader";
 import { reconcileAlternatives } from "@/lib/canonical-alternatives";
 import { parseDiscoverScanRouteParams } from "@/lib/curated-product-resolve";
 import { prefetchBarcodeScan } from "@/lib/discover-scan-prefetch";
@@ -435,6 +435,8 @@ export default function ScanResultScreen() {
           },
           activeProfile,
           (quick) => {
+            // Start finding swaps now, while the rest of the scan finishes.
+            prefetchAlternativesForScan(quick, activeProfile);
             setResult(quick);
             if (!quickShown) {
               quickShown = true;
@@ -688,7 +690,8 @@ export default function ScanResultScreen() {
         onScanAgain={() => router.push("/(tabs)/scan")}
         fromOnboarding={false}
         savedAlternatives={savedAlternatives}
-        alternativesLoading={alternativesLoading || savedAlternatives === null}
+        // Show swaps as soon as any are ready; the skeleton only while there are none yet.
+        alternativesLoading={savedAlternatives === null || (alternativesLoading && savedAlternatives.length === 0)}
         footerOverlayHeight={swapFrom ? TRIP_DECISION_BAR_HEIGHT + insets.bottom : undefined}
       />
       {swapFrom && activeTrip ? (
