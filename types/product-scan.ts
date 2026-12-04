@@ -107,6 +107,11 @@ export interface ProductInsight {
   healthSummary?: string;
   /** What the AI summary may use (lib/ai-scan-summary.ts). Absent on older scans: they keep their text. */
   summaryFacts?: SummaryFacts;
+  /**
+   * The AI rewrite of the rule text, fetched during the scan so the card shows its
+   * final words at once. Absent when the AI was off, slow or failed its checks.
+   */
+  aiSummary?: string;
   /** Result of the openFDA recall lookup; "unknown" when not checked. */
   recallStatus: RecallStatus;
   recallDetails?: RecallDetails;

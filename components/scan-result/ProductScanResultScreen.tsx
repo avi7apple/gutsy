@@ -27,6 +27,7 @@ import { ProductInfoCard, type RecallRouteParams } from "./ProductInfoCard";
 import { ChainMenuSourceCard } from "./ChainMenuSourceCard";
 import { ProductFeedbackButton } from "./ProductFeedbackButton";
 import { ScanResultCTAs } from "./ScanResultCTAs";
+import { ScanResultSkeletonSections } from "./ScanResultSkeleton";
 import { ShareScanButton } from "./ShareScanButton";
 import { hasNutrition } from "@/lib/scan-result/nutrition-facts";
 import { H_PAD, SECTION_GAP } from "./scan-result-styles";
@@ -53,6 +54,8 @@ interface ProductScanResultScreenProps {
   dragHandlers?: any;
   onDismiss: () => void;
   onExpand?: () => void;
+  /** The user started scrolling the content (a collapsed sheet opens to full screen). */
+  onContentScrollStart?: () => void;
   onScanAgain?: () => void;
   onContinue?: () => void;
   onSelectAlternative: (alt: ProductAlternative) => void;
@@ -88,6 +91,7 @@ export function ProductScanResultScreen({
   dragHandlers,
   onDismiss,
   onExpand,
+  onContentScrollStart,
   onScanAgain,
   onContinue,
   onSelectAlternative,
@@ -105,6 +109,7 @@ export function ProductScanResultScreen({
   demo = false,
 }: ProductScanResultScreenProps) {
   const insets = useSafeAreaInsets();
+  const pending = Boolean(result.analysis_pending);
 
   const baseInsight: ProductInsight = useMemo(
     () => getProductInsightFromScan(result, savedAlternatives, profile),
@@ -285,130 +290,140 @@ export function ProductScanResultScreen({
         ]}
         showsVerticalScrollIndicator={false}
         scrollEnabled={scrollEnabled}
+        onScrollBeginDrag={onContentScrollStart}
       >
-        {topSlot ? (
-          <>
-            {topSlot}
-            <View style={styles.gap} />
-          </>
-        ) : null}
-        {insight.recallStatus === "found" && insight.recallDetails ? (
-          <>
-            <RecallAlertBanner insight={insight} onRecallPress={onRecallPress} />
-            <View style={styles.gap} />
-          </>
-        ) : null}
-        <ProductInfoCard
-          hideImpact={hideDetails}
-          recallLocked={hideDetails}
-          insight={insight}
-          barcode={result.barcode ?? undefined}
-          hookIngredient={hookIngredient}
-          bloatScore={result.bloat_score}
-          skinScore={result.skin_score}
-          digestionScore={result.digestion_score}
-          energyScore={result.energy_score}
-          impactDetails={result.analysis.impactDetails}
-          captureMethod={result.capture_method}
-          scanConfidence={result.confidence}
-          pending={Boolean(result.analysis_pending)}
-          onRecallPress={onRecallPress}
-        />
-        <View style={styles.gap} />
-        {afterScoreSlot ? (
-          <>
-            {afterScoreSlot}
-            <View style={styles.gap} />
-          </>
-        ) : null}
-        {hideDetails ? null : (
-          <>
-            {concerns.length > 0 ? (
-              <>
-                <FlagListCard title="What's not great" flags={concerns} tone="concern" />
-                <View style={styles.gap} />
-              </>
-            ) : null}
-            {positives.length > 0 ? (
-              <>
-                <FlagListCard title="What's good" flags={positives} tone="positive" />
-                <View style={styles.gap} />
-              </>
-            ) : null}
-            <BestSwapCard
-              alternatives={alternatives}
-              currentScore={insight.gutsyScore}
-              loading={alternativesLoading}
-              alternativesLocked={alternativesLocked}
-              onSelectAlternative={onSelectAlternative}
-              onLockedAlternativePress={onLockedAlternativePress}
-              scannedProduct={scannedProduct}
-              scannedShortName={scannedShortName}
-              scannedImageUrl={insight.productImageUrl}
-              scannedBarcode={result.barcode ?? undefined}
-              scannedFullName={insight.productName}
-              scannedImageSource={insight.productImageSource}
-              swap={alternativeSwap}
-              canFavorite={canSave}
-              isFavorite={isFavorite}
-              onToggleFavorite={handleToggleFavorite}
-            />
-            <View style={styles.gap} />
-            {result.scan_type === "chain_menu" && result.source_url ? (
-              <>
-                <ChainMenuSourceCard
-                  chainName={result.manufacturer ?? "chain"}
-                  sourceUrl={result.source_url}
-                  allergens={result.chain_allergens}
-                />
-                <View style={styles.gap} />
-              </>
-            ) : null}
-            {insight.ingredients.length > 0 || (result.ingredients?.length ?? 0) > 0 ? (
-              <>
-                <IngredientsDropdown
-                  ingredients={insight.ingredients}
-                  rawLabelIngredients={result.ingredients}
-                  additivesCount={insight.atAGlance.additivesCount}
-                  seedOils={insight.atAGlance.seedOils}
-                  realFoodRatio={insight.atAGlance.realFoodRatio}
-                  productContext={{
-                    productName: insight.productName,
-                    brandName: insight.brandName,
-                    gutsyScore: insight.gutsyScore,
-                    hasAlternatives: alternatives.length > 0,
-                  }}
-                  onIngredientPress={onIngredientPress}
-                />
-                <View style={styles.gap} />
-              </>
-            ) : null}
-            {hasNutrition(result.nutrition) ? (
-              <>
-                <NutritionFactsDropdown
-                  nutrition={result.nutrition}
-                  servingDisplay={result.analysis.serving_size_display}
-                />
-                <View style={styles.gap} />
-              </>
-            ) : null}
-          </>
-        )}
-        {demo ? null : (
-          <ProductFeedbackButton
-            context={{
-              scanId: savedScanId,
-              barcode: result.barcode,
-              productName: insight.productName,
-              brandName: insight.brandName,
-              gutsyScore: insight.gutsyScore,
-            }}
+        {/* While the scan is still finishing (summary, recall check), the whole card
+            waits as a skeleton so everything appears together, once. */}
+        {pending ? (
+          <ScanResultSkeletonSections
+            preview={{ name: insight.productName, brand: insight.brandName, imageUrl: insight.productImageUrl ?? null }}
           />
-        )}
-        {stickyScan || stickyContinue || demo ? null : (
+        ) : (
           <>
-            <View style={styles.gap} />
-            <ScanResultCTAs onScanAgain={onScanAgain} />
+          {topSlot ? (
+            <>
+              {topSlot}
+              <View style={styles.gap} />
+            </>
+          ) : null}
+          {insight.recallStatus === "found" && insight.recallDetails ? (
+            <>
+              <RecallAlertBanner insight={insight} onRecallPress={onRecallPress} />
+              <View style={styles.gap} />
+            </>
+          ) : null}
+          <ProductInfoCard
+            hideImpact={hideDetails}
+            recallLocked={hideDetails}
+            insight={insight}
+            barcode={result.barcode ?? undefined}
+            hookIngredient={hookIngredient}
+            bloatScore={result.bloat_score}
+            skinScore={result.skin_score}
+            digestionScore={result.digestion_score}
+            energyScore={result.energy_score}
+            impactDetails={result.analysis.impactDetails}
+            captureMethod={result.capture_method}
+            scanConfidence={result.confidence}
+              onRecallPress={onRecallPress}
+          />
+          <View style={styles.gap} />
+          {afterScoreSlot ? (
+            <>
+              {afterScoreSlot}
+              <View style={styles.gap} />
+            </>
+          ) : null}
+          {hideDetails ? null : (
+            <>
+              {concerns.length > 0 ? (
+                <>
+                  <FlagListCard title="What's not great" flags={concerns} tone="concern" />
+                  <View style={styles.gap} />
+                </>
+              ) : null}
+              {positives.length > 0 ? (
+                <>
+                  <FlagListCard title="What's good" flags={positives} tone="positive" />
+                  <View style={styles.gap} />
+                </>
+              ) : null}
+              <BestSwapCard
+                alternatives={alternatives}
+                currentScore={insight.gutsyScore}
+                loading={alternativesLoading}
+                alternativesLocked={alternativesLocked}
+                onSelectAlternative={onSelectAlternative}
+                onLockedAlternativePress={onLockedAlternativePress}
+                scannedProduct={scannedProduct}
+                scannedShortName={scannedShortName}
+                scannedImageUrl={insight.productImageUrl}
+                scannedBarcode={result.barcode ?? undefined}
+                scannedFullName={insight.productName}
+                scannedImageSource={insight.productImageSource}
+                swap={alternativeSwap}
+                canFavorite={canSave}
+                isFavorite={isFavorite}
+                onToggleFavorite={handleToggleFavorite}
+              />
+              <View style={styles.gap} />
+              {result.scan_type === "chain_menu" && result.source_url ? (
+                <>
+                  <ChainMenuSourceCard
+                    chainName={result.manufacturer ?? "chain"}
+                    sourceUrl={result.source_url}
+                    allergens={result.chain_allergens}
+                  />
+                  <View style={styles.gap} />
+                </>
+              ) : null}
+              {insight.ingredients.length > 0 || (result.ingredients?.length ?? 0) > 0 ? (
+                <>
+                  <IngredientsDropdown
+                    ingredients={insight.ingredients}
+                    rawLabelIngredients={result.ingredients}
+                    additivesCount={insight.atAGlance.additivesCount}
+                    seedOils={insight.atAGlance.seedOils}
+                    realFoodRatio={insight.atAGlance.realFoodRatio}
+                    productContext={{
+                      productName: insight.productName,
+                      brandName: insight.brandName,
+                      gutsyScore: insight.gutsyScore,
+                      hasAlternatives: alternatives.length > 0,
+                    }}
+                    onIngredientPress={onIngredientPress}
+                  />
+                  <View style={styles.gap} />
+                </>
+              ) : null}
+              {hasNutrition(result.nutrition) ? (
+                <>
+                  <NutritionFactsDropdown
+                    nutrition={result.nutrition}
+                    servingDisplay={result.analysis.serving_size_display}
+                  />
+                  <View style={styles.gap} />
+                </>
+              ) : null}
+            </>
+          )}
+          {demo ? null : (
+            <ProductFeedbackButton
+              context={{
+                scanId: savedScanId,
+                barcode: result.barcode,
+                productName: insight.productName,
+                brandName: insight.brandName,
+                gutsyScore: insight.gutsyScore,
+              }}
+            />
+          )}
+          {stickyScan || stickyContinue || demo ? null : (
+            <>
+              <View style={styles.gap} />
+              <ScanResultCTAs onScanAgain={onScanAgain} />
+            </>
+          )}
           </>
         )}
       </ScrollView>

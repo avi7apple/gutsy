@@ -3,7 +3,6 @@ import { identify, track } from "@/lib/analytics";
 import {
   DEMO_SCAN_PHOTO,
   DEMO_SCAN_SCENE,
-  prefetchDemoScanInsights,
 } from "@/lib/onboarding-demo-scan";
 import WelcomeHero from "@/components/onboarding/WelcomeHero";
 import {
@@ -22,6 +21,7 @@ import {
 import {
   hasAnyQuestionnaireProgress,
   hydrateOnboardingFromCloud,
+  startNewOnboardingRun,
   userHasCompletedQuestionnaire,
 } from "@/lib/onboarding-progress";
 import { getOnboardingProfile } from "@/lib/onboarding-storage";
@@ -152,7 +152,7 @@ export default function WelcomeScreen() {
   const handleGetStarted = () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     track("onboarding_get_started_clicked");
-    prefetchDemoScanInsights();
+    void startNewOnboardingRun();
     router.push("/onboarding/problem-hook" as Href);
   };
 

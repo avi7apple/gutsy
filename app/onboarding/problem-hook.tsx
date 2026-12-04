@@ -6,12 +6,10 @@ import {
   DEMO_PRODUCT_SHORT_NAME,
   getDemoScanResult,
   getDemoSwap,
-  prefetchDemoScanInsights,
-  subscribeDemoScanInsights,
 } from "@/lib/onboarding-demo-scan";
 import { getProductInsightFromScan } from "@/lib/scan-result/map-legacy-scan";
 import { useRouter, type Href } from "expo-router";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useMemo } from "react";
 
 /**
  * Onboarding hook: Gutsy scans a real product in front of the user and the
@@ -20,16 +18,8 @@ import React, { useEffect, useMemo, useState } from "react";
  */
 export default function ProblemHookScreen() {
   const router = useRouter();
-  const [insightsVersion, setInsightsVersion] = useState(0);
 
-
-  useEffect(() => {
-    prefetchDemoScanInsights();
-    return subscribeDemoScanInsights(() => setInsightsVersion((v) => v + 1));
-  }, []);
-
-  // insightsVersion re-reads the result once the live AI insight arrives.
-  const result = useMemo(() => getDemoScanResult(null), [insightsVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  const result = useMemo(() => getDemoScanResult(null), []);
   // What the collapsed sheet shows: a short name, and the reason to answer the questions.
   const hookResult = useMemo(() => {
     const hook = "That's for most people. Yours may differ.";

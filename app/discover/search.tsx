@@ -1,3 +1,4 @@
+import { prefetchBarcodeScan } from "@/lib/discover-scan-prefetch";
 import { DiscoverBrandReportRow } from "@/components/discover/DiscoverBrandReportRow";
 import { track } from "@/lib/analytics";
 import {
@@ -153,6 +154,9 @@ export default function DiscoverProductSearchScreen() {
     (barcode: string, hint?: ProductInfo) => {
       rememberSearch(inputValue);
       track("search_result_opened", { query: inputValue.trim().toLowerCase(), position: positionOf.current(barcode) });
+      // Start the lookup, recall check and photo now; with the name in hand the recall
+      // check needn't wait for the lookup.
+      prefetchBarcodeScan(barcode, hint?.name ? { name: hint.name, brand: hint.brand, imageUrl: hint.imageUrl } : undefined);
       router.push({
         pathname: "/scan-result",
         params: {

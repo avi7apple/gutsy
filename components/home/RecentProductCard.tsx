@@ -7,13 +7,9 @@ import { capitalizeWords } from "@/lib/utils/text-formatting";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withTiming,
-} from "react-native-reanimated";
+
+/** Open Food Facts' image server is sometimes very slow: a failed photo is retried, not dropped for good. */
+const IMAGE_RETRY_DELAYS_MS = [3_000, 10_000];
 
 export type RecentProductScan = {
   id: string;
@@ -46,12 +42,11 @@ function getTimeAgo(dateString: string): string {
 interface RecentProductCardProps {
   scan: RecentProductScan;
   onPress: () => void;
-  delayMs?: number;
   /** Last row in the card: no divider under it. */
   last?: boolean;
 }
 
-export function RecentProductCard({ scan, onPress, delayMs = 0, last = false }: RecentProductCardProps) {
+export function RecentProductCard({ scan, onPress, last = false }: RecentProductCardProps) {
   const score = scan.gut_score ?? null;
   const timeAgo = getTimeAgo(scan.created_at);
   const displayName = capitalizeWords(scan.product_name ?? scan.food_name);
@@ -60,9 +55,12 @@ export function RecentProductCard({ scan, onPress, delayMs = 0, last = false }: 
 
   const [imageUri, setImageUri] = useState<string | null>(scan.image_url);
   const recoveryAttemptedRef = useRef(false);
+  const retriesRef = useRef(0);
+  const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     recoveryAttemptedRef.current = false;
+    retriesRef.current = 0;
     setImageUri(scan.image_url);
     if (scan.image_url || !scan.barcode) return;
     let cancelled = false;
@@ -75,9 +73,23 @@ export function RecentProductCard({ scan, onPress, delayMs = 0, last = false }: 
     return () => { cancelled = true; };
   }, [scan.id, scan.image_url, scan.barcode, scan.product_name, scan.food_name]);
 
+  useEffect(() => () => {
+    if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+  }, []);
+
+  /** Show the placeholder for now and try the photo again a little later. */
+  const retryLater = (url: string | null) => {
+    setImageUri(null);
+    const delay = IMAGE_RETRY_DELAYS_MS[retriesRef.current];
+    if (!url || delay == null) return;
+    retriesRef.current += 1;
+    retryTimerRef.current = setTimeout(() => setImageUri(url), delay);
+  };
+
   const handleImageError = () => {
+    const failed = imageUri;
     if (recoveryAttemptedRef.current || !scan.barcode) {
-      setImageUri(null);
+      retryLater(failed);
       return;
     }
     recoveryAttemptedRef.current = true;
@@ -86,31 +98,12 @@ export function RecentProductCard({ scan, onPress, delayMs = 0, last = false }: 
       name: scan.product_name ?? scan.food_name,
       forceRefresh: true,
     })
-      .then((url) => setImageUri(url && url !== imageUri ? url : null))
-      .catch(() => setImageUri(null));
+      .then((url) => (url && url !== failed ? setImageUri(url) : retryLater(failed)))
+      .catch(() => retryLater(failed));
   };
 
-  const opacity = useSharedValue(0);
-  const translateY = useSharedValue(12);
-
-  useEffect(() => {
-    opacity.value = withDelay(
-      delayMs,
-      withTiming(1, { duration: 500, easing: Easing.out(Easing.ease) }),
-    );
-    translateY.value = withDelay(
-      delayMs,
-      withTiming(0, { duration: 500, easing: Easing.out(Easing.ease) }),
-    );
-  }, [delayMs, opacity, translateY]);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    transform: [{ translateY: translateY.value }],
-  }));
-
   return (
-    <Animated.View style={animatedStyle}>
+    <View>
       <TouchableOpacity style={[styles.row, !last && styles.divider]} onPress={onPress} activeOpacity={0.7}>
         <View style={styles.thumb}>
           {imageUri ? (
@@ -141,7 +134,7 @@ export function RecentProductCard({ scan, onPress, delayMs = 0, last = false }: 
           </View>
         ) : null}
       </TouchableOpacity>
-    </Animated.View>
+    </View>
   );
 }
 

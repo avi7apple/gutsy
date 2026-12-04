@@ -5,6 +5,7 @@
  */
 
 import { buildAtAGlance, gutsyScoreToHealthGrade } from "@/lib/product-at-a-glance";
+import { AI_SUMMARY_WAIT_MS, getAiScanSummaryWithin } from "@/lib/ai-scan-summary";
 import { INGREDIENT_TEXT_SOURCE } from "@/lib/ingredient-library/config";
 import { SCAN_TEXT_SOURCE } from "@/lib/scan-text-config";
 import { buildScanDescription } from "@/lib/scan-description";
@@ -312,27 +313,35 @@ export async function buildProductInsight(
 
   const ingredients = normalizeIngredients(ingredientsLlm?.ingredients);
 
-  const recall = await recallPromise;
-
-  const deterministicFlags = defaultHealthFlags(
-    atAGlance,
-    product.ingredients ?? "",
-    scores,
-    product.nutrition,
-    profile,
-    recall,
-  );
-
-  const healthFlags = deterministicFlags;
-
   const adjustments = rulesText ? getUserAdjustments(product, profile) : [];
-  const ruleSummary = rulesText
-    ? buildScanDescription({ score: gutsyScore, flags: healthFlags, adjustments, product })
-    : "";
-  // The card may swap in an AI rewrite of the rule text, grounded in these facts only.
-  const summaryFacts = ruleSummary
-    ? buildSummaryFacts({ product, flags: healthFlags, score: gutsyScore, adjustments, goal: profile?.goal, ruleText: ruleSummary })
-    : undefined;
+  const describe = (flags: HealthFlag[]) => {
+    const ruleText = rulesText ? buildScanDescription({ score: gutsyScore, flags, adjustments, product }) : "";
+    // The card may show an AI rewrite of the rule text, grounded in these facts only.
+    const facts = ruleText
+      ? buildSummaryFacts({ product, flags, score: gutsyScore, adjustments, goal: profile?.goal, ruleText })
+      : undefined;
+    return { ruleText, facts };
+  };
+  const flagsFor = (recall: RecallCheckResult) =>
+    defaultHealthFlags(atAGlance, product.ingredients ?? "", scores, product.nutrition, profile, recall);
+
+  // The recall check only changes the flags when a recall is found (rare), so the AI
+  // description starts now from the no-recall flags instead of waiting on the check.
+  const early = describe(flagsFor({ status: "unknown" }));
+  const earlyAi = early.facts ? getAiScanSummaryWithin(early.facts, AI_SUMMARY_WAIT_MS) : Promise.resolve(null);
+
+  const recall = await recallPromise;
+  const healthFlags = flagsFor(recall);
+  const recallFound = recall.status === "found";
+  const { ruleText: ruleSummary, facts: summaryFacts } = recallFound ? describe(healthFlags) : early;
+  // Waited for here, so the card appears once with its final words instead of
+  // swapping text in front of the user. Past the cap the rule text is used (the
+  // call still finishes and is saved on the phone for the next view).
+  const aiSummary = recallFound
+    ? summaryFacts
+      ? await getAiScanSummaryWithin(summaryFacts, AI_SUMMARY_WAIT_MS)
+      : null
+    : await earlyAi;
 
   const healthSummary =
     ruleSummary ||
@@ -350,6 +359,7 @@ export async function buildProductInsight(
     gutReaction: healthSummary,
     healthSummary,
     summaryFacts,
+    ...(aiSummary ? { aiSummary } : {}),
     recallStatus: recall.status,
     recallDetails: 'details' in recall ? recall.details : undefined,
     recallHistory: 'history' in recall ? recall.history : undefined,

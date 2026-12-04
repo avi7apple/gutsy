@@ -121,4 +121,18 @@ export function getAiScanSummary(facts: SummaryFacts): Promise<string | null> {
   return job;
 }
 
+/** How long a scan waits for the AI text before showing the rule text instead. */
+export const AI_SUMMARY_WAIT_MS = 3_500;
+
+/**
+ * The AI text if it's ready within `waitMs` (a saved one is instant), else null.
+ * A call still running keeps going and is saved for the next view.
+ */
+export function getAiScanSummaryWithin(facts: SummaryFacts, waitMs: number): Promise<string | null> {
+  return Promise.race([
+    getAiScanSummary(facts),
+    new Promise<null>((resolve) => setTimeout(() => resolve(null), waitMs)),
+  ]);
+}
+
 void loadStored();

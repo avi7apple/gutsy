@@ -3,7 +3,7 @@ import { ShoppingListCard } from "@/components/history/ShoppingListCard";
 import { FadeIn, ShoppingHistorySkeleton } from "@/components/SkeletonCard";
 import { Colors, Fonts, ScanResultColors } from "@/constants/theme";
 import { itemCountLabel, trendVsPrevious } from "@/lib/haul/haul-stats";
-import { listHauls, saveHaul } from "@/lib/haul/haul-store";
+import { listHauls, saveHaul, syncHauls } from "@/lib/haul/haul-store";
 import type { Haul } from "@/lib/haul/types";
 import { getScoreRiskBadgeStyles } from "@/lib/scan-result/risk-colors";
 import { tripToHaul } from "@/lib/trip/trip-logic";
@@ -69,6 +69,9 @@ export function ShoppingHistory({ header }: { header: React.ReactNode }) {
       let cancelled = false;
       void listHauls().then((list) => {
         if (!cancelled) setHauls(list);
+      });
+      void syncHauls().then((changed) => {
+        if (changed && !cancelled) void listHauls().then((list) => !cancelled && setHauls(list));
       });
       return () => {
         cancelled = true;

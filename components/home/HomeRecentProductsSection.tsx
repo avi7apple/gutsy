@@ -68,7 +68,6 @@ export function HomeRecentProductsSection({
                 key={scan.id}
                 scan={scan}
                 onPress={() => onPressScan(scan.id)}
-                delayMs={index * 50}
                 last={index === scans.length - 1}
               />
             ))}

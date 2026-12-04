@@ -15,8 +15,7 @@ import { ImpactRow, type ImpactAreaId, type ImpactChip } from "./ImpactRow";
 import { DesignIcon } from "./DesignIcons";
 import { cardStyles } from "./scan-result-styles";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
-import { useAiScanSummary } from "@/lib/hooks/use-ai-scan-summary";
-import Animated, { FadeIn } from "react-native-reanimated";
+import { storedAiSummary } from "@/lib/ai-scan-summary";
 
 export type RecallRouteParams = {
   recallNumber: string;
@@ -324,20 +323,17 @@ export function ProductInfoCard({
   );
 }
 
-/** The rule text at once; the AI rewrite fades in over it when it arrives and passes its checks. */
+/**
+ * The description, final from the first frame: the AI text the scan waited for
+ * (or one saved on this phone), else the rule text. Nothing swaps in later.
+ * Only replaces the rule text itself, so hand-written copy (onboarding) stays.
+ */
 function SummaryText({ insight }: { insight: ProductInsight }) {
   const shown = insight.healthSummary ?? insight.gutReaction;
-  const ai = useAiScanSummary(insight.summaryFacts, shown);
-  if (!ai.text) return <Text style={styles.healthSummary}>{shown}</Text>;
-  return (
-    <Animated.Text
-      key="ai"
-      entering={ai.fresh ? FadeIn.duration(420) : undefined}
-      style={styles.healthSummary}
-    >
-      {ai.text}
-    </Animated.Text>
-  );
+  const facts = insight.summaryFacts;
+  const isRuleText = !!facts && facts.v === 1 && !!shown && shown.trim() === facts.ruleText.trim();
+  const text = isRuleText ? (insight.aiSummary ?? storedAiSummary(facts) ?? shown) : shown;
+  return <Text style={styles.healthSummary}>{text}</Text>;
 }
 
 const styles = StyleSheet.create({

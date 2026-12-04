@@ -96,6 +96,7 @@ export interface RecallCheckParams {
 
 const recallCache = new Map<string, { result: RecallCheckResult; ts: number }>();
 const RECALL_CACHE_TTL_MS = 30 * 60 * 1000;
+const recallInflight = new Map<string, Promise<RecallCheckResult>>();
 /**
  * Bump this when matching logic changes so:
  *   - in-memory cached results from the old version are dropped (different cache key)
@@ -299,7 +300,15 @@ export async function checkProductRecall(
   if (cached && Date.now() - cached.ts < RECALL_CACHE_TTL_MS) {
     return cached.result;
   }
+  // A check already running for this product (a prefetch on tap) is shared, not repeated.
+  const running = recallInflight.get(cacheKey);
+  if (running) return running;
+  const check = runRecallCheck(params, cacheKey).finally(() => recallInflight.delete(cacheKey));
+  recallInflight.set(cacheKey, check);
+  return check;
+}
 
+async function runRecallCheck(params: RecallCheckParams, cacheKey: string): Promise<RecallCheckResult> {
   try {
     const variants = barcodeVariants(params.barcode ?? "");
     const brand = params.brandName?.trim() ?? "";

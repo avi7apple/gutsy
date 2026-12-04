@@ -9,6 +9,7 @@
  */
 
 import { isNetworkRequestFailure } from "@/lib/network-errors";
+import { warmUpGroqProxy } from "@/lib/groq-client";
 import { pickUsEnglishName } from "@/lib/discover-us-filter";
 import { filterToMarket, getActiveMarket } from "@/lib/market";
 import { getDiscoverCategoryCuratedByBarcode } from "@/lib/discover-category-seeds";
@@ -1704,6 +1705,8 @@ export async function lookupProductImageFromFallbackApis(
  * scan is as fast as subsequent ones.  Fire-and-forget — errors are ignored.
  */
 export function warmUpConnections(): void {
+  // The card's AI description goes through the proxy: boot it before the scan needs it.
+  warmUpGroqProxy();
   fetch(
     `https://world.openfoodfacts.org/api/v2/product/0.json?fields=code,image_front_small_url`,
     { headers: { "User-Agent": "Gutsy/1.0" } },
