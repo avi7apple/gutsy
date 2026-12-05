@@ -310,7 +310,8 @@ export default function DemoScanStage({
             <Ionicons name="arrow-back" size={rf(20)} color="#FFFFFF" />
           </Pressable>
         ) : (
-          <View style={styles.backButton} />
+          // Keeps the title centred; no back here, so nothing to draw.
+          <View style={styles.backButtonSpacer} />
         )}
         <View style={styles.headerCenter}>
           <Animated.View style={[styles.headerText, { opacity: titleOpacity }]}>

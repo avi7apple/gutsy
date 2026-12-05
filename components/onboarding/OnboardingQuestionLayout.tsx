@@ -107,7 +107,8 @@ export default function OnboardingQuestionLayout({
               <Ionicons name="arrow-back" size={rf(20)} color="#1A1A1A" />
             </TouchableOpacity>
           ) : (
-            <View style={styles.backButton} />
+            // Keeps the header in place; no back here, so nothing to draw.
+            <View style={styles.backSpacer} />
           )}
           {showProgress ? (
             <>
@@ -182,6 +183,7 @@ const styles = StyleSheet.create({
     paddingTop: rs(Spacing.sm),
     gap: rs(Spacing.md),
   },
+  backSpacer: { width: rs(44), height: rs(44) },
   backButton: {
     width: rs(44),
     height: rs(44),
