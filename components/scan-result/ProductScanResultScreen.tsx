@@ -390,6 +390,7 @@ export function ProductScanResultScreen({
                       brandName: insight.brandName,
                       gutsyScore: insight.gutsyScore,
                       hasAlternatives: alternatives.length > 0,
+                      productImageUrl: insight.productImageUrl,
                     }}
                     onIngredientPress={onIngredientPress}
                   />

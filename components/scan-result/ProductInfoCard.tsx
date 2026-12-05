@@ -1,6 +1,7 @@
 import { Shimmer } from "@/components/SkeletonCard";
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import { CachedImage } from "@/components/ui/CachedImage";
+import { ProductPhoto } from "@/components/ui/ProductPhoto";
 import { isHeuristicOffImageUrl, normalizeOffImageUrl } from "@/lib/off-image";
 import { resolveProductImageUrl } from "@/lib/product-image-recovery";
 import { getHookHighlight } from "@/lib/scan-hook-highlight";
@@ -132,6 +133,27 @@ export function ProductInfoCard({
   const imageSource: ImageSourcePropType | null =
     insight.productImageSource ?? (imageUri && !imageFailed ? { uri: imageUri } : null);
 
+  const imageKey =
+    imageUri ?? (typeof insight.productImageSource === "number" ? String(insight.productImageSource) : "menu-item");
+  const handleImageError = () => {
+    if (imageFailed) return;
+    setImageRecovering(true);
+    void resolveProductImageUrl({
+      barcode: barcode ?? "",
+      name: insight.productName,
+      brand: insight.brandName,
+      existingUrl: imageUri,
+      forceRefresh: true,
+    }).then((recovered) => {
+      setImageRecovering(false);
+      if (recovered && recovered !== imageUri) {
+        setImageUri(recovered);
+        return;
+      }
+      setImageFailed(true);
+    });
+  };
+
   const tier = getScoreTier(insight.gutsyScore);
   const markerLeft = `${Math.min(Math.max(getMeterPosition(insight.gutsyScore), 3), 97)}%` as const;
 
@@ -146,35 +168,26 @@ export function ProductInfoCard({
                   <Shimmer width={rs(104)} height={rs(104)} borderRadius={rs(18)} />
                 </View>
               ) : null}
-              <CachedImage
-                source={imageSource}
-                style={styles.image}
-                contentFit={insight.productImageContentFit ?? "cover"}
-                recyclingKey={
-                  imageUri ??
-                  (typeof insight.productImageSource === "number" ? String(insight.productImageSource) : "menu-item")
-                }
-                priority="high"
-                onLoad={() => setImageLoaded(true)}
-                onError={() => {
-                  if (imageFailed) return;
-                  setImageRecovering(true);
-                  void resolveProductImageUrl({
-                    barcode: barcode ?? "",
-                    name: insight.productName,
-                    brand: insight.brandName,
-                    existingUrl: imageUri,
-                    forceRefresh: true,
-                  }).then((recovered) => {
-                    setImageRecovering(false);
-                    if (recovered && recovered !== imageUri) {
-                      setImageUri(recovered);
-                      return;
-                    }
-                    setImageFailed(true);
-                  });
-                }}
-              />
+              {insight.productImageContentFit ? (
+                <CachedImage
+                  source={imageSource}
+                  style={styles.image}
+                  contentFit={insight.productImageContentFit}
+                  recyclingKey={imageKey}
+                  priority="high"
+                  onLoad={() => setImageLoaded(true)}
+                  onError={handleImageError}
+                />
+              ) : (
+                // Whole package in view, not a zoomed-in crop.
+                <ProductPhoto
+                  source={imageSource}
+                  recyclingKey={imageKey}
+                  priority="high"
+                  onLoad={() => setImageLoaded(true)}
+                  onError={handleImageError}
+                />
+              )}
             </>
           ) : imageRecovering ? (
             <Shimmer width={rs(104)} height={rs(104)} borderRadius={rs(18)} />

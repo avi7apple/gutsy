@@ -1,5 +1,5 @@
 import { Colors, Fonts } from "@/constants/theme";
-import { CachedImage } from "@/components/ui/CachedImage";
+import { ProductPhoto } from "@/components/ui/ProductPhoto";
 import { rp, rf } from "@/lib/hooks/use-responsive";
 import { resolveProductImageUrl } from "@/lib/product-image-recovery";
 import { getScoreRiskBadgeStyles } from "@/lib/scan-result/risk-colors";
@@ -107,14 +107,7 @@ export function RecentProductCard({ scan, onPress, last = false }: RecentProduct
       <TouchableOpacity style={[styles.row, !last && styles.divider]} onPress={onPress} activeOpacity={0.7}>
         <View style={styles.thumb}>
           {imageUri ? (
-            <CachedImage
-              source={{ uri: imageUri }}
-              style={styles.thumbImage}
-              contentFit="contain"
-              recyclingKey={scan.id}
-              priority="high"
-              onError={handleImageError}
-            />
+            <ProductPhoto source={{ uri: imageUri }} recyclingKey={scan.id} priority="high" onError={handleImageError} />
           ) : (
             <Ionicons name="barcode-outline" size={rp(20)} color={Colors.textMuted} />
           )}
@@ -150,7 +143,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
-  thumbImage: { width: "86%", height: "86%", backgroundColor: "transparent" },
   content: { flex: 1, minWidth: 0 },
   name: { fontFamily: Fonts.button, fontSize: rf(15), lineHeight: rf(19), color: Colors.text },
   sub: { fontFamily: Fonts.body, fontSize: rf(12), color: "#6B7A6D", marginTop: rp(1) },

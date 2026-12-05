@@ -1,5 +1,5 @@
 import { Shimmer } from "@/components/SkeletonCard";
-import { CachedImage } from "@/components/ui/CachedImage";
+import { ProductPhoto } from "@/components/ui/ProductPhoto";
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import {
   ALREADY_BEST_IN_CATEGORY_MIN_SCORE,
@@ -99,7 +99,7 @@ function Photo({ uri, source, settled, label, height = rs(108) }: { uri?: string
   return (
     <View style={[styles.photo, { height }]} accessibilityLabel={label}>
       {src ? (
-        <CachedImage source={src} style={styles.photoImage} contentFit="cover" recyclingKey={uri ?? label} priority="high" />
+        <ProductPhoto source={src} recyclingKey={uri ?? label} priority="high" />
       ) : settled ? null : (
         <Shimmer width="100%" height={height} borderRadius={rs(14)} />
       )}
@@ -357,7 +357,6 @@ const styles = StyleSheet.create({
   sideBySide: { flexDirection: "row", alignItems: "flex-start", gap: rs(10) },
   half: { flex: 1, minWidth: rs(0), gap: rs(8) },
   photo: { height: rs(108), borderRadius: rs(14), overflow: "hidden", backgroundColor: ScanResultColors.neutralBg },
-  photoImage: { width: "100%", height: "100%" },
   nameRow: { flexDirection: "row", alignItems: "center", gap: rs(6) },
   name: { flex: 1, fontFamily: Fonts.cardTitle, fontSize: rf(13), color: ScanResultColors.textPrimary },
   arrowWrap: {

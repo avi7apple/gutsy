@@ -4,7 +4,6 @@ import {
   DetailHero,
   DetailSheet,
   FactTiles,
-  FloatingCta,
   FoundInRow,
   LeadText,
   NoteCard,
@@ -14,7 +13,6 @@ import {
   SourcesFooter,
   categoryIcon,
   displayAlias,
-  floatingCtaSpace,
   ingredientTone,
   useStatusBarScrim,
   type FactTile,
@@ -92,6 +90,7 @@ export default function IngredientDetailScreen() {
     productName?: string;
     brandName?: string;
     gutsyScore?: string;
+    productImage?: string;
     hasAlternatives?: string;
     fromScanSheet?: string;
     scanId?: string;
@@ -183,8 +182,7 @@ export default function IngredientDetailScreen() {
     ...positives.map((text) => ({ text, positive: true })),
   ];
 
-  const showCta = hasAlternatives && (ingredient.level === "hi" || ingredient.level === "med");
-  const bottomSpace = showCta ? floatingCtaSpace(insets.bottom) : Math.max(insets.bottom, rp(16)) + rp(24);
+  const bottomSpace = Math.max(insets.bottom, rp(16)) + rp(24);
 
   return (
     <View style={styles.container}>
@@ -225,14 +223,13 @@ export default function IngredientDetailScreen() {
             </Section>
           ) : null}
 
-          {productLabel ? <FoundInRow product={productLabel} score={gutsyScore} onPress={handleBack} /> : null}
+          {productLabel ? <FoundInRow product={productLabel} score={gutsyScore} imageUrl={paramString(params.productImage)} onPress={handleBack} /> : null}
 
           <SourcesFooter sources={detail.sources} onOpenSource={openSource} onAbout={() => setShowAbout(true)} />
         </DetailSheet>
       </Animated.ScrollView>
       {scrim}
 
-      {showCta ? <FloatingCta label="See better alternatives" bottomInset={insets.bottom} onPress={handleBack} /> : null}
 
       <AboutInfoModal visible={showAbout} onClose={() => setShowAbout(false)} />
     </View>

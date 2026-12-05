@@ -134,6 +134,7 @@ export function IngredientsDropdown({
                           brandName: productContext.brandName,
                           gutsyScore: String(productContext.gutsyScore),
                           hasAlternatives: productContext.hasAlternatives ? "1" : "0",
+                          productImage: productContext.productImageUrl ?? undefined,
                         })
                       }
                       accessibilityRole="link"

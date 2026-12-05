@@ -9,6 +9,7 @@ import { Fonts, ScanResultColors } from "@/constants/theme";
 import { rp } from "@/lib/hooks/use-responsive";
 import { getScoreTier } from "@/lib/scan-result/risk-colors";
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import React, { useMemo, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
@@ -286,12 +287,37 @@ export function ReadMoreText({ text, lines = 4, inCard = false }: { text: string
   return inCard ? <View style={[styles.card, styles.cardPadded]}>{body}</View> : <View style={styles.textBlock}>{body}</View>;
 }
 
-export function FoundInRow({ product, score, onPress }: { product: string; score: number | null; onPress: () => void }) {
+export function FoundInRow({
+  product,
+  score,
+  imageUrl,
+  onPress,
+}: {
+  product: string;
+  score: number | null;
+  /** The product's photo; the box icon shows when there is none or it fails to load. */
+  imageUrl?: string;
+  onPress: () => void;
+}) {
   const tier = score != null ? getScoreTier(score) : null;
+  const [photoFailed, setPhotoFailed] = useState(false);
+  const showPhoto = !!imageUrl && /^(https?|file):/i.test(imageUrl) && !photoFailed;
   return (
     <Pressable onPress={onPress} style={({ pressed }) => [styles.card, styles.foundIn, pressed && styles.pressed]} accessibilityRole="button">
-      <View style={styles.foundInThumb}>
-        <Ionicons name="cube-outline" size={rp(20)} color={DetailColors.primary} />
+      <View style={[styles.foundInThumb, showPhoto && styles.foundInThumbPhoto]}>
+        {showPhoto ? (
+          <Image
+            source={{ uri: imageUrl }}
+            contentFit="cover"
+            transition={{ duration: 180, effect: "cross-dissolve" }}
+            cachePolicy="memory-disk"
+            style={styles.foundInPhoto}
+            onError={() => setPhotoFailed(true)}
+            accessibilityIgnoresInvertColors
+          />
+        ) : (
+          <Ionicons name="cube-outline" size={rp(20)} color={DetailColors.primary} />
+        )}
       </View>
       <View style={styles.foundInText}>
         <Text style={styles.foundInLabel}>Found in</Text>
@@ -617,6 +643,13 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
+  foundInThumbPhoto: {
+    backgroundColor: "#FFFFFF",
+    overflow: "hidden",
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: DetailColors.footerRule,
+  },
+  foundInPhoto: { width: "100%", height: "100%" },
   foundInText: { flex: 1, minWidth: 0, gap: rp(1) },
   foundInLabel: {
     fontFamily: Fonts.smallLabel,

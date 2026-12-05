@@ -14,6 +14,8 @@ export type IngredientRouteParams = {
   brandName?: string;
   gutsyScore?: string;
   hasAlternatives?: string;
+  /** The product's photo, shown in the detail page's "Found in" card. */
+  productImage?: string;
 };
 
 export type IngredientProductContext = {
@@ -21,6 +23,7 @@ export type IngredientProductContext = {
   brandName: string;
   gutsyScore: number;
   hasAlternatives: boolean;
+  productImageUrl?: string | null;
 };
 
 if (Platform.OS === "android" && UIManager.setLayoutAnimationEnabledExperimental) {
@@ -129,6 +132,7 @@ export function IngredientAnalysisCard({
                                 ? String(productContext.gutsyScore)
                                 : undefined,
                             hasAlternatives: productContext?.hasAlternatives ? "1" : "0",
+                            productImage: productContext?.productImageUrl ?? undefined,
                           })
                       : undefined
                   }

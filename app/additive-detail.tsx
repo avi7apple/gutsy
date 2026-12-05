@@ -66,6 +66,7 @@ export default function AdditiveDetailScreen() {
     productName?: string;
     brandName?: string;
     gutsyScore?: string;
+    productImage?: string;
     fromScanSheet?: string;
     scanId?: string;
     fromOnboarding?: string;
@@ -145,7 +146,7 @@ export default function AdditiveDetailScreen() {
             <ReadMoreText text={profile.safetyStatus} />
           </Section>
 
-          {productLabel ? <FoundInRow product={productLabel} score={gutsyScore} onPress={handleBack} /> : null}
+          {productLabel ? <FoundInRow product={productLabel} score={gutsyScore} imageUrl={paramString(params.productImage)} onPress={handleBack} /> : null}
 
           <SourcesFooter sources={profile.sources} onOpenSource={openSource} onAbout={() => setShowAbout(true)} />
         </DetailSheet>

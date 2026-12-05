@@ -68,10 +68,42 @@ function TrialTrack({ stops }: { stops: TrackStop[] }) {
   );
 }
 
+type Benefit = { icon: React.ComponentProps<typeof Ionicons>["name"]; title: string; note: string };
+
+/**
+ * For people with no free trial (past buyers, lapsed subscribers): what Gutsy does,
+ * in place of the trial timeline. Only things the app really does, worded like the
+ * paywall ("whenever we find one").
+ */
+const BENEFITS: Benefit[] = [
+  { icon: "barcode-outline", title: "Scan any packaged food", note: "Barcode or photo, scored in seconds." },
+  { icon: "shield-checkmark-outline", title: "Checked against you", note: "Your allergies, goal and FDA recalls." },
+  { icon: "swap-horizontal", title: "Better picks", note: "Higher-scoring swaps, whenever we find one." },
+  { icon: "basket-outline", title: "Score your whole cart", note: "Shopping trips add up what you buy." },
+];
+
+function BenefitList() {
+  return (
+    <View style={styles.benefits}>
+      {BENEFITS.map((b) => (
+        <View key={b.title} style={styles.benefit}>
+          <View style={styles.benefitIcon}>
+            <Ionicons name={b.icon} size={rf(18)} color={GREEN} />
+          </View>
+          <View style={styles.benefitText}>
+            <Text style={styles.benefitTitle}>{b.title}</Text>
+            <Text style={styles.benefitNote}>{b.note}</Text>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /**
  * The trial, explained before anyone sees a price list: how long it is, what it
  * costs after, and the reminder. Every number comes from the live offer, and
- * people without a trial get a page that doesn't mention one.
+ * people without a trial get a page that doesn't mention one (what Gutsy does instead).
  */
 export default function TryFreeScreen() {
   const router = useRouter();
@@ -177,9 +209,9 @@ export default function TryFreeScreen() {
             </Reveal>
 
             <Reveal delay={100} style={styles.stage}>
-              <View style={styles.glow} />
-              <View style={styles.photoCard}>
-                <Image source={DEMO_SCAN_PHOTO} style={styles.photo} resizeMode="cover" />
+              <View style={[styles.glow, !schedule && styles.glowSmall]} />
+              <View style={[styles.photoCard, !schedule && styles.photoCardSmall]}>
+                <Image source={DEMO_SCAN_PHOTO} style={[styles.photo, !schedule && styles.photoSmall]} resizeMode="cover" />
               </View>
               {schedule ? (
                 <View style={styles.notice}>
@@ -226,7 +258,12 @@ export default function TryFreeScreen() {
                   ]}
                 />
               </Reveal>
-            ) : null}
+            ) : (
+              <Reveal delay={220} style={styles.timeline}>
+                <Text style={styles.timelineTitle}>What you get</Text>
+                <BenefitList />
+              </Reveal>
+            )}
           </>
         )}
       </ScrollView>
@@ -292,7 +329,11 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: rp(14) },
     elevation: 6,
   },
+  // No trial: no reminder card overlaps the photo, so it's smaller to leave room for the list.
+  glowSmall: { width: rs(200), height: rs(200), borderRadius: rs(100) },
+  photoCardSmall: { width: rs(124), height: rs(124 / DEMO_SCAN_PHOTO_ASPECT), borderRadius: rs(20) },
   photo: { width: "100%", height: "100%", borderRadius: rs(24) },
+  photoSmall: { borderRadius: rs(20) },
   notice: {
     flexDirection: "row",
     alignSelf: "stretch",
@@ -367,6 +408,19 @@ const styles = StyleSheet.create({
     textAlign: "center",
     marginTop: rs(1),
   },
+  benefits: { paddingHorizontal: rs(8), gap: rs(12) },
+  benefit: { flexDirection: "row", alignItems: "center", gap: rs(12) },
+  benefitIcon: {
+    width: rs(38),
+    height: rs(38),
+    borderRadius: rs(12),
+    backgroundColor: TINT,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  benefitText: { flex: 1, minWidth: 0, gap: rs(1) },
+  benefitTitle: { fontFamily: Fonts.cardTitle, fontSize: rf(15), color: INK },
+  benefitNote: { fontFamily: Fonts.body, fontSize: rf(13), lineHeight: rf(18), color: ScanResultColors.textSecondary },
   statusCover: { position: "absolute", top: 0, left: 0, right: 0, backgroundColor: BG },
   footer: { paddingHorizontal: rs(20), paddingTop: rs(10), backgroundColor: BG },
   secondary: { alignItems: "center", paddingTop: rs(12), paddingBottom: rs(4) },

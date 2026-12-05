@@ -6,10 +6,10 @@ import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import type { ProductInfo } from "@/lib/product-lookup";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
-import { Image } from "expo-image";
+import { ProductPhoto } from "@/components/ui/ProductPhoto";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 
 export type SearchFilterId = "dairyFree" | "noAddedSugar" | "glutenFree";
 
@@ -117,7 +117,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
 /**
  * One search result: a big photo tile, the name, and brand · size. Each row is its own
- * soft card; it fades in when it first appears and gives a light tap on press.
+ * soft card that gives a light tap on press.
  */
 export function SearchResultRow({
   product,
@@ -143,7 +143,9 @@ export function SearchResultRow({
   const pressStyle = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
 
   return (
-    <Animated.View entering={FadeIn.duration(220)} style={styles.rowWrap}>
+    // No entering fade: rows re-mounted together (e.g. after "No products found") could
+    // keep opacity 0 and leave invisible gaps. The photo still cross-dissolves in.
+    <View style={styles.rowWrap}>
       <AnimatedPressable
         style={[styles.rowCard, pressStyle]}
         onPressIn={() => {
@@ -161,15 +163,11 @@ export function SearchResultRow({
       >
         <View style={styles.photoTile}>
           {photoReady && photoUrl ? (
-            <Image
+            <ProductPhoto
               source={{ uri: photoUrl }}
               recyclingKey={product.barcode}
-              contentFit="cover"
-              transition={{ duration: 220, effect: "cross-dissolve" }}
-              cachePolicy="memory-disk"
+              transition={220}
               priority={index < 6 ? "high" : "normal"}
-              style={styles.photo}
-              accessibilityIgnoresInvertColors
             />
           ) : null}
         </View>
@@ -185,7 +183,7 @@ export function SearchResultRow({
         </View>
         <Ionicons name="chevron-forward" size={rs(18)} color="#B9C2BB" />
       </AnimatedPressable>
-    </Animated.View>
+    </View>
   );
 }
 
@@ -294,7 +292,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     overflow: "hidden",
   },
-  photo: { width: "100%", height: "100%" },
   rowText: { flex: 1, minWidth: 0 },
   rowName: { fontFamily: Fonts.cardTitle, fontSize: rf(16), lineHeight: rf(21), color: ShelfColors.text },
   rowMeta: { fontFamily: Fonts.body, fontSize: rf(13), color: ShelfColors.secondary, marginTop: rs(4) },

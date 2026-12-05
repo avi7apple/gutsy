@@ -5,8 +5,14 @@
  * product-thumbs Edge Function copies a product's front photo into the public
  * "product-thumbs" bucket the first time anyone sees it; after that every phone gets
  * it from the CDN. Until a copy exists, rows show the OFF photo.
+ *
+ * Speed: the phone remembers which products have a copy (so repeat searches don't
+ * wait on the lookup), and the OFF photos start downloading while the lookup runs
+ * instead of after it.
  */
 import { supabase } from "@/lib/supabase";
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { Image } from "expo-image";
 import { useEffect, useMemo, useState } from "react";
 
 const BUCKET = "product-thumbs";
@@ -15,6 +21,11 @@ const READ_TIMEOUT_MS = 1_200;
 const COPY_CHUNK = 20;
 // When the table or function isn't reachable (not deployed, offline), stop asking for a while.
 const OFF_DURATION_MS = 10 * 60_000;
+/** Products with a copy, remembered between launches: code → storage path. */
+const STORE_KEY = "gutsy:search-thumbs:v1";
+const STORE_MAX = 3_000;
+/** OFF photos started early while the lookup runs (the first screenful or so). */
+const EARLY_DOWNLOADS = 12;
 
 /** code → CDN url, or null when we looked and there's no copy yet. */
 const known = new Map<string, string | null>();
@@ -25,6 +36,39 @@ let copiesOffUntil = 0;
 
 function notify(): void {
   for (const l of listeners) l();
+}
+
+/** Products whose OFF photo arrived before the lookup answered: they keep showing it
+ * this session (swapping to the copy would load the photo a second time). */
+const offArrived = new Set<string>();
+
+/** code → path for every copy we've seen, in the order found (oldest first). */
+const savedPaths = new Map<string, string>();
+let saveTimer: ReturnType<typeof setTimeout> | null = null;
+
+const stored: Promise<void> = AsyncStorage.getItem(STORE_KEY)
+  .then((raw) => {
+    const entries = raw ? (JSON.parse(raw) as [string, string][]) : [];
+    if (!Array.isArray(entries)) return;
+    for (const [code, path] of entries) {
+      if (typeof code !== "string" || typeof path !== "string" || !CODE_RE.test(code)) continue;
+      savedPaths.set(code, path);
+      if (!known.get(code)) known.set(code, publicUrl(path));
+    }
+    if (entries.length > 0) notify();
+  })
+  .catch(() => undefined);
+
+function remember(code: string, path: string): void {
+  if (savedPaths.get(code) === path) return;
+  savedPaths.delete(code);
+  savedPaths.set(code, path);
+  while (savedPaths.size > STORE_MAX) savedPaths.delete(savedPaths.keys().next().value as string);
+  if (saveTimer) return;
+  saveTimer = setTimeout(() => {
+    saveTimer = null;
+    void AsyncStorage.setItem(STORE_KEY, JSON.stringify([...savedPaths])).catch(() => undefined);
+  }, 1_000);
 }
 
 function publicUrl(path: string): string {
@@ -47,7 +91,10 @@ async function lookUp(codes: string[]): Promise<void> {
     ]);
     if (res && res.error) readsOffUntil = Date.now() + OFF_DURATION_MS;
     const rows = (res && !res.error ? res.data : []) as { code: string; path: string }[];
-    for (const row of rows) known.set(row.code, publicUrl(row.path));
+    for (const row of rows) {
+      known.set(row.code, publicUrl(row.path));
+      remember(row.code, row.path);
+    }
   } catch {
     readsOffUntil = Date.now() + OFF_DURATION_MS;
   }
@@ -96,18 +143,36 @@ export function useSearchPhotos(items: { barcode: string; imageUrl?: string }[])
   useEffect(() => {
     const codes = [...byCode.keys()].filter((c) => CODE_RE.test(c));
     if (codes.length === 0) return;
-    void lookUp(codes).then(() => {
-      const missing = codes
-        .filter((c) => known.get(c) === null)
-        .map((c) => ({ code: c, url: byCode.get(c) ?? "" }))
-        .filter((i) => i.url);
-      requestCopies(missing);
-    });
+    void stored
+      .then(() => {
+        // Start the OFF photos now; if a copy turns up they cost a little data, if not
+        // they are already on the way when the row is told to show them.
+        for (const code of codes.filter((c) => !known.has(c)).slice(0, EARLY_DOWNLOADS)) {
+          const url = byCode.get(code);
+          if (!url) continue;
+          void Image.prefetch(url, "memory-disk")
+            .then((ok) => {
+              if (!ok || known.has(code)) return;
+              offArrived.add(code);
+              notify();
+            })
+            .catch(() => undefined);
+        }
+        return lookUp(codes);
+      })
+      .then(() => {
+        const missing = codes
+          .filter((c) => known.get(c) === null)
+          .map((c) => ({ code: c, url: byCode.get(c) ?? "" }))
+          .filter((i) => i.url);
+        requestCopies(missing);
+      });
   }, [byCode]);
 
   return (barcode: string) => {
     const offUrl = byCode.get(barcode);
     if (!CODE_RE.test(barcode)) return { url: offUrl, ready: true };
+    if (offArrived.has(barcode) && offUrl) return { url: offUrl, ready: true };
     const copy = known.get(barcode);
     if (copy) return { url: copy, ready: true };
     return { url: offUrl, ready: copy === null };
