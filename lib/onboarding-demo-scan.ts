@@ -145,15 +145,22 @@ export function getDemoScores(profile: OnboardingProfile | null): { generic: num
 // ── Swap ─────────────────────────────────────────────────────────────────────
 
 const DIET_EXCLUDES: Record<string, RegExp> = {
-  vegan: /milk|whey|casein|cream|butter|cheese|yogurt|egg|honey|gelatin|collagen/,
+  vegan: /milk|whey|casein|cream|butter|cheese|yogurt|\beggs?\b|honey|gelatin|collagen/,
   vegetarian: /gelatin|collagen|beef|pork|chicken|fish|anchov/,
   "dairy-free": /milk|whey|casein|cream|butter|cheese|yogurt|lactose/,
   "gluten-free": /wheat|barley|\brye\b|malt/,
 };
 
+/**
+ * Plant ingredients named like dairy ("sunflower seed butter", "oat milk", "cocoa
+ * butter"). Removed before the diet check, so a vegan bar isn't turned away for them.
+ */
+const PLANT_LOOKALIKES =
+  /\b(?:sunflower|pumpkin|sesame|hemp|seed|nut|peanut|almond|cashew|hazelnut|pecan|walnut|pistachio|macadamia|cocoa|cacao|shea|coconut|soy|oat|rice)(?:\s+seed)?\s+(?:butter|milk|cream)s?\b|\bcream of tartar\b|\bbutternut\b/g;
+
 function fitsDiet(product: ProductInfo, diet: string | null | undefined): boolean {
   const key = (diet ?? "").toLowerCase();
-  const ing = (product.ingredients ?? "").toLowerCase();
+  const ing = (product.ingredients ?? "").toLowerCase().replace(PLANT_LOOKALIKES, " ");
   if (key.startsWith("keto")) return (product.nutrition?.sugar_g ?? 100) <= 10;
   const exclude = Object.entries(DIET_EXCLUDES).find(([k]) => key.startsWith(k))?.[1];
   return exclude ? !exclude.test(ing) : true;
