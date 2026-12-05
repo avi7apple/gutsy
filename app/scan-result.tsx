@@ -226,6 +226,12 @@ export default function ScanResultScreen() {
   const hasPremiumAccess = usePremiumAccessGuard();
 
   const router = useRouter();
+  // Opened from a link, a notification or a restored app, this page can be the only
+  // screen: there is nothing to go back to, so back goes Home instead of doing nothing.
+  const goBack = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace("/(tabs)");
+  };
   const queryClient = useQueryClient();
   const params = useLocalSearchParams<{
     id?: string;
@@ -592,7 +598,7 @@ export default function ScanResultScreen() {
   if (!hasPremiumAccess || loading) {
     return (
       <ScanResultSkeleton
-        onBack={() => router.back()}
+        onBack={() => goBack()}
         onScanAgain={params.swapFromName ? undefined : () => router.push("/(tabs)/scan")}
         preview={
           hasPremiumAccess && params.hintName
@@ -629,12 +635,12 @@ export default function ScanResultScreen() {
         </Text>
         <TouchableOpacity
           style={styles.backBtn}
-          onPress={() => (loadError ? loadScanResult() : router.back())}
+          onPress={() => (loadError ? loadScanResult() : goBack())}
         >
           <Text style={styles.backBtnText}>{loadError ? "Try Again" : "Go Back"}</Text>
         </TouchableOpacity>
         {loadError ? (
-          <TouchableOpacity style={styles.backBtn} onPress={() => router.back()}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => goBack()}>
             <Text style={styles.backBtnText}>Go Back</Text>
           </TouchableOpacity>
         ) : null}
@@ -665,7 +671,7 @@ export default function ScanResultScreen() {
         score: Number.isFinite(insight.gutsyScore) ? Math.round(insight.gutsyScore) : null,
       });
       // Back to the scanned product, which now shows the swap with Undo.
-      router.back();
+      goBack();
     } catch (error) {
       console.warn("[trip] swap failed:", error);
     } finally {
@@ -684,7 +690,7 @@ export default function ScanResultScreen() {
         variant="page"
         result={shownResult}
         profile={profile}
-        onDismiss={() => router.back()}
+        onDismiss={() => goBack()}
         onContinue={() => {}}
         savedScanId={savedScanId}
         onScanAgain={() => router.push("/(tabs)/scan")}
@@ -701,7 +707,7 @@ export default function ScanResultScreen() {
           disabled={swapping}
           swapOffer={{
             originalShortName: swapFrom.brand || swapFrom.name,
-            onKeep: () => router.back(),
+            onKeep: () => goBack(),
             onSwap: () => void handleSwapHere(),
           }}
         />
