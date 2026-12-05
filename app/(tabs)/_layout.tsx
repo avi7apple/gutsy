@@ -1,6 +1,7 @@
 import { LiquidGlassTabBar } from "@/components/LiquidGlassTabBar";
 import { Colors, Fonts } from "@/constants/theme";
 import { resolveAuthenticatedUser } from "@/lib/auth-session";
+import { useHomeAtBottom } from "@/lib/hooks/use-home-at-bottom";
 import { rf } from "@/lib/hooks/use-responsive";
 import {
   resolveOnboardingResumeRoute,
@@ -26,6 +27,7 @@ const SUBSCRIPTION_RECHECK_MIN_INTERVAL_MS = 10 * 60 * 1000;
 
 export default function TabsLayout() {
   const router = useRouter();
+  useHomeAtBottom();
   const lastAppState = useRef<AppStateStatus>(AppState.currentState);
   const lastRevalidatedAtRef = useRef<number>(0);
 

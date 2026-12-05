@@ -244,7 +244,8 @@ function RootLayout() {
                 }}
               >
                 <Stack.Screen name="index" />
-                <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+                {/* Home is the bottom of the app: never swipe back from it (see useHomeAtBottom). */}
+                <Stack.Screen name="(tabs)" options={{ headerShown: false, gestureEnabled: false }} />
                 <Stack.Screen
                   name="paywall"
                   options={{ gestureEnabled: false }}
