@@ -426,11 +426,15 @@ export default function ScanResultScreen() {
           energyScore: params.energyScore ? String(params.energyScore) : undefined,
           scoreConfidence: params.scoreConfidence ? String(params.scoreConfidence) : undefined,
         });
-        prefetchBarcodeScan(discoverScan.barcode, {
-          name: discoverScan.curated_product?.name ?? "",
-          brand: discoverScan.curated_product?.brand,
-          imageUrl: discoverScan.curated_display?.imageUrl,
-        });
+        prefetchBarcodeScan(
+          discoverScan.barcode,
+          {
+            name: discoverScan.curated_product?.name ?? "",
+            brand: discoverScan.curated_product?.brand,
+            imageUrl: discoverScan.curated_display?.imageUrl,
+          },
+          { curated: discoverScan.curated_product != null, via: "product page" },
+        );
         let quickShown = false;
         const scanResult = await analyzeScan(
           {

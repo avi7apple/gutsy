@@ -27,6 +27,7 @@ import {
   lookupProduct,
   type ProductInfo,
 } from "@/lib/product-lookup";
+import { markProductTiming } from "@/lib/product-timing";
 import { computeScoresWithBreakdown, type ComputedScoresWithBreakdown } from "@/lib/scoring-engine";
 
 const STORAGE_KEY = "gutsy:canonical-products:v2";
@@ -49,13 +50,16 @@ type Identity = { barcode: string; name: string; brand: string };
 const MAX_CONCURRENT_LOOKUPS = 6;
 // After a failed lookup, don't retry the same barcode for a while.
 const FAILURE_BACKOFF_MS = 2 * 60 * 1000;
+// How long the shared cache gets to answer before the phone starts its own lookup too.
+const SHARED_HEAD_START_MS = 300;
+const SHARED_HEAD_START = Symbol("shared-head-start");
 
 const memory = new Map<string, Entry>();
 const inFlight = new Map<string, Promise<ProductInfo | null>>();
 const failedAt = new Map<string, number>();
 const listeners = new Set<() => void>();
 let activeLookups = 0;
-const waiting: (() => void)[] = [];
+const waiting: Waiter[] = [];
 let hydrated: Promise<void> | null = null;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -232,17 +236,29 @@ export function recentlyFailed(barcode: string): boolean {
   return at != null && Date.now() - at < FAILURE_BACKOFF_MS;
 }
 
-async function withLookupSlot<T>(fn: () => Promise<T>): Promise<T> {
+type Waiter = { key: string; resume: () => void };
+
+async function withLookupSlot<T>(key: string, priority: boolean, fn: () => Promise<T>): Promise<T> {
   if (activeLookups >= MAX_CONCURRENT_LOOKUPS) {
-    await new Promise<void>((resolve) => waiting.push(resolve));
+    await new Promise<void>((resolve) => {
+      const waiter = { key, resume: resolve };
+      if (priority) waiting.unshift(waiter);
+      else waiting.push(waiter);
+    });
   }
   activeLookups++;
   try {
     return await fn();
   } finally {
     activeLookups--;
-    waiting.shift()?.();
+    waiting.shift()?.resume();
   }
+}
+
+/** Move a queued lookup to the front of the queue. */
+function promoteWaiting(key: string): void {
+  const i = waiting.findIndex((w) => w.key === key);
+  if (i > 0) waiting.unshift(...waiting.splice(i, 1));
 }
 
 /**
@@ -259,11 +275,13 @@ export async function resolveCanonicalProduct(
      * running and still caches its result for later callers.
      */
     timeoutMs?: number;
+    /** Someone is waiting on this one (an opened product): skip ahead of background card lookups. */
+    priority?: boolean;
   },
 ): Promise<ProductInfo | null> {
   if (options?.timeoutMs) {
     return Promise.race([
-      resolveCanonicalProduct(barcode, identity),
+      resolveCanonicalProduct(barcode, identity, { priority: options.priority }),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), options.timeoutMs)),
     ]);
   }
@@ -272,31 +290,65 @@ export async function resolveCanonicalProduct(
   await hydrateCanonicalProducts();
 
   const cached = getCachedCanonicalProduct(trimmed);
-  if (cached) return cached;
+  if (cached) {
+    markProductTiming(trimmed, "record", "from memory");
+    return cached;
+  }
 
   const key = keyFor(trimmed);
   const pending = inFlight.get(key);
-  if (pending) return pending;
+  if (pending) {
+    // A card lookup is queued for this barcode and now someone opened it: let it skip ahead.
+    if (options?.priority) promoteWaiting(key);
+    return pending;
+  }
 
-  const run = withLookupSlot(async () => {
+  const run = withLookupSlot(key, Boolean(options?.priority), async () => {
     // Another caller may have filled the cache while we waited for a slot.
     const filled = getCachedCanonicalProduct(trimmed);
     if (filled) return filled;
     const resolvedIdentity = identity ?? getCuratedIdentityForBarcode(trimmed);
-    const cache = resolvedIdentity ? null : sharedCache();
-    // 1. Our shared cache: fast, and it doesn't use up this phone's Open Food Facts allowance.
-    const shared = cache
-      ? await cache.readSharedProducts([trimmed]).then((m) => m.get(trimmed) ?? null).catch(() => null)
-      : null;
-    if (isDataBackedProduct(shared)) {
-      remember(trimmed, { ...shared, barcode: trimmed });
-      return getCachedCanonicalProduct(trimmed) ?? shared;
+    if (resolvedIdentity) {
+      const product = await lookupProductForCuratedIdentity(resolvedIdentity);
+      if (isDataBackedProduct(product)) {
+        remember(trimmed, product);
+        markProductTiming(trimmed, "record", "from curated lookup");
+        return getCachedCanonicalProduct(trimmed) ?? product;
+      }
+      markFailed(key);
+      return product;
     }
-    const product = resolvedIdentity
-      ? await lookupProductForCuratedIdentity(resolvedIdentity)
-      : await lookupProduct(trimmed);
+
+    const cache = sharedCache();
+    // 1. Our shared cache: fast, and it doesn't use up this phone's Open Food Facts allowance.
+    // If it hasn't answered in a moment, start the phone's own lookup alongside it instead
+    // of waiting it out. Which record wins doesn't change: a shared-cache record is still
+    // preferred whenever it arrives, the phone's lookup only fills in when it has none.
+    const sharedRead: Promise<ProductInfo | null> = cache
+      ? cache.readSharedProducts([trimmed]).then((m) => m.get(trimmed) ?? null).catch(() => null)
+      : Promise.resolve(null);
+    const early = await Promise.race([
+      sharedRead,
+      new Promise<typeof SHARED_HEAD_START>((resolve) => setTimeout(() => resolve(SHARED_HEAD_START), SHARED_HEAD_START_MS)),
+    ]);
+    if (early !== SHARED_HEAD_START && isDataBackedProduct(early)) {
+      remember(trimmed, { ...early, barcode: trimmed });
+      markProductTiming(trimmed, "record", "from shared cache");
+      return getCachedCanonicalProduct(trimmed) ?? early;
+    }
+    const ownLookup = lookupProduct(trimmed);
+    if (early === SHARED_HEAD_START) {
+      const shared = await sharedRead;
+      if (isDataBackedProduct(shared)) {
+        remember(trimmed, { ...shared, barcode: trimmed });
+        markProductTiming(trimmed, "record", "from shared cache (slow)");
+        return getCachedCanonicalProduct(trimmed) ?? shared;
+      }
+    }
+    const product = await ownLookup;
     if (isDataBackedProduct(product)) {
       remember(trimmed, product);
+      markProductTiming(trimmed, "record", `from lookup (${product.source})`);
       return getCachedCanonicalProduct(trimmed) ?? product;
     }
     // 2. Open Food Facts is rate-limiting this phone: our server fetches it instead.
@@ -305,6 +357,7 @@ export async function resolveCanonicalProduct(
       const viaServer = await cache.fetchSharedProductNow(trimmed).catch(() => null);
       if (isDataBackedProduct(viaServer)) {
         remember(trimmed, { ...viaServer, barcode: trimmed });
+        markProductTiming(trimmed, "record", "from server fetch");
         return getCachedCanonicalProduct(trimmed) ?? viaServer;
       }
       return product;
@@ -322,11 +375,37 @@ export async function resolveCanonicalProduct(
   return run;
 }
 
+/**
+ * Read the shared cache for a batch of barcodes in one query and keep every
+ * data-backed record — e.g. the top search results once typing pauses, so the
+ * one the user taps is already here. Costs no Open Food Facts allowance; barcodes
+ * the cache doesn't hold are handed to the server to cache, not looked up here.
+ */
+export async function primeCanonicalFromSharedCache(barcodes: string[]): Promise<void> {
+  const cache = sharedCache();
+  if (!cache) return;
+  await hydrateCanonicalProducts();
+  const wanted = [...new Set(barcodes.map((b) => b.trim()).filter(Boolean))].filter(
+    (b) => !getCachedCanonicalProduct(b) && !inFlight.has(keyFor(b)) && !getCuratedIdentityForBarcode(b),
+  );
+  if (wanted.length === 0) return;
+  const found = await cache.readSharedProducts(wanted).catch(() => new Map<string, ProductInfo>());
+  const missing: string[] = [];
+  for (const barcode of wanted) {
+    const record = found.get(barcode);
+    if (isDataBackedProduct(record)) remember(barcode, { ...record, barcode });
+    else missing.push(barcode);
+  }
+  if (missing.length > 0) cache.fillSharedProducts(missing);
+}
+
 /** Test-only: reset in-memory state. */
 export function __resetCanonicalProductsForTests(): void {
   memory.clear();
   inFlight.clear();
   failedAt.clear();
+  waiting.length = 0;
+  activeLookups = 0;
   hydrated = null;
   if (persistTimer) clearTimeout(persistTimer);
   persistTimer = null;
