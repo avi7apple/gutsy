@@ -33,7 +33,7 @@ export const COLOR_ENTRIES: IngredientDbEntry[] = [
 
   // --- Inorganic / other synthetic ---
   { pattern: /titanium dioxide/, displayName: "Titanium Dioxide", impact: "negative", riskLevel: 3, tier: "micro", category: "color", eNumbers: ["e171"],
-    why: "Whitening agent banned in EU foods since 2022 over genotoxicity concerns from nanoparticle accumulation." },
+    why: "Whitening color the EU banned as a food additive in 2022 after EFSA said it could no longer be considered safe, as a genotoxicity concern could not be ruled out." },
   { pattern: /caramel colou?r|e150/, displayName: "Caramel Color", impact: "moderate", riskLevel: 2, tier: "micro", category: "color", eNumbers: ["e150a", "e150b", "e150c", "e150d"],
     why: "Industrial colorant (especially Class III/IV) that can contain 4-MEI, a compound flagged for cancer concerns at high intakes." },
   { pattern: /iron oxide/, displayName: "Iron Oxide", impact: "moderate", riskLevel: 1, tier: "micro", category: "color", eNumbers: ["e172"],

@@ -92,16 +92,22 @@ function ordinal(index: number): string {
   }
 }
 
+/** 22 → "22", 4.55 → "4.6": whole grams from 10 up, one decimal below. */
+function roundGrams(value: number): string {
+  if (value >= 10) return String(Math.round(value));
+  return String(Math.round(value * 10) / 10);
+}
+
 function formatNutritionPhrase(
   link: NutritionLink,
   nutrition: ScanNutrition,
   tier: ServingTier,
 ): string {
   if (link === "sugar" && nutrition.sugar_g != null) {
-    return `${nutrition.sugar_g}g sugar/serving (${tier})`;
+    return `${roundGrams(nutrition.sugar_g)}g sugar/serving (${tier})`;
   }
   if (link === "sodium" && nutrition.sodium_mg != null) {
-    return `${nutrition.sodium_mg}mg sodium/serving (${tier})`;
+    return `${Math.round(nutrition.sodium_mg)}mg sodium/serving (${tier})`;
   }
   return link === "sugar"
     ? `sugar ${tier} per serving`
@@ -264,11 +270,17 @@ export function computeQuantityAwarePresentation(
   };
 }
 
+/**
+ * `servingNutrition` must be per serving (not per 100 g): the rows say
+ * "sugar/serving" and the low/moderate/high cut-offs are per serving. Leave it
+ * out when the serving weight isn't known; rows then show label order only.
+ */
 export function enrichProductIngredientsWithQuantityContext(
   ingredients: ProductIngredient[],
   rawLabelIngredients: string[] | undefined,
-  nutrition: ScanNutrition | undefined,
+  servingNutrition: ScanNutrition | undefined,
 ): ProductIngredient[] {
+  const nutrition = servingNutrition;
   const raw = rawLabelIngredients ?? [];
 
   return ingredients.map((item, fallbackIndex) => {

@@ -715,8 +715,18 @@ export const FOOD_CATEGORIES: Record<string, FoodCategoryDefinition> = {
       /\btoaster\s*strudel/i,
       /\bcinnamon\s*roll/i,
       /\bsweet\s*roll/i,
+      // Snack cakes (Little Debbie, Hostess, Tastykake) are sweet baked goods too.
+      /\bcakes?\b/i,
+      /\btwinkies?\b/i,
+      /\bhoney\s*buns?\b/i,
+      /\bswiss\s*rolls?\b/i,
     ],
-    searchTerms: ["pastries", "croissants", "donuts"],
+    disqualifyPatterns: [
+      /\b(?:rice|crab|fish|potato|corn|oat|quinoa)\s*cakes?\b/i,
+      /\bcake\s*(?:mix|frosting|icing)\b/i,
+      /\bpancakes?\b/i,
+    ],
+    searchTerms: ["pastries", "snack cakes", "donuts", "croissants"],
     fallbackTerms: ["bakery", "sweet baked goods"],
     offCategoryTags: ["pastries", "croissants", "donuts"],
   },
@@ -1463,10 +1473,13 @@ export function detectProductCategory(
   brand?: string,
 ): DetectedCategory | null {
   const nameText = `${String(productName || "")} ${String(brand || "")}`.trim().toLowerCase();
-  const contextText = `${ingredients ?? ""} ${offCategories ?? ""}`.toLowerCase();
-  const fullText = `${nameText} ${contextText}`;
+  const categoriesText = String(offCategories ?? "").toLowerCase();
+  const ingredientsText = String(ingredients ?? "").toLowerCase();
 
-  type Match = { key: string; score: number; brandHit: boolean; priority: number };
+  // `strong`: the name, brand or OFF categories say what the product is. A
+  // match on the ingredient list alone is weak: a snack cake lists "dried egg
+  // whites" and "water", which doesn't make it eggs or water.
+  type Match = { key: string; score: number; brandHit: boolean; priority: number; strong: boolean };
   const matches: Match[] = [];
 
   for (const [key, cat] of Object.entries(FOOD_CATEGORIES)) {
@@ -1476,33 +1489,42 @@ export function detectProductCategory(
 
     let score = 0;
     let brandHit = false;
+    let strong = false;
 
     if (cat.brandPatterns) {
       for (const bp of cat.brandPatterns) {
         if (bp.test(nameText)) {
           score += 5;
           brandHit = true;
+          strong = true;
         }
       }
     }
 
     for (const pattern of cat.patterns) {
-      if (pattern.test(nameText)) score += 2;
-      else if (pattern.test(fullText)) score += 1;
+      if (pattern.test(nameText)) {
+        score += 2;
+        strong = true;
+      } else if (categoriesText && pattern.test(categoriesText)) {
+        score += 1;
+        strong = true;
+      } else if (ingredientsText && pattern.test(ingredientsText)) {
+        score += 1;
+      }
     }
 
-    if (offCategories) {
-      const offLower = offCategories.toLowerCase();
+    if (categoriesText) {
       for (const tag of cat.offCategoryTags) {
         const spaced = tag.replace(/-/g, " ");
-        if (offLower.includes(tag) || offLower.includes(spaced)) {
+        if (categoriesText.includes(tag) || categoriesText.includes(spaced)) {
           score += 3;
+          strong = true;
         }
       }
     }
 
-    if (score > 0) {
-      matches.push({ key, score, brandHit, priority: cat.priority ?? 0 });
+    if (score > 0 && strong) {
+      matches.push({ key, score, brandHit, priority: cat.priority ?? 0, strong });
     }
   }
 

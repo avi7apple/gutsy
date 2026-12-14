@@ -1480,5 +1480,21 @@
   "status": "approved",
   "by": "claude",
   "at": "2026-11-28T10:31:39.465Z"
+ },
+ "en:e171": {
+  "status": "edited",
+  "edits": {
+   "why": "EFSA concluded it can no longer be considered safe as a food additive because a concern for genotoxicity could not be ruled out, and the EU has since banned it as a food additive.",
+   "whatItIs": "Titanium dioxide is a white mineral pigment that is purified and milled into a fine, bright white powder. In packaged foods it is used as a whitening and opacifying color, mostly in frostings, candy coatings and confections.",
+   "concerns": [
+    "EFSA could not rule out a concern for genotoxicity",
+    "No longer considered safe as a food additive by EFSA",
+    "Banned as a food additive in the European Union"
+   ],
+   "riskContext": "The FDA still lists it as an approved color additive in the US, while the European Union no longer allows it as a food additive."
+  },
+  "note": "matched to sources: EFSA opinion (genotoxicity concern could not be ruled out) and EU ban as a food additive; dropped nanoparticle accumulation in organs and 'several jurisdictions'",
+  "by": "claude",
+  "at": "2026-12-15T00:00:00.000Z"
  }
 }

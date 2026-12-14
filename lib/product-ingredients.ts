@@ -17,13 +17,15 @@ import {
   type AnalyzedIngredient,
   type IngredientImpact,
 } from "@/lib/ingredient-analysis";
+import { matchIngredientDbEntry } from "@/lib/ingredient-db";
 import { stripIngredientMarkup } from "@/lib/ingredient-normalize";
 import { isKnownAdditiveName } from "@/lib/scan-result/additive-detection";
 import { getIngredientLevelStyles } from "@/lib/scan-result/risk-colors";
 import { uniquePhrases } from "@/lib/ingredient-detail-content";
+import { labelAmounts } from "@/lib/scan-description";
 import { enrichProductIngredientsWithQuantityContext } from "@/lib/ingredient-quantity-context";
 import type { IngredientLevel, ProductIngredient } from "@/types/product-scan";
-import type { ScanResult } from "@/types/scan";
+import type { ScanNutrition, ScanResult } from "@/types/scan";
 
 const LEVEL_SEVERITY: Record<IngredientLevel, number> = {
   hi: 0,
@@ -52,11 +54,27 @@ function pickMoreSevereLevel(a: IngredientLevel, b: IngredientLevel): Ingredient
   return LEVEL_SEVERITY[a] <= LEVEL_SEVERITY[b] ? a : b;
 }
 
+const ADDITIVE_ROLE_RE = /\badditive\b/i;
+
+/**
+ * Whole foods and food proteins (egg, dried egg, milk, nuts, fruit) are
+ * ingredients, not additives, even when they sit in the "2% or less" part of
+ * the label or an AI pass called them one.
+ */
+export function isWholeFoodIngredient(name: string): boolean {
+  const clean = stripIngredientMarkup(name);
+  if (isKnownAdditiveName(clean) || lookupAdditiveProfile(clean)) return false;
+  const entry = matchIngredientDbEntry(clean.toLowerCase());
+  return entry?.category === "whole_food" || entry?.category === "protein";
+}
+
 function sanitizeProductIngredient(item: ProductIngredient): ProductIngredient {
   const name = stripIngredientMarkup(item.name);
   const whatItIs = item.whatItIs ? stripIngredientMarkup(item.whatItIs) : item.whatItIs;
-  if (name === item.name && whatItIs === item.whatItIs) return item;
-  return { ...item, name, whatItIs };
+  const role =
+    item.role && ADDITIVE_ROLE_RE.test(item.role) && isWholeFoodIngredient(name) ? "Ingredient" : item.role;
+  if (name === item.name && whatItIs === item.whatItIs && role === item.role) return item;
+  return { ...item, name, whatItIs, role };
 }
 
 function ingredientKey(name: string): string {
@@ -169,6 +187,24 @@ export function countAnalyzedIngredients(result: ScanResult): number {
   return Math.max(fromAnalysis, fromLabel);
 }
 
+/**
+ * Nutrition per serving for the ingredient rows. Chain menu items are stored
+ * per serving already; barcode and photo scans are per 100 g and are scaled by
+ * the label's serving weight. Unknown serving weight → undefined (no per-serving
+ * figure is better than a per-100 g one labelled as per serving).
+ */
+function servingNutritionFor(result: ScanResult): ScanNutrition | undefined {
+  const n = result.nutrition;
+  if (!n) return undefined;
+  if (result.scan_type === "chain_menu") return n;
+  const { serving } = labelAmounts({
+    nutrition: n,
+    nutrition_basis: "per_100g",
+    serving_size_display: result.analysis?.serving_size_display,
+  });
+  return serving;
+}
+
 export function prepareIngredientsForDisplay(
   productInsightIngredients: ProductIngredient[] | undefined,
   result: ScanResult,
@@ -183,7 +219,7 @@ export function prepareIngredientsForDisplay(
   const enriched = enrichProductIngredientsWithQuantityContext(
     merged,
     rawLabel,
-    result.nutrition,
+    servingNutritionFor(result),
   );
 
   return {
@@ -271,7 +307,10 @@ export function mapAnalysisItemsToProductIngredients(
       ? pickMoreSevereLevel(levelFromImpact, additiveRiskToLevel(additive.riskLevel))
       : levelFromImpact;
     const styles = getIngredientLevelStyles(level);
-    const isAdditive = item.tier === "micro" || isKnownAdditiveName(displayName) || Boolean(additive);
+    const isAdditive =
+      isKnownAdditiveName(displayName) ||
+      Boolean(additive) ||
+      (item.tier === "micro" && !isWholeFoodIngredient(displayName));
     const role =
       item.tier === "main"
         ? "Primary ingredient"
