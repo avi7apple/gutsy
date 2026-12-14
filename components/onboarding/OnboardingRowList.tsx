@@ -25,23 +25,75 @@ interface OnboardingRowListProps {
   onToggle: (id: string) => void;
   /** Square checkmark tiles (multi-select) vs. round ones (single-select). */
   multiSelect?: boolean;
+  /**
+   * 2 = a two-column grid of shorter cards (tile and check on top, label under),
+   * for lists of short labels that should fit on one screen without scrolling.
+   */
+  columns?: 1 | 2;
 }
 
 function OptionCard({
   option,
   selected,
   multiSelect,
+  grid,
   onPress,
 }: {
   option: OnboardingRowOption;
   selected: boolean;
   multiSelect: boolean;
+  grid: boolean;
   onPress: () => void;
 }) {
   const scale = useRef(new Animated.Value(1)).current;
   const press = (to: number) =>
     Animated.spring(scale, { toValue: to, friction: 7, tension: 300, useNativeDriver: true }).start();
   const tint = TINT;
+
+  const tile = (
+    <View
+      style={[
+        styles.tile,
+        grid && styles.tileGrid,
+        { backgroundColor: selected ? ScanResultColors.riskGreenBg : tint.bg },
+      ]}
+    >
+      {option.renderTile ? (
+        option.renderTile(selected)
+      ) : option.icon ? (
+        <Ionicons name={option.icon} size={rf(20)} color={selected ? ScanResultColors.riskGreenDark : tint.ink} />
+      ) : null}
+    </View>
+  );
+  const check = (
+    <View style={[styles.check, multiSelect ? styles.checkSquare : styles.checkRound, selected && styles.checkSelected]}>
+      {selected ? <Ionicons name="checkmark" size={rf(14)} color="#FFFFFF" /> : null}
+    </View>
+  );
+
+  if (grid) {
+    return (
+      <Animated.View style={[styles.gridCell, { transform: [{ scale }] }]}>
+        <Pressable
+          onPress={onPress}
+          onPressIn={() => press(0.97)}
+          onPressOut={() => press(1)}
+          accessibilityRole={multiSelect ? "checkbox" : "radio"}
+          accessibilityState={multiSelect ? { checked: selected } : { selected }}
+          accessibilityLabel={option.label}
+          style={[styles.card, styles.cardGrid, selected && styles.cardSelected]}
+        >
+          <View style={styles.gridTop}>
+            {tile}
+            {check}
+          </View>
+          <Text style={styles.label} numberOfLines={2}>
+            {option.label}
+          </Text>
+        </Pressable>
+      </Animated.View>
+    );
+  }
 
   return (
     <Animated.View style={{ transform: [{ scale }] }}>
@@ -80,6 +132,7 @@ export default function OnboardingRowList({
   selectedIds,
   onToggle,
   multiSelect = false,
+  columns = 1,
 }: OnboardingRowListProps) {
   const handlePress = (id: string) => {
     if (process.env.EXPO_OS === "ios") void Haptics.selectionAsync();
@@ -87,13 +140,14 @@ export default function OnboardingRowList({
   };
 
   return (
-    <View style={styles.list}>
+    <View style={[styles.list, columns === 2 && styles.listGrid]}>
       {options.map((opt) => (
         <OptionCard
           key={opt.id}
           option={opt}
           selected={selectedIds.includes(opt.id)}
           multiSelect={multiSelect}
+          grid={columns === 2}
           onPress={() => handlePress(opt.id)}
         />
       ))}
@@ -104,6 +158,32 @@ export default function OnboardingRowList({
 const styles = StyleSheet.create({
   list: {
     gap: rs(10),
+  },
+  listGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+  },
+  // Two per row. 47% leaves room for the gap on any width; flexGrow fills the rest.
+  gridCell: {
+    width: "47%",
+    flexGrow: 1,
+  },
+  cardGrid: {
+    flexDirection: "column",
+    alignItems: "stretch",
+    gap: rs(10),
+    minHeight: 0,
+    paddingVertical: rs(12),
+  },
+  gridTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  tileGrid: {
+    width: rs(40),
+    height: rs(40),
+    borderRadius: rs(12),
   },
   card: {
     flexDirection: "row",

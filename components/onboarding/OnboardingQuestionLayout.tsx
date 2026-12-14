@@ -59,6 +59,7 @@ export default function OnboardingQuestionLayout({
 }: OnboardingQuestionLayoutProps) {
   const insets = useSafeAreaInsets();
   const showProgress = Boolean(question);
+  const [footerHeight, setFooterHeight] = useState(0);
 
   const [saved, setSaved] = useState<OnboardingProfile | null>(null);
   useEffect(() => {
@@ -69,8 +70,8 @@ export default function OnboardingQuestionLayout({
     if (!saved || !showProgress) return null;
     return {
       ...saved,
-      allergies: question === "triggers" || question === "diet" ? saved.allergies : [],
-      sensitivities: question === "diet" ? saved.sensitivities : [],
+      allergies: question === "triggers" || question === "country" || question === "diet" ? saved.allergies : [],
+      sensitivities: question === "country" || question === "diet" ? saved.sensitivities : [],
       ...liveDraft,
     };
   }, [saved, showProgress, question, liveDraft]);
@@ -136,7 +137,13 @@ export default function OnboardingQuestionLayout({
 
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={[styles.scrollContent, scrollContentStyle]}
+          contentContainerStyle={[
+            styles.scrollContent,
+            // Room for the whole footer, however tall it is (a note above the button, a
+            // small phone), so the last option can always be scrolled into view.
+            footerHeight > 0 && { paddingBottom: Math.max(DEFAULT_BOTTOM_SPACE, footerHeight + rs(12)) },
+            scrollContentStyle,
+          ]}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
         >
@@ -159,6 +166,7 @@ export default function OnboardingQuestionLayout({
             locations={[0, 0.35]}
             style={[styles.stickyBar, { paddingBottom: rs(16) + insets.bottom }]}
             pointerEvents="box-none"
+            onLayout={(e) => setFooterHeight(Math.round(e.nativeEvent.layout.height))}
           >
             {footer}
           </LinearGradient>
@@ -167,6 +175,8 @@ export default function OnboardingQuestionLayout({
     </View>
   );
 }
+
+const DEFAULT_BOTTOM_SPACE = rs(Spacing.massive) * 2;
 
 const styles = StyleSheet.create({
   container: {
@@ -222,7 +232,7 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: rs(Spacing.lg),
     paddingTop: rs(22),
-    paddingBottom: rs(Spacing.massive) * 2,
+    paddingBottom: DEFAULT_BOTTOM_SPACE,
     flexGrow: 1,
   },
   titleBlock: {

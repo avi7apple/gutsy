@@ -61,6 +61,45 @@ async function answerAll() {
     "/onboarding/allergies",
   );
   await check(
+    "quit on the country question after triggers",
+    async () => {
+      await saveOnboardingGoal("Fix my gut");
+      await saveOnboardingBloating("Sometimes");
+      await saveOnboardingAllergies(["none"]);
+      await saveOnboardingSensitivities(["none"]);
+      await saveOnboardingLastRoute("/onboarding/country");
+    },
+    "/onboarding/country",
+  );
+  await check(
+    "new run with an old diet answer, quit on the country question",
+    async () => {
+      await answerAll();
+      await startNewOnboardingRun();
+      await saveOnboardingLastRoute("/onboarding/country");
+    },
+    "/onboarding/country",
+  );
+  await check(
+    "finished before the country question existed: not sent back to it",
+    async () => {
+      await answerAll();
+      await saveOnboardingLastRoute("/onboarding/your-swap");
+    },
+    "/onboarding/your-swap",
+  );
+  await check(
+    "quit on diet with no country answer (older build): stays on diet",
+    async () => {
+      await saveOnboardingGoal("Fix my gut");
+      await saveOnboardingBloating("Sometimes");
+      await saveOnboardingAllergies(["none"]);
+      await saveOnboardingSensitivities(["none"]);
+      await saveOnboardingLastRoute("/onboarding/diet");
+    },
+    "/onboarding/diet",
+  );
+  await check(
     "saved screen needs a missing answer → first unanswered question",
     async () => {
       await saveOnboardingGoal("Fix my gut");

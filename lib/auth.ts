@@ -234,6 +234,7 @@ export async function syncOnboardingToAccount(): Promise<void> {
       sensitivities: profile.sensitivities,
       diet: profile.diet,
       household: profile.household,
+      country: profile.country,
     };
   }
 

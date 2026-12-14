@@ -1,4 +1,4 @@
-export type QuizQuestion = "goal" | "bloating" | "allergies" | "triggers" | "diet";
+export type QuizQuestion = "goal" | "bloating" | "allergies" | "triggers" | "country" | "diet";
 
 /** Stored for goals that skip the bloating question, so resume logic still sees it as answered. */
 export const BLOATING_NOT_ASKED = "Not asked";
@@ -16,7 +16,7 @@ export function quizPosition(
   goal: string | null | undefined,
 ): { step: number; total: number } {
   const order: QuizQuestion[] = asksBloating(goal)
-    ? ["goal", "bloating", "allergies", "triggers", "diet"]
-    : ["goal", "allergies", "triggers", "diet"];
+    ? ["goal", "bloating", "allergies", "triggers", "country", "diet"]
+    : ["goal", "allergies", "triggers", "country", "diet"];
   return { step: Math.max(order.indexOf(question), 0) + 1, total: order.length };
 }

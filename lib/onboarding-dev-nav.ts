@@ -13,6 +13,7 @@ export const ONBOARDING_DEV_ROUTE_ORDER = [
   "/onboarding/bloating",
   "/onboarding/allergies",
   "/onboarding/triggers",
+  "/onboarding/country",
   "/onboarding/diet",
   "/onboarding/building-profile",
   "/onboarding/gut-score",

@@ -15,6 +15,7 @@ const FUNNEL_ROUTES = [
   "/onboarding/bloating",
   "/onboarding/allergies",
   "/onboarding/triggers",
+  "/onboarding/country",
   "/onboarding/diet",
   "/onboarding/building-profile",
   "/onboarding/gut-score",

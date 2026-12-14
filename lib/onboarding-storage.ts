@@ -16,6 +16,7 @@ const KEYS = {
   sensitivities: "onboarding_sensitivities",
   diet: "onboarding_diet",
   household: "onboarding_household",
+  country: "onboarding_country",
 } as const;
 
 export type OnboardingProfile = {
@@ -41,6 +42,8 @@ export type OnboardingProfile = {
   sensitivities: string[];
   diet: string | null;
   household: string | null;
+  /** Where the user shops, as an ISO 3166 code ("US", "GB", …) or "OTHER". See lib/onboarding-country.ts. */
+  country: string | null;
 };
 
 function parseStringArray(raw: string | null): string[] {
@@ -111,6 +114,10 @@ export async function saveOnboardingHousehold(label: string): Promise<void> {
   await AsyncStorage.setItem(KEYS.household, label);
 }
 
+export async function saveOnboardingCountry(code: string): Promise<void> {
+  await AsyncStorage.setItem(KEYS.country, code);
+}
+
 export function mergeOnboardingProfiles(
   local: OnboardingProfile,
   cloud: Partial<OnboardingProfile> | null | undefined,
@@ -131,6 +138,7 @@ export function mergeOnboardingProfiles(
     sensitivities: local.sensitivities.length > 0 ? local.sensitivities : (cloud.sensitivities ?? []),
     diet: local.diet ?? cloud.diet ?? null,
     household: local.household ?? cloud.household ?? null,
+    country: local.country ?? cloud.country ?? null,
   };
 }
 
@@ -181,6 +189,9 @@ export async function applyOnboardingProfileToLocal(profile: Partial<OnboardingP
   if (!current.household && profile.household) {
     writes.push(saveOnboardingHousehold(profile.household));
   }
+  if (!current.country && profile.country) {
+    writes.push(saveOnboardingCountry(profile.country));
+  }
 
   await Promise.all(writes);
 }
@@ -207,6 +218,7 @@ export async function getOnboardingProfile(): Promise<OnboardingProfile> {
     sensitivitiesRaw,
     diet,
     household,
+    country,
   ] = await Promise.all([
     AsyncStorage.getItem(KEYS.goal),
     AsyncStorage.getItem(KEYS.skinConcern),
@@ -222,6 +234,7 @@ export async function getOnboardingProfile(): Promise<OnboardingProfile> {
     AsyncStorage.getItem(KEYS.sensitivities),
     AsyncStorage.getItem(KEYS.diet),
     AsyncStorage.getItem(KEYS.household),
+    AsyncStorage.getItem(KEYS.country),
   ]);
   return {
     goal,
@@ -238,6 +251,7 @@ export async function getOnboardingProfile(): Promise<OnboardingProfile> {
     sensitivities: parseStringArray(sensitivitiesRaw),
     diet,
     household,
+    country,
   };
 }
 

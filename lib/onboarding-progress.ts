@@ -33,17 +33,25 @@ const POST_QUESTIONNAIRE_ROUTES = [
   "/onboarding/scan",
 ] as const;
 
-/** The current 5-question profile block, in order. */
+/** The current profile questions, in order. */
 const QUESTIONNAIRE_STEPS: {
   route: string;
-  field: keyof Pick<OnboardingProfile, "goal" | "bloating" | "allergies" | "sensitivities" | "diet">;
+  field: keyof Pick<OnboardingProfile, "goal" | "bloating" | "allergies" | "sensitivities" | "country" | "diet">;
+  /**
+   * Resumable, but never required: people who finished onboarding before the
+   * question existed have no answer and must not be sent back to it.
+   */
+  optional?: boolean;
 }[] = [
   { route: "/onboarding/goal", field: "goal" },
   { route: "/onboarding/bloating", field: "bloating" },
   { route: "/onboarding/allergies", field: "allergies" },
   { route: "/onboarding/triggers", field: "sensitivities" },
+  { route: "/onboarding/country", field: "country", optional: true },
   { route: "/onboarding/diet", field: "diet" },
 ];
+
+const REQUIRED_STEPS = QUESTIONNAIRE_STEPS.filter((step) => !step.optional);
 
 function fieldIsAnswered(
   profile: Partial<OnboardingProfile>,
@@ -56,12 +64,12 @@ function fieldIsAnswered(
 
 export function hasAllQuestionnaireFields(profile: Partial<OnboardingProfile> | null | undefined): boolean {
   if (!profile) return false;
-  return QUESTIONNAIRE_STEPS.every((step) => fieldIsAnswered(profile, step.field));
+  return REQUIRED_STEPS.every((step) => fieldIsAnswered(profile, step.field));
 }
 
 export function hasAnyQuestionnaireProgress(profile: Partial<OnboardingProfile> | null | undefined): boolean {
   if (!profile) return false;
-  return QUESTIONNAIRE_STEPS.some((step) => fieldIsAnswered(profile, step.field));
+  return REQUIRED_STEPS.some((step) => fieldIsAnswered(profile, step.field));
 }
 
 export async function saveOnboardingLastRoute(route: string): Promise<void> {
@@ -125,7 +133,7 @@ async function getMergedOnboardingProfile(userId?: string): Promise<OnboardingPr
 }
 
 function resolveQuestionnaireRoute(profile: OnboardingProfile): string | null {
-  for (const step of QUESTIONNAIRE_STEPS) {
+  for (const step of REQUIRED_STEPS) {
     if (!fieldIsAnswered(profile, step.field)) {
       return step.route;
     }
@@ -153,8 +161,8 @@ export async function resolveOnboardingResumeRoute(userId?: string): Promise<str
 
   const questionIndex = QUESTIONNAIRE_STEPS.findIndex((step) => step.route === lastRoute);
   if (lastRoute && questionIndex >= 0) {
-    const earlierAnswered = QUESTIONNAIRE_STEPS.slice(0, questionIndex).every((step) =>
-      fieldIsAnswered(profile, step.field),
+    const earlierAnswered = QUESTIONNAIRE_STEPS.slice(0, questionIndex).every(
+      (step) => step.optional || fieldIsAnswered(profile, step.field),
     );
     return earlierAnswered ? lastRoute : (firstUnanswered ?? lastRoute);
   }
@@ -191,7 +199,11 @@ export async function userHasCompletedQuestionnaire(userId?: string): Promise<bo
 
   if (hasAllQuestionnaireFields(profile)) {
     const lastRoute = await getOnboardingLastRoute();
-    if (lastRoute === "/onboarding/diet" || lastRoute === "/onboarding/building-profile") {
+    if (
+      lastRoute === "/onboarding/country" ||
+      lastRoute === "/onboarding/diet" ||
+      lastRoute === "/onboarding/building-profile"
+    ) {
       return false;
     }
     // All questionnaire fields are answered and the user has moved past

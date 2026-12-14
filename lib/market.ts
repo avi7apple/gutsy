@@ -42,8 +42,21 @@ export const MARKETS: Record<MarketId, MarketConfig> = {
 };
 
 /**
- * The market the user shops in. Fixed to the US until onboarding asks where the
- * user lives. Callers read it per call, so switching later needs no other changes.
+ * The market for a country the user picked in onboarding ("US", "GB", …), or
+ * null when we have no products for that country yet. Add a country here when
+ * its market is added to MARKETS.
+ */
+export function marketForCountry(country: string | null | undefined): MarketConfig | null {
+  if (country === "US") return MARKETS.us;
+  return null;
+}
+
+/**
+ * The market the user shops in. The US for everyone today: it is the only
+ * market with products. Onboarding saves where the user shops
+ * (lib/onboarding-country.ts); once a second market exists, read that answer
+ * here through marketForCountry, falling back to the US. Callers read it per
+ * call, so switching needs no other changes.
  */
 export function getActiveMarket(): MarketConfig {
   return MARKETS.us;

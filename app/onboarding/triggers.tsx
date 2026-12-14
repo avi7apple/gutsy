@@ -92,7 +92,7 @@ export default function SensitivitiesScreen() {
       .catch((err) =>
         console.warn("[onboarding] Failed to save sensitivities:", err),
       )
-      .finally(() => router.push("/onboarding/diet" as Href));
+      .finally(() => router.push("/onboarding/country" as Href));
   };
 
   const liveDraft = useMemo(() => ({ sensitivities: picked }), [picked]);
