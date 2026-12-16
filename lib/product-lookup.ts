@@ -1711,6 +1711,10 @@ export function warmUpConnections(): void {
     `https://world.openfoodfacts.org/api/v2/product/0.json?fields=code,image_front_small_url`,
     { headers: { "User-Agent": "Gutsy/1.0" } },
   ).catch(() => {});
+  // Photo mode searches here right after reading a package: open the connection now.
+  fetch(`${OFF_FULL_TEXT_SEARCH_URL}?q=milk&page_size=1&fields=code`, {
+    headers: { "User-Agent": "Gutsy/1.0 (https://github.com/gutsy-app)" },
+  }).catch(() => {});
 
   const usdaKey = getUsdaApiKey();
   if (usdaKey) {

@@ -182,13 +182,20 @@ export function photoSearchQueries(reading: PhotoReading): string[] {
 /** Search the US market for the package. All searches run at once; one round trip. */
 export async function findUsProductForPhoto(reading: PhotoReading): Promise<PhotoMatch> {
   if (!reading.product_name.trim()) return { best: null, others: [] };
-  const queries = photoSearchQueries(reading);
+  return rankPhotoHits(reading, await searchPhotoHits(photoSearchQueries(reading)));
+}
+
+/**
+ * Run these searches at once and merge the hits, each search's top hits before
+ * any search's long tail. Throws only when every search failed.
+ */
+export async function searchPhotoHits(queries: string[]): Promise<ProductInfo[]> {
+  if (queries.length === 0) return [];
   const settled = await Promise.allSettled(queries.map((q) => searchOFFFullText(q, { pageSize: 20 })));
   const pages = settled.flatMap((r) => (r.status === "fulfilled" ? [r.value.products] : []));
   if (pages.length === 0) throw new Error("Product search failed");
-  // Interleave so each search's top hits come before any search's long tail.
   const merged: ProductInfo[] = [];
   const longest = Math.max(...pages.map((p) => p.length));
   for (let i = 0; i < longest; i++) for (const page of pages) if (page[i]) merged.push(page[i]);
-  return rankPhotoHits(reading, merged);
+  return merged;
 }

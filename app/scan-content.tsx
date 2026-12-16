@@ -19,7 +19,12 @@ import { persistMealScan } from "@/lib/persist-meal-scan";
 import { saveFirstScanSummary } from "@/lib/onboarding-storage";
 import { allowOnboardingDetailPreview } from "@/lib/onboarding-preview";
 import type { AlternativeProduct } from "@/lib/product-alternatives";
-import { findUsProductForPhoto } from "@/lib/photo-match";
+import { findUsProductForPhoto, type PhotoMatch } from "@/lib/photo-match";
+import { forgetRecentPackages, matchPackageText } from "@/lib/photo-on-device";
+import { hasEnoughPackageText } from "@/lib/photo-text";
+import { PackageLockBrackets } from "@/components/scan/PackageLockBrackets";
+import { HAS_ON_DEVICE_CAMERA, ScanCamera, type PackageBox, type ScanCameraHandle } from "@/components/scan/ScanCamera";
+import { isOnDeviceTextReadingAvailable, readPackageText } from "@/modules/gutsy-vision";
 import { nameMatchScore, warmUpConnections } from "@/lib/product-lookup";
 import type { ProductInfo } from "@/lib/product-lookup";
 import { getPendingScanResult, setPendingScanResult } from "@/lib/scan-result-store";
@@ -27,7 +32,7 @@ import { supabase } from "@/lib/supabase";
 import type { InstantProductFrame, PhotoWizardStep, ScanResult } from "@/types/scan";
 import { Ionicons } from "@expo/vector-icons";
 import { useQueryClient } from "@tanstack/react-query";
-import { Camera, CameraView } from "expo-camera";
+import { Camera } from "expo-camera";
 import { useFocusEffect } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { router, useLocalSearchParams } from "expo-router";
@@ -111,6 +116,25 @@ const INSTANT_NO_MATCH_COOLDOWN_MS = 6_000;
 const INSTANT_SAME_PRODUCT_MIN = 0.5;
 /** Long edge of the frame sent to the vision model — enough to read a package front, small enough to upload fast. */
 const INSTANT_FRAME_MAX_EDGE = 768;
+
+/**
+ * iPhone builds with the on-device camera: the phone spots the package and reads
+ * its words itself (Apple Vision); only the words go to the AI. Android and older
+ * builds keep the frame-by-frame loop above.
+ */
+const ON_DEVICE_PHOTO = HAS_ON_DEVICE_CAMERA && isOnDeviceTextReadingAvailable;
+/** On-device reads cost nothing; with no package spotted, still look this often. */
+const ON_DEVICE_IDLE_INTERVAL_MS = 900;
+/** Never read more often than this, even with a package in view (battery). */
+const ON_DEVICE_MIN_GAP_MS = 250;
+/** A package counts as "in view" once it's held this still for this long. */
+const PACKAGE_STEADY_MS = 250;
+/** ...and covers at least this share of the screen. */
+const PACKAGE_MIN_AREA = 0.06;
+/** Moving its center more than this share of the screen width restarts the hold. */
+const PACKAGE_MAX_SHIFT = 0.06;
+/** A steady package whose words couldn't be read this many times in a row: send the photo instead. */
+const LOW_TEXT_READS_BEFORE_PHOTO = 2;
 
 type InstantStatus = "searching" | "no_match" | "paused";
 type InstantNoMatch = { name: string; reason: "not_found" | "search_failed" };
@@ -210,7 +234,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   const isSmallScreen = isShortScreen;
   const isCompactScreen = isShortScreen;
 
-  const cameraRef = useRef<CameraView>(null);
+  const cameraRef = useRef<ScanCameraHandle>(null);
   const isMountedRef = useRef(true);
   useEffect(() => {
     return () => {
@@ -260,6 +284,16 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   /** The scan the user rejected with "Not this product?" (its run token): never saved. */
   const rejectedRunTokenRef = useRef<number | null>(null);
   const instantLoopActiveRef = useRef(false);
+  // On-device Photo mode (iPhone).
+  /** The package the camera is pointed at: where, since when it's been steady, whether it's locked. */
+  const packageRef = useRef<{ box: PackageBox; steadySince: number; locked: boolean } | null>(null);
+  /** Shows the lock brackets around the package. */
+  const [lockedPackage, setLockedPackage] = useState<PackageBox | null>(null);
+  const lowTextReadsRef = useRef(0);
+  /** The photo fallback was already used for the package in view; don't pay for it again. */
+  const photoFallbackUsedRef = useRef(false);
+  /** Starts the next on-device read now instead of waiting for the idle interval. */
+  const wakeInstantLoopRef = useRef<(() => void) | null>(null);
   const instantLastScoredRef = useRef<{ name: string; at: number } | null>(null);
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = Dimensions.get("window");
@@ -1240,11 +1274,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     try {
       isProcessingScanRef.current = true;
 
-      const photo = await cameraRef.current?.takePictureAsync({
-        base64: true,
-        quality: 0.65,
-        exif: false,
-      });
+      const photo = await cameraRef.current?.takePhoto({ base64: true, quality: 0.65 });
 
       if (!photo?.base64) {
         throw new Error("Unable to capture photo");
@@ -1464,7 +1494,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
    * No match means no score — the pill asks for the barcode instead of guessing.
    */
   const runInstantMatch = useCallback(
-    async (frame: InstantProductFrame) => {
+    async (frame: InstantProductFrame, readyMatch?: PhotoMatch | null) => {
       const token = ++scanRunTokenRef.current;
       const label = instantReadingLabel(frame);
       isProcessingScanRef.current = true;
@@ -1476,11 +1506,15 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       setAnalysisStageMessage("Finding it");
       animateDetectionPulse();
 
-      let match: Awaited<ReturnType<typeof findUsProductForPhoto>> | null = null;
-      try {
-        match = await findUsProductForPhoto(frame);
-      } catch {
-        match = null;
+      let match: PhotoMatch | null = null;
+      if (readyMatch !== undefined) {
+        match = readyMatch; // on-device path: already searched
+      } else {
+        try {
+          match = await findUsProductForPhoto(frame);
+        } catch {
+          match = null;
+        }
       }
       // A barcode came into view meanwhile, or the screen went away.
       if (token !== scanRunTokenRef.current || !isMountedRef.current) return;
@@ -1514,12 +1548,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     if (isProcessingScanRef.current) return;
     let photo: { uri: string; base64?: string } | undefined;
     try {
-      const shot = await cameraRef.current?.takePictureAsync({
-        quality: 0.7,
-        exif: false,
-        shutterSound: false,
-        skipProcessing: true,
-      });
+      const shot = await cameraRef.current?.grabFrame();
       if (!shot?.uri) return;
       // A full-size frame is several MB of base64; a 768px one reads just as well and uploads fast.
       const { manipulateAsync, SaveFormat } = await import("expo-image-manipulator");
@@ -1559,26 +1588,162 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     await runInstantMatch(frame);
   }, [runInstantMatch]);
 
+  /**
+   * iPhone: the package's words are read on the phone (free). Only when there
+   * are enough words do they go to the AI, as text. A package held steady whose
+   * words can't be read (glare, all logo) gets one photo read instead.
+   */
+  const readOnDeviceFrame = useCallback(async () => {
+    if (isProcessingScanRef.current) return;
+    const started = Date.now();
+    const pkg = packageRef.current;
+    const wantPhoto =
+      !!pkg?.locked && !photoFallbackUsedRef.current && lowTextReadsRef.current >= LOW_TEXT_READS_BEFORE_PHOTO;
+
+    const still = await cameraRef.current?.grabFrame();
+    if (!still?.uri) return;
+    const grabbedAt = Date.now();
+    let text: Awaited<ReturnType<typeof readPackageText>> = null;
+    try {
+      text = await readPackageText(still.uri, { includeJpeg: wantPhoto, jpegMaxEdge: INSTANT_FRAME_MAX_EDGE });
+    } catch {
+      text = null;
+    }
+    if (!text || !instantLoopActiveRef.current || !isMountedRef.current || isProcessingScanRef.current) return;
+    const readAt = Date.now();
+
+    if (!hasEnoughPackageText(text.lines)) {
+      if (packageRef.current?.locked) lowTextReadsRef.current += 1;
+      if (wantPhoto && text.jpegBase64) {
+        photoFallbackUsedRef.current = true;
+        const frame = await readInstantProductFrame(text.jpegBase64);
+        if (__DEV__) console.log(`[PhotoTiming] photo fallback: grab ${grabbedAt - started}ms, read ${readAt - grabbedAt}ms, AI ${Date.now() - readAt}ms`);
+        if (!frame.is_product || !instantLoopActiveRef.current || isProcessingScanRef.current) return;
+        await runInstantMatch(frame);
+        return;
+      }
+      instantIdleFramesRef.current += 1;
+      if (!packageRef.current && instantIdleFramesRef.current >= INSTANT_IDLE_FRAME_LIMIT) setInstantStatus("paused");
+      return;
+    }
+    instantIdleFramesRef.current = 0;
+    lowTextReadsRef.current = 0;
+
+    const token = scanRunTokenRef.current;
+    const result = await matchPackageText(text.lines);
+    // A barcode came into view meanwhile, or the screen moved on.
+    if (token !== scanRunTokenRef.current || !instantLoopActiveRef.current || !isMountedRef.current || isProcessingScanRef.current) {
+      return;
+    }
+    if (__DEV__) {
+      console.log(
+        `[PhotoTiming] ${result.source}: grab ${grabbedAt - started}ms, read on phone ${readAt - grabbedAt}ms (${text.lines.length} lines), ` +
+          `AI ${result.aiMs}ms, search ${result.searchMs}ms, total ${Date.now() - started}ms → ${result.reading.product_name || "no product"}`,
+      );
+    }
+    if (result.source === "not_a_product") return;
+
+    const frame = result.reading;
+    const sameAs = (ref: { name: string; at: number } | null, windowMs: number) =>
+      !!ref &&
+      Date.now() - ref.at < windowMs &&
+      nameMatchScore(ref.name, frame.product_name) >= INSTANT_SAME_PRODUCT_MIN;
+    if (sameAs(instantLastScoredRef.current, INSTANT_RESCAN_COOLDOWN_MS)) return;
+    if (sameAs(instantNoMatchRef.current, INSTANT_NO_MATCH_COOLDOWN_MS)) return;
+
+    await runInstantMatch(frame, result.match);
+  }, [runInstantMatch]);
+
+  useEffect(() => {
+    if (isInstantPhoto && !showResult) return;
+    packageRef.current = null;
+    lowTextReadsRef.current = 0;
+    photoFallbackUsedRef.current = false;
+    setLockedPackage(null);
+  }, [isInstantPhoto, showResult]);
+
+  /**
+   * Apple's detector reports the thing the camera is pointed at, every frame.
+   * Held still and big enough → lock the brackets onto it and read it now.
+   */
+  const handlePackageInView = useCallback(
+    (box: PackageBox | null) => {
+      const screen = Dimensions.get("window");
+      if (!box || box.width * box.height < screen.width * screen.height * PACKAGE_MIN_AREA) {
+        if (packageRef.current) {
+          packageRef.current = null;
+          lowTextReadsRef.current = 0;
+          photoFallbackUsedRef.current = false;
+          setLockedPackage(null);
+        }
+        return;
+      }
+      const now = Date.now();
+      const prev = packageRef.current;
+      const shift = prev
+        ? Math.hypot(box.x + box.width / 2 - (prev.box.x + prev.box.width / 2), box.y + box.height / 2 - (prev.box.y + prev.box.height / 2))
+        : Infinity;
+      if (!prev || shift > screen.width * PACKAGE_MAX_SHIFT) {
+        // New package, or it moved: start the hold again.
+        if (prev?.locked) setLockedPackage(null);
+        packageRef.current = { box, steadySince: now, locked: false };
+        lowTextReadsRef.current = 0;
+        photoFallbackUsedRef.current = false;
+        return;
+      }
+      packageRef.current = { ...prev, box };
+      if (!prev.locked && now - prev.steadySince >= PACKAGE_STEADY_MS) {
+        packageRef.current.locked = true;
+        setLockedPackage(box);
+        if (instantLoopActiveRef.current && !isProcessingScanRef.current) triggerHapticFeedback("light");
+        wakeInstantLoopRef.current?.();
+      }
+    },
+    [triggerHapticFeedback],
+  );
+
   useEffect(() => {
     instantLoopActiveRef.current = instantLoopActive;
     if (!instantLoopActive) return;
 
     let cancelled = false;
+    let running = false;
+    let lastReadAt = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const tick = async () => {
-      if (cancelled) return;
-      await readInstantFrame();
-      if (!cancelled) timer = setTimeout(tick, INSTANT_FRAME_INTERVAL_MS);
+    const schedule = (ms: number) => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(tick, ms);
     };
+    async function tick() {
+      if (cancelled || running) return;
+      running = true;
+      lastReadAt = Date.now();
+      try {
+        await (ON_DEVICE_PHOTO ? readOnDeviceFrame() : readInstantFrame());
+      } finally {
+        running = false;
+      }
+      if (cancelled) return;
+      if (!ON_DEVICE_PHOTO) schedule(INSTANT_FRAME_INTERVAL_MS);
+      // A locked package keeps being read back to back; otherwise look now and then.
+      else schedule(packageRef.current?.locked ? ON_DEVICE_MIN_GAP_MS : ON_DEVICE_IDLE_INTERVAL_MS);
+    }
+    if (ON_DEVICE_PHOTO) {
+      wakeInstantLoopRef.current = () => {
+        if (cancelled || running) return;
+        schedule(Math.max(0, ON_DEVICE_MIN_GAP_MS - (Date.now() - lastReadAt)));
+      };
+    }
     // Short settle so the first frame isn't taken mid-transition.
-    timer = setTimeout(tick, 600);
+    schedule(ON_DEVICE_PHOTO ? 150 : 600);
 
     return () => {
       cancelled = true;
       instantLoopActiveRef.current = false;
+      wakeInstantLoopRef.current = null;
       if (timer) clearTimeout(timer);
     };
-  }, [instantLoopActive, readInstantFrame]);
+  }, [instantLoopActive, readInstantFrame, readOnDeviceFrame]);
 
   const resumeInstantScan = useCallback(() => {
     resetPhotoWizard();
@@ -1722,6 +1887,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     const current = currentScanResultRef.current;
     const switchTo = async (pick: ProductInfo) => {
       track("photo_match_corrected", { from: variant });
+      forgetRecentPackages();
       const wrongScanId = savedScanIdRef.current;
       // Its explanation may still be loading; when it lands, it must not be saved.
       rejectedRunTokenRef.current = scanRunTokenRef.current;
@@ -2010,12 +2176,12 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     <View style={styles.container}>
       <ScannerStatusBar focused={screenFocused} setterRef={setStatusBarOverSheetRef} initialOverSheet={sheetFullScreenRef.current} />
       {/* Full screen camera */}
-      <CameraView
+      <ScanCamera
         ref={cameraRef}
         style={styles.fullCamera}
-        barcodeScannerSettings={{
-          barcodeTypes: ["qr", "ean13", "ean8", "upc_a", "upc_e", "code128", "code39"],
-        }}
+        active={screenFocused && appActive}
+        torch={flashEnabled}
+        onPackageInView={ON_DEVICE_PHOTO && isInstantPhoto ? handlePackageInView : undefined}
         onBarcodeScanned={
           scanned ||
           isAnalyzing ||
@@ -2024,7 +2190,6 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
             ? undefined
             : handleBarCodeScanned
         }
-        enableTorch={flashEnabled}
       />
 
       {/* Top overlay with title and subtitle */}
@@ -2186,6 +2351,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         <Animated.View
           style={[
             scanMode === "barcode" ? styles.barcodeScanFrame : styles.scanFrame,
+            isInstantPhoto && lockedPackage ? styles.frameHidden : undefined,
             scanMode === "barcode"
               ? { width: frameMetrics.barcodeWidth, height: frameMetrics.barcodeHeight }
               : { width: photoFrameDimensions.width, height: photoFrameDimensions.height },
@@ -2276,6 +2442,8 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           </View>
         )}
       </View>
+
+      {isInstantPhoto && lockedPackage && !showResult ? <PackageLockBrackets box={lockedPackage} /> : null}
 
       {/* Instant photo mode — no shutter, just what the camera is doing */}
       {isInstantPhoto && !showResult ? (
@@ -2709,6 +2877,9 @@ const styles = StyleSheet.create({
   scanLineLocked: {
     backgroundColor: Colors.success,
     shadowColor: Colors.success,
+  },
+  frameHidden: {
+    opacity: 0,
   },
   cornerLocked: {
     borderColor: Colors.success,

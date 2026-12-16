@@ -31,6 +31,7 @@ export type AiFeature =
   | "ingredient_details"
   | "consumed_guidance"
   | "photo_frame"
+  | "photo_text"
   | "photo_front"
   | "photo_ingredients"
   | "photo_nutrition"

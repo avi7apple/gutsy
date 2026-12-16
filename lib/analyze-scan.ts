@@ -627,6 +627,48 @@ export async function validatePhotoStepImage(
  * product itself (ingredients, nutrition, photo) then comes from the database
  * record, exactly as for a barcode scan.
  */
+/** The words read on the phone are short; a text model answers well under this. */
+const PACKAGE_TEXT_TIMEOUT_MS = 4_000;
+
+/**
+ * On-device Photo mode: the phone already read the printed words (Apple Vision),
+ * so only the words go to a quick text model, which picks out brand / name /
+ * flavor. Much faster and cheaper than sending the photo. `linesForAi` is the
+ * output of formatLinesForAi (biggest print first, with print sizes).
+ */
+export async function readProductFromPackageText(linesForAi: string): Promise<InstantProductFrame> {
+  const empty: InstantProductFrame = { is_product: false, product_name: "" };
+  if (!linesForAi.trim()) return empty;
+  try {
+    const raw = await callGroqRaw(
+      [
+        {
+          role: "system",
+          content:
+            'These are the words a phone camera read off one object in a US grocery app, one line each, biggest print first ("size" = print height as a percent of the photo). Decide if they are the front of a packaged food or drink, and pick out the product. Reply with ONLY JSON: {"is_product": boolean (false for a screen, book, sign, receipt, menu, or words that name no product), "brand": string ("" if none), "product_name": string (the product name without the brand, "" if none), "variant": string (flavor, variety or style, e.g. "Peanut Butter Dark Chocolate", "" if none)}. Use only words in the list; fix obvious misreadings (e.g. "0REO" is "OREO") but never add words that are not there. Ignore claims and marketing ("Gluten Free", "New!", "20g Protein") unless they are part of the name.',
+        },
+        { role: "user", content: linesForAi },
+      ],
+      GROQ_TEXT_MODEL,
+      PACKAGE_TEXT_TIMEOUT_MS,
+      "photo_text",
+    );
+    const parsed = safeParse<{ is_product?: boolean; product_name?: string; brand?: string; variant?: string }>(raw);
+    if (!parsed) return empty;
+    const productName = String(parsed.product_name ?? "").trim();
+    const brand = String(parsed.brand ?? "").trim();
+    const variant = String(parsed.variant ?? "").trim();
+    return {
+      is_product: parsed.is_product === true && (productName.length > 0 || brand.length > 0),
+      product_name: productName || brand,
+      brand: brand || undefined,
+      variant: variant || undefined,
+    };
+  } catch {
+    return empty;
+  }
+}
+
 export async function readInstantProductFrame(
   imageBase64: string,
   mimeType = "image/jpeg",
