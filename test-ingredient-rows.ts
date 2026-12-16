@@ -6,6 +6,7 @@ import { isSameIngredient, libraryAnalyzeIngredients, type AnalyzedIngredient } 
 import { isNotAnIngredient } from "@/lib/ingredient-library";
 import { parseProductIngredientList } from "@/lib/ingredient-normalize";
 import { mapAnalysisItemsToProductIngredients, prepareIngredientsForDisplay } from "@/lib/product-ingredients";
+import { buildScanDescription, firstIngredients } from "@/lib/scan-description";
 import { detectSeedOils } from "@/lib/seed-oils";
 import type { ScanResult } from "@/types/scan";
 
@@ -93,6 +94,25 @@ for (const [label, want] of OILS) {
   const got = detectSeedOils(label).join(", ");
   check(got === want, `seed oils in "${label.slice(0, 60)}": ${got || "none"}`);
 }
+
+// "Its first ingredients are …" must start with the label's first ingredient.
+const FIRST: [string, string][] = [
+  [POP_TARTS, "enriched flour, corn syrup, high fructose corn syrup"],
+  ["Enriched flour (wheat flour, vitamin by (thiamin mononitrate), vitarnin b2 (riboflavin], folic acid), corn syrup, sugar", "enriched flour, corn syrup, sugar"],
+  ["Enriched Flour (Wheat Flour, Niacin, Vitamin B1 (Thiamin Mononitrate), Sugar, Salt", "enriched flour"],
+  ["Organic whole grain rolled oats, organic honey, organic cane sugar", "organic whole grain rolled oats, organic honey, organic cane sugar"],
+  ["Stone-ground heritage whole wheat flour milled on our own farm, Sugar, Salt", ""],
+  ["Sugar, Salt, Contains 2% or less of: Soy Lecithin", "sugar, salt, soy lecithin"],
+  ["Oats (86%), Sugar (6%), Salt", "oats, sugar, salt"],
+  ["Made with smiles and whole wheat flour, Cheddar Cheese (Milk), Salt", "whole wheat flour, cheddar cheese, salt"],
+  ["Chick Peas, Water, and Calcium Chloride", "chick peas, water, calcium chloride"],
+];
+for (const [label, want] of FIRST) {
+  const got = firstIngredients(label).join(", ");
+  check(got === want, `first ingredients of "${label.slice(0, 50)}": ${got || "none"}`);
+}
+const words = buildScanDescription({ score: 50, flags: [], product: { name: "Frosted Strawberry", ingredients: POP_TARTS } });
+check(/first ingredients are enriched flour, corn syrup/.test(words), `Pop-Tarts text: ${words}`);
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll checks passed.");
 process.exit(failures ? 1 : 0);

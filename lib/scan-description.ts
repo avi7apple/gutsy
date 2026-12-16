@@ -105,21 +105,36 @@ function join(parts: string[]): string {
   return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
-/** The first few ingredients in plain words, or [] when the list isn't in English. */
+/** "flour (niacin, vitamin b1 (thiamin)), …" → "flour": brackets go, nested or left open. */
+function withoutBrackets(text: string): string {
+  let out = text;
+  for (let prev = ""; prev !== out; ) {
+    prev = out;
+    out = out.replace(/[([][^()[\]]*[)\]]/g, " ");
+  }
+  return out.replace(/[([].*$/, " ").replace(/[)\]]/g, " ");
+}
+
+/**
+ * The first few ingredients in plain words, or [] when the list isn't in English.
+ * Stops at one it can't name instead of skipping it: the text says "first ingredients",
+ * so the second one must never pass for the first.
+ */
 export function firstIngredients(ingredients: string | undefined, count = 3): string[] {
   if (!ingredients?.trim() || languageOf(ingredients) === "other") return [];
   const list = parseProductIngredientList(ingredients) ?? [];
   const out: string[] = [];
   for (const raw of list) {
-    const clean = raw
-      .replace(/\([^)]*\)|\[[^\]]*\]/g, " ")
+    const clean = withoutBrackets(raw)
+      .replace(/\b(?:contains\s+)?(?:less than\s+)?\d+(?:[.,]\d+)?\s*%\s*(?:or less\s*)?of\b(?:\s+each of\b)?(?:\s+the following\b)?/gi, " ")
       .replace(/\d+(?:[.,]\d+)?\s*%/g, " ")
       .replace(/[*_:.]+/g, " ")
-      .replace(/^(?:contains|ingredients)\s+/i, "")
       .replace(/\s+/g, " ")
       .trim()
+      .replace(/^(?:contains|ingredients|made (?:with|from)(?: smiles and)?|and)\s+/i, "")
       .toLowerCase();
-    if (!clean || clean.length > 28 || /\d/.test(clean)) continue;
+    if (!clean) continue;
+    if (clean.length > 45 || /\d/.test(clean)) break;
     if (!out.includes(clean)) out.push(clean);
     if (out.length >= count) break;
   }
