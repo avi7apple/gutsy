@@ -12,6 +12,8 @@ import {
   isThinWhatItIs,
 } from "@/lib/ingredient-staple-copy";
 import {
+  isInsideLabelLine,
+  isSameIngredient,
   reconcileAnalysisItems,
   ruleBasedAnalyzeIngredients,
   type AnalyzedIngredient,
@@ -91,7 +93,7 @@ function namesMatch(a: string, b: string): boolean {
 }
 
 function isListedInBase(item: ProductIngredient, base: ProductIngredient[]): boolean {
-  return base.some((b) => namesMatch(b.name, item.name));
+  return base.some((b) => namesMatch(b.name, item.name) || isSameIngredient(b.name, item.name));
 }
 
 function isRichInsightItem(item: ProductIngredient): boolean {
@@ -134,7 +136,9 @@ function enrichWithInsightCopy(
   analysisItem: ProductIngredient,
   insightItems: ProductIngredient[],
 ): ProductIngredient {
-  const match = insightItems.find((i) => namesMatch(i.name, analysisItem.name));
+  const match =
+    insightItems.find((i) => isSameIngredient(i.name, analysisItem.name)) ??
+    insightItems.find((i) => namesMatch(i.name, analysisItem.name));
   if (!match) return analysisItem;
 
   const whatItIs =
@@ -163,6 +167,7 @@ function enrichWithInsightCopy(
 export function mergeProductIngredients(
   insightItems: ProductIngredient[],
   analysisItems: ProductIngredient[],
+  label: string[] = [],
 ): ProductIngredient[] {
   const insight = insightItems.map(sanitizeProductIngredient);
   const analysis = analysisItems.map(sanitizeProductIngredient);
@@ -175,6 +180,7 @@ export function mergeProductIngredients(
 
   for (const item of insight) {
     if (isListedInBase(item, merged)) continue;
+    if (item.level !== "hi" && isInsideLabelLine(item.name, label)) continue;
     merged.push(item);
   }
 
@@ -212,10 +218,10 @@ export function prepareIngredientsForDisplay(
   const fromInsight = (productInsightIngredients ?? []).map(sanitizeProductIngredient);
   const fromAnalysis = mapIngredientsFromAnalysis(result).map(sanitizeProductIngredient);
   const totalAnalyzed = countAnalyzedIngredients(result);
-  const merged = mergeProductIngredients(fromInsight, fromAnalysis);
   const rawLabel = Array.isArray(result.ingredients)
     ? result.ingredients.map((s) => String(s))
     : undefined;
+  const merged = mergeProductIngredients(fromInsight, fromAnalysis, rawLabel);
   const enriched = enrichProductIngredientsWithQuantityContext(
     merged,
     rawLabel,

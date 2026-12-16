@@ -239,7 +239,72 @@ function impactRank(impact: IngredientImpact): number {
 function matchIngredientPattern(raw: string): PatternEntry | null {
   const translated = translateIngredientToken(stripIngredientMarkup(raw));
   const matchText = translated.toLowerCase().replace(/\[[^\]]*\]/g, " ").replace(/\s+/g, " ");
-  return matchIngredientDbEntry(matchText);
+  const whole = matchIngredientDbEntry(matchText);
+  // "Enriched flour (wheat flour, niacin, thiamin…)" is flour, not thiamin: the name
+  // before the list wins, unless something inside the list is rated worse.
+  const open = matchText.indexOf("(");
+  if (whole && open > 0 && matchText.indexOf(",", open) > 0) {
+    const head = matchIngredientDbEntry(matchText.slice(0, open).trim());
+    if (head && impactRank(head.impact) <= impactRank(whole.impact)) return head;
+  }
+  return whole;
+}
+
+type IngredientNames = { text: string; rule?: string; library?: string };
+const namesCache = new Map<string, IngredientNames>();
+
+/** The names one ingredient goes by: as written, in the rules, and in the library. */
+function ingredientNames(raw: string): IngredientNames {
+  const hit = namesCache.get(raw);
+  if (hit) return hit;
+  const names: IngredientNames = {
+    text: stripIngredientMarkup(raw).toLowerCase().replace(/\s+/g, " ").trim(),
+    rule: matchIngredientPattern(raw)?.displayName.toLowerCase(),
+    library: lookupIngredient(raw)?.name.toLowerCase(),
+  };
+  if (namesCache.size > 2000) namesCache.clear();
+  namesCache.set(raw, names);
+  return names;
+}
+
+/**
+ * True when two names mean the same ingredient: "Yellow 6 (Sunset Yellow)" and
+ * "Sunset Yellow FCF", "Cornstarch" and "Corn Starch". Two specific foods that only
+ * share a group name ("Strawberry" and "Blueberry", both "Berries") are not the same.
+ */
+export function isSameIngredient(a: string, b: string): boolean {
+  const x = ingredientNames(a);
+  const y = ingredientNames(b);
+  if (!x.text || !y.text) return false;
+  if (x.text === y.text) return true;
+  if (x.library && (x.library === y.library || x.library === y.text)) return true;
+  if (y.library && y.library === x.text) return true;
+  return (x.rule !== undefined && x.rule === y.text) || (y.rule !== undefined && y.rule === x.text);
+}
+
+function nameWords(text: string): string[] {
+  return text
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+    .map((w) => (w.length > 3 ? w.replace(/ies$/, "y").replace(/s$/, "") : w));
+}
+
+/** Of several names for one ingredient, the one closest to what the label says. */
+function closestToLabel(label: string, names: string[]): string {
+  const open = label.search(/[([]/);
+  const printed = new Set(nameWords(open > 0 ? label.slice(0, open) : label));
+  let best = names[0];
+  let bestShared = 0;
+  for (const name of names) {
+    const words = nameWords(name);
+    const shared = words.filter((w) => printed.has(w)).length;
+    if (shared > bestShared) {
+      best = name;
+      bestShared = shared;
+    }
+  }
+  return best;
 }
 
 function isClearlyBeneficialWholeFood(name: string): boolean {
@@ -477,11 +542,64 @@ export function reconcileAnalysisItems(
   productName?: string,
 ): AnalyzedIngredient[] {
   if (items.length === 0) return items;
-  const prepared =
-    rawIngredients?.length && rawIngredients.some((s) => String(s).trim().length > 0)
-      ? translateIngredientList(rawIngredients.map((s) => String(s)))
-      : items.map((i) => i.displayName);
-  return mergeAiWithRuleCorrections(items, prepared, productName);
+  const label = (rawIngredients ?? []).map((s) => String(s)).filter((s) => s.trim() && !isNotAnIngredient(s));
+  if (label.length === 0) return oneRowEach(mergeAiWithRuleCorrections(items, items.map((i) => i.displayName), productName));
+
+  // Items written from this label already follow the rules: pair each with its label
+  // line, so the rules don't add the same ingredient again under another name.
+  // A second record can repeat the flour's added vitamins as lines of their own.
+  const prepared = translateIngredientList(label).filter(
+    (token, i, all) => !(VITAMIN_MINERAL_RE.test(token.toLowerCase()) && isInsideLabelLine(token, all.slice(0, i))),
+  );
+  const left = [...items];
+  const rows = prepared.flatMap((token, i): AnalyzedIngredient[] => {
+    const at = left.findIndex((item) => isSameIngredient(item.displayName, token));
+    const rule = matchIngredientPattern(token);
+    let item: AnalyzedIngredient | undefined;
+    if (at >= 0) {
+      [item] = left.splice(at, 1);
+    } else {
+      // The rules keep one item per group ("Berries"), so a second berry has none yet.
+      item = libraryAnalyze([token], productName).result.items[0];
+      if (!item) return [];
+      if (i >= 3) item = { ...item, tier: rule?.tier ?? (i < 8 ? "supporting" : "micro") };
+    }
+    const names = [rule?.displayName, lookupIngredient(token)?.name, item.displayName].filter((n): n is string => Boolean(n));
+    const displayName = closestToLabel(token, names);
+    const impact = enforceInertOnlyNeutral(item.impact, displayName);
+    if (rule && impactRank(rule.impact) < impactRank(impact)) {
+      return [{ ...item, displayName, impact: rule.impact, whyMatters: enrichWhyMatters(displayName, rule.impact, rule.why) }];
+    }
+    return [{ ...item, displayName, impact }];
+  });
+
+  // Part of another line ("enriched flour (niacin, …)"): that line's row covers it, unless it's a risk.
+  const extra = left.filter(
+    (item) => item.impact === "negative" || !isInsideLabelLine(item.displayName, prepared),
+  );
+  // Items that match no label line (older AI scans renamed some) are checked as before.
+  const rest = extra.length > 0 ? mergeAiWithRuleCorrections(extra, extra.map((item) => item.displayName), productName) : [];
+  return oneRowEach([...rows, ...rest]);
+}
+
+/** True when an ingredient is only printed inside another line's brackets: "enriched flour (niacin, …)". */
+export function isInsideLabelLine(name: string, label: string[]): boolean {
+  return label.some((line) => {
+    const open = line.search(/[([]/);
+    if (open <= 0) return false;
+    return line.slice(open).split(/[,;()[\]]+/).some((part) => part.trim() && isSameIngredient(name, part.trim()));
+  });
+}
+
+/** Keeps the first row for each ingredient, at the more cautious of the ratings. */
+function oneRowEach(items: AnalyzedIngredient[]): AnalyzedIngredient[] {
+  const rows: AnalyzedIngredient[] = [];
+  for (const item of items) {
+    const at = rows.findIndex((row) => isSameIngredient(row.displayName, item.displayName));
+    if (at < 0) rows.push(item);
+    else if (impactRank(item.impact) < impactRank(rows[at].impact)) rows[at] = { ...item, displayName: rows[at].displayName };
+  }
+  return rows;
 }
 
 /**

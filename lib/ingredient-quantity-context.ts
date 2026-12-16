@@ -4,6 +4,7 @@
  */
 
 import { lookupAdditiveProfile } from "@/lib/additive-profiles";
+import { isSameIngredient } from "@/lib/ingredient-analysis";
 import { stripIngredientMarkup } from "@/lib/ingredient-normalize";
 import { isKnownAdditiveName } from "@/lib/scan-result/additive-detection";
 import { getIngredientLevelStyles } from "@/lib/scan-result/risk-colors";
@@ -24,7 +25,8 @@ const LEVEL_SEVERITY: Record<IngredientLevel, number> = {
 };
 
 export function parsePercentFromLabel(raw: string): number | undefined {
-  const match = raw.match(/(\d+(?:[.,]\d+)?)\s*%/);
+  // "Contains 2% or less of…" is a ceiling for the rest of the label, not this item's amount.
+  const match = raw.match(/(\d+(?:[.,]\d+)?)\s*%(?!\s*or\s+less)/i);
   if (!match) return undefined;
   const value = parseFloat(match[1].replace(",", "."));
   return Number.isFinite(value) ? value : undefined;
@@ -196,6 +198,10 @@ function resolveLabelIndex(
   fallbackIndex: number,
   rawLabel: string[],
 ): { labelIndex: number; rawLine?: string } {
+  // The same ingredient under another name first, so "High Fructose Corn Syrup" isn't
+  // placed at the "corn syrup" line just because it contains those words.
+  const same = rawLabel.findIndex((line) => isSameIngredient(name, String(line)));
+  if (same >= 0) return { labelIndex: same, rawLine: String(rawLabel[same]) };
   for (let i = 0; i < rawLabel.length; i++) {
     const line = String(rawLabel[i]);
     if (namesMatchLoose(name, stripIngredientMarkup(line))) {

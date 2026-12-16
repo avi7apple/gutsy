@@ -1,0 +1,73 @@
+/**
+ * The ingredient list shows each ingredient once, under a name close to the label.
+ * Run with: npm run test:ingredient-rows
+ */
+import { isSameIngredient, libraryAnalyzeIngredients, type AnalyzedIngredient } from "@/lib/ingredient-analysis";
+import { isNotAnIngredient } from "@/lib/ingredient-library";
+import { parseProductIngredientList } from "@/lib/ingredient-normalize";
+import { mapAnalysisItemsToProductIngredients, prepareIngredientsForDisplay } from "@/lib/product-ingredients";
+import type { ScanResult } from "@/types/scan";
+
+let failures = 0;
+function check(ok: boolean, msg: string) {
+  console.log(`${ok ? "PASS" : "FAIL"}  ${msg}`);
+  if (!ok) failures++;
+}
+
+function rowsFor(label: string, name: string, saved?: string[]) {
+  const list = parseProductIngredientList(label) ?? [];
+  const analysis = libraryAnalyzeIngredients(list, name);
+  const items: AnalyzedIngredient[] = saved
+    ? saved.map((displayName) => ({ displayName, impact: "moderate", whyMatters: "Saved by an older version." }))
+    : analysis.items;
+  const result = { product_name: name, ingredients: list, analysis: { ingredientAnalysis: { ...analysis, items } } };
+  return prepareIngredientsForDisplay(mapAnalysisItemsToProductIngredients(items, name), result as unknown as ScanResult).ingredients;
+}
+const repeats = (names: string[]) => names.filter((n, i) => names.some((m, j) => j < i && isSameIngredient(m, n)));
+
+const POP_TARTS =
+  "enriched flour (wheat flour, niacin, reduced iron, vitamin by (thiamin mononitrate), vitarnin b2 (riboflavin], folic acid), corn syrup, high fructose corn syrup, dextrose, soybean and palm oil (with tbhq for freshness), sugar, bleached wheat flour, contains 2% or less of wheat starch, salt, dried strawberries, dried pears, dried apples, leavening (baking soda, sodium acid pyrophosphate, monocalcium phosphate), citric acid, gelatin, modified wheat starch, yellow corm flour, caramel color, xanthan gum, cornstarch, turmeric extract color, soy lecithin, red 40, yellow 6, blue 1, color added, contains wheat and soy ingredients";
+
+const pop = rowsFor(POP_TARTS, "Frosted Strawberry");
+const names = pop.map((r) => r.name);
+check(repeats(names).length === 0, `Pop-Tarts: nothing repeats (${repeats(names).join(", ")})`);
+check(pop.length === 26, `Pop-Tarts: 26 ingredients on the label, ${pop.length} rows`);
+for (const dye of ["Red 40", "Yellow 6", "Blue 1"]) {
+  const hits = pop.filter((r) => r.name.startsWith(dye));
+  check(hits.length === 1 && hits[0].level === "hi", `Pop-Tarts: ${dye} once, High risk`);
+}
+check(/flour/i.test(pop[0].name) && !names.some((n) => /thiami/i.test(n)), `enriched flour reads as flour (${pop[0].name})`);
+check(names.includes("Pear") && !names.includes("Fruit"), "pears read as Pear, not Fruit");
+check(pop.find((r) => /high fructose/i.test(r.name))?.labelIndex === 2, "HFCS keeps its own place on the label");
+check(!pop.some((r) => /2% of product/.test(r.quantityContext ?? "")), '"2% or less" is not shown as an amount');
+
+// Scans saved before this fix hold the library names; they must come out clean too.
+const saved = rowsFor(POP_TARTS, "Frosted Strawberry", [
+  "Nicotinic Acid", "Thiamin Mononitrate", "Corn Syrup", "High Fructose Corn Syrup", "Sugar", "Strawberry", "Corn Starch", "Soy Lecithin", "Sunset Yellow FCF", "Brilliant Blue FCF", "Artificial Colors",
+]);
+check(repeats(saved.map((r) => r.name)).length === 0, "saved scan: nothing repeats");
+check(saved.length === 26, `saved scan: vitamins inside the flour get no row of their own (${saved.length} rows)`);
+for (const dye of ["Red 40", "Yellow 6", "Blue 1"]) {
+  check(saved.filter((r) => r.name.startsWith(dye) && r.level === "hi").length === 1, `saved scan: ${dye} once, still High risk`);
+}
+
+const bar = rowsFor("Dates, Almonds, Cashews, Blueberries, Strawberries, Raspberries, Brown Sugar, Cane Sugar, Sea Salt", "Fruit bar").map((r) => r.name);
+check(bar.length === 9 && repeats(bar).length === 0, `foods in the same group each get a row (${bar.join(", ")})`);
+
+// The app joins a second record onto the label; its vitamins repeat the flour's.
+const joined = rowsFor(`${POP_TARTS}, VITAMIN B [THIAMIN MONONITRATE], VITAMIN B [RIBOFLAVIN], YELLOW CORN FLOUR`, "Frosted Strawberry").map((r) => r.name);
+check(joined.length === 26 && repeats(joined).length === 0, `two joined records: still 26 rows (${joined.length})`);
+check(!joined.includes("Nicotinic Acid"), "thiamin is not shown as nicotinic acid");
+const cheese = rowsFor("Cheddar Cheese (Milk, Salt, Enzymes), Salt, Thiamin Mononitrate", "Cheese snack").map((r) => r.name);
+check(cheese.includes("Salt") && cheese.some((n) => /thiam/i.test(n)), `salt and vitamins on their own line keep a row (${cheese.join(", ")})`);
+
+check(!isSameIngredient("Strawberry", "Blueberry"), "strawberry and blueberry stay separate");
+check(!isSameIngredient("Corn Syrup", "High Fructose Corn Syrup"), "corn syrup and HFCS stay separate");
+check(!isSameIngredient("Red 40", "Yellow 6"), "different dyes stay separate");
+check(isSameIngredient("Cornstarch", "Corn Starch"), "cornstarch = corn starch");
+check(!isNotAnIngredient("red 40") && !isNotAnIngredient("salt (1%)") && !isNotAnIngredient("e129"), "short names with digits are ingredients");
+check(!isNotAnIngredient("contains 2% or less of wheat starch"), '"contains 2% or less of X" is an ingredient');
+check(isNotAnIngredient("contains wheat and soy ingredients") && isNotAnIngredient("0% 12 3g"), "allergen lines and OCR noise are still dropped");
+
+console.log(failures ? `\n${failures} check(s) failed.` : "\nAll checks passed.");
+process.exit(failures ? 1 : 0);

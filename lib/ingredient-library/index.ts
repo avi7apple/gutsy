@@ -61,7 +61,8 @@ function withinEdits(a: string, b: string, max: number): boolean {
 
 /** Label typos ("cyanocobalmin", "setvia leaf extract"): one edit, two for long names. */
 function byTypo(key: string): IngredientLibraryEntry | null {
-  if (key.length < 6) return null;
+  // "Vitamin b" is one letter from B1, B2, B3…: guessing would name the wrong vitamin.
+  if (key.length < 6 || /^vitamin\b/.test(key)) return null;
   const max = key.length >= 10 ? 2 : 1;
   for (const cand of fuzzyBuckets!.get(key[0]) ?? []) {
     if (withinEdits(key, cand, max)) return aliasIndex!.get(cand) ?? null;
@@ -106,6 +107,8 @@ function byKey(key: string): IngredientLibraryEntry | null {
 
 /** "Contains wheat and soy", "may contain milk": allergen statements, not ingredients. */
 export function isAllergenStatement(token: string): boolean {
+  // "Contains 2% or less of wheat starch" introduces the next ingredient, not an allergen.
+  if (/^\s*contains\s+(?:less than\b|(?:not more than\s+)?\d+(?:[.,]\d+)?\s*%)/i.test(token)) return false;
   return /^\s*(?:contains|may contain|allergens?|produced in a facility|made on equipment)\b(?![^:]*:)/i.test(token);
 }
 
@@ -120,8 +123,9 @@ export function lookupIngredient(token: string): IngredientLibraryEntry | null {
     if (hit) return hit;
   }
   // "Color (Red 40)" / "Vitamin B1 (Thiamin Mononitrate)": try the bracketed name too.
-  const inner = token.match(/\(([^()]{2,60})\)/)?.[1];
-  if (inner && !inner.includes(",")) {
+  // Not in a bracketed list: "enriched flour (niacin, vitamin B1 (thiamin))" isn't thiamin.
+  const inner = token.match(/[([]([^()[\]]{2,60})[)\]]/)?.[1];
+  if (inner && !/[([].*,.*[)\]]/.test(token)) {
     const hit = byKey(normalizeLabelText(inner));
     if (hit) return hit;
   }
@@ -151,9 +155,11 @@ export function isNotAnIngredient(token: string): boolean {
   if (isAllergenStatement(t) || NOT_INGREDIENT.test(t) || QUALIFIER_ONLY.test(t)) return true;
   // Nutrition-panel fragments: "Og Sugars Og Protein", "Sodium Omg", "% Dv".
   if (/\b\d*\s?o?m?g\b.*\b(?:sugars?|protein|sodium|fat|carb)/i.test(t) && /\b(?:og|omg|\d+\s?mg|\d+\s?g)\b/i.test(t)) return true;
-  // Mostly symbols or digits: OCR noise.
-  const letters = (t.match(/[a-z]/gi) ?? []).length;
-  return letters < t.length * 0.6;
+  // Mostly symbols or digits: OCR noise. Percentages don't count ("salt (1%)"), and
+  // short names that are partly digits ("red 40", "e129") are real ingredients.
+  const body = t.replace(/\(?\s*\d+(?:[.,]\d+)?\s*%\s*\)?/g, "").trim();
+  const letters = (body.match(/[a-z]/gi) ?? []).length;
+  return letters < body.length * 0.6 && lookupIngredient(body) === null;
 }
 
 /** Library entries for the sub-ingredients inside a token's brackets, e.g. enriched flour (…). */
