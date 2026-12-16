@@ -56,7 +56,7 @@ export function CartSummaryCard({
   onOpenProduct,
   revealDelay = 0,
 }: Props) {
-  const tripLabel = tripActive ? "Continue trip" : "Start trip";
+  const tripLabel = tripActive ? "Open cart" : "Start trip";
 
   if (loading) {
     return (
@@ -177,8 +177,8 @@ export function CartSummaryCard({
             Start a trip, scan as you shop, and tap Got it on what goes in your cart.
           </Text>
           <Pressable style={styles.emptyBtn} onPress={onStartTrip} accessibilityRole="button">
-            <Ionicons name="scan" size={rp(18)} color="#FFFFFF" />
-            <Text style={styles.tripBtnText}>Start your first trip</Text>
+            <Ionicons name={tripActive ? "basket-outline" : "scan"} size={rp(18)} color="#FFFFFF" />
+            <Text style={styles.tripBtnText}>{tripActive ? "Open your cart" : "Start your first trip"}</Text>
           </Pressable>
         </View>
       )}

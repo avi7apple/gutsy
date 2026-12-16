@@ -1,3 +1,4 @@
+import { prefetchBarcodeScan } from "@/lib/discover-scan-prefetch";
 import { DiscoverProductThumbnail } from "@/components/discover/DiscoverProductThumbnail";
 import { Fonts } from "@/constants/theme";
 import type { ShelfProduct } from "@/lib/discover-shelves";
@@ -63,8 +64,24 @@ export function SectionHeading({
 
 export function useOpenProduct() {
   const router = useRouter();
-  return (product: Pick<ShelfProduct, "barcode">) =>
-    router.push({ pathname: "/scan-result", params: { barcode: product.barcode, viewOnly: "1" } });
+  return (product: Pick<ShelfProduct, "barcode"> & Partial<Pick<ShelfProduct, "name" | "brand" | "imageUrl">>) => {
+    prefetchBarcodeScan(
+      product.barcode,
+      product.name ? { name: product.name, brand: product.brand, imageUrl: product.imageUrl } : undefined,
+      { via: "shelf tap" },
+    );
+    router.push({
+      pathname: "/scan-result",
+      params: {
+        barcode: product.barcode,
+        viewOnly: "1",
+        // Display only, while the page loads: never used for the score.
+        ...(product.name ? { hintName: product.name } : {}),
+        ...(product.brand ? { hintBrand: product.brand } : {}),
+        ...(product.imageUrl ? { hintImage: product.imageUrl } : {}),
+      },
+    });
+  };
 }
 
 /** One ranked product: number, photo, name/brand, tried badge, score. */

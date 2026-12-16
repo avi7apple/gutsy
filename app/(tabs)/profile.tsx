@@ -1,3 +1,4 @@
+import { useCartBarSpace } from "@/components/trip/CartBar";
 import { FadeIn, ProfileSkeleton, Shimmer, ShimmerCircle } from "@/components/SkeletonCard";
 import { flushAnalytics, track } from "@/lib/analytics";
 import { AnimatedNumber, SmoothScale } from "@/components/SmoothUpdate";
@@ -86,6 +87,7 @@ async function fetchUserData(
 }
 
 export default function ProfileScreen() {
+  const cartBarSpace = useCartBarSpace();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { user, profile: authProfile, isLoading: isAuthLoading } = useAuthUserQuery();
@@ -239,7 +241,7 @@ export default function ProfileScreen() {
       {showInitialSkeleton ? (
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.massive + insets.bottom + 68 }]}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.massive + insets.bottom + 68 + cartBarSpace }]}
           showsVerticalScrollIndicator={false}
         >
           <View style={styles.header}>
@@ -250,7 +252,7 @@ export default function ProfileScreen() {
       ) : (
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.massive + insets.bottom + 68 }]}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: Spacing.massive + insets.bottom + 68 + cartBarSpace }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl

@@ -1,3 +1,4 @@
+import { useCartBarSpace } from "@/components/trip/CartBar";
 import { FadeIn, Shimmer, ShimmerCircle } from "@/components/SkeletonCard";
 import { CartSummaryCard } from "@/components/home/CartSummaryCard";
 import { RecallStoriesRow } from "@/components/home/RecallStoriesRow";
@@ -17,6 +18,8 @@ import { useRecallStories } from "@/lib/hooks/use-recall-stories";
 import { useSwapSuggestions } from "@/lib/hooks/use-swap-suggestions";
 import { setOpenRecallStories } from "@/lib/recall-stories";
 import { startTrip } from "@/lib/trip/trip-store";
+import { openCartSheet } from "@/lib/trip/cart-sheet-state";
+import { gotItems } from "@/lib/trip/trip-logic";
 import { useActiveTrip } from "@/lib/trip/use-active-trip";
 import { useFocusEffect, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -51,6 +54,7 @@ function getTimeGreeting(): string {
 }
 
 export default function HomeScreen() {
+  const cartBarSpace = useCartBarSpace();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { profile: authProfile, user, isLoading: isAuthLoading } = useAuthUserQuery();
@@ -183,7 +187,7 @@ export default function HomeScreen() {
 
   const handleTripPress = async () => {
     if (activeTrip) {
-      router.push("/(tabs)/history?segment=shopping" as never);
+      openCartSheet("index", gotItems(activeTrip).length);
       return;
     }
     await startTrip("home");
@@ -199,7 +203,7 @@ export default function HomeScreen() {
       <StatusBar style="dark" />
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[styles.scrollContent, { paddingBottom: rs(120) + cartBarSpace }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
           <RefreshControl
@@ -300,7 +304,6 @@ const styles = StyleSheet.create({
   scrollContent: {
     paddingHorizontal: SECTION_PADDING_H,
     paddingTop: rs(Spacing.xl),
-    paddingBottom: rs(120),
   },
   headerRow: {
     flexDirection: "row",

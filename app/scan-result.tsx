@@ -34,6 +34,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ScanResultSheet } from "@/components/scan-result/ScanResultSheet";
 import { TRIP_DECISION_BAR_HEIGHT, TripDecisionBar } from "@/components/trip/TripDecisionBar";
 import { getProductInsightFromScan } from "@/lib/scan-result/map-legacy-scan";
+import { closeCartSheet } from "@/lib/trip/cart-sheet-state";
 import { gotItems } from "@/lib/trip/trip-logic";
 import { swapInTrip } from "@/lib/trip/trip-store";
 import { useActiveTrip } from "@/lib/trip/use-active-trip";
@@ -226,6 +227,11 @@ export default function ScanResultScreen() {
   const hasPremiumAccess = usePremiumAccessGuard();
 
   const router = useRouter();
+  const scanNext = () => {
+    // The page may have been opened from the cart, which would still cover the camera.
+    closeCartSheet();
+    router.push("/(tabs)/scan");
+  };
   // Opened from a link, a notification or a restored app, this page can be the only
   // screen: there is nothing to go back to, so back goes Home instead of doing nothing.
   const goBack = () => {
@@ -426,11 +432,15 @@ export default function ScanResultScreen() {
           energyScore: params.energyScore ? String(params.energyScore) : undefined,
           scoreConfidence: params.scoreConfidence ? String(params.scoreConfidence) : undefined,
         });
-        prefetchBarcodeScan(discoverScan.barcode, {
-          name: discoverScan.curated_product?.name ?? "",
-          brand: discoverScan.curated_product?.brand,
-          imageUrl: discoverScan.curated_display?.imageUrl,
-        });
+        prefetchBarcodeScan(
+          discoverScan.barcode,
+          {
+            name: discoverScan.curated_product?.name ?? "",
+            brand: discoverScan.curated_product?.brand,
+            imageUrl: discoverScan.curated_display?.imageUrl,
+          },
+          { curated: discoverScan.curated_product != null, via: "product page" },
+        );
         let quickShown = false;
         const scanResult = await analyzeScan(
           {
@@ -599,7 +609,7 @@ export default function ScanResultScreen() {
     return (
       <ScanResultSkeleton
         onBack={() => goBack()}
-        onScanAgain={params.swapFromName ? undefined : () => router.push("/(tabs)/scan")}
+        onScanAgain={params.swapFromName ? undefined : scanNext}
         preview={
           hasPremiumAccess && params.hintName
             ? {
@@ -693,7 +703,7 @@ export default function ScanResultScreen() {
         onDismiss={() => goBack()}
         onContinue={() => {}}
         savedScanId={savedScanId}
-        onScanAgain={() => router.push("/(tabs)/scan")}
+        onScanAgain={scanNext}
         fromOnboarding={false}
         savedAlternatives={savedAlternatives}
         // Show swaps as soon as any are ready; the skeleton only while there are none yet.

@@ -1,14 +1,17 @@
 /**
- * Warm product lookup + recall caches before opening scan-result (discover taps).
+ * Start loading a product the moment the user asks for it (a tap, a press-in or a
+ * barcode read), before the product page opens.
+ *
+ * The record is resolved with the exact call the page makes (resolveCanonicalProduct),
+ * so the page joins this lookup instead of starting a second one.
  */
 import { canonicalBarcodeKey } from "@/lib/barcode-normalize";
-import {
-  getCuratedIdentityForBarcode,
-  lookupProductForCuratedIdentity,
-} from "@/lib/curated-product-resolve";
+import { resolveCanonicalProduct } from "@/lib/canonical-product";
+import { getCuratedIdentityForBarcode } from "@/lib/curated-product-resolve";
 import { prefetchProductImageForBarcode } from "@/lib/product-image-recovery";
-import { lookupProduct, warmUpConnections } from "@/lib/product-lookup";
+import { warmUpConnections } from "@/lib/product-lookup";
 import { prefetchProductRecall } from "@/lib/product-recalls";
+import { startProductTiming } from "@/lib/product-timing";
 
 const inflight = new Map<string, Promise<void>>();
 
@@ -18,24 +21,33 @@ export type BarcodeScanPrefetchMeta = {
   imageUrl?: string;
 };
 
-/** Fire-and-forget: image resolve, product lookup, recall check, connection warmup. */
+export type BarcodeScanPrefetchOptions = {
+  /**
+   * The name and brand are the curated identity the page will resolve with
+   * (Discover shelf routes that pass productName). Leave unset for a search row's
+   * display hint: the page then resolves by barcode alone, and so must this.
+   */
+  curated?: boolean;
+  /** For the dev timing log: what started it. */
+  via?: string;
+};
+
+/** Fire-and-forget: product record, photo, recall check and connection warm-up. */
 export function prefetchBarcodeScan(
   barcode: string,
   meta?: BarcodeScanPrefetchMeta,
+  options?: BarcodeScanPrefetchOptions,
 ): void {
   const key = canonicalBarcodeKey(barcode);
   if (!key || inflight.has(key)) return;
+  startProductTiming(barcode, options?.via ?? "prefetch");
 
   warmUpConnections();
 
-  const identity =
-    meta?.name?.trim()
-      ? { barcode, name: meta.name, brand: meta.brand ?? "" }
-      : getCuratedIdentityForBarcode(barcode);
-
+  const known = meta?.name?.trim() ? null : getCuratedIdentityForBarcode(barcode);
   prefetchProductImageForBarcode(barcode, {
-    name: meta?.name ?? identity?.name,
-    brand: meta?.brand ?? identity?.brand,
+    name: meta?.name ?? known?.name,
+    brand: meta?.brand ?? known?.brand,
     imageUrl: meta?.imageUrl,
   });
 
@@ -47,13 +59,11 @@ export function prefetchBarcodeScan(
     });
   }
 
-  const job = (() => {
-    if (identity) {
-      return lookupProductForCuratedIdentity(identity).then(() => undefined);
-    }
+  const identity =
+    options?.curated && meta?.name?.trim() ? { barcode, name: meta.name, brand: meta.brand ?? "" } : null;
 
-    return lookupProduct(barcode).then(() => undefined);
-  })()
+  const job = resolveCanonicalProduct(barcode, identity, { priority: true })
+    .then(() => undefined)
     .catch(() => undefined)
     .finally(() => {
       inflight.delete(key);

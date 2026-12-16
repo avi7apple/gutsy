@@ -1,18 +1,17 @@
-import { CurrentTripCard } from "@/components/trip/CurrentTripCard";
+import { useCartBarSpace } from "@/components/trip/CartBar";
 import { ShoppingListCard } from "@/components/history/ShoppingListCard";
 import { FadeIn, ShoppingHistorySkeleton } from "@/components/SkeletonCard";
 import { Colors, Fonts, ScanResultColors } from "@/constants/theme";
 import { itemCountLabel, trendVsPrevious } from "@/lib/haul/haul-stats";
-import { listHauls, saveHaul, syncHauls } from "@/lib/haul/haul-store";
+import { listHauls, syncHauls } from "@/lib/haul/haul-store";
 import type { Haul } from "@/lib/haul/types";
 import { getScoreRiskBadgeStyles } from "@/lib/scan-result/risk-colors";
-import { tripToHaul } from "@/lib/trip/trip-logic";
-import { endTrip, removeFromTrip, startTrip } from "@/lib/trip/trip-store";
+import { startTrip } from "@/lib/trip/trip-store";
 import { useActiveTrip } from "@/lib/trip/use-active-trip";
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import React, { useCallback, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { rp } from "@/lib/hooks/use-responsive";
 
 function swapCountLabel(count: number): string {
@@ -25,43 +24,20 @@ function formatDate(iso: string): string {
 }
 
 /**
- * Shopping half of the History tab: the shopping-trip entry point (or the trip
- * in progress) and past hauls. `header` is the shared History title + toggle.
+ * Shopping half of the History tab: the shopping-trip entry point, the shopping
+ * list and past hauls. The trip in progress is the floating cart (CartSheet). `header` is the shared History title + toggle.
  */
 export function ShoppingHistory({ header }: { header: React.ReactNode }) {
   const router = useRouter();
   const [hauls, setHauls] = useState<Haul[] | null>(null);
   const trip = useActiveTrip();
-  const [finishing, setFinishing] = useState(false);
+  const cartBarSpace = useCartBarSpace();
 
   const goScan = () => router.push("/(tabs)/scan");
 
   const handleStartTrip = async () => {
     await startTrip("history");
     goScan();
-  };
-
-  const handleFinishTrip = async () => {
-    if (!trip || finishing) return;
-    setFinishing(true);
-    try {
-      const haul = tripToHaul(trip);
-      await saveHaul(haul);
-      await endTrip("finished");
-      router.push({ pathname: "/haul", params: { id: haul.id } });
-    } catch (error) {
-      console.warn("[history] finish trip failed:", error);
-      Alert.alert("Couldn't finish the trip", "Please try again.");
-    } finally {
-      setFinishing(false);
-    }
-  };
-
-  const handleCancelTrip = () => {
-    Alert.alert("Cancel this trip?", "The products you've marked will be cleared.", [
-      { text: "Keep trip", style: "cancel" },
-      { text: "Cancel trip", style: "destructive", onPress: () => void endTrip("cancelled") },
-    ]);
   };
 
   useFocusEffect(
@@ -83,7 +59,7 @@ export function ShoppingHistory({ header }: { header: React.ReactNode }) {
 
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: rp(140) + cartBarSpace }]} showsVerticalScrollIndicator={false}>
         {header}
 
         {showInitialLoading ? (
@@ -91,16 +67,7 @@ export function ShoppingHistory({ header }: { header: React.ReactNode }) {
         ) : (
         <FadeIn visible={true}>
         <ShoppingListCard />
-        {trip ? (
-          <CurrentTripCard
-            trip={trip}
-            finishing={finishing}
-            onKeepScanning={goScan}
-            onFinish={() => void handleFinishTrip()}
-            onCancel={handleCancelTrip}
-            onRemoveItem={(key) => void removeFromTrip(key)}
-          />
-        ) : trip === null ? (
+        {trip === null ? (
           <View style={styles.hero}>
             <View style={styles.heroIcon}>
               <Ionicons name="basket-outline" size={rp(28)} color={Colors.primary} />
@@ -181,7 +148,7 @@ export function ShoppingHistory({ header }: { header: React.ReactNode }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: Colors.background },
-  content: { paddingHorizontal: rp(24), paddingTop: rp(16), paddingBottom: rp(140) },
+  content: { paddingHorizontal: rp(24), paddingTop: rp(16) },
 
   hero: {
     marginTop: rp(20),

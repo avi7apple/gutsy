@@ -1,3 +1,4 @@
+import { useCartBarSpace } from "@/components/trip/CartBar";
 import { Fonts } from "@/constants/theme";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import React, { useEffect } from "react";
@@ -28,6 +29,7 @@ export function DiscoverScreenLayout({
   const insets = useSafeAreaInsets();
   const opacity = useSharedValue(0);
   const translateY = useSharedValue(16);
+  const cartBarSpace = useCartBarSpace();
 
   useEffect(() => {
     opacity.value = withTiming(1, { duration: 500, easing: Easing.out(Easing.cubic) });
@@ -52,7 +54,7 @@ export function DiscoverScreenLayout({
         style={styles.scroll}
         contentContainerStyle={[
           styles.scrollContent,
-          { paddingBottom: insets.bottom + rs(100) },
+          { paddingBottom: insets.bottom + rs(100) + cartBarSpace },
         ]}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"

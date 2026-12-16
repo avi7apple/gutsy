@@ -55,6 +55,7 @@ import {
 } from "@/lib/product-image-recovery";
 import { checkProductRecall } from "@/lib/product-recalls";
 import { isHeuristicOffImageUrl, prefetchProductImage } from "@/lib/off-image";
+import { markProductTiming } from "@/lib/product-timing";
 import {
   computeScoresWithBreakdown,
   getUserAdjustments,
@@ -1071,7 +1072,7 @@ export async function analyzeScan(
 
         // Canonical resolution: product cards elsewhere score this same record,
         // so the scan page and every card agree on the Gutsy score.
-        const product = await resolveCanonicalProduct(request.barcode, curatedIdentity);
+        const product = await resolveCanonicalProduct(request.barcode, curatedIdentity, { priority: true });
         console.log("[analyze-scan] Lookup result:", product ? `Found: ${product.name}` : "Not found");
         if (!product) throw new ProductNotFoundError(request.barcode);
 
@@ -1142,6 +1143,7 @@ export async function analyzeScan(
         // 4. Show result immediately (before LLM): score and flags are final, the
         // AI explanation and recall check fill in when they're back.
         const pendingResult: ScanResult = { ...baseResult, analysis_pending: true };
+        markProductTiming(request.barcode, "card shown", `score ${scores.gut_score}`);
         if (onQuickResult) onQuickResult(pendingResult);
 
         // A better photo found while the rest loads updates the placeholder. Once the
@@ -1190,6 +1192,7 @@ export async function analyzeScan(
           })(),
         ]);
         finished = true;
+        markProductTiming(request.barcode, "AI text in");
 
         if (recoveredImageUrl) {
           imageUrl = pickBestAlternativeImage(imageUrl, recoveredImageUrl) ?? imageUrl;

@@ -1459,6 +1459,10 @@ function mergeAnswers(results: (ProductInfo | null)[]): ProductInfo | null {
   };
 }
 
+// Lookups running now, by canonical barcode: a second caller (the tap-time prefetch and
+// the product page, say) joins the first instead of sending the same requests again.
+const lookupsInFlight = new Map<string, Promise<ProductInfo | null>>();
+
 /**
  * Look up a product by barcode.
  *
@@ -1472,7 +1476,21 @@ function mergeAnswers(results: (ProductInfo | null)[]): ProductInfo | null {
  * Results are cached in-memory (30 min TTL, 200 entries) so re-scanning the same
  * product is instant and we hit OFF less often, reducing 429 rate limits.
  */
-export async function lookupProduct(barcode: string): Promise<ProductInfo | null> {
+export function lookupProduct(barcode: string): Promise<ProductInfo | null> {
+  const key = getBarcodeVariants(String(barcode ?? "").trim())[0];
+  if (!key) return runLookupProduct(barcode);
+  let run = lookupsInFlight.get(key);
+  if (!run) {
+    run = runLookupProduct(barcode).finally(() => {
+      lookupsInFlight.delete(key);
+    });
+    lookupsInFlight.set(key, run);
+  }
+  // Each caller gets its own copy: callers may adjust the record they're handed.
+  return run.then((product) => (product ? { ...product } : product));
+}
+
+async function runLookupProduct(barcode: string): Promise<ProductInfo | null> {
   const trimmed = String(barcode ?? "").trim();
   if (!trimmed) return null;
   const variants = getBarcodeVariants(trimmed);

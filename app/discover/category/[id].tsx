@@ -33,13 +33,17 @@ export default function DiscoverCategoryScreen() {
         gutScore: product?.gutScore,
         scoreConfidence: product?.scoreConfidence,
       }, { viewOnly: true });
-      prefetchBarcodeScan(scanParams.barcode, product
-        ? {
-            name: product.name,
-            brand: product.brand,
-            imageUrl: product.imageUrl,
-          }
-        : undefined);
+      // The page resolves with the name in the route (a curated identity), so the
+      // prefetch must use that same identity for the page to join it.
+      prefetchBarcodeScan(
+        scanParams.barcode,
+        scanParams.productName
+          ? { name: scanParams.productName, brand: scanParams.brandName, imageUrl: product?.imageUrl }
+          : product
+            ? { name: product.name, brand: product.brand, imageUrl: product.imageUrl }
+            : undefined,
+        { curated: Boolean(scanParams.productName), via: "category tap" },
+      );
       router.push({
         pathname: "/scan-result",
         params: scanParams,

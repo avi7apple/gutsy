@@ -22,7 +22,8 @@ import { primeStoredSearches } from "@/lib/search-cache-storage";
 import { useSearchPhotos } from "@/lib/search-thumbs";
 import { useRecentScans } from "@/lib/hooks/use-recent-scans-query";
 import { loadMyProducts, mergeMyProducts, type MyProduct } from "@/lib/live-search";
-import { warmUpProductSearch, type ProductInfo } from "@/lib/product-lookup";
+import { warmUpConnections, warmUpProductSearch, type ProductInfo } from "@/lib/product-lookup";
+import { primeCanonicalFromSharedCache } from "@/lib/canonical-product";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import type { BrandReport } from "@/lib/product-recalls";
 import { buildRecallDetailRouteParams } from "@/lib/recall-detail-params";
@@ -41,6 +42,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 /** Just enough to skip the letters of a fast burst; each pause in typing searches. */
 const DEBOUNCE_MS = 100;
+// How many of the top results get their product records read ahead, and how long the
+// list must sit still first (a list that changes again is skipped).
+const TOP_RESULTS_TO_PRIME = 8;
+const PRIME_AFTER_MS = 250;
 /** A search counts as "performed" (analytics) once typing has stopped this long. */
 const SETTLED_MS = 1_500;
 /** Your own matching products at the top. */
@@ -81,6 +86,8 @@ export default function DiscoverProductSearchScreen() {
   useEffect(() => {
     // Connect to the search engine now, so the first letter doesn't pay for it.
     warmUpProductSearch();
+    // And to the product sources, so opening a result doesn't pay for that either.
+    warmUpConnections();
     void primeStoredSearches();
     const t = setTimeout(() => inputRef.current?.focus(), 50);
     return () => clearTimeout(t);
@@ -156,7 +163,11 @@ export default function DiscoverProductSearchScreen() {
       track("search_result_opened", { query: inputValue.trim().toLowerCase(), position: positionOf.current(barcode) });
       // Start the lookup, recall check and photo now; with the name in hand the recall
       // check needn't wait for the lookup.
-      prefetchBarcodeScan(barcode, hint?.name ? { name: hint.name, brand: hint.brand, imageUrl: hint.imageUrl } : undefined);
+      prefetchBarcodeScan(
+        barcode,
+        hint?.name ? { name: hint.name, brand: hint.brand, imageUrl: hint.imageUrl } : undefined,
+        { via: "search tap" },
+      );
       router.push({
         pathname: "/scan-result",
         params: {
@@ -206,6 +217,17 @@ export default function DiscoverProductSearchScreen() {
     return { mine: mine.filter(keep), found: found.filter(keep) };
   })();
   const allRows = [...rows.mine, ...rows.found];
+
+  // Once the list settles, fetch the top results' product records from our shared
+  // cache in one query, so the one tapped usually opens straight from memory. No
+  // Open Food Facts lookups here: typing must not use up the phone's allowance.
+  const topBarcodes = allRows.slice(0, TOP_RESULTS_TO_PRIME).map((r) => r.barcode).join(",");
+  useEffect(() => {
+    if (!topBarcodes || isLoading || isUpdating) return;
+    const t = setTimeout(() => void primeCanonicalFromSharedCache(topBarcodes.split(",")), PRIME_AFTER_MS);
+    return () => clearTimeout(t);
+  }, [topBarcodes, isLoading, isUpdating]);
+
   const photoFor = useSearchPhotos(allRows.map((r) => ({ barcode: r.barcode, imageUrl: r.product.imageUrl })));
 
   // One event per settled search (typing stopped). Searches with no results show which
