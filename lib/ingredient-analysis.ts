@@ -25,6 +25,7 @@ import {
 
 import { fetchGroqChat, GROQ_TEXT_MODEL, isGroqAvailable } from "@/lib/groq-client";
 import { isNotAnIngredient, lookupIngredient, type IngredientLibraryEntry } from "@/lib/ingredient-library";
+import { splitOilBlend } from "@/lib/seed-oils";
 import { INGREDIENT_TEXT_SOURCE } from "@/lib/ingredient-library/config";
 import type { RegulatoryStatus } from "@/types/product-scan";
 
@@ -548,7 +549,7 @@ export function reconcileAnalysisItems(
   // Items written from this label already follow the rules: pair each with its label
   // line, so the rules don't add the same ingredient again under another name.
   // A second record can repeat the flour's added vitamins as lines of their own.
-  const prepared = translateIngredientList(label).filter(
+  const prepared = translateIngredientList(label).flatMap(splitOilBlend).filter(
     (token, i, all) => !(VITAMIN_MINERAL_RE.test(token.toLowerCase()) && isInsideLabelLine(token, all.slice(0, i))),
   );
   const left = [...items];

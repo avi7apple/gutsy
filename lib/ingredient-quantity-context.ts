@@ -5,6 +5,7 @@
 
 import { lookupAdditiveProfile } from "@/lib/additive-profiles";
 import { isSameIngredient } from "@/lib/ingredient-analysis";
+import { splitOilBlend } from "@/lib/seed-oils";
 import { stripIngredientMarkup } from "@/lib/ingredient-normalize";
 import { isKnownAdditiveName } from "@/lib/scan-result/additive-detection";
 import { getIngredientLevelStyles } from "@/lib/scan-result/risk-colors";
@@ -200,7 +201,7 @@ function resolveLabelIndex(
 ): { labelIndex: number; rawLine?: string } {
   // The same ingredient under another name first, so "High Fructose Corn Syrup" isn't
   // placed at the "corn syrup" line just because it contains those words.
-  const same = rawLabel.findIndex((line) => isSameIngredient(name, String(line)));
+  const same = rawLabel.findIndex((line) => splitOilBlend(String(line)).some((part) => isSameIngredient(name, part)));
   if (same >= 0) return { labelIndex: same, rawLine: String(rawLabel[same]) };
   for (let i = 0; i < rawLabel.length; i++) {
     const line = String(rawLabel[i]);

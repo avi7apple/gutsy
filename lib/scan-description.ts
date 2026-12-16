@@ -13,7 +13,7 @@
  * teaspoons of sugar (4 g each).
  */
 import { languageOf } from "@/lib/english-text";
-import { detectSeedOil } from "@/lib/health-signals";
+import { detectSeedOils } from "@/lib/seed-oils";
 import { parseProductIngredientList } from "@/lib/ingredient-normalize";
 import { SCORE_TIER_BREAKS } from "@/lib/scan-result/score-tiers";
 import { detectAdditives } from "@/lib/scan-result/additive-detection";
@@ -224,7 +224,7 @@ function evidence(p: DescriptionProduct, score: number, issue: Issue): string | 
     if (additives.length) ingredientPart = `it lists ${join(additives)}`;
   }
   if (!ingredientPart && !good && issue === "seedOil") {
-    const oil = detectSeedOil(text)?.toLowerCase();
+    const oil = detectSeedOils(text)[0]?.toLowerCase();
     // The first ingredients say it better when the oil is one of them.
     if (oil && !first.some((x) => x.includes(oil.split(" ")[0]))) ingredientPart = `it's made with ${oil}`;
   }

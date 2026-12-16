@@ -3,6 +3,7 @@ import {
   inferPackaging,
 } from "@/lib/health-signals";
 import type { ProductInfo } from "@/lib/product-lookup";
+import { detectSeedOils } from "@/lib/seed-oils";
 import { categoryLabel } from "@/lib/scan-result/additive-detection";
 import type { AtAGlance } from "@/types/product-scan";
 
@@ -17,7 +18,7 @@ export function buildAtAGlance(product: ProductInfo, ingredientList?: string[]):
       category: categoryLabel(a.category),
     })),
     topFlags: signals.additiveResult.topFlags,
-    seedOils: signals.seedOils,
+    seedOils: detectSeedOils(signals.combinedText).join(", ") || signals.seedOils,
     processingLevel: signals.processingLevelLabel,
     sugarAliasCount: signals.sugarAliasCount,
     allergens: signals.allergens,

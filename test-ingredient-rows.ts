@@ -6,6 +6,7 @@ import { isSameIngredient, libraryAnalyzeIngredients, type AnalyzedIngredient } 
 import { isNotAnIngredient } from "@/lib/ingredient-library";
 import { parseProductIngredientList } from "@/lib/ingredient-normalize";
 import { mapAnalysisItemsToProductIngredients, prepareIngredientsForDisplay } from "@/lib/product-ingredients";
+import { detectSeedOils } from "@/lib/seed-oils";
 import type { ScanResult } from "@/types/scan";
 
 let failures = 0;
@@ -31,12 +32,15 @@ const POP_TARTS =
 const pop = rowsFor(POP_TARTS, "Frosted Strawberry");
 const names = pop.map((r) => r.name);
 check(repeats(names).length === 0, `Pop-Tarts: nothing repeats (${repeats(names).join(", ")})`);
-check(pop.length === 26, `Pop-Tarts: 26 ingredients on the label, ${pop.length} rows`);
+check(pop.length === 27, `Pop-Tarts: 27 ingredients on the label, ${pop.length} rows`);
 for (const dye of ["Red 40", "Yellow 6", "Blue 1"]) {
   const hits = pop.filter((r) => r.name.startsWith(dye));
   check(hits.length === 1 && hits[0].level === "hi", `Pop-Tarts: ${dye} once, High risk`);
 }
 check(/flour/i.test(pop[0].name) && !names.some((n) => /thiami/i.test(n)), `enriched flour reads as flour (${pop[0].name})`);
+for (const oil of ["Soybean Oil", "Palm Oil"]) {
+  check(pop.filter((r) => r.name === oil && r.labelIndex === 4).length === 1, `"soybean and palm oil": ${oil} has its own row`);
+}
 check(names.includes("Pear") && !names.includes("Fruit"), "pears read as Pear, not Fruit");
 check(pop.find((r) => /high fructose/i.test(r.name))?.labelIndex === 2, "HFCS keeps its own place on the label");
 check(!pop.some((r) => /2% of product/.test(r.quantityContext ?? "")), '"2% or less" is not shown as an amount');
@@ -46,7 +50,7 @@ const saved = rowsFor(POP_TARTS, "Frosted Strawberry", [
   "Nicotinic Acid", "Thiamin Mononitrate", "Corn Syrup", "High Fructose Corn Syrup", "Sugar", "Strawberry", "Corn Starch", "Soy Lecithin", "Sunset Yellow FCF", "Brilliant Blue FCF", "Artificial Colors",
 ]);
 check(repeats(saved.map((r) => r.name)).length === 0, "saved scan: nothing repeats");
-check(saved.length === 26, `saved scan: vitamins inside the flour get no row of their own (${saved.length} rows)`);
+check(saved.length === 27, `saved scan: vitamins inside the flour get no row of their own (${saved.length} rows)`);
 for (const dye of ["Red 40", "Yellow 6", "Blue 1"]) {
   check(saved.filter((r) => r.name.startsWith(dye) && r.level === "hi").length === 1, `saved scan: ${dye} once, still High risk`);
 }
@@ -56,7 +60,7 @@ check(bar.length === 9 && repeats(bar).length === 0, `foods in the same group ea
 
 // The app joins a second record onto the label; its vitamins repeat the flour's.
 const joined = rowsFor(`${POP_TARTS}, VITAMIN B [THIAMIN MONONITRATE], VITAMIN B [RIBOFLAVIN], YELLOW CORN FLOUR`, "Frosted Strawberry").map((r) => r.name);
-check(joined.length === 26 && repeats(joined).length === 0, `two joined records: still 26 rows (${joined.length})`);
+check(joined.length === 27 && repeats(joined).length === 0, `two joined records: still 27 rows (${joined.length})`);
 check(!joined.includes("Nicotinic Acid"), "thiamin is not shown as nicotinic acid");
 const cheese = rowsFor("Cheddar Cheese (Milk, Salt, Enzymes), Salt, Thiamin Mononitrate", "Cheese snack").map((r) => r.name);
 check(cheese.includes("Salt") && cheese.some((n) => /thiam/i.test(n)), `salt and vitamins on their own line keep a row (${cheese.join(", ")})`);
@@ -68,6 +72,27 @@ check(isSameIngredient("Cornstarch", "Corn Starch"), "cornstarch = corn starch")
 check(!isNotAnIngredient("red 40") && !isNotAnIngredient("salt (1%)") && !isNotAnIngredient("e129"), "short names with digits are ingredients");
 check(!isNotAnIngredient("contains 2% or less of wheat starch"), '"contains 2% or less of X" is an ingredient');
 check(isNotAnIngredient("contains wheat and soy ingredients") && isNotAnIngredient("0% 12 3g"), "allergen lines and OCR noise are still dropped");
+
+// Seed oils
+const OILS: [string, string][] = [
+  [POP_TARTS, "Soybean oil"],
+  ["Corn, Vegetable Oil (Corn, Canola, and/or Sunflower Oil), Maltodextrin, Salt", "Canola oil, Corn oil, Sunflower oil"],
+  ["Potatoes, Vegetable Oil (Canola, Corn, Soybean, and/or Sunflower Oil), Salt", "Soybean oil, Canola oil, Corn oil, Sunflower oil"],
+  ["Corn, Sunflower and Canola Oil, Sea Salt", "Canola oil, Sunflower oil"],
+  ["Corn, Sunflower Oil, Salt", "Sunflower oil"],
+  ["Water, Hydrogenated Soybean and Cottonseed Oils, Salt", "Soybean oil, Cottonseed oil"],
+  ["Vegetable Shortening [Soybean, Hydrogenated Soybean, Cottonseed], Sugar", "Soybean oil, Cottonseed oil"],
+  ["Flour, Vegetable Oil, Salt", "Vegetable oil"],
+  ["Soybeans, Water, Olive Oil, Corn Starch, Soy Lecithin", ""],
+  ["Sunflower Seeds, Corn, Palm and Coconut Oil, Salt", ""],
+  ["Soybeans, Palm Oil, Salt", ""],
+  ["Reduced Fat Cheese (Milk, Corn Starch), Butter", ""],
+  ["Organic Soy Milk (Water, Soybeans), Cane Sugar", ""],
+];
+for (const [label, want] of OILS) {
+  const got = detectSeedOils(label).join(", ");
+  check(got === want, `seed oils in "${label.slice(0, 60)}": ${got || "none"}`);
+}
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll checks passed.");
 process.exit(failures ? 1 : 0);
