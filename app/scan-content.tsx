@@ -50,8 +50,10 @@ import { Modal } from "@/components/FramedModal";
 import { IS_TABLET_FRAMED } from "@/lib/tablet-frame";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { ScanResultSheet } from "@/components/scan-result/ScanResultSheet";
+import { CART_BAR_SPACE, CartBar } from "@/components/trip/CartBar";
 import { TRIP_DECISION_BAR_HEIGHT, TripDecisionBar } from "@/components/trip/TripDecisionBar";
 import { getProductInsightFromScan } from "@/lib/scan-result/map-legacy-scan";
+import { useCartSheetOpen } from "@/lib/trip/cart-sheet-state";
 import { gotItems, swapGain, tripItemKey } from "@/lib/trip/trip-logic";
 import { canUndoSwap, recordTripDecision, startTrip, swapInTrip, undoSwap } from "@/lib/trip/trip-store";
 import type { TripDecision } from "@/lib/trip/types";
@@ -182,6 +184,10 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   // Got it / Skip bar and the decision lands in the Groceries tab.
   const activeTrip = useActiveTrip();
   const shoppingOn = variant === "app" && !!activeTrip;
+  // The open cart covers the camera: nothing may scan behind it.
+  const cartOpen = useCartSheetOpen();
+  // Everything at the bottom of the camera moves up to make room for the cart bar.
+  const cartBarLift = shoppingOn ? CART_BAR_SPACE : 0;
   // Read by analytics without making scan callbacks change when a trip starts.
   const shoppingOnRef = useRef(shoppingOn);
   shoppingOnRef.current = shoppingOn;
@@ -1445,6 +1451,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     !showResult &&
     !scanned &&
     !isAnalyzing &&
+    !cartOpen &&
     instantStatus !== "paused";
 
   useFocusEffect(
@@ -1864,12 +1871,8 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     } catch {
       // Haptics are optional.
     }
-    if (activeTrip) {
-      router.push("/(tabs)/history?segment=shopping" as never);
-      return;
-    }
     await startTrip("scanner");
-  }, [activeTrip]);
+  }, []);
 
   // The scanned product as the trip records it (same score the result shows).
   const tripOriginal = useMemo(() => {
@@ -2020,6 +2023,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           scanned ||
           isAnalyzing ||
           showResult ||
+          cartOpen ||
           !(scanMode === "barcode" || (scanMode === "photo" && photoCaptureStyle === "instant"))
             ? undefined
             : handleBarCodeScanned
@@ -2130,20 +2134,17 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
           })}
         </View>
 
-        {variant === "app" && activeTrip !== undefined ? (
+        {variant === "app" && activeTrip === null ? (
           <TouchableOpacity
-            style={[styles.tripChip, activeTrip ? styles.tripChipActive : undefined]}
+            style={styles.tripChip}
             onPress={() => void handleTripChipPress()}
             activeOpacity={0.85}
             disabled={isAnalyzing}
             accessibilityRole="button"
-            accessibilityLabel={activeTrip ? "Open your shopping trip" : "Start a shopping trip"}
+            accessibilityLabel="Start a shopping trip"
           >
             <Ionicons name="basket-outline" size={rp(16)} color={Colors.backgroundWhite} />
-            <Text style={styles.tripChipText}>
-              {activeTrip ? `Shopping · ${gotItems(activeTrip).length} in cart` : "Start shopping trip"}
-            </Text>
-            {activeTrip ? <Ionicons name="chevron-forward" size={rp(14)} color={Colors.backgroundWhite} /> : null}
+            <Text style={styles.tripChipText}>Start shopping trip</Text>
           </TouchableOpacity>
         ) : null}
 
@@ -2282,7 +2283,7 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         <View
           style={[
             styles.instantStatusArea,
-            { paddingBottom: Math.max(insets.bottom, rs(16)) + rs(isSmallScreen ? 12 : 24) },
+            { paddingBottom: Math.max(insets.bottom, rs(16)) + rs(isSmallScreen ? 12 : 24) + cartBarLift },
           ]}
           pointerEvents="box-none"
         >
@@ -2329,7 +2330,13 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
 
       {/* Photo wizard context — anchored above the capture button so tall frames never overlap it */}
       {scanMode === "photo" && !isInstantPhoto && !isAnalyzing && !photoReviewUri ? (
-        <View style={[styles.photoWizardOverlay, isSmallScreen && styles.photoWizardOverlayTight]}>
+        <View
+          style={[
+            styles.photoWizardOverlay,
+            isSmallScreen && styles.photoWizardOverlayTight,
+            cartBarLift > 0 && { bottom: rs(isSmallScreen ? 116 : 132) + cartBarLift },
+          ]}
+        >
           <ProductPhotoWizard
             currentStep={photoStep}
             captures={photoCaptures}
@@ -2345,7 +2352,13 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       ) : null}
 
       {scanMode === "photo" && !isInstantPhoto && !photoReviewUri ? (
-        <View style={[styles.captureContainer, isSmallScreen ? styles.captureContainerTight : undefined]}>
+        <View
+          style={[
+            styles.captureContainer,
+            isSmallScreen ? styles.captureContainerTight : undefined,
+            cartBarLift > 0 && { bottom: rs(isSmallScreen ? 28 : 40) + cartBarLift },
+          ]}
+        >
           <CaptureButton onPress={handleCapturePhoto} disabled={isAnalyzing} />
         </View>
       ) : null}
@@ -2372,6 +2385,14 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
               </Pressable>
             </View>
           </View>
+        </View>
+      ) : null}
+
+      {/* The open trip. The tab bar is hidden here, so the camera draws the cart bar itself;
+          the photo review panel needs the same spot. */}
+      {shoppingOn && activeTrip && !photoReviewUri ? (
+        <View style={[styles.cartBar, { bottom: Math.max(insets.bottom - 6, 14) }]} pointerEvents="box-none">
+          <CartBar trip={activeTrip} from="scan" disabled={isAnalyzing} />
         </View>
       ) : null}
 
@@ -2612,9 +2633,6 @@ const styles = StyleSheet.create({
     paddingVertical: rs(8),
     borderRadius: rp(999),
     backgroundColor: "rgba(0,0,0,0.45)",
-  },
-  tripChipActive: {
-    backgroundColor: Colors.primary,
   },
   tripChipText: {
     fontFamily: "Manrope_700Bold",
@@ -2942,6 +2960,12 @@ const styles = StyleSheet.create({
   photoWizardOverlayTight: {
     // 28px (tight bottom) + 72px (button) + 16px gap
     bottom: rs(116),
+  },
+  cartBar: {
+    position: "absolute",
+    left: rs(16),
+    right: rs(16),
+    zIndex: 5,
   },
   instantStatusArea: {
     position: "absolute",

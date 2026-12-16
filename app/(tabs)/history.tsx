@@ -1,7 +1,6 @@
 import { ScanHistory } from "@/components/history/ScanHistory";
 import { ShoppingHistory } from "@/components/history/ShoppingHistory";
 import { Colors, Fonts, ScanResultColors } from "@/constants/theme";
-import { useActiveTrip } from "@/lib/trip/use-active-trip";
 import { useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useState } from "react";
@@ -23,14 +22,14 @@ function parseSegment(value: string | string[] | undefined): HistorySegment | nu
 
 /**
  * History tab: scan history and shopping history in one place. Shopping mode
- * (start a trip, trip in progress, haul photos) lives in the Shopping half.
+ * (start a trip, shopping list, finished trips) lives in the Shopping half; the
+ * trip in progress is the floating cart.
  * Open it on a given half with `/(tabs)/history?segment=shopping`; add
  * `filter=saved` to open Scans on the ★ Saved filter.
  */
 export default function HistoryTab() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ segment?: string; filter?: string }>();
-  const trip = useActiveTrip();
   const [segment, setSegment] = useState<HistorySegment>(() => parseSegment(params.segment) ?? "scans");
 
   // A link can switch halves while the tab is already mounted.
@@ -52,10 +51,9 @@ export default function HistoryTab() {
               onPress={() => setSegment(id)}
               accessibilityRole="tab"
               accessibilityState={{ selected }}
-              accessibilityLabel={id === "shopping" && trip ? `${label}, trip in progress` : label}
+              accessibilityLabel={label}
             >
               <Text style={[styles.segmentText, selected && styles.segmentTextSelected]}>{label}</Text>
-              {id === "shopping" && trip ? <View style={[styles.tripDot, selected && styles.tripDotOnSelected]} /> : null}
             </Pressable>
           );
         })}
@@ -104,6 +102,4 @@ const styles = StyleSheet.create({
   segmentSelected: { backgroundColor: Colors.primary },
   segmentText: { fontFamily: Fonts.button, fontSize: rp(14), color: Colors.textSecondary },
   segmentTextSelected: { color: "#FFFFFF" },
-  tripDot: { width: rp(7), height: rp(7), borderRadius: rp(4), backgroundColor: ScanResultColors.riskGreen },
-  tripDotOnSelected: { backgroundColor: "#B7E08F" },
 });

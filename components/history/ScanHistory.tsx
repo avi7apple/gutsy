@@ -1,3 +1,4 @@
+import { useCartBarSpace } from "@/components/trip/CartBar";
 import { FadeIn, HistorySkeleton } from "@/components/SkeletonCard";
 import { AnimatedListItem } from "@/components/SmoothUpdate";
 import { CachedImage } from "@/components/ui/CachedImage";
@@ -179,6 +180,7 @@ export function ScanHistory({
   /** Set by a link (Discover's bookmark opens "favorites"). */
   requestedFilter?: "favorites";
 }) {
+  const cartBarSpace = useCartBarSpace();
   const router = useRouter();
   const { user } = useAuthUserQuery();
   const { refetch: refetchGutScore } = useGutScore();
@@ -495,7 +497,7 @@ export function ScanHistory({
         <FadeIn visible={!showInitialLoading} style={{ flex: 1 }}>
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: rp(140) + cartBarSpace }]}
           showsVerticalScrollIndicator={false}
           refreshControl={
             <RefreshControl
@@ -647,7 +649,7 @@ export function ScanHistory({
         </FadeIn>
       )}
       {undoId ? (
-        <Animated.View entering={FadeInDown.duration(220)} exiting={FadeOutDown.duration(180)} style={styles.undoBar}>
+        <Animated.View entering={FadeInDown.duration(220)} exiting={FadeOutDown.duration(180)} style={[styles.undoBar, { bottom: rp(100) + cartBarSpace }]}>
           <Ionicons name="checkmark-circle" size={rp(18)} color="#FFFFFF" />
           <Text style={styles.undoText}>Scan deleted</Text>
           <TouchableOpacity onPress={handleUndo} hitSlop={{ top: 10, bottom: 10, left: 12, right: 12 }}>
@@ -669,8 +671,6 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    // Clears the floating tab bar (matches the Shopping view's bottom padding).
-    paddingBottom: rp(140),
   },
   loadMoreBtn: {
     alignSelf: "center",
@@ -752,8 +752,6 @@ const styles = StyleSheet.create({
     position: "absolute",
     left: Spacing.xxl,
     right: Spacing.xxl,
-    // Sits just above the floating tab bar (the list reserves 140 for it).
-    bottom: rp(100),
     flexDirection: "row",
     alignItems: "center",
     gap: Spacing.sm,

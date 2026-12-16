@@ -1,7 +1,10 @@
 import { GlassContainer, GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
 import { DesignIcon, type DesignIconName } from "@/components/scan-result/DesignIcons";
+import { CartBar, scoreColorOnGreen } from "@/components/trip/CartBar";
 import { Colors, Fonts } from "@/constants/theme";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
+import { cartView } from "@/lib/trip/cart-view";
+import { useLiveTrip } from "@/lib/trip/use-live-trip";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 import * as Haptics from "expo-haptics";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -118,6 +121,7 @@ function TabButton({
 /** The floating bottom navigation: one pill of glass lifted off the screen edge, scan button in the middle. */
 export function LiquidGlassTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const trip = useLiveTrip();
   const isScanFocused = state.routes[state.index]?.name === "scan";
 
   // Sits just above the home indicator, never flush with the screen edge.
@@ -255,6 +259,7 @@ export function LiquidGlassTabBar({ state, descriptors, navigation }: BottomTabB
 
   return (
     <View style={[styles.container, { bottom }]} pointerEvents="box-none">
+      {trip ? <CartBar trip={trip} from={state.routes[state.index]?.name ?? "index"} /> : null}
       <BarShell>
         <GestureDetector gesture={pan}>
           <View style={styles.row} accessibilityRole="tablist">
@@ -277,7 +282,12 @@ export function LiquidGlassTabBar({ state, descriptors, navigation }: BottomTabB
                     accessibilityRole="button"
                     accessibilityLabel="Scan a product"
                     onPress={() => navigation.navigate(route.name, params)}
-                    style={({ pressed }) => [styles.scanButton, pressed && styles.pressed]}
+                    style={({ pressed }) => [
+                      styles.scanButton,
+                      // During a trip the button wears the cart score's color.
+                      trip && { borderWidth: rs(4), borderColor: scoreColorOnGreen(cartView(trip).score) },
+                      pressed && styles.pressed,
+                    ]}
                   >
                     <DesignIcon name={icon} color="#FFFFFF" size={rp(24)} strokeWidth={2.2} />
                   </Pressable>
