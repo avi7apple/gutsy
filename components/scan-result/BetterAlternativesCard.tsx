@@ -1,3 +1,4 @@
+import { PreloadProduct } from "@/components/preload/PreloadProduct";
 import { CachedImage } from "@/components/ui/CachedImage";
 import { track } from "@/lib/analytics";
 import { Shimmer } from "@/components/SkeletonCard";
@@ -174,6 +175,9 @@ function AlternativeRow({
   const scoreLabel = `Gutsy score ${Math.round(alt.gutsyScore)}`;
   return (
     <View style={[styles.altCard, expanded && styles.altCardExpanded, locked && styles.altCardLocked]}>
+      {locked ? null : (
+        <PreloadProduct barcode={alt.barcode} curatedName={alt.productName} curatedBrand={alt.brandName} swaps={false} />
+      )}
       <Pressable
         style={({ pressed }) => [styles.altRow, pressed && styles.altCardPressed]}
         onPress={handlePress}

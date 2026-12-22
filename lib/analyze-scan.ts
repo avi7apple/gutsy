@@ -1072,7 +1072,9 @@ export async function analyzeScan(
 
         // Canonical resolution: product cards elsewhere score this same record,
         // so the scan page and every card agree on the Gutsy score.
-        const product = await resolveCanonicalProduct(request.barcode, curatedIdentity, { priority: true });
+        const product = await resolveCanonicalProduct(request.barcode, curatedIdentity, {
+          priority: !request.background,
+        });
         console.log("[analyze-scan] Lookup result:", product ? `Found: ${product.name}` : "Not found");
         if (!product) throw new ProductNotFoundError(request.barcode);
 
@@ -1101,6 +1103,7 @@ export async function analyzeScan(
           barcode: productForPipeline.barcode,
           productName: productForPipeline.name,
           brandName: productForPipeline.brand || "",
+          background: request.background,
         }).catch(() => ({ status: "unknown" as const }));
 
         const computedScores = computeScoresWithBreakdown(productForPipeline, profile);

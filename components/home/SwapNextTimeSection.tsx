@@ -1,3 +1,4 @@
+import { PreloadProduct } from "@/components/preload/PreloadProduct";
 import { DiscoverProductThumbnail } from "@/components/discover/DiscoverProductThumbnail";
 import { FadeIn, Shimmer } from "@/components/SkeletonCard";
 import { rp, rf } from "@/lib/hooks/use-responsive";
@@ -64,6 +65,7 @@ export function SwapNextTimeSection({ suggestions, loading, onOpenProduct, revea
                     accessibilityRole="button"
                     accessibilityLabel={`Swap ${candidate.name} (${candidate.score}) for ${alt.name} (${Math.round(altScore)})`}
                   >
+                    <PreloadProduct barcode={alt.barcode} />
                     <View style={styles.halves}>
                       <View style={styles.half}>
                         <View style={[styles.photo, { backgroundColor: fromBadge.bg }]}>

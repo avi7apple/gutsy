@@ -67,6 +67,7 @@ import {
 } from "@/lib/product-image-recovery";
 import { prefetchProductImage } from "@/lib/off-image";
 import {
+  isOpenFoodFactsRateLimited,
   lookupProduct,
   searchOFFByCategory,
   searchOFFByTerm,
@@ -259,6 +260,27 @@ function hasNutritionData(nutrition: ProductInfo["nutrition"] | undefined): bool
   return Object.values(nutrition).some((v) => v != null);
 }
 
+const seedLookups = new Map<string, Promise<ProductInfo | null>>();
+
+/**
+ * A hand-picked swap that has no nutrition saved with it. Asked for once per session,
+ * even when Open Food Facts doesn't have it: the same few come up in many searches,
+ * and each miss costs several calls from this phone's allowance.
+ */
+function lookupSeed(barcode: string): Promise<ProductInfo | null> {
+  const known = getCachedCanonicalProduct(barcode);
+  if (known) return Promise.resolve(known);
+  const running = seedLookups.get(barcode);
+  if (running) return running;
+  const lookup = lookupProduct(barcode).catch(() => null);
+  seedLookups.set(barcode, lookup);
+  void lookup.then((found) => {
+    // Refused rather than missing: worth asking again later.
+    if (!found && isOpenFoodFactsRateLimited()) seedLookups.delete(barcode);
+  });
+  return lookup;
+}
+
 async function loadCuratedCandidates(
   leafKey: string,
   archetypeId: AlternativeArchetypeId,
@@ -288,7 +310,7 @@ async function loadCuratedCandidates(
 
       try {
         const looked = await Promise.race([
-          lookupProduct(seed.barcode),
+          lookupSeed(seed.barcode),
           new Promise<null>((r) => setTimeout(() => r(null), CURATED_LOOKUP_TIMEOUT_MS)),
         ]);
         if (looked) {
@@ -1048,11 +1070,13 @@ export async function getAlternatives(
 
     altDiag("start", { productName, barcode: barcode ?? "none" });
 
+    // The record its page was built from, when we have it: no second lookup.
     const barcodeProduct = barcode
-      ? await Promise.race([
+      ? (getCachedCanonicalProduct(barcode) ??
+        (await Promise.race([
           lookupProduct(barcode).catch(() => null),
           new Promise<null>((r) => setTimeout(() => r(null), 2_000)),
-        ])
+        ])))
       : null;
 
     const categoryLabel = [

@@ -1,3 +1,4 @@
+import { PreloadProduct } from "@/components/preload/PreloadProduct";
 import { Colors, Fonts } from "@/constants/theme";
 import { ProductPhoto } from "@/components/ui/ProductPhoto";
 import { rp, rf } from "@/lib/hooks/use-responsive";
@@ -105,6 +106,7 @@ export function RecentProductCard({ scan, onPress, last = false }: RecentProduct
   return (
     <View>
       <TouchableOpacity style={[styles.row, !last && styles.divider]} onPress={onPress} activeOpacity={0.7}>
+        <PreloadProduct scanId={scan.id} />
         <View style={styles.thumb}>
           {imageUri ? (
             <ProductPhoto source={{ uri: imageUri }} recyclingKey={scan.id} priority="high" onError={handleImageError} />

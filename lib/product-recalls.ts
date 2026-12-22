@@ -92,10 +92,20 @@ export interface RecallCheckParams {
   barcode?: string;
   productName: string;
   brandName: string;
+  /**
+   * Checked ahead of time, nobody is waiting. Sent without our FDA key, so it counts
+   * against this phone's own allowance (by IP address) and not the one all users share.
+   */
+  background?: boolean;
 }
 
 const recallCache = new Map<string, { result: RecallCheckResult; ts: number }>();
-const RECALL_CACHE_TTL_MS = 30 * 60 * 1000;
+// The FDA publishes this data weekly, so half a day on the phone is still fresh.
+const RECALL_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+/** A check that failed is tried again soon. */
+const RECALL_UNKNOWN_TTL_MS = 60 * 1000;
+const RECALL_STORAGE_KEY = "gutsy:recall-checks:v1";
+const MAX_STORED_RECALLS = 400;
 const recallInflight = new Map<string, Promise<RecallCheckResult>>();
 /**
  * Bump this when matching logic changes so:
@@ -104,8 +114,54 @@ const recallInflight = new Map<string, Promise<RecallCheckResult>>();
  */
 export const RECALL_MATCH_VERSION = 2;
 
+type RecallStorage = { getItem(k: string): Promise<string | null>; setItem(k: string, v: string): Promise<void> };
+
+/** Null in scripts that run without the app. */
+function recallStorage(): RecallStorage | null {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    return require("@react-native-async-storage/async-storage").default as RecallStorage;
+  } catch {
+    return null;
+  }
+}
+
+let recallsLoaded: Promise<void> | null = null;
+let recallsSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** Results from earlier sessions, so reopening the app doesn't ask the FDA again. */
+function loadStoredRecalls(): Promise<void> {
+  if (!recallsLoaded) {
+    recallsLoaded = (async () => {
+      try {
+        const raw = await recallStorage()?.getItem(RECALL_STORAGE_KEY);
+        const rows = raw ? (JSON.parse(raw) as [string, { result: RecallCheckResult; ts: number }][]) : [];
+        for (const [key, entry] of rows) {
+          if (Date.now() - entry.ts < RECALL_CACHE_TTL_MS && !recallCache.has(key)) recallCache.set(key, entry);
+        }
+      } catch {
+        /* start empty */
+      }
+    })();
+  }
+  return recallsLoaded;
+}
+
+function saveRecallsSoon(): void {
+  if (recallsSaveTimer) return;
+  recallsSaveTimer = setTimeout(() => {
+    recallsSaveTimer = null;
+    const rows = [...recallCache].filter(([, e]) => e.result.status !== "unknown").slice(-MAX_STORED_RECALLS);
+    void recallStorage()?.setItem(RECALL_STORAGE_KEY, JSON.stringify(rows)).catch(() => undefined);
+  }, 1_000);
+}
+
 function rememberRecall(key: string, result: RecallCheckResult): RecallCheckResult {
-  if (key) recallCache.set(key, { result, ts: Date.now() });
+  if (key) {
+    recallCache.delete(key);
+    recallCache.set(key, { result, ts: Date.now() });
+    if (result.status !== "unknown") saveRecallsSoon();
+  }
   return result;
 }
 
@@ -185,8 +241,8 @@ function formatDate(raw: string | undefined): string {
   return `${raw.slice(0, 4)}-${raw.slice(4, 6)}-${raw.slice(6, 8)}`;
 }
 
-function buildUrl(searchExpr: string, limit: number, sort?: string): string {
-  const keyParam = OPENFDA_KEY ? `&api_key=${OPENFDA_KEY}` : "";
+function buildUrl(searchExpr: string, limit: number, sort?: string, withKey = true): string {
+  const keyParam = OPENFDA_KEY && withKey ? `&api_key=${OPENFDA_KEY}` : "";
   const sortParam = sort ? `&sort=${sort}` : "";
   return `${ENFORCEMENT_URL}?search=${searchExpr}&limit=${limit}${sortParam}${keyParam}`;
 }
@@ -201,11 +257,12 @@ async function queryEnforcement(
   searchExpr: string,
   limit = 5,
   sort?: string,
+  withKey = true,
 ): Promise<EnforcementRecord[]> {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    const res = await fetch(buildUrl(searchExpr, limit, sort), {
+    const res = await fetch(buildUrl(searchExpr, limit, sort, withKey), {
       signal: controller.signal,
     });
     if (res.status === 404) return [];
@@ -296,19 +353,28 @@ export async function checkProductRecall(
     (canonicalBarcodeKey(params.barcode ?? "") ||
     `${params.productName?.trim() ?? ""}|${params.brandName?.trim() ?? ""}`) +
     `:v${RECALL_MATCH_VERSION}`;
+  await loadStoredRecalls();
   const cached = recallCache.get(cacheKey);
-  if (cached && Date.now() - cached.ts < RECALL_CACHE_TTL_MS) {
-    return cached.result;
+  if (cached) {
+    const failed = cached.result.status === "unknown";
+    // Someone opened a product whose check ahead of time failed: ask again now.
+    const maxAge = failed ? (params.background ? RECALL_UNKNOWN_TTL_MS : 0) : RECALL_CACHE_TTL_MS;
+    if (Date.now() - cached.ts < maxAge) return cached.result;
   }
   // A check already running for this product (a prefetch on tap) is shared, not repeated.
   const running = recallInflight.get(cacheKey);
-  if (running) return running;
+  if (running) {
+    if (params.background) return running;
+    const result = await running;
+    if (result.status !== "unknown") return result;
+  }
   const check = runRecallCheck(params, cacheKey).finally(() => recallInflight.delete(cacheKey));
   recallInflight.set(cacheKey, check);
   return check;
 }
 
 async function runRecallCheck(params: RecallCheckParams, cacheKey: string): Promise<RecallCheckResult> {
+  const withKey = !params.background;
   try {
     const variants = barcodeVariants(params.barcode ?? "");
     const brand = params.brandName?.trim() ?? "";
@@ -327,6 +393,9 @@ async function runRecallCheck(params: RecallCheckParams, cacheKey: string): Prom
             `(${variants
               .flatMap((v) => [`code_info:%22${v}%22`, `product_description:%22${v}%22`])
               .join("+")})`,
+            5,
+            undefined,
+            withKey,
           )
         : Promise.resolve([] as EnforcementRecord[]),
       hasUsableBrand && tokens.length > 0
@@ -342,6 +411,7 @@ async function runRecallCheck(params: RecallCheckParams, cacheKey: string): Prom
             // latest recall isn't lost behind five older ones.
             25,
             "report_date:desc",
+            withKey,
           )
         : Promise.resolve([] as EnforcementRecord[]),
     ]);

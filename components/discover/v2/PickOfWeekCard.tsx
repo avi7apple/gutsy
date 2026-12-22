@@ -1,3 +1,4 @@
+import { PreloadProduct } from "@/components/preload/PreloadProduct";
 import { DiscoverProductThumbnail } from "@/components/discover/DiscoverProductThumbnail";
 import { ShelfColors, useOpenProduct } from "@/components/discover/v2/ShelfParts";
 import { Fonts } from "@/constants/theme";
@@ -97,6 +98,7 @@ export function PickOfWeekCard({
         accessibilityRole="button"
         accessibilityLabel={`Pick of the week: ${name} by ${product.brand}, score ${score}`}
       >
+        <PreloadProduct barcode={product.barcode} />
         <View style={[styles.top, { backgroundColor: aisle.tint }]}>
           <View style={styles.badge}>
             <Ionicons name="star" size={rs(12)} color="#EF9F27" />

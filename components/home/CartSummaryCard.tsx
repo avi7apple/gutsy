@@ -1,3 +1,4 @@
+import { PreloadProduct } from "@/components/preload/PreloadProduct";
 import { DiscoverProductThumbnail } from "@/components/discover/DiscoverProductThumbnail";
 import { CartSummaryCardSkeleton, FadeIn } from "@/components/SkeletonCard";
 import { rp, rf } from "@/lib/hooks/use-responsive";
@@ -142,6 +143,7 @@ export function CartSummaryCard({
                   accessibilityRole={line.barcode ? "button" : undefined}
                   accessibilityLabel={`${line.name}, score ${line.score}${line.barcode ? ". Open product" : ""}`}
                 >
+                  <PreloadProduct barcode={line.barcode} />
                   <Text style={styles.itemName} numberOfLines={1}>
                     {line.name}
                   </Text>
@@ -244,6 +246,7 @@ function GoalPanel({
             onPress={() => onOpenSwap(goalSwap.alternative.product.barcode)}
             accessibilityRole="button"
           >
+            <PreloadProduct barcode={goalSwap.alternative.product.barcode} />
             <DiscoverProductThumbnail
               barcode={goalSwap.alternative.product.barcode}
               name={goalSwap.alternative.product.name}

@@ -1,3 +1,4 @@
+import { PreloadProduct } from "@/components/preload/PreloadProduct";
 import { Shimmer } from "@/components/SkeletonCard";
 import { ProductPhoto } from "@/components/ui/ProductPhoto";
 import { Fonts, ScanResultColors } from "@/constants/theme";
@@ -264,6 +265,9 @@ export function BestSwapCard({
           <DesignIcon name="arrow" color="#FFFFFF" size={rp(18)} strokeWidth={2.4} />
         </View>
         <View style={styles.half}>
+          {alternativesLocked ? null : (
+            <PreloadProduct barcode={best.barcode} curatedName={best.productName} curatedBrand={best.brandName} swaps={false} />
+          )}
           <Photo uri={altImage.uri} settled={altImage.settled} label={`${best.productName} photo`} />
           <View style={styles.nameRow}>
             <ScorePill score={best.gutsyScore} />

@@ -1,3 +1,4 @@
+import { PreloadProduct } from "@/components/preload/PreloadProduct";
 import { CachedImage } from "@/components/ui/CachedImage";
 import { DiscoverGutsyScoreBadge } from "@/components/discover/DiscoverGutsyScoreBadge";
 import { DiscoverProductThumbnail } from "@/components/discover/DiscoverProductThumbnail";
@@ -132,6 +133,9 @@ export function DiscoverProductListScreen({
       activeOpacity={product.lookupFailed ? 1 : 0.85}
       disabled={product.lookupFailed}
     >
+      {product.lookupFailed ? null : (
+        <PreloadProduct barcode={product.barcode} curatedName={product.name} curatedBrand={product.brand} />
+      )}
       <DiscoverProductThumbnail
         barcode={product.barcode}
         name={product.name}

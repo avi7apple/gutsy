@@ -7,7 +7,6 @@ import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { analyzeScan, ProductNotFoundError } from "@/lib/analyze-scan";
 import { isOpenFoodFactsRateLimited } from "@/lib/product-lookup";
 import { loadAlternativesForScanResult, prefetchAlternativesForScan } from "@/lib/alternatives-loader";
-import { reconcileAlternatives } from "@/lib/canonical-alternatives";
 import { parseDiscoverScanRouteParams } from "@/lib/curated-product-resolve";
 import { prefetchBarcodeScan } from "@/lib/discover-scan-prefetch";
 import { prefetchMenuItemImage } from "@/lib/prefetch-discover-assets";
@@ -16,11 +15,11 @@ import { persistMealScan, resolveAuthUserForPersist } from "@/lib/persist-meal-s
 import { checkAndTriggerScanAchievements } from "@/lib/notification-integration";
 import { checkAndTriggerReview } from "@/lib/review-prompt";
 import { ReviewPromptModal } from "@/components/ReviewPromptModal";
-import {
-  enrichAlternativeProductsWithImages,
-  type AlternativeProduct,
-} from "@/lib/product-alternatives";
-import { finalizeAlternativesForDisplay } from "@/lib/alternative-display-filter";
+import type { AlternativeProduct } from "@/lib/product-alternatives";
+import { getPreparedSwaps, openProductPage, peekPreparedProduct } from "@/lib/preload/prepared-products";
+import { loadSavedScan, peekSavedScan, peekSavedScanSwaps, rescoreSavedAlternatives } from "@/lib/saved-scan";
+import { track } from "@/lib/analytics";
+import { markProductTiming } from "@/lib/product-timing";
 import { resolveProductImageUrl } from "@/lib/product-image-recovery";
 import { getPendingScanResult } from "@/lib/scan-result-store";
 import { isNetworkRequestFailure } from "@/lib/network-errors";
@@ -39,163 +38,6 @@ import { gotItems } from "@/lib/trip/trip-logic";
 import { swapInTrip } from "@/lib/trip/trip-store";
 import { useActiveTrip } from "@/lib/trip/use-active-trip";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-
-/** Normalize analysis from DB: parse JSON if needed, preserve all keys so the scan result page shows the same forecast, key insights, and "what you can do now" as the original scan (single source of truth). */
-function normalizeAnalysis(raw: unknown): ScanResult["analysis"] {
-  if (raw == null) return { summary: "", tips: [] };
-  if (typeof raw === "string") {
-    try {
-      raw = JSON.parse(raw);
-    } catch {
-      return { summary: "", tips: [] };
-    }
-  }
-  if (typeof raw !== "object" || Array.isArray(raw)) return { summary: "", tips: [] };
-  const a = raw as Record<string, unknown>;
-  // Ensure nested AI content is objects (in case DB returned stringified JSON)
-  const goalPrediction = a.goalPrediction;
-  const parsedGoalPrediction =
-    goalPrediction != null && typeof goalPrediction === "object" && !Array.isArray(goalPrediction)
-      ? goalPrediction
-      : typeof goalPrediction === "string"
-        ? (() => {
-            try {
-              const p = JSON.parse(goalPrediction);
-              return p && typeof p === "object" ? p : undefined;
-            } catch {
-              return undefined;
-            }
-          })()
-        : undefined;
-  const personalizedInsights = a.personalizedInsights;
-  const parsedInsights =
-    Array.isArray(personalizedInsights)
-      ? personalizedInsights
-      : typeof personalizedInsights === "string"
-        ? (() => {
-            try {
-              const p = JSON.parse(personalizedInsights);
-              return Array.isArray(p) ? p : [];
-            } catch {
-              return undefined;
-            }
-          })()
-        : undefined;
-  const ingredientAnalysisRaw = a.ingredientAnalysis;
-  const parsedIngredientAnalysis =
-    ingredientAnalysisRaw != null && typeof ingredientAnalysisRaw === "object" && !Array.isArray(ingredientAnalysisRaw)
-      ? ingredientAnalysisRaw
-      : typeof ingredientAnalysisRaw === "string"
-        ? (() => {
-            try {
-              const p = JSON.parse(ingredientAnalysisRaw);
-              return p && typeof p === "object" && Array.isArray(p.items) ? p : undefined;
-            } catch {
-              return undefined;
-            }
-          })()
-        : undefined;
-  return {
-    ...a,
-    summary: typeof a.summary === "string" ? a.summary : "",
-    tips: Array.isArray(a.tips) ? a.tips : [],
-    ...(parsedGoalPrediction != null ? { goalPrediction: parsedGoalPrediction } : {}),
-    ...(parsedInsights != null ? { personalizedInsights: parsedInsights } : {}),
-    ...(parsedIngredientAnalysis != null ? { ingredientAnalysis: parsedIngredientAnalysis } : {}),
-    serving_size_display: typeof a.serving_size_display === "string" ? a.serving_size_display : undefined,
-    servings_per_container: typeof a.servings_per_container === "number" ? a.servings_per_container : undefined,
-  } as ScanResult["analysis"];
-}
-
-function normalizeNutrition(raw: unknown): ScanResult["nutrition"] {
-  if (raw == null) return {};
-  if (typeof raw === "string") {
-    try {
-      raw = JSON.parse(raw) as object;
-    } catch {
-      return {};
-    }
-  }
-  if (typeof raw !== "object" || Array.isArray(raw)) return {};
-  return raw as ScanResult["nutrition"];
-}
-
-function normalizeImageUrls(raw: unknown): ScanResult["image_urls"] | undefined {
-  if (raw == null) return undefined;
-  if (typeof raw === "string") {
-    try {
-      raw = JSON.parse(raw);
-    } catch {
-      return undefined;
-    }
-  }
-  if (typeof raw !== "object" || Array.isArray(raw)) return undefined;
-  const obj = raw as Record<string, unknown>;
-  const urls = {
-    front: typeof obj.front === "string" ? obj.front : undefined,
-    ingredients: typeof obj.ingredients === "string" ? obj.ingredients : undefined,
-    nutrition: typeof obj.nutrition === "string" ? obj.nutrition : undefined,
-  };
-  return urls.front || urls.ingredients || urls.nutrition ? urls : undefined;
-}
-
-function normalizeIngredientAnalysis(raw: unknown): ScanResult["analysis"]["ingredientAnalysis"] | undefined {
-  if (raw == null) return undefined;
-  if (typeof raw === "string") {
-    try {
-      raw = JSON.parse(raw);
-    } catch {
-      return undefined;
-    }
-  }
-  if (typeof raw !== "object" || Array.isArray(raw)) return undefined;
-  const parsed = raw as {
-    items?: Array<{ displayName?: unknown; impact?: unknown; whyMatters?: unknown }>;
-    redCount?: unknown;
-    yellowCount?: unknown;
-    greenCount?: unknown;
-  };
-  if (!Array.isArray(parsed.items)) return undefined;
-  return {
-    items: parsed.items
-      .filter((it) => it && typeof it === "object")
-      .map((it) => ({
-        displayName: typeof it.displayName === "string" ? it.displayName : "Unknown",
-        impact:
-          it.impact === "negative" || it.impact === "moderate" || it.impact === "positive"
-            ? it.impact
-            : "moderate",
-        whyMatters: typeof it.whyMatters === "string" ? it.whyMatters : "Relevant to overall health.",
-      })),
-    redCount: typeof parsed.redCount === "number" ? parsed.redCount : 0,
-    yellowCount: typeof parsed.yellowCount === "number" ? parsed.yellowCount : 0,
-    greenCount: typeof parsed.greenCount === "number" ? parsed.greenCount : 0,
-  };
-}
-
-/** Normalize saved alternatives from DB (product + scores + whyBetter + mode). */
-function normalizeAlternatives(raw: unknown): AlternativeProduct[] {
-  if (raw == null) return [];
-  if (typeof raw === "string") {
-    try {
-      raw = JSON.parse(raw);
-    } catch {
-      return [];
-    }
-  }
-  if (!Array.isArray(raw)) return [];
-  return raw
-    .filter((item): item is AlternativeProduct => {
-      if (!item || typeof item !== "object") return false;
-      const o = item as Record<string, unknown>;
-      return (
-        o.product != null &&
-        typeof o.product === "object" &&
-        o.scores != null &&
-        typeof o.scores === "object"
-      );
-    }) as AlternativeProduct[];
-}
 
 async function checkAchievementsAfterScan(
   userId: string,
@@ -267,10 +109,19 @@ export default function ScanResultScreen() {
   const insets = useSafeAreaInsets();
   const activeTrip = useActiveTrip();
   const [swapping, setSwapping] = useState(false);
-  const [result, setResult] = useState<ScanResult | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [profile, setProfile] = useState<OnboardingProfile | null>(null);
-  const [savedAlternatives, setSavedAlternatives] = useState<AlternativeProduct[] | null>(null);
+  // Loaded ahead by the card that was tapped (lib/preload): on screen from the first frame.
+  const [ready] = useState(() => {
+    if (params.id) {
+      const scan = peekSavedScan(String(params.id));
+      return scan ? { result: scan.result, swaps: null, profile: null } : null;
+    }
+    return params.barcode && !params.chainId ? peekPreparedProduct(String(params.barcode)) : null;
+  });
+  const [result, setResult] = useState<ScanResult | null>(ready?.result ?? null);
+  const [loading, setLoading] = useState(!ready);
+  const [profile, setProfile] = useState<OnboardingProfile | null>(ready?.profile ?? null);
+  const [savedAlternatives, setSavedAlternatives] = useState<AlternativeProduct[] | null>(ready?.swaps ?? null);
+  const firstLoadRef = useRef(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [alternativesLoading, setAlternativesLoading] = useState(false);
@@ -331,6 +182,15 @@ export default function ScanResultScreen() {
     userProfile: OnboardingProfile | null,
     options?: { persist?: boolean; existingScanId?: string | null },
   ) {
+    const prepared = scanResult.barcode ? getPreparedSwaps(scanResult.barcode, userProfile) : null;
+    if (prepared) {
+      alternativesRequestIdRef.current += 1;
+      setSavedAlternatives(prepared);
+      setAlternativesLoading(false);
+      track("swaps_loaded", { first_ms: 0, first_source: "preloaded", final_ms: 0, count: prepared.length });
+      if (options?.persist !== false) void saveScanToHistory(scanResult, prepared, options?.existingScanId);
+      return;
+    }
     const requestId = alternativesRequestIdRef.current + 1;
     alternativesRequestIdRef.current = requestId;
 
@@ -375,7 +235,9 @@ export default function ScanResultScreen() {
   ]);
 
   async function loadScanResult() {
-    setLoading(true);
+    // A page that was ready stays on screen while this checks it's still current.
+    if (!(firstLoadRef.current && ready)) setLoading(true);
+    firstLoadRef.current = false;
     setLoadError(null);
     savedScanIdRef.current = params.id ? String(params.id) : null;
     setSavedScanId(savedScanIdRef.current);
@@ -416,8 +278,8 @@ export default function ScanResultScreen() {
       }
 
       if (params.barcode) {
-        const activeProfile = profile ?? (await getOnboardingProfile());
-        if (!profile) setProfile(activeProfile);
+        // Always the current answers: a page made ready before a diet change is rebuilt.
+        const activeProfile = await getOnboardingProfile();
         const barcode = String(params.barcode);
         const viewOnly = params.viewOnly === "1";
         const discoverScan = parseDiscoverScanRouteParams({
@@ -432,17 +294,19 @@ export default function ScanResultScreen() {
           energyScore: params.energyScore ? String(params.energyScore) : undefined,
           scoreConfidence: params.scoreConfidence ? String(params.scoreConfidence) : undefined,
         });
-        prefetchBarcodeScan(
-          discoverScan.barcode,
-          {
-            name: discoverScan.curated_product?.name ?? "",
-            brand: discoverScan.curated_product?.brand,
-            imageUrl: discoverScan.curated_display?.imageUrl,
-          },
-          { curated: discoverScan.curated_product != null, via: "product page" },
-        );
+        if (!ready) {
+          prefetchBarcodeScan(
+            discoverScan.barcode,
+            {
+              name: discoverScan.curated_product?.name ?? "",
+              brand: discoverScan.curated_product?.brand,
+              imageUrl: discoverScan.curated_display?.imageUrl,
+            },
+            { curated: discoverScan.curated_product != null, via: "product page" },
+          );
+        }
         let quickShown = false;
-        const scanResult = await analyzeScan(
+        const scanResult = await openProductPage(
           {
             scan_type: "barcode",
             barcode: discoverScan.barcode,
@@ -462,7 +326,8 @@ export default function ScanResultScreen() {
         );
         setResult(scanResult);
         setLoading(false);
-        setSavedAlternatives(null);
+        if (ready) markProductTiming(discoverScan.barcode, "opened from preload");
+        if (!getPreparedSwaps(discoverScan.barcode, activeProfile)) setSavedAlternatives(null);
         // Opened products show first in search next time, straight from the phone.
         rememberMyProduct({
           barcode: scanResult.barcode ?? discoverScan.barcode,
@@ -482,77 +347,25 @@ export default function ScanResultScreen() {
       }
 
       if (params.id) {
-        const { data: { user } } = await supabase.auth.getUser();
-        if (!user) {
-          setLoading(false);
-          return;
-        }
-
-        const { data, error } = await supabase
-          .from("meal_scans")
-          .select("*")
-          .eq("id", params.id)
-          .eq("user_id", user.id)
-          .single();
-
-        if (error) throw error;
-
-        if (data) {
-          const analysis = normalizeAnalysis(data.analysis);
-          const ingredientAnalysis =
-            analysis.ingredientAnalysis ?? normalizeIngredientAnalysis(data.ingredient_analysis);
-          const analysisWithIngredient = ingredientAnalysis
-            ? { ...analysis, ingredientAnalysis }
-            : analysis;
-          const nutrition = normalizeNutrition(data.nutrition);
-          const analysisAny = analysisWithIngredient as unknown as Record<string, unknown>;
-          const manufacturer = (typeof analysisAny?.manufacturer === "string" ? analysisAny.manufacturer : null) ?? null;
-          const ingredients = Array.isArray(analysisAny?.ingredients) ? analysisAny.ingredients as string[] : [];
-          const gutFromAnalysis = typeof analysisAny?.gut_score === "number" ? analysisAny.gut_score : undefined;
-          const scanResult: ScanResult = {
-            scan_type: data.scan_type as "photo" | "barcode" | "manual",
-            food_name: data.food_name,
-            product_name: data.product_name ?? undefined,
-            identified_foods: Array.isArray(data.identified_foods) ? data.identified_foods : [],
-            bloat_score: typeof data.bloat_score === "number" ? data.bloat_score : 50,
-            skin_score: typeof data.skin_score === "number" ? data.skin_score : 5,
-            energy_score: typeof data.energy_score === "number" ? data.energy_score : 5,
-            digestion_score: typeof data.digestion_score === "number" ? data.digestion_score : 5,
-            gut_score: typeof data.gut_score === "number" ? data.gut_score : gutFromAnalysis ?? (typeof data.bloat_score === "number" ? data.bloat_score : 50),
-            analysis: analysisWithIngredient,
-            nutrition,
-            image_url: data.image_url ?? null,
-            image_urls: normalizeImageUrls(data.image_urls),
-            capture_method:
-              data.capture_method === "multi_step_product" || data.capture_method === "instant_photo"
-                ? data.capture_method
-                : undefined,
-            confidence:
-              data.confidence === "high" || data.confidence === "medium" || data.confidence === "low"
-                ? data.confidence
-                : undefined,
-            barcode: data.barcode ?? null,
-            manufacturer: manufacturer ?? undefined,
-            ingredients: ingredients.length > 0 ? ingredients : undefined,
-          };
+        const scanId = String(params.id);
+        const saved = await loadSavedScan(scanId);
+        if (saved) {
+          const { result: scanResult, savedAlternatives: cachedAlternatives } = saved;
           setResult(scanResult);
-          const cachedAlternatives = normalizeAlternatives(data.alternatives);
+          setLoading(false);
           const activeProfile = profile ?? (await getOnboardingProfile());
           if (!profile) setProfile(activeProfile);
-          if (cachedAlternatives.length > 0) {
-            // Saved alternatives carry the scores from when this scan was made.
-            // Re-score them from the canonical product records so each card
-            // matches the scan page it opens. Show a loading state meanwhile
-            // rather than numbers that might change on tap.
+          const preparedSwaps = peekSavedScanSwaps(scanId, activeProfile);
+          if (preparedSwaps) {
+            setSavedAlternatives(preparedSwaps);
+          } else if (cachedAlternatives.length > 0) {
+            // Re-scored first, with a loading state meanwhile, rather than showing
+            // numbers that might change on tap.
             setSavedAlternatives(null);
             setAlternativesLoading(true);
-            void reconcileAlternatives(cachedAlternatives, activeProfile, scanResult)
-              .then((reconciled) =>
-                enrichAlternativeProductsWithImages(reconciled, scanResult.barcode ?? undefined),
-              )
-              .then((enriched) => {
-                if (!isMountedRef.current) return;
-                setSavedAlternatives(finalizeAlternativesForDisplay(scanResult, enriched));
+            void rescoreSavedAlternatives(cachedAlternatives, activeProfile, scanResult)
+              .then((rescored) => {
+                if (isMountedRef.current) setSavedAlternatives(rescored);
               })
               .catch(() => {
                 if (isMountedRef.current) setSavedAlternatives([]);
@@ -560,13 +373,11 @@ export default function ScanResultScreen() {
               .finally(() => {
                 if (isMountedRef.current) setAlternativesLoading(false);
               });
-          } else {
-            setSavedAlternatives(cachedAlternatives);
           }
+          // No swaps saved with it: find some, and save them to the scan.
           if (cachedAlternatives.length === 0) {
-            void loadAlternativesForResult(scanResult, activeProfile, {
-              existingScanId: String(params.id),
-            });
+            if (preparedSwaps) void saveScanToHistory(scanResult, preparedSwaps, scanId);
+            else void loadAlternativesForResult(scanResult, activeProfile, { existingScanId: scanId });
           }
 
           if (scanResult.barcode && scanResult.scan_type === "barcode") {
@@ -695,7 +506,7 @@ export default function ScanResultScreen() {
   const shownResult = isOwnThumbFor(hintPhoto, result.barcode) ? { ...result, image_url: hintPhoto! } : result;
 
   return (
-    <FadeIn visible={true} style={{ flex: 1 }}>
+    <FadeIn visible={true} duration={ready ? 1 : undefined} style={{ flex: 1 }}>
       <ScanResultSheet
         variant="page"
         result={shownResult}

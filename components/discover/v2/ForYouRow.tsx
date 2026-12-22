@@ -1,3 +1,4 @@
+import { PreloadProduct } from "@/components/preload/PreloadProduct";
 import { DiscoverProductThumbnail } from "@/components/discover/DiscoverProductThumbnail";
 import { ScorePill, ShelfColors, useOpenProduct } from "@/components/discover/v2/ShelfParts";
 import { Fonts } from "@/constants/theme";
@@ -31,6 +32,7 @@ export function ForYouRow({ picks }: { picks: ForYouPick[] }) {
             accessibilityRole="button"
             accessibilityLabel={`${name}, score ${score}${reason ? `, ${reason}` : ""}`}
           >
+            <PreloadProduct barcode={product.barcode} />
             <View style={[styles.photo, { backgroundColor: tintForLeaf(product.leaf) }]}>
               <DiscoverProductThumbnail
                 barcode={product.barcode}

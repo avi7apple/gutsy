@@ -16,6 +16,14 @@ const fake = {
   async fetchSharedProductNow() {
     return null;
   },
+  // The server fetching products for us: answers from `serverRecords` when the test sets it.
+  async fetchSharedProductsNow(barcodes) {
+    const s = state();
+    (s.serverFetches ??= []).push([...barcodes]);
+    const found = new Map();
+    for (const b of barcodes) if (s.serverRecords?.[b]) found.set(b, s.serverRecords[b]);
+    return found;
+  },
   fillSharedProducts(barcodes) {
     state().fills.push([...barcodes]);
   },

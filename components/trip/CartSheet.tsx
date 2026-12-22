@@ -1,3 +1,4 @@
+import { PreloadProduct } from "@/components/preload/PreloadProduct";
 import { ShoppingListCard } from "@/components/history/ShoppingListCard";
 import { Colors, Fonts, ScanResultColors } from "@/constants/theme";
 import { rp } from "@/lib/hooks/use-responsive";
@@ -53,6 +54,7 @@ function ItemRow({ item, muted, onOpen }: { item: TripItem; muted?: boolean; onO
         accessibilityRole={barcode ? "button" : undefined}
         accessibilityLabel={`${item.name}${item.score !== null ? `, score ${item.score}` : ""}`}
       >
+        <PreloadProduct barcode={barcode} />
         <View style={styles.itemText}>
           <Text style={[styles.itemName, muted && styles.itemNameMuted]} numberOfLines={1}>
             {item.name}

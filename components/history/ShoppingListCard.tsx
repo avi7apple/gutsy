@@ -1,3 +1,4 @@
+import { PreloadProduct } from "@/components/preload/PreloadProduct";
 import { DiscoverProductThumbnail } from "@/components/discover/DiscoverProductThumbnail";
 import { Colors, Fonts, ScanResultColors } from "@/constants/theme";
 import { useShoppingList } from "@/lib/hooks/use-shopping-list";
@@ -51,6 +52,7 @@ export function ShoppingListCard() {
             accessibilityRole="button"
             accessibilityLabel={`Open ${item.name}`}
           >
+            <PreloadProduct barcode={item.barcode} />
             <DiscoverProductThumbnail
               barcode={item.barcode}
               name={item.name}

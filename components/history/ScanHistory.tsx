@@ -1,3 +1,4 @@
+import { PreloadProduct } from "@/components/preload/PreloadProduct";
 import { useCartBarSpace } from "@/components/trip/CartBar";
 import { FadeIn, HistorySkeleton } from "@/components/SkeletonCard";
 import { AnimatedListItem } from "@/components/SmoothUpdate";
@@ -112,8 +113,11 @@ function ScanItemCard({
   item,
   onPress,
   formatTime,
+  savedProduct = false,
 }: {
   item: ScanItem;
+  /** Saved without a scan: opens by barcode. */
+  savedProduct?: boolean;
   onPress: () => void;
   formatTime: (d: string) => string;
 }) {
@@ -140,6 +144,7 @@ function ScanItemCard({
 
   return (
     <TouchableOpacity style={styles.scanItem} onPress={onPress} activeOpacity={0.7}>
+      {savedProduct ? <PreloadProduct barcode={item.barcode} /> : <PreloadProduct scanId={item.id} />}
       <View style={styles.scanThumb}>
         {imageUri ? (
           <CachedImage
@@ -622,6 +627,7 @@ export function ScanHistory({
                       <SwipeToDeleteRow onDeleted={() => void handleUnsaveProduct(item)}>
                         <ScanItemCard
                           item={item}
+                          savedProduct
                           onPress={() =>
                             router.push(`/scan-result?barcode=${encodeURIComponent(item.barcode ?? "")}&viewOnly=1`)
                           }

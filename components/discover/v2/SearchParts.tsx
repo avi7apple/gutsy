@@ -1,3 +1,4 @@
+import { PreloadProduct } from "@/components/preload/PreloadProduct";
 import { ShelfColors } from "@/components/discover/v2/ShelfParts";
 import { Shimmer } from "@/components/SkeletonCard";
 import { Fonts } from "@/constants/theme";
@@ -161,6 +162,7 @@ export function SearchResultRow({
         accessibilityRole="button"
         accessibilityLabel={meta ? `${name}, ${meta}` : name}
       >
+        <PreloadProduct barcode={product.barcode} />
         <View style={styles.photoTile}>
           {photoReady && photoUrl ? (
             <ProductPhoto

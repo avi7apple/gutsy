@@ -228,6 +228,8 @@ export interface AnalyzeScanRequest {
   /** Instant (no-button) photo capture — takes priority over productPhotoCapture */
   productInstantCapture?: InstantProductCapturePayload;
   barcode?: string;
+  /** Built ahead of time (lib/preload): lets anything the user is waiting on go first. */
+  background?: boolean;
   /** Curated Discover product identity — pins name/brand when barcode maps to the wrong OFF item */
   curated_product?: {
     name: string;

@@ -399,6 +399,33 @@ export async function primeCanonicalFromSharedCache(barcodes: string[]): Promise
   if (missing.length > 0) cache.fillSharedProducts(missing);
 }
 
+/**
+ * Get these products' records ready without using this phone's Open Food Facts
+ * allowance: our shared cache first, then our server fetches the ones it lacks.
+ * Products pinned by a curated name are left to their own lookup, so which record is
+ * chosen doesn't change. Never throws; products nobody has are simply still missing.
+ */
+export async function loadCanonicalThroughServer(barcodes: string[]): Promise<void> {
+  const cache = sharedCache();
+  if (!cache) return;
+  await hydrateCanonicalProducts();
+  const missing = () =>
+    [...new Set(barcodes.map((b) => b.trim()).filter(Boolean))].filter(
+      (b) => !getCachedCanonicalProduct(b) && !inFlight.has(keyFor(b)) && !getCuratedIdentityForBarcode(b),
+    );
+  const keep = (found: Map<string, ProductInfo>) => {
+    for (const [barcode, record] of found) {
+      if (isDataBackedProduct(record)) remember(barcode, { ...record, barcode });
+    }
+  };
+  const wanted = missing();
+  if (wanted.length === 0) return;
+  keep(await cache.readSharedProducts(wanted).catch(() => new Map<string, ProductInfo>()));
+  const rest = missing();
+  if (rest.length === 0) return;
+  keep(await cache.fetchSharedProductsNow(rest).catch(() => new Map<string, ProductInfo>()));
+}
+
 /** Test-only: reset in-memory state. */
 export function __resetCanonicalProductsForTests(): void {
   memory.clear();

@@ -1,3 +1,4 @@
+import { PreloadProduct } from "@/components/preload/PreloadProduct";
 import { prefetchBarcodeScan } from "@/lib/discover-scan-prefetch";
 import { DiscoverProductThumbnail } from "@/components/discover/DiscoverProductThumbnail";
 import { Fonts } from "@/constants/theme";
@@ -110,6 +111,7 @@ export function RankRow({
       accessibilityRole="button"
       accessibilityLabel={`Number ${rank}, ${name} by ${product.brand}, score ${score}${tried ? ", tried" : ""}`}
     >
+      <PreloadProduct barcode={product.barcode} />
       <Text style={styles.num}>{rank}</Text>
       <View style={styles.rankImage}>
         <DiscoverProductThumbnail

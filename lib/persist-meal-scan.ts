@@ -3,6 +3,7 @@ import {
   serializeAlternativesForStorage,
   type AlternativeProduct,
 } from "@/lib/product-alternatives";
+import { forgetSavedScan } from "@/lib/saved-scan";
 import { ensureUserProfileRow } from "@/lib/subscription-access";
 import { updateUserStreak } from "@/lib/streak-calculator";
 import { supabase } from "@/lib/supabase";
@@ -252,6 +253,7 @@ export async function persistMealScan(
       };
     }
 
+    if (existingScanId) forgetSavedScan(existingScanId);
     if (queryClient) {
       invalidateScanQueries(queryClient, user.id);
     }
