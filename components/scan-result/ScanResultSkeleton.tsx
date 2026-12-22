@@ -1,7 +1,7 @@
 import { Shimmer } from "@/components/SkeletonCard";
+import { CachedImage } from "@/components/ui/CachedImage";
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import { rp, rf, rs, screen } from "@/lib/hooks/use-responsive";
-import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
@@ -43,11 +43,10 @@ function ProductCardSkeleton({ preview }: { preview?: ScanResultPreview }) {
       <View style={styles.topRow}>
         {preview?.imageUrl ? (
           <View style={styles.previewPhoto}>
-            <Image
+            <CachedImage
               source={{ uri: preview.imageUrl }}
               style={styles.previewImage}
               contentFit="contain"
-              cachePolicy="memory-disk"
               priority="high"
               transition={120}
             />

@@ -24,6 +24,14 @@ const PERSISTABLE_KEYS = [
   "allScans",
 ];
 
+const MAX_AGE_MS = 1000 * 60 * 30;
+/**
+ * Scan lists, stored per account: shown at once on launch while the current list loads
+ * behind them, so opening the app after a few hours doesn't start from an empty page.
+ */
+const LONG_LIVED_KEYS = ["recentScans", "allScans"];
+const LONG_MAX_AGE_MS = 1000 * 60 * 60 * 24 * 7;
+
 function shouldPersist(queryKey: readonly unknown[]): boolean {
   const key = typeof queryKey[0] === "string" ? queryKey[0] : "";
   return PERSISTABLE_KEYS.includes(key);
@@ -85,16 +93,11 @@ export async function restoreQueryCache(queryClient: QueryClient): Promise<void>
       return;
     }
 
-    // Don't restore cache older than 30 minutes
-    const MAX_AGE = 1000 * 60 * 30;
-    if (Date.now() - cache.timestamp > MAX_AGE) {
-      await AsyncStorage.removeItem(CACHE_KEY);
-      return;
-    }
-
     for (const [keyStr, entry] of Object.entries(cache.data)) {
       try {
         const queryKey = JSON.parse(keyStr);
+        const maxAge = LONG_LIVED_KEYS.includes(queryKey[0]) ? LONG_MAX_AGE_MS : MAX_AGE_MS;
+        if (Date.now() - entry.dataUpdatedAt > maxAge) continue;
         queryClient.setQueryData(queryKey, entry.data, {
           updatedAt: entry.dataUpdatedAt,
         });

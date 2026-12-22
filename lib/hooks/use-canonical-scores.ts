@@ -8,7 +8,10 @@ import {
 } from "@/lib/canonical-product";
 import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
 import type { ComputedScores } from "@/lib/scoring-engine";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+
+/** Records often arrive in bursts: re-read the list once per burst. */
+const REFRESH_AFTER_MS = 80;
 
 /**
  * Gutsy scores for a list of barcodes, computed from the same canonical product
@@ -43,7 +46,19 @@ export function useCanonicalScores(
     };
   }, []);
 
-  useEffect(() => subscribeCanonicalProducts(() => setVersion((v) => v + 1)), []);
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const stop = subscribeCanonicalProducts(() => {
+      timer ??= setTimeout(() => {
+        timer = null;
+        setVersion((v) => v + 1);
+      }, REFRESH_AFTER_MS);
+    });
+    return () => {
+      stop();
+      if (timer) clearTimeout(timer);
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -62,6 +77,7 @@ export function useCanonicalScores(
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` captures `barcodes`
   }, [key]);
 
+  const last = useRef<Record<string, ComputedScores>>({});
   return useMemo(() => {
     const out: Record<string, ComputedScores> = {};
     if (profile === undefined) return out;
@@ -69,7 +85,11 @@ export function useCanonicalScores(
       const product = getCachedCanonicalProduct(barcode);
       if (product) out[barcode] = scoreCanonicalProduct(product, profile);
     }
-    return out;
+    // Same scores as before (another page's product arrived): same object, so nothing re-ranks.
+    const codes = Object.keys(out);
+    const same = codes.length === Object.keys(last.current).length && codes.every((b) => out[b] === last.current[b]);
+    if (!same) last.current = out;
+    return last.current;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `version` signals cache updates
   }, [key, profile, version]);
 }

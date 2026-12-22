@@ -40,6 +40,8 @@ const STORAGE_KEY = "gutsy:canonical-products:v2";
 const LEGACY_STORAGE_KEY = "gutsy:canonical-products:v1";
 const TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_ENTRIES = 500;
+/** Saving writes every record at once, so a burst of arriving products is saved once. */
+const PERSIST_AFTER_MS = 3_000;
 
 type Entry = { product: ProductInfo; at: number };
 type Identity = { barcode: string; name: string; brand: string };
@@ -85,12 +87,24 @@ function sharedCache(): typeof import("@/lib/shared-product-cache") | null {
   }
 }
 
-/** The one scoring call every surface uses. Same input record → same score. */
+/** The last score worked out for each record, and the answers it was for. */
+const scored = new WeakMap<ProductInfo, { answers: string; scores: ComputedScoresWithBreakdown }>();
+
+/**
+ * The one scoring call every surface uses. Same input record → same score.
+ * Remembered per record: scoring takes milliseconds, and long lists ask again
+ * every time any product record arrives. Treat the result as read-only.
+ */
 export function scoreCanonicalProduct(
   product: ProductInfo,
   profile: OnboardingProfile | null | undefined,
 ): ComputedScoresWithBreakdown {
-  return computeScoresWithBreakdown(normalizeProductForScoring(product), profile ?? null);
+  const answers = JSON.stringify(profile ?? null);
+  const known = scored.get(product);
+  if (known?.answers === answers) return known.scores;
+  const scores = computeScoresWithBreakdown(normalizeProductForScoring(product), profile ?? null);
+  scored.set(product, { answers, scores });
+  return scores;
 }
 
 /** Records cached before a brand fix shipped get the same display brand as fresh ones. */
@@ -144,7 +158,7 @@ function schedulePersist(): void {
       .sort((a, b) => b[1].at - a[1].at)
       .slice(0, MAX_ENTRIES);
     void AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(Object.fromEntries(entries))).catch(() => undefined);
-  }, 500);
+  }, PERSIST_AFTER_MS);
 }
 
 /**

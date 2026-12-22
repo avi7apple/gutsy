@@ -1,4 +1,5 @@
 import { Image } from "expo-image";
+import { useProductPhoto } from "@/lib/product-photos";
 import React from "react";
 import { StyleSheet, View, type ImageSourcePropType } from "react-native";
 
@@ -22,10 +23,12 @@ type ProductPhotoProps = {
  */
 export function ProductPhoto({ source, recyclingKey, priority = "normal", inset = 0.07, transition = 0, onLoad, onError }: ProductPhotoProps) {
   const pad = `${Math.round(Math.min(Math.max(inset, 0), 0.2) * 100)}%` as const;
+  // Our own fast copy of the photo when there is one.
+  const photo = useProductPhoto(source);
   return (
     <View style={StyleSheet.absoluteFill}>
       <Image
-        source={source}
+        source={photo.source}
         style={StyleSheet.absoluteFill}
         contentFit="cover"
         blurRadius={28}
@@ -37,15 +40,20 @@ export function ProductPhoto({ source, recyclingKey, priority = "normal", inset 
       <View style={[StyleSheet.absoluteFill, styles.wash]} />
       <View style={[StyleSheet.absoluteFill, { padding: pad }]}>
         <Image
-          source={source}
+          source={photo.source}
           style={styles.photo}
           contentFit="contain"
           cachePolicy="memory-disk"
           transition={transition ? { duration: transition, effect: "cross-dissolve" } : 0}
           recyclingKey={recyclingKey}
           priority={priority}
-          onLoad={onLoad}
-          onError={onError}
+          onLoad={() => {
+            photo.onLoad();
+            onLoad?.();
+          }}
+          onError={() => {
+            if (!photo.onError()) onError?.();
+          }}
         />
       </View>
     </View>

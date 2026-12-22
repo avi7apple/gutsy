@@ -8,9 +8,9 @@ import { FadeIn } from "@/components/SkeletonCard";
 import { Fonts } from "@/constants/theme";
 import { DISCOVER_AISLES, type AisleId } from "@/lib/discover-shelves";
 import { useDiscoverShelves } from "@/lib/hooks/use-discover-shelves";
+import { prefetchProductPhoto } from "@/lib/product-photos";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
-import { Image } from "expo-image";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import React, { useEffect, useMemo, useRef, useState } from "react";
@@ -86,7 +86,7 @@ export default function DiscoverScreen() {
         if (r.product.imageUrl) urls.add(r.product.imageUrl);
       }
     }
-    if (urls.size > 0) void Image.prefetch([...urls], "memory-disk").catch(() => undefined);
+    urls.forEach(prefetchProductPhoto);
   }, [ready, shelfFor]);
 
   const topRows = useMemo(() => {

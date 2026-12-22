@@ -19,7 +19,6 @@ import { useBrandReportSearchQuery } from "@/lib/hooks/use-brand-report-search-q
 import { usePaidAccess } from "@/lib/hooks/use-paid-access";
 import { productMatchesQuery, useProductSearchQuery } from "@/lib/hooks/use-product-search-query";
 import { primeStoredSearches } from "@/lib/search-cache-storage";
-import { useSearchPhotos } from "@/lib/search-thumbs";
 import { useRecentScans } from "@/lib/hooks/use-recent-scans-query";
 import { loadMyProducts, mergeMyProducts, type MyProduct } from "@/lib/live-search";
 import { warmUpConnections, warmUpProductSearch, type ProductInfo } from "@/lib/product-lookup";
@@ -227,8 +226,6 @@ export default function DiscoverProductSearchScreen() {
     const t = setTimeout(() => void primeCanonicalFromSharedCache(topBarcodes.split(",")), PRIME_AFTER_MS);
     return () => clearTimeout(t);
   }, [topBarcodes, isLoading, isUpdating]);
-
-  const photoFor = useSearchPhotos(allRows.map((r) => ({ barcode: r.barcode, imageUrl: r.product.imageUrl })));
 
   // One event per settled search (typing stopped). Searches with no results show which
   // products and words the catalog is missing; first_results_ms is how long the list took.
@@ -486,19 +483,14 @@ export default function DiscoverProductSearchScreen() {
     const filterNames = SEARCH_FILTERS.filter((f) => filters.has(f.id))
       .map((f) => f.label.toLowerCase())
       .join(", ");
-    const renderRow = (item: Row, index: number) => {
-      const photo = photoFor(item.barcode);
-      return (
-        <SearchResultRow
-          key={item.barcode}
-          product={item.product}
-          photoUrl={photo.url}
-          photoReady={photo.ready}
-          index={index}
-          onPress={() => openProduct(item.barcode, { ...item.product, imageUrl: photo.url ?? item.product.imageUrl })}
-        />
-      );
-    };
+    const renderRow = (item: Row, index: number) => (
+      <SearchResultRow
+        key={item.barcode}
+        product={item.product}
+        index={index}
+        onPress={() => openProduct(item.barcode, item.product)}
+      />
+    );
     return (
       <FlatList
         style={styles.body}

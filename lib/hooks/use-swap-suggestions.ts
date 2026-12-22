@@ -3,7 +3,7 @@ import type { SwapCandidate } from "@/lib/home-cart";
 import { getOnboardingProfile } from "@/lib/onboarding-storage";
 import type { AlternativeProduct } from "@/lib/product-alternatives";
 import type { ScanResult } from "@/types/scan";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 export type SwapSuggestion = {
   candidate: SwapCandidate;
@@ -34,14 +34,20 @@ function candidateToScan(c: SwapCandidate): ScanResult {
  * as Better Alternatives. Sequential on purpose: Open Food Facts rate-limits
  * parallel searches hard.
  */
-async function fetchSwapSuggestions(candidates: SwapCandidate[]): Promise<SwapSuggestion[]> {
+async function fetchSwapSuggestions(
+  candidates: SwapCandidate[],
+  onFound: (soFar: SwapSuggestion[]) => void,
+): Promise<SwapSuggestion[]> {
   const profile = await getOnboardingProfile().catch(() => null);
   const out: SwapSuggestion[] = [];
   for (const candidate of candidates) {
     try {
       const alts = await loadAlternativesForScanResult(candidateToScan(candidate), profile, { maxCount: 3 });
       const best = alts.find((a) => a.scores.gut_score > candidate.score && a.product.barcode !== candidate.barcode);
-      if (best) out.push({ candidate, alternative: best });
+      if (best) {
+        out.push({ candidate, alternative: best });
+        onFound([...out]);
+      }
     } catch (error) {
       console.warn("[home] swap suggestion failed:", candidate.name, error);
     }
@@ -50,10 +56,12 @@ async function fetchSwapSuggestions(candidates: SwapCandidate[]): Promise<SwapSu
 }
 
 export function useSwapSuggestions(candidates: SwapCandidate[]) {
-  const key = candidates.map((c) => `${c.barcode}:${c.score}`).join(",");
+  const queryClient = useQueryClient();
+  const queryKey = ["swap-suggestions", candidates.map((c) => `${c.barcode}:${c.score}`).join(",")];
   return useQuery({
-    queryKey: ["swap-suggestions", key],
-    queryFn: () => fetchSwapSuggestions(candidates),
+    queryKey,
+    // Each search takes seconds: show every swap as it's found instead of waiting for the last.
+    queryFn: () => fetchSwapSuggestions(candidates, (soFar) => queryClient.setQueryData(queryKey, soFar)),
     enabled: candidates.length > 0,
     staleTime: 1000 * 60 * 60 * 12,
     gcTime: 1000 * 60 * 60 * 24,

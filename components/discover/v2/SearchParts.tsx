@@ -122,16 +122,10 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
  */
 export function SearchResultRow({
   product,
-  photoUrl,
-  photoReady = true,
   index,
   onPress,
 }: {
   product: ProductInfo;
-  /** What to show in the tile (our CDN copy or the OFF photo). */
-  photoUrl: string | undefined;
-  /** False while we still check for a faster copy: the tile waits instead of loading the slow one. */
-  photoReady?: boolean;
   /** Position in the list: the first screenful loads its photos first. */
   index: number;
   onPress: () => void;
@@ -164,9 +158,9 @@ export function SearchResultRow({
       >
         <PreloadProduct barcode={product.barcode} />
         <View style={styles.photoTile}>
-          {photoReady && photoUrl ? (
+          {product.imageUrl ? (
             <ProductPhoto
-              source={{ uri: photoUrl }}
+              source={{ uri: product.imageUrl }}
               recyclingKey={product.barcode}
               transition={220}
               priority={index < 6 ? "high" : "normal"}

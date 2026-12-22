@@ -16,6 +16,7 @@ import {
   type ForYouProfile,
   type Ranked,
 } from "@/lib/discover-shelves";
+import { getCachedCanonicalProduct, hydrateCanonicalProducts, scoreCanonicalProduct } from "@/lib/canonical-product";
 import { useCanonicalScores } from "@/lib/hooks/use-canonical-scores";
 import { useTriedBarcodes } from "@/lib/hooks/use-discover-personal";
 import { getOnboardingProfile } from "@/lib/onboarding-storage";
@@ -34,6 +35,25 @@ function allShelfBarcodes(): string[] {
 }
 
 let barcodes: string[] | null = null;
+
+const WARM_AT_ONCE = 4;
+const WARM_PAUSE_MS = 20;
+let warmed = false;
+
+/** Work out Discover's scores a few at a time while Home is open, so the tab opens without a wait. */
+export async function warmDiscoverScores(): Promise<void> {
+  if (warmed) return;
+  warmed = true;
+  const [profile] = await Promise.all([getOnboardingProfile().catch(() => null), hydrateCanonicalProducts()]);
+  barcodes ??= allShelfBarcodes();
+  for (let i = 0; i < barcodes.length; i += WARM_AT_ONCE) {
+    for (const barcode of barcodes.slice(i, i + WARM_AT_ONCE)) {
+      const product = getCachedCanonicalProduct(barcode);
+      if (product) scoreCanonicalProduct(product, profile);
+    }
+    await new Promise((resolve) => setTimeout(resolve, WARM_PAUSE_MS));
+  }
+}
 
 export type RankedRow = Ranked & { rank: number; tried: boolean };
 

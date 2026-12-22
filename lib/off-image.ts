@@ -12,12 +12,12 @@ export {
   type OffFrontImage,
 } from "@/lib/off-image-utils";
 
-/** Prefetch via expo-image when running in the app; no-op in Node tests. */
+/** Load a photo ahead of time in the app (lib/product-photos.ts); no-op in Node tests. */
 export function prefetchProductImage(url: string | undefined): void {
   const normalized = normalizeOffImageUrl(url);
   if (!normalized) return;
-  void import("expo-image")
-    .then(({ Image }) => Image.prefetch(normalized))
+  void import("@/lib/product-photos")
+    .then(({ prefetchProductPhoto }) => prefetchProductPhoto(normalized))
     .catch(() => {
       /* Expo unavailable outside the RN runtime */
     });

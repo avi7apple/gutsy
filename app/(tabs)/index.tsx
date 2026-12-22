@@ -15,6 +15,7 @@ import { listHauls, syncHauls } from "@/lib/haul/haul-store";
 import type { Haul } from "@/lib/haul/types";
 import { buildCartReceipt, pickSwapCandidates } from "@/lib/home-cart";
 import { useRecallStories } from "@/lib/hooks/use-recall-stories";
+import { warmDiscoverScores } from "@/lib/hooks/use-discover-shelves";
 import { useSwapSuggestions } from "@/lib/hooks/use-swap-suggestions";
 import { setOpenRecallStories } from "@/lib/recall-stories";
 import { startTrip } from "@/lib/trip/trip-store";
@@ -113,16 +114,10 @@ export default function HomeScreen() {
   const showRecentSkeleton =
     isRecentScansLoading || (isRecentScansFetching && scans.length === 0);
 
-  // All four sections load from separate queries that settle at different
-  // times. Gating them on one "everything's in" flag — instead of letting
-  // each reveal the moment its own fetch finishes — keeps the screen from
-  // showing some sections as real content next to others still shimmering.
-  const isHomeReady =
-    !isAuthLoading &&
-    !showRecentSkeleton &&
-    !isRecallStoriesLoading &&
-    !isHaulsLoading &&
-    !(isSwapsLoading && swapCandidates.length > 0);
+  // The user's own things (name, cart, recent scans) come in together. Recalls and
+  // swaps depend on outside services that can take many seconds, so they keep their
+  // own placeholders instead of holding the whole page back.
+  const isHomeReady = !isAuthLoading && !showRecentSkeleton && !isHaulsLoading;
 
   // Once the screen has shown real content, later refreshes (pull-to-refresh,
   // refocus) use the sections' own empty/loaded states and the pull spinner
@@ -133,6 +128,12 @@ export default function HomeScreen() {
     if (isHomeReady) setHasShownHome(true);
   }, [isHomeReady]);
   const sectionLoading = !hasShownHome && !isHomeReady;
+
+  useEffect(() => {
+    if (!hasShownHome) return;
+    const t = setTimeout(() => void warmDiscoverScores(), 800);
+    return () => clearTimeout(t);
+  }, [hasShownHome]);
 
   useFocusEffect(
     useCallback(() => {
@@ -246,7 +247,7 @@ export default function HomeScreen() {
 
         <RecallStoriesRow
           stories={recallStories}
-          loading={sectionLoading}
+          loading={sectionLoading || (isRecallStoriesLoading && recallStories.length === 0)}
           onOpen={openRecallStories}
           revealDelay={0}
         />
@@ -267,7 +268,7 @@ export default function HomeScreen() {
 
         <SwapNextTimeSection
           suggestions={swapSuggestions ?? []}
-          loading={sectionLoading}
+          loading={sectionLoading || (isSwapsLoading && swapCandidates.length > 0)}
           onOpenProduct={openProduct}
           revealDelay={120}
         />

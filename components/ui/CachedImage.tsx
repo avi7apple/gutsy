@@ -1,4 +1,5 @@
 import { Image, type ImageContentFit } from "expo-image";
+import { useProductPhoto } from "@/lib/product-photos";
 import React from "react";
 import { type ImageSourcePropType, type ImageStyle, type StyleProp } from "react-native";
 
@@ -16,7 +17,8 @@ type CachedImageProps = {
 };
 
 /**
- * Fast cached image for logos, thumbnails, and remote product photos.
+ * Fast cached image for logos, thumbnails, and remote product photos (which come
+ * from our own storage when it has them, see lib/product-photos.ts).
  *
  * `onError` fires only on a real load failure. A slow load is not a failure:
  * the Open Food Facts image CDN regularly takes 10–20s to respond, and treating
@@ -34,9 +36,10 @@ export function CachedImage({
   onLoad,
   onError,
 }: CachedImageProps) {
+  const photo = useProductPhoto(source);
   return (
     <Image
-      source={source}
+      source={photo.source}
       style={style}
       contentFit={contentFit}
       cachePolicy="memory-disk"
@@ -44,8 +47,13 @@ export function CachedImage({
       accessibilityLabel={accessibilityLabel}
       recyclingKey={recyclingKey}
       priority={priority}
-      onLoad={onLoad}
-      onError={onError}
+      onLoad={() => {
+        photo.onLoad();
+        onLoad?.();
+      }}
+      onError={() => {
+        if (!photo.onError()) onError?.();
+      }}
     />
   );
 }
