@@ -860,7 +860,26 @@ function hasBuiltInCopy(name: string): boolean {
  * was written to agree with it. Anything slow or missing keeps its category text.
  */
 async function libraryAnalyzeWithFallback(tokens: string[], productName?: string): Promise<IngredientAnalysisResult> {
+  return fillIngredientCards(analyzeWithLibrary(tokens, productName));
+}
+
+/** The label text behind each item, kept so the shared cards can be looked up later. */
+const labelsOf = new WeakMap<IngredientAnalysisResult, (string | undefined)[]>();
+
+function analyzeWithLibrary(tokens: string[], productName?: string): IngredientAnalysisResult {
   const { result, labels } = libraryAnalyze(tokens, productName);
+  labelsOf.set(result, labels);
+  return result;
+}
+
+/**
+ * Add the shared card text to a library result (see above). The server may write a
+ * new card for this, which takes seconds, so a product page shows the library result
+ * first (`analyzeIngredients` with `sharedCards: false`) and calls this meanwhile.
+ */
+export async function fillIngredientCards(result: IngredientAnalysisResult): Promise<IngredientAnalysisResult> {
+  const labels = labelsOf.get(result);
+  if (!labels) return result;
   const needs = result.items
     .map((item, i) => ({ item, label: labels[i] ?? item.displayName }))
     .filter(({ item }) => !item.whatItIs && !hasBuiltInCopy(item.displayName));
@@ -908,7 +927,8 @@ async function libraryAnalyzeWithFallback(tokens: string[], productName?: string
 export async function analyzeIngredients(
   ingredients: string[],
   productName?: string,
-  _profile?: OnboardingProfile | null
+  _profile?: OnboardingProfile | null,
+  options?: { sharedCards?: boolean },
 ): Promise<IngredientAnalysisResult> {
   const nonEmpty = ingredients.filter((s) => typeof s === "string" && s.trim().length > 0);
   if (nonEmpty.length === 0) {
@@ -917,7 +937,11 @@ export async function analyzeIngredients(
 
   const prepared = await prepareIngredientsForAnalysis(nonEmpty, productName);
 
-  if (INGREDIENT_TEXT_SOURCE === "library") return libraryAnalyzeWithFallback(prepared, productName);
+  if (INGREDIENT_TEXT_SOURCE === "library") {
+    return options?.sharedCards === false
+      ? analyzeWithLibrary(prepared, productName)
+      : libraryAnalyzeWithFallback(prepared, productName);
+  }
 
   // No AI proxy configured → deterministic rule-based analysis only.
   if (!isGroqAvailable()) {

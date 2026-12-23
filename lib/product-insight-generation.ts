@@ -27,6 +27,8 @@ import type {
   ProductInsight,
 } from "@/types/product-scan";
 
+import type { SummaryFacts } from "@/types/product-scan";
+import type { AnalysisWaiting } from "@/types/scan";
 import { type AiFeature, fetchGroqChat, GROQ_TEXT_MODEL, isGroqAvailable } from "@/lib/groq-client";
 
 /** Fast overview: grade, summary, flags. */
@@ -274,7 +276,14 @@ export async function buildProductInsight(
   scores: ComputedScores,
   profile: OnboardingProfile | null | undefined,
   parsedIngredients?: string[],
-  options?: { recallPromise?: Promise<RecallCheckResult> },
+  options?: {
+    recallPromise?: Promise<RecallCheckResult>;
+    /**
+     * Rules mode: called at once with everything but the description and recall check,
+     * then again as each of those arrives, so the page needn't wait for the slower one.
+     */
+    onPart?: (insight: ProductInsight, waiting: AnalysisWaiting) => void;
+  },
 ): Promise<ProductInsight> {
   const productName = product.name;
   const brandName = product.brand || "Unknown brand";
@@ -330,44 +339,71 @@ export async function buildProductInsight(
   const early = describe(flagsFor({ status: "unknown" }));
   const earlyAi = early.facts ? getAiScanSummaryWithin(early.facts, AI_SUMMARY_WAIT_MS) : Promise.resolve(null);
 
+  const compose = (
+    recall: RecallCheckResult,
+    text: { ruleText: string; facts?: SummaryFacts },
+    aiSummary: string | null | undefined,
+  ): ProductInsight => {
+    const healthSummary =
+      text.ruleText ||
+      summaryLlm?.healthSummary?.trim() ||
+      summaryLlm?.gutReaction?.trim() ||
+      `A Gutsy score of ${gutsyScore} suggests this product has ${gutsyScore >= SCORE_TIER_BREAKS.good ? "solid" : gutsyScore >= SCORE_TIER_BREAKS.okay ? "mixed" : "concerning"} effects on your overall health profile.`;
+    return {
+      productName,
+      brandName,
+      parentCompany: showParent,
+      productImageUrl: product.imageUrl,
+      gutsyScore,
+      healthGrade,
+      gutReaction: healthSummary,
+      healthSummary,
+      summaryFacts: text.facts,
+      ...(aiSummary ? { aiSummary } : {}),
+      recallStatus: recall.status,
+      recallDetails: "details" in recall ? recall.details : undefined,
+      recallHistory: "history" in recall ? recall.history : undefined,
+      recallMatchKind: "matchKind" in recall ? recall.matchKind : undefined,
+      recallMatchVersion: RECALL_MATCH_VERSION,
+      atAGlance,
+      ingredients,
+      healthFlags: flagsFor(recall),
+      alternatives: [],
+    };
+  };
+
+  if (options?.onPart && rulesText) {
+    const onPart = options.onPart;
+    let ai: string | null | undefined;
+    let recallNow: RecallCheckResult | undefined;
+    const send = () =>
+      onPart(compose(recallNow ?? { status: "unknown" }, early, ai), {
+        summary: ai === undefined,
+        recall: recallNow === undefined,
+      });
+    send();
+    void earlyAi.then((text) => {
+      // A recall changes the description: leave the placeholder up for the new one.
+      if (recallNow?.status === "found") return;
+      ai = text;
+      send();
+    });
+    void recallPromise.then((r) => {
+      recallNow = r;
+      send();
+    });
+  }
+
   const recall = await recallPromise;
-  const healthFlags = flagsFor(recall);
   const recallFound = recall.status === "found";
-  const { ruleText: ruleSummary, facts: summaryFacts } = recallFound ? describe(healthFlags) : early;
-  // Waited for here, so the card appears once with its final words instead of
+  const text = recallFound ? describe(flagsFor(recall)) : early;
+  // Waited for here, so the description appears once with its final words instead of
   // swapping text in front of the user. Past the cap the rule text is used (the
   // call still finishes and is saved on the phone for the next view).
   const aiSummary = recallFound
-    ? summaryFacts
-      ? await getAiScanSummaryWithin(summaryFacts, AI_SUMMARY_WAIT_MS)
+    ? text.facts
+      ? await getAiScanSummaryWithin(text.facts, AI_SUMMARY_WAIT_MS)
       : null
     : await earlyAi;
-
-  const healthSummary =
-    ruleSummary ||
-    summaryLlm?.healthSummary?.trim() ||
-    summaryLlm?.gutReaction?.trim() ||
-    `A Gutsy score of ${gutsyScore} suggests this product has ${gutsyScore >= SCORE_TIER_BREAKS.good ? "solid" : gutsyScore >= SCORE_TIER_BREAKS.okay ? "mixed" : "concerning"} effects on your overall health profile.`;
-
-  return {
-    productName,
-    brandName,
-    parentCompany: showParent,
-    productImageUrl: product.imageUrl,
-    gutsyScore,
-    healthGrade,
-    gutReaction: healthSummary,
-    healthSummary,
-    summaryFacts,
-    ...(aiSummary ? { aiSummary } : {}),
-    recallStatus: recall.status,
-    recallDetails: 'details' in recall ? recall.details : undefined,
-    recallHistory: 'history' in recall ? recall.history : undefined,
-    recallMatchKind: 'matchKind' in recall ? recall.matchKind : undefined,
-    recallMatchVersion: RECALL_MATCH_VERSION,
-    atAGlance,
-    ingredients,
-    healthFlags,
-    alternatives: [],
-  };
+  return compose(recall, text, aiSummary);
 }

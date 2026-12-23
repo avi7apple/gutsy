@@ -92,7 +92,7 @@ async function main() {
     await settled(log, w);
     check("records for every card in view come in one batch", log[0] === "records p:1,p:2,p:3,p:4,p:5,p:6" && count(log, "records") === 1);
     check("cards on screen get their full page, top first", log.filter((l) => l.startsWith("full")).join() === "full p:1,full p:2,full p:3,full p:4");
-    check("at most two pages are built at once", w.mostAtOnce === 2);
+    check("at most three pages are built at once", w.mostAtOnce === 3);
     check("cards below the screen get no full page (no AI text)", !log.includes("full p:5") && log.includes("warm p:5") && log.includes("warm p:6"));
     check("swaps come after everything else", log.findIndex((l) => l.startsWith("swaps")) > log.lastIndexOf("warm p:6"));
     check("swaps load for the cards on screen only", count(log, "swaps") === 4);
@@ -178,6 +178,31 @@ async function main() {
     check("the server is only asked for what the cache lacks", shared.serverFetches!.length === 1 && shared.serverFetches![0].join() === [b, c].join());
     check("a product nobody has stays missing", canonical.getCachedCanonicalProduct(c) === null);
     check("the phone never called Open Food Facts", !urls.some((u) => u.includes("openfoodfacts")));
+  }
+
+  {
+    // One product the server has to fetch must not hold up the ones it already has.
+    const records = new Set<string>();
+    const log: string[] = [];
+    let finishBatch = () => {};
+    const s1 = createPreloadScheduler({
+      hasRecord: (t) => records.has(t.id),
+      fetchRecords: () => new Promise((r) => (finishBatch = r)),
+      fetchScans: async () => {},
+      prepare: async (t) => void log.push(t.id),
+      isPrepared: () => false,
+      warm: async () => {},
+      loadSwaps: async () => {},
+      hasSwaps: () => false,
+      isBlocked: () => false,
+    });
+    s1.setWanted([p(1), p(2)], []);
+    records.add("p:1");
+    s1.recordArrived();
+    await tick();
+    check("a card starts as soon as its own record is in", log.join() === "p:1");
+    finishBatch();
+    s1.reset();
   }
 
   // Recall checks.

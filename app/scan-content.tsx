@@ -12,7 +12,7 @@ import {
 import { isShortScreen, rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { track } from "@/lib/analytics";
 import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
-import { loadAlternativesForScanResult, prefetchAlternativesForScan } from "@/lib/alternatives-loader";
+import { loadAlternativesForScanResult } from "@/lib/alternatives-loader";
 import { prefetchBarcodeScan } from "@/lib/discover-scan-prefetch";
 import { isNetworkRequestFailure } from "@/lib/network-errors";
 import { persistMealScan } from "@/lib/persist-meal-scan";
@@ -781,7 +781,8 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   }, [persistScanResult, persistRetrying, savedAlternatives]);
 
   const loadAlternativesForResult = useCallback(
-    async (result: ScanResult) => {
+    /** `finished`: the scan to save with the swaps, when `result` is still being completed (null: don't save). */
+    async (result: ScanResult, finished?: Promise<ScanResult | null>) => {
       const requestId = alternativesRequestIdRef.current + 1;
       alternativesRequestIdRef.current = requestId;
       const resultBarcode = result.barcode?.trim() || null;
@@ -816,16 +817,12 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         if (!isMountedRef.current) return;
         if (alternativesRequestIdRef.current !== requestId) return;
 
-        if (sheetEntrySettledRef.current) {
-          setSavedAlternatives(filtered);
-          if (filtered.length > 0) {
-            void persistScanResult(result, filtered);
-          }
-        } else {
-          pendingAlternativesRef.current = filtered;
-          if (filtered.length > 0) {
-            void persistScanResult(result, filtered);
-          }
+        if (sheetEntrySettledRef.current) setSavedAlternatives(filtered);
+        else pendingAlternativesRef.current = filtered;
+        if (filtered.length > 0) {
+          void Promise.resolve(finished ?? result).then((done) => {
+            if (done && alternativesRequestIdRef.current === requestId) void persistScanResult(done, filtered);
+          });
         }
       } catch (error) {
         if (!isMountedRef.current) return;
@@ -1120,6 +1117,15 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
     };
     // Still showing this scan (not dismissed, no newer scan started)?
     const stillCurrent = () => isMountedRef.current && scanRunTokenRef.current === runToken;
+    let resolveFinished: (result: ScanResult | null) => void = () => {};
+    const finishedScan = new Promise<ScanResult | null>((resolve) => (resolveFinished = resolve));
+    let swapsStarted = false;
+    // Swaps start with the first result, not after the whole scan is done.
+    const startSwaps = (found: ScanResult) => {
+      if (swapsStarted) return;
+      swapsStarted = true;
+      void loadAlternativesForResult(found, finishedScan);
+    };
 
     try {
       const result = await analyzeScan(
@@ -1130,10 +1136,9 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         profile,
         (quickResult) => {
           if (finished || !stillCurrent()) return;
-          // Start finding swaps now, while the rest of the scan finishes.
-          prefetchAlternativesForScan(quickResult, profile);
           if (presented) setCurrentScanResult(quickResult);
           else present(quickResult);
+          startSwaps(quickResult);
         },
       );
       finished = true;
@@ -1148,10 +1153,12 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       }
       if (!presented) present(result);
       else setCurrentScanResult(result);
-      void loadAlternativesForResult(result);
+      startSwaps(result);
+      resolveFinished(result);
       await persistScanResult(result);
     } catch (error) {
       finished = true;
+      resolveFinished(null);
       if (!isMountedRef.current) return;
       if (presented) {
         // The card is already up with its score; only the explanation failed.

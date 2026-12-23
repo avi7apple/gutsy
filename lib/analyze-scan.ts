@@ -18,7 +18,7 @@
  *   2. Merge with optional Open Food Facts enrichment
  *   3. Compute scores + build product insight
  */
-import { analyzeIngredients, type IngredientAnalysisResult } from "@/lib/ingredient-analysis";
+import { analyzeIngredients, fillIngredientCards, type IngredientAnalysisResult } from "@/lib/ingredient-analysis";
 import {
   dedupeIngredientList,
   normalizeProductForScoring,
@@ -35,6 +35,7 @@ import { nameMatchScore, searchProductByName, type ProductInfo } from "@/lib/pro
 import { mapAnalysisItemsToProductIngredients, mergeProductIngredients } from "@/lib/product-ingredients";
 import { buildProductInsight } from "@/lib/product-insight-generation";
 import { buildChipExplanations } from "@/lib/chip-explanations";
+import { INGREDIENT_TEXT_SOURCE } from "@/lib/ingredient-library/config";
 import { SCAN_TEXT_SOURCE } from "@/lib/scan-text-config";
 import { buildScanDescription } from "@/lib/scan-description";
 import { buildHealthFlags } from "@/lib/health-flags";
@@ -287,6 +288,7 @@ async function generateAnalysisText(
   scores: ComputedScores,
   profile?: OnboardingProfile | null,
   breakdown?: ScoreBreakdown,
+  options?: { sharedCards?: boolean },
 ): Promise<AnalysisText> {
   const ctx = buildProfileContext(profile);
 
@@ -316,7 +318,7 @@ async function generateAnalysisText(
           const ingredientList =
             parseProductIngredientList(product.ingredients) ??
             dedupeIngredientList(splitIngredientsRespectingParens(product.ingredients!));
-          return await analyzeIngredients(ingredientList, product.name, profile);
+          return await analyzeIngredients(ingredientList, product.name, profile, options);
         } catch (error) {
           console.warn("[ingredient-analysis] Failed to analyze ingredients:", error);
           return null;
@@ -1143,106 +1145,117 @@ export async function analyzeScan(
           ingredients: parsedIngredients,
         };
 
-        // 4. Show result immediately (before LLM): score and flags are final, the
-        // AI explanation and recall check fill in when they're back.
-        const pendingResult: ScanResult = { ...baseResult, analysis_pending: true };
-        markProductTiming(request.barcode, "card shown", `score ${scores.gut_score}`);
-        if (onQuickResult) onQuickResult(pendingResult);
+        // 4. The finished page, from whatever is known so far.
+        const assemble = (
+          analysis: AnalysisText,
+          insight: Awaited<ReturnType<typeof buildProductInsight>> | undefined,
+          url: string | undefined,
+        ): ScanResult => {
+          let productInsight = unifyProductInsightIngredients(
+            insight,
+            analysis.ingredientAnalysis,
+            productForPipeline.name,
+            parsedIngredients?.length ?? analysis.ingredientAnalysis?.items?.length,
+          );
+          if (productInsight && url && !productInsight.productImageUrl) {
+            productInsight = { ...productInsight, productImageUrl: url };
+          }
+          return {
+            ...baseResult,
+            image_url: url,
+            analysis: {
+              summary: analysis.summary ?? baseResult.analysis.summary,
+              tips: analysis.tips ?? [],
+              skin: analysis.skin,
+              digestion: analysis.digestion,
+              mood: analysis.mood,
+              bloatDetails: analysis.bloatDetails,
+              impactDetails: analysis.impactDetails,
+              goalPrediction: analysis.goalPrediction,
+              personalizedInsights: analysis.personalizedInsights,
+              ingredientAnalysis: analysis.ingredientAnalysis,
+              productInsight,
+              serving_size_display: productForPipeline.serving_size_display,
+              servings_per_container: productForPipeline.servings_per_container,
+            },
+          };
+        };
 
-        // A better photo found while the rest loads updates the placeholder. Once the
-        // finished result is out, a late photo must not put the page back to loading.
+        // 5. Show it now: the score, flags and ingredients are final and come from the phone.
+        // Only the description and the recall row wait for outside services, each with its
+        // own placeholder. (With AI-written text switched on nothing is ready yet, so the
+        // screen shows the full skeleton: no insight in the pending result.)
+        const allLocal = SCAN_TEXT_SOURCE === "rules" && INGREDIENT_TEXT_SOURCE === "library";
         let finished = false;
+        let shown: ScanResult = { ...baseResult, analysis_pending: true };
+        const show = (next: ScanResult) => {
+          shown = next;
+          if (!finished) onQuickResult?.(next);
+        };
+
+        // A better photo found while the rest loads updates the page. Once the finished
+        // result is out, a late photo must not put it back to loading.
         void imageRecoveryPromise.then((recovered) => {
           const best = imageUrl ? pickBestAlternativeImage(imageUrl, recovered) : recovered;
-          if (!finished && best && best !== imageUrl && onQuickResult) {
-            onQuickResult({ ...pendingResult, image_url: best });
-          }
+          if (finished || !best || best === imageUrl) return;
+          imageUrl = best;
+          show({ ...shown, image_url: best });
         });
 
-        const [recoveredImageUrl, llmBundle] = await Promise.all([
+        let analysis: AnalysisText = { summary: baseResult.analysis.summary, tips: [] };
+        let productInsight: Awaited<ReturnType<typeof buildProductInsight>> | undefined;
+        const writeAnalysis = () =>
+          generateAnalysisText(productForPipeline, scores, profile, scores.breakdown, { sharedCards: !allLocal });
+        const writeInsight = (onPart?: NonNullable<Parameters<typeof buildProductInsight>[4]>["onPart"]) =>
+          buildProductInsight(productForPipeline, scores, profile, parsedIngredients, { recallPromise, onPart });
+
+        if (allLocal) {
+          analysis = await writeAnalysis().catch(() => analysis);
+        } else {
+          show(shown);
+        }
+
+        const [recoveredImageUrl] = await Promise.all([
           Promise.race([
             imageRecoveryPromise,
             new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), IMAGE_RECOVERY_WAIT_MS)),
           ]),
           (async () => {
-            let analysis: AnalysisText = {
-              summary: baseResult.analysis.summary,
-              tips: [],
-            };
-            let productInsight: Awaited<ReturnType<typeof buildProductInsight>> | undefined;
-            try {
-              const [analysisResult, insightResult] = await Promise.all([
-                generateAnalysisText(productForPipeline, scores, profile, scores.breakdown),
-                buildProductInsight(productForPipeline, scores, profile, parsedIngredients, { recallPromise }),
+            if (allLocal) {
+              const local = analysis;
+              // Card text for ingredients the app doesn't know may be written by the server
+              // right now, which takes seconds: it joins the finished result, nothing waits for it.
+              const [insight, cards] = await Promise.all([
+                writeInsight((part, waiting) => {
+                  if (shown.analysis.productInsight == null) {
+                    markProductTiming(request.barcode, "card shown", `score ${scores.gut_score}`);
+                  }
+                  if (!waiting.summary && !waiting.recall) markProductTiming(request.barcode, "everything shown");
+                  show({ ...assemble(local, part, imageUrl), analysis_pending: true, analysis_waiting: waiting });
+                }).catch(() => undefined),
+                local.ingredientAnalysis ? fillIngredientCards(local.ingredientAnalysis).catch(() => undefined) : undefined,
               ]);
-              analysis = analysisResult;
-              productInsight = insightResult;
+              productInsight = insight;
+              if (cards) analysis = { ...local, ingredientAnalysis: cards };
+              return;
+            }
+            try {
+              [analysis, productInsight] = await Promise.all([writeAnalysis(), writeInsight()]);
             } catch (llmErr) {
               const msg = llmErr instanceof Error ? llmErr.message : String(llmErr);
               if (!isQuotaError(msg)) {
                 console.warn("[analyze-scan] LLM explanation failed, using defaults:", msg);
               }
-              try {
-                analysis = await generateAnalysisText(productForPipeline, scores, profile, scores.breakdown);
-              } catch {
-                /* keep defaults */
-              }
-              productInsight = await buildProductInsight(productForPipeline, scores, profile, parsedIngredients, {
-                recallPromise,
-              }).catch(() => undefined);
+              analysis = await writeAnalysis().catch(() => analysis);
+              productInsight = await writeInsight().catch(() => undefined);
             }
-            return { analysis, productInsight };
           })(),
         ]);
         finished = true;
-        markProductTiming(request.barcode, "AI text in");
+        markProductTiming(request.barcode, "finished");
 
-        if (recoveredImageUrl) {
-          imageUrl = pickBestAlternativeImage(imageUrl, recoveredImageUrl) ?? imageUrl;
-        }
-
-        const productWithImage =
-          recoveredImageUrl != null
-            ? {
-                ...productForPipeline,
-                imageUrl: pickBestAlternativeImage(productForPipeline.imageUrl, recoveredImageUrl),
-              }
-            : productForPipeline;
-
-        const { analysis, productInsight: insightFromLlm } = llmBundle;
-        let productInsight = insightFromLlm;
-
-        productInsight = unifyProductInsightIngredients(
-          productInsight,
-          analysis.ingredientAnalysis,
-          productWithImage.name,
-          parsedIngredients?.length ?? analysis.ingredientAnalysis?.items?.length,
-        );
-
-        if (productInsight && imageUrl && !productInsight.productImageUrl) {
-          productInsight = { ...productInsight, productImageUrl: imageUrl };
-        }
-
-        // 6. Return enriched result with LLM analysis
-        return {
-          ...baseResult,
-          image_url: imageUrl,
-          analysis: {
-            summary: analysis.summary ?? baseResult.analysis.summary,
-            tips: analysis.tips ?? [],
-            skin: analysis.skin,
-            digestion: analysis.digestion,
-            mood: analysis.mood,
-            bloatDetails: analysis.bloatDetails,
-            impactDetails: analysis.impactDetails,
-            goalPrediction: analysis.goalPrediction,
-            personalizedInsights: analysis.personalizedInsights,
-            ingredientAnalysis: analysis.ingredientAnalysis,
-            productInsight,
-            serving_size_display: productWithImage.serving_size_display,
-            servings_per_container: productWithImage.servings_per_container,
-          },
-        };
+        if (recoveredImageUrl) imageUrl = pickBestAlternativeImage(imageUrl, recoveredImageUrl) ?? imageUrl;
+        return assemble(analysis, productInsight, imageUrl);
       }
 
       // ── CHAIN MENU FLOW ─────────────────────────────────────────

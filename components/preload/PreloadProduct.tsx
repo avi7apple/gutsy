@@ -8,6 +8,7 @@
  */
 import { getPrimedPaidAccess } from "@/lib/paid-access-cache";
 import { isPreloaded, preloadInView, type PreloadTarget } from "@/lib/preload";
+import { warmUpConnections } from "@/lib/product-lookup";
 import { useFocusEffect } from "expo-router";
 import React, { useCallback, useRef } from "react";
 import { AppState, Dimensions, StyleSheet, View } from "react-native";
@@ -69,7 +70,11 @@ async function look(): Promise<void> {
 
 function add(card: Card): () => void {
   cards.add(card);
-  if (!timer) timer = setInterval(() => void look(), LOOK_EVERY_MS);
+  if (!timer) {
+    timer = setInterval(() => void look(), LOOK_EVERY_MS);
+    // Opening a connection takes longer than most answers: have them open before the first tap.
+    if (getPrimedPaidAccess() === true) warmUpConnections();
+  }
   return () => {
     cards.delete(card);
     if (cards.size > 0) return;

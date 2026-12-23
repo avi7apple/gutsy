@@ -247,6 +247,12 @@ function engineTerms(terms: string): { send: string; finished: string; lastIsPar
   return { send: lastIsPartial ? finished : terms, finished, lastIsPartial };
 }
 
+/** Enough rows to fill the screen: show them rather than wait for the products sold outside the US. */
+const ENOUGH_TO_SHOW = 8;
+/** Outside pages asked for along with page one but not waited for: the next page picks them up. */
+const askedAhead = new Map<string, Promise<{ hits: ProductInfo[]; hasMore: boolean } | null>>();
+const MAX_ASKED_AHEAD = 5;
+
 export async function fetchLivePage(
   terms: string,
   clause: string,
@@ -268,7 +274,10 @@ export async function fetchLivePage(
   const pairedOutside = param.page === 1 && step.market === "only" ? steps[param.step + 1] : undefined;
   const outsideCall = pairedOutside?.market === "outside" ? run(send, pairedOutside, 1).catch(() => null) : null;
 
-  let { hits, hasMore } = await run(send, step, param.page);
+  const aheadKey = `${terms}|${clause}`;
+  const ahead = param.page === 1 && step.market === "outside" ? askedAhead.get(aheadKey) : undefined;
+  askedAhead.delete(aheadKey);
+  let { hits, hasMore } = (await ahead) ?? (await run(send, step, param.page));
   let matched = keep(hits);
   if (matched.length === 0 && !lastIsPartial && finished && param.page === 1) {
     ({ hits, hasMore } = await run(finished, step, param.page));
@@ -277,7 +286,12 @@ export async function fetchLivePage(
   let next = after(param.step, hasMore, param.page);
 
   // The US list ended on this page: add the paired outside page and continue after it.
-  const outside = outsideCall ? await outsideCall : null;
+  if (outsideCall && !hasMore && matched.length >= ENOUGH_TO_SHOW) {
+    askedAhead.set(aheadKey, outsideCall);
+    if (askedAhead.size > MAX_ASKED_AHEAD) askedAhead.delete(askedAhead.keys().next().value as string);
+    return { hits: asResults(matched, false), next, didYouMean: null };
+  }
+  const outside = outsideCall && !hasMore ? await outsideCall : null;
   if (!hasMore && outside) {
     const shown = new Set(matched.map((p) => canonicalBarcodeKey(p.barcode) || p.barcode));
     const extra = keep(outside.hits).filter((p) => !shown.has(canonicalBarcodeKey(p.barcode) || p.barcode));

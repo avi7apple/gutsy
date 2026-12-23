@@ -14,6 +14,9 @@ const shared: FakeShared = { records: {}, delayMs: 0, reads: [], fills: [] };
 // Fake Open Food Facts: every product read is counted and answers after offDelayMs.
 let offDelayMs = 100;
 const offReads: string[] = [];
+// Barcodes whose Open Food Facts record has no sodium, and how long USDA takes (null: not asked).
+const incomplete = new Set<string>();
+let usdaDelayMs: number | null = null;
 globalThis.fetch = (async (input: RequestInfo | URL) => {
   const url = String(input);
   const m = url.match(/world\.openfoodfacts\.org\/api\/v2\/product\/(\d+)\.json/);
@@ -36,13 +39,20 @@ globalThis.fetch = (async (input: RequestInfo | URL) => {
           carbohydrates_100g: 70,
           fat_100g: 6,
           sugars_100g: 12,
-          salt_100g: 0.8,
+          ...(incomplete.has(m[1]) ? {} : { salt_100g: 0.8, sodium_100g: 0.32 }),
           fiber_100g: 8,
           "saturated-fat_100g": 1,
         },
       },
     };
     return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
+  }
+  if (url.includes("api.nal.usda.gov") && usdaDelayMs !== null) {
+    await new Promise((r) => setTimeout(r, usdaDelayMs as number));
+    const gtinUpc = new URL(url).searchParams.get("query");
+    const foodNutrients = [{ nutrientId: 1008, value: 380 }, { nutrientId: 1093, value: 320 }];
+    const food = { gtinUpc, description: "USDA PRODUCT", ingredients: "OATS, CANE SUGAR, SALT, RED 40", foodNutrients };
+    return new Response(JSON.stringify({ foods: [food] }), { status: 200 });
   }
   return new Response("{}", { status: 404 });
 }) as typeof fetch;
@@ -191,6 +201,26 @@ async function main() {
     shared.records[code(60)] = sharedRecord(code(60));
     const viaResolve = canonical.scoreCanonicalProduct((await canonical.resolveCanonicalProduct(code(60)))!, null).gut_score;
     check(`score is the same read ahead or on open (${viaPrime} / ${viaResolve})`, viaPrime === viaResolve);
+  }
+
+  // 11. The second database (USDA) is waited for only when it's needed.
+  reset();
+  {
+    process.env.EXPO_PUBLIC_USDA_FDC_API_KEY = "test";
+    usdaDelayMs = 600;
+    const t0 = Date.now();
+    const slow = await lookup.lookupProduct(code(70));
+    const ms = Date.now() - t0;
+    check(`a complete Open Food Facts record doesn't wait for USDA (${ms}ms, USDA took 600)`, ms < 400);
+    usdaDelayMs = 0;
+    const fast = await lookup.lookupProduct(code(71));
+    check("a fast USDA answer changes nothing either: same record on every phone", slow?.ingredients === fast?.ingredients && !/red 40/i.test(fast?.ingredients ?? ""));
+    usdaDelayMs = 300;
+    incomplete.add(code(72));
+    const filled = await lookup.lookupProduct(code(72));
+    check("missing nutrition is still filled in from USDA", filled?.nutrition.sodium_mg === 320 && filled.source === "openfoodfacts");
+    usdaDelayMs = null;
+    delete process.env.EXPO_PUBLIC_USDA_FDC_API_KEY;
   }
 
   console.log(failures === 0 ? "\nAll product speed checks passed." : `\n${failures} check(s) failed.`);

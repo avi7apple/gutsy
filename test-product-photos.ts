@@ -2,6 +2,7 @@
 import { getAllAisleProducts } from "@/lib/discover-shelves";
 import { getCachedCanonicalProduct, scoreCanonicalProduct } from "@/lib/canonical-product";
 import type { OnboardingProfile } from "@/lib/onboarding-storage";
+import { fastPhotoUrl, noteUpload, onUploadNoted, uncroppedUpload } from "@/lib/photo-uploads";
 import { createPhotoCopies, parseOffPhoto, shouldReplace, type OffPhoto, type PhotoCopy } from "@/lib/photo-copies";
 
 let failed = 0;
@@ -106,6 +107,28 @@ async function main() {
     pass(11 * 60_000);
     await copies.ensure(photo(3));
     check("then tried again", log.reads.length === 2 && log.made.length === 2);
+  }
+
+  // The same photo, from the faster place.
+  {
+    const full = (w: number, h: number) => ({ sizes: { full: { w, h } } });
+    const api = { front_en: { imgid: "4", rev: "8", ...full(900, 1200) }, "4": full(900, 1200), "5": full(900, 1200) };
+    const search = { selected: { front: { en: { imgid: 4, rev: 8, ...full(900, 1200) } } }, uploaded: { "4": full(900, 1200) } };
+    check("a whole upload is found, in both record shapes", uncroppedUpload(api, "en", "8") === "4" && uncroppedUpload(search, "en", "8") === "4");
+    check("not for an older photo, another language or no record", [uncroppedUpload(api, "en", "7"), uncroppedUpload(api, "fr", "8"), uncroppedUpload(undefined, "en", "8")].every((v) => v === null));
+    const differs = (front: object) => uncroppedUpload({ ...api, front_en: { ...api.front_en, ...front } }, "en", "8") === null;
+    check("not when it was cropped or turned", differs(full(800, 1200)) && differs(full(1200, 900)) && differs({ angle: 180 }));
+    check("not when the record doesn't say which upload", differs({ imgid: undefined }));
+    const shown = url("009/948/246/7777", "front_en.8.400");
+    check("no fast address until a record gives one", fastPhotoUrl(shown) === null);
+    let told = 0;
+    const stop = onUploadNoted(shown, () => told++);
+    noteUpload(shown, api);
+    noteUpload(shown, api);
+    stop();
+    check("a photo already on screen is told, once", told === 1);
+    check("then the same product's upload, at 400px", fastPhotoUrl(shown)?.endsWith("/data/009/948/246/7777/4.400.jpg") === true);
+    check("other pictures have none", fastPhotoUrl("https://example.com/a.jpg") === null && fastPhotoUrl(url("009/948/246/7777", "front_en.9.400")) === null);
   }
 
   // Scoring.

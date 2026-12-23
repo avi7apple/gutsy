@@ -5,7 +5,7 @@ import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { analyzeScan, ProductNotFoundError } from "@/lib/analyze-scan";
 import { isOpenFoodFactsRateLimited } from "@/lib/product-lookup";
-import { loadAlternativesForScanResult, prefetchAlternativesForScan } from "@/lib/alternatives-loader";
+import { loadAlternativesForScanResult } from "@/lib/alternatives-loader";
 import { parseDiscoverScanRouteParams } from "@/lib/curated-product-resolve";
 import { prefetchBarcodeScan } from "@/lib/discover-scan-prefetch";
 import { prefetchMenuItemImage } from "@/lib/prefetch-discover-assets";
@@ -135,6 +135,7 @@ export default function ScanResultScreen() {
   const achievementsCheckedScanIdsRef = useRef<Set<string>>(new Set());
   const isMountedRef = useRef(true);
   useEffect(() => {
+    isMountedRef.current = true;
     return () => {
       isMountedRef.current = false;
     };
@@ -176,19 +177,18 @@ export default function ScanResultScreen() {
     return savedScanIdRef.current;
   }
 
-  async function loadAlternativesForResult(
+  /** Find and show the swaps. Resolves to them, or null when another product took over. */
+  async function showAlternatives(
     scanResult: ScanResult,
     userProfile: OnboardingProfile | null,
-    options?: { persist?: boolean; existingScanId?: string | null },
-  ) {
+  ): Promise<AlternativeProduct[] | null> {
     const prepared = scanResult.barcode ? getPreparedSwaps(scanResult.barcode, userProfile) : null;
     if (prepared) {
       alternativesRequestIdRef.current += 1;
       setSavedAlternatives(prepared);
       setAlternativesLoading(false);
       track("swaps_loaded", { first_ms: 0, first_source: "preloaded", final_ms: 0, count: prepared.length });
-      if (options?.persist !== false) void saveScanToHistory(scanResult, prepared, options?.existingScanId);
-      return;
+      return prepared;
     }
     const requestId = alternativesRequestIdRef.current + 1;
     alternativesRequestIdRef.current = requestId;
@@ -203,19 +203,25 @@ export default function ScanResultScreen() {
           }
         },
       });
-      if (alternativesRequestIdRef.current !== requestId) return;
+      if (alternativesRequestIdRef.current !== requestId) return null;
       if (isMountedRef.current) setSavedAlternatives(alts);
-      if (alts.length > 0 && options?.persist !== false) {
-        void saveScanToHistory(scanResult, alts, options?.existingScanId);
-      }
+      return alts;
     } catch {
-      if (alternativesRequestIdRef.current !== requestId) return;
+      if (alternativesRequestIdRef.current !== requestId) return null;
       setSavedAlternatives([]);
+      return [];
     } finally {
       if (alternativesRequestIdRef.current === requestId) {
         setAlternativesLoading(false);
       }
     }
+  }
+
+  /** Save the finished scan, then its swaps once they're in (they started loading earlier). */
+  async function saveWithSwaps(scanResult: ScanResult, swaps: Promise<AlternativeProduct[] | null>, existingScanId?: string) {
+    const scanId = existingScanId ?? (await saveScanToHistory(scanResult));
+    const alts = await swaps;
+    if (alts && alts.length > 0) await saveScanToHistory(scanResult, alts, scanId);
   }
 
   useEffect(() => {
@@ -235,7 +241,10 @@ export default function ScanResultScreen() {
 
   async function loadScanResult() {
     // A page that was ready stays on screen while this checks it's still current.
-    if (!(firstLoadRef.current && ready)) setLoading(true);
+    if (!(firstLoadRef.current && ready)) {
+      setLoading(true);
+      setSavedAlternatives(null);
+    }
     firstLoadRef.current = false;
     setLoadError(null);
     savedScanIdRef.current = params.id ? String(params.id) : null;
@@ -264,15 +273,9 @@ export default function ScanResultScreen() {
           },
         );
         setResult(scanResult);
-        setSavedAlternatives(null);
         setLoading(false);
-        const viewOnly = params.viewOnly === "1";
-        if (viewOnly) {
-          void loadAlternativesForResult(scanResult, activeProfile, { persist: false });
-        } else {
-          const scanId = await saveScanToHistory(scanResult);
-          void loadAlternativesForResult(scanResult, activeProfile, { existingScanId: scanId });
-        }
+        const swaps = showAlternatives(scanResult, activeProfile);
+        if (params.viewOnly !== "1") await saveWithSwaps(scanResult, swaps);
         return;
       }
 
@@ -304,7 +307,9 @@ export default function ScanResultScreen() {
             { curated: discoverScan.curated_product != null, via: "product page" },
           );
         }
-        let quickShown = false;
+        // Swaps start with the first result, not after the whole page is done.
+        let swaps: Promise<AlternativeProduct[] | null> | null = null;
+        const startSwaps = (found: ScanResult) => (swaps ??= showAlternatives(found, activeProfile));
         const scanResult = await openProductPage(
           {
             scan_type: "barcode",
@@ -314,19 +319,15 @@ export default function ScanResultScreen() {
           },
           activeProfile,
           (quick) => {
-            // Start finding swaps now, while the rest of the scan finishes.
-            prefetchAlternativesForScan(quick, activeProfile);
+            if (!isMountedRef.current) return;
+            void startSwaps(quick);
             setResult(quick);
-            if (!quickShown) {
-              quickShown = true;
-              setLoading(false);
-            }
+            setLoading(false);
           },
         );
         setResult(scanResult);
         setLoading(false);
         if (ready) markProductTiming(discoverScan.barcode, "opened from preload");
-        if (!getPreparedSwaps(discoverScan.barcode, activeProfile)) setSavedAlternatives(null);
         // Opened products show first in search next time, straight from the phone.
         rememberMyProduct({
           barcode: scanResult.barcode ?? discoverScan.barcode,
@@ -334,14 +335,8 @@ export default function ScanResultScreen() {
           brand: scanResult.manufacturer ?? "",
           imageUrl: scanResult.image_url,
         });
-        if (viewOnly) {
-          void loadAlternativesForResult(scanResult, activeProfile, {
-            persist: false,
-          });
-        } else {
-          const scanId = await saveScanToHistory(scanResult);
-          void loadAlternativesForResult(scanResult, activeProfile, { existingScanId: scanId });
-        }
+        const shownSwaps = startSwaps(scanResult);
+        if (!viewOnly) await saveWithSwaps(scanResult, shownSwaps);
         return;
       }
 
@@ -376,7 +371,7 @@ export default function ScanResultScreen() {
           // No swaps saved with it: find some, and save them to the scan.
           if (cachedAlternatives.length === 0) {
             if (preparedSwaps) void saveScanToHistory(scanResult, preparedSwaps, scanId);
-            else void loadAlternativesForResult(scanResult, activeProfile, { existingScanId: scanId });
+            else void saveWithSwaps(scanResult, showAlternatives(scanResult, activeProfile), scanId);
           }
 
           if (scanResult.barcode && scanResult.scan_type === "barcode") {

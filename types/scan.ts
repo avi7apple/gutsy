@@ -210,12 +210,14 @@ export interface ScanResult {
   capture_method?: ProductPhotoCaptureMethod;
   /** Parsed ingredients list (e.g. from barcode product data) */
   ingredients?: string[];
-  /**
-   * Shown before the AI explanation and recall check are back: the score and
-   * flags are final, the summary and recall rows show a loading state.
-   */
+  /** Not finished yet: the score, flags and ingredients are final, some text may still be loading. */
   analysis_pending?: boolean;
+  /** With `analysis_pending`: which rows of the product card still show a loading state. */
+  analysis_waiting?: AnalysisWaiting;
 }
+
+/** The parts of a product page that come from outside services and can arrive after the rest. */
+export type AnalysisWaiting = { summary: boolean; recall: boolean };
 
 /** Request body for analyze-scan */
 export interface AnalyzeScanRequest {

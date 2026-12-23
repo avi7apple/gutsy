@@ -109,7 +109,9 @@ export function ProductScanResultScreen({
   demo = false,
 }: ProductScanResultScreenProps) {
   const insets = useSafeAreaInsets();
-  const pending = Boolean(result.analysis_pending);
+  // Nothing to show yet but the name and photo. Normally the first result already has the
+  // whole page, with placeholders only for the rows in `analysis_waiting`.
+  const pending = Boolean(result.analysis_pending) && !result.analysis.productInsight;
 
   const baseInsight: ProductInsight = useMemo(
     () => getProductInsightFromScan(result, savedAlternatives, profile),
@@ -292,8 +294,6 @@ export function ProductScanResultScreen({
         scrollEnabled={scrollEnabled}
         onScrollBeginDrag={onContentScrollStart}
       >
-        {/* While the scan is still finishing (summary, recall check), the whole card
-            waits as a skeleton so everything appears together, once. */}
         {pending ? (
           <ScanResultSkeletonSections
             preview={{ name: insight.productName, brand: insight.brandName, imageUrl: insight.productImageUrl ?? null }}
@@ -316,6 +316,7 @@ export function ProductScanResultScreen({
             hideImpact={hideDetails}
             recallLocked={hideDetails}
             insight={insight}
+            waiting={result.analysis_pending ? result.analysis_waiting : undefined}
             barcode={result.barcode ?? undefined}
             hookIngredient={hookIngredient}
             bloatScore={result.bloat_score}

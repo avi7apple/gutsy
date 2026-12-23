@@ -47,10 +47,14 @@ function get(barcode: string, profile: OnboardingProfile | null): Entry | null {
 
 export type PreparedPage = { result: ScanResult; swaps: AlternativeProduct[] | null; profile: OnboardingProfile | null };
 
-/** The finished page for this product, right now, or null. Uses the last known answers. */
+/**
+ * What can be shown for this product right now, or null: the finished page, or one
+ * whose description or recall check is still on its way. Uses the last known answers.
+ */
 export function peekPreparedProduct(barcode: string): PreparedPage | null {
   const entry = get(barcode, lastProfile);
-  return entry?.final ? { result: entry.final, swaps: entry.swaps, profile: lastProfile } : null;
+  const result = entry?.final ?? (entry?.quick?.analysis.productInsight ? entry.quick : null);
+  return entry && result ? { result, swaps: entry.swaps, profile: lastProfile } : null;
 }
 
 export function getPreparedSwaps(barcode: string, profile: OnboardingProfile | null): AlternativeProduct[] | null {
@@ -58,7 +62,7 @@ export function getPreparedSwaps(barcode: string, profile: OnboardingProfile | n
 }
 
 export function isProductPrepared(barcode: string): boolean {
-  return peekPreparedProduct(barcode) !== null;
+  return get(barcode, lastProfile)?.final != null;
 }
 
 export function setPreloadProfile(profile: OnboardingProfile | null): void {

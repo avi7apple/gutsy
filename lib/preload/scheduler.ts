@@ -6,8 +6,8 @@
  *   - "near": cards just below the screen. Product data, photo and recall check
  *     only: no AI text, since most are never opened.
  *
- * Order: saved scans (one query), product records (one batch), full pages (two at a
- * time), near cards, then swaps one at a time once nothing else is left. A card that
+ * Order: saved scans (one query), product records (one batch), full pages (three at
+ * a time), near cards, then swaps one at a time once nothing else is left. A card that
  * scrolls away before its turn is dropped.
  */
 
@@ -39,7 +39,7 @@ export type PreloadDeps = {
   now?(): number;
 };
 
-export const FULL_AT_ONCE = 2;
+export const FULL_AT_ONCE = 3;
 /** Products the server couldn't get: the phone may look up this many itself per minute. */
 export const PHONE_LOOKUPS_PER_MIN = 6;
 /** Don't retry something that just failed (or came back empty) for this long. */
@@ -178,6 +178,10 @@ export function createPreloadScheduler(deps: PreloadDeps) {
       pump();
     },
     isDone,
+    /** A record arrived: start its page now instead of when the whole batch is back. */
+    recordArrived(): void {
+      if (batchRunning) pump();
+    },
     /** For sign-out and tests. */
     reset(): void {
       full = [];

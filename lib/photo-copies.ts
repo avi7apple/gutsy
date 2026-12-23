@@ -171,6 +171,7 @@ export function createPhotoCopies(deps: PhotoCopyDeps) {
 
   return {
     get,
+    check,
     ensure,
     /** True once we know whether there's a copy. */
     isChecked: (photo: OffPhoto) => asked.has(photo.key) || get(photo) !== null,

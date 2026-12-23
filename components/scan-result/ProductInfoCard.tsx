@@ -7,7 +7,7 @@ import { resolveProductImageUrl } from "@/lib/product-image-recovery";
 import { getHookHighlight } from "@/lib/scan-hook-highlight";
 import { getMeterPosition, getScoreTier } from "@/lib/scan-result/risk-colors";
 import type { ProductInsight } from "@/types/product-scan";
-import type { ScanAnalysis, ScanResult } from "@/types/scan";
+import type { AnalysisWaiting, ScanAnalysis, ScanResult } from "@/types/scan";
 import { Ionicons } from "@expo/vector-icons";
 import React, { useEffect, useMemo, useState } from "react";
 import { Pressable, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
@@ -42,8 +42,8 @@ interface ProductInfoCardProps {
   hookIngredient?: string;
   captureMethod?: ScanResult["capture_method"];
   scanConfidence?: ScanResult["confidence"];
-  /** The AI explanation and recall check are still loading: show placeholders, not stand-in text. */
-  pending?: boolean;
+  /** Rows still loading: they show a placeholder, never stand-in text that would change. */
+  waiting?: AnalysisWaiting;
 }
 
 export function ProductInfoCard({
@@ -60,7 +60,7 @@ export function ProductInfoCard({
   hookIngredient,
   captureMethod,
   scanConfidence,
-  pending = false,
+  waiting,
 }: ProductInfoCardProps) {
   const [selectedImpact, setSelectedImpact] = useState<ImpactAreaId | null>(null);
 
@@ -256,21 +256,18 @@ export function ProductInfoCard({
         </View>
       ) : null}
 
-      {pending ? (
-        <View style={styles.summaryPending} accessibilityLabel="Writing your gut summary">
-          <Shimmer height={rf(14)} borderRadius={rs(7)} />
-          <Shimmer height={rf(14)} borderRadius={rs(7)} />
-          <Shimmer width="62%" height={rf(14)} borderRadius={rs(7)} />
-        </View>
+      {waiting?.summary ? (
+        <SummaryPlaceholder text={insight.healthSummary ?? insight.gutReaction} />
       ) : (
         <SummaryText insight={insight} />
       )}
 
-      {pending && recallStatus !== "found" ? (
+      {waiting?.recall ? (
         <View style={[styles.recallRow, styles.recallUnknown]}>
           <Ionicons name="shield-outline" size={rp(20)} color={ScanResultColors.textMuted} />
           <View style={styles.recallText}>
             <Text style={styles.recallUnknownTitle}>Checking the FDA recall list…</Text>
+            <Text style={styles.recallSubHidden}> </Text>
           </View>
         </View>
       ) : recallStatus === "found" ? null : recallLocked && recallStatus === "clear" && insight.recallHistory ? (
@@ -332,6 +329,28 @@ export function ProductInfoCard({
         impactDetails={impactDetails}
         onClose={() => setSelectedImpact(null)}
       />
+    </View>
+  );
+}
+
+/** Loading lines exactly as tall as the description will be, so the page doesn't jump when it arrives. */
+function SummaryPlaceholder({ text }: { text: string }) {
+  const [lines, setLines] = useState(4);
+  return (
+    <View accessible accessibilityLabel="Writing your gut summary">
+      <Text
+        style={[styles.healthSummary, styles.invisible]}
+        onTextLayout={(e) => setLines(Math.max(1, e.nativeEvent.lines.length))}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {text}
+      </Text>
+      <View style={[StyleSheet.absoluteFill, styles.summaryPending]}>
+        {Array.from({ length: lines }, (_, i) => (
+          <Shimmer key={i} width={i === lines - 1 ? "62%" : "100%"} height={rf(13)} borderRadius={rs(7)} />
+        ))}
+      </View>
     </View>
   );
 }
@@ -423,7 +442,8 @@ const styles = StyleSheet.create({
     lineHeight: rf(18),
     color: ScanResultColors.riskRedText,
   },
-  summaryPending: { gap: rs(9), paddingVertical: rs(4) },
+  summaryPending: { justifyContent: "space-around" },
+  invisible: { opacity: 0 },
   healthSummary: {
     fontFamily: "Manrope_400Regular",
     fontSize: rf(15),
@@ -449,5 +469,7 @@ const styles = StyleSheet.create({
     color: ScanResultColors.riskGreenDark,
     marginTop: rs(1),
   },
+  /** Keeps the row as tall as its answer. */
+  recallSubHidden: { fontSize: rf(12), lineHeight: rf(16), marginTop: rs(1) },
   recallUnknownTitle: { fontFamily: Fonts.button, fontSize: rf(14), color: ScanResultColors.textMuted },
 });

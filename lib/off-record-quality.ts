@@ -188,6 +188,27 @@ export function pickPrimaryIndex(products: Pick<SourcedProduct, "name" | "ingred
 }
 
 /**
+ * True when an Open Food Facts record needs nothing from another database: readable,
+ * with ingredients and the nutrition we score. Merging a second ingredient list into
+ * one that's already complete only repeats ingredients (and moved the score by a point
+ * or two), and products from the shared cache never had one merged in.
+ */
+export function standsAlone(
+  p: Pick<SourcedProduct, "name" | "ingredients"> & {
+    nutrition?: { calories?: number; protein_g?: number; carbs_g?: number; fat_g?: number; sugar_g?: number; sodium_mg?: number };
+  },
+): boolean {
+  const n = p.nutrition ?? {};
+  return (
+    Boolean(p.name.trim() && p.ingredients?.trim()) &&
+    productTextLanguage(p) !== "other" &&
+    [n.calories, n.protein_g, n.carbs_g, n.fat_g, n.sugar_g, n.sodium_mg].every(
+      (v) => typeof v === "number" && Number.isFinite(v),
+    )
+  );
+}
+
+/**
  * Merge two ingredient lists — but never mix languages. When one list is
  * English and the other isn't, only the English one is used.
  */

@@ -936,27 +936,35 @@ export function getInstantCuratedAlternatives(
   const excludeBarcode = barcode || undefined;
   const ingredients = scanResult.ingredients?.join(", ") || "";
 
-  const categoryLabel = [productName, scanResult.manufacturer || ""]
+  // The same record the full search goes by, so both see the same kind of product. The name
+  // alone took a Quaker granola bar for oatmeal, and those swaps vanished a second later.
+  const record = barcode ? getCachedCanonicalProduct(barcode) : null;
+  const brand = scanResult.manufacturer || record?.brand;
+
+  const categoryLabel = [productName || record?.name || "", brand || ""]
     .filter(Boolean)
     .join(" ")
     .trim();
 
   const detectedCategory =
-    detectProductCategory(categoryLabel, ingredients, "", scanResult.manufacturer) ??
-    (productName
-      ? detectProductCategory(productName, "", "", scanResult.manufacturer)
-      : null);
+    detectProductCategory(categoryLabel, record?.ingredients || ingredients, record?.categories || "", brand) ??
+    (record
+      ? detectProductCategory(categoryLabel, ingredients, "", brand)
+      : productName
+        ? detectProductCategory(productName, "", "", brand)
+        : null);
 
   if (!detectedCategory) return [];
 
   const leafKey = getCuratedPoolKey(detectedCategory.categoryKey);
   const currentArchetype = detectArchetypeFromProduct(leafKey, {
-    name: productName,
-    brand: scanResult.manufacturer || "",
+    name: productName || record?.name || "",
+    brand: brand || "",
     barcode: barcode || "",
-    ingredients,
-    nutrition: scanResult.nutrition,
-    source: "openfoodfacts" as const,
+    ingredients: record?.ingredients || ingredients,
+    categories: record?.categories,
+    nutrition: scanResult.nutrition ?? record?.nutrition,
+    source: record?.source ?? ("openfoodfacts" as const),
   });
 
   const crossArchetypes = getRelatedArchetypesForLeaf(leafKey, currentArchetype);

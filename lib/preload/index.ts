@@ -3,7 +3,12 @@
  * with <PreloadProduct /> (components/preload); lib/preload/scheduler.ts decides the
  * order; the product page picks the result up from prepared-products / saved-scan.
  */
-import { getCachedCanonicalProduct, hydrateCanonicalProducts, loadCanonicalThroughServer } from "@/lib/canonical-product";
+import {
+  getCachedCanonicalProduct,
+  hydrateCanonicalProducts,
+  loadCanonicalThroughServer,
+  subscribeCanonicalProducts,
+} from "@/lib/canonical-product";
 import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
 import {
   clearPreparedProducts,
@@ -69,6 +74,16 @@ export async function preloadInView(onScreen: PreloadTarget[], justBelow: Preloa
   setPreloadProfile(answers);
   scheduler.setWanted(onScreen, justBelow);
 }
+
+// A batch's cached records come back in ~0.1 s, but the batch ends only when our server has
+// fetched the ones it lacked (seconds). Records arrive in bursts, so look once per burst.
+let arrivals: ReturnType<typeof setTimeout> | null = null;
+subscribeCanonicalProducts(() => {
+  arrivals ??= setTimeout(() => {
+    arrivals = null;
+    scheduler.recordArrived();
+  }, 30);
+});
 
 // Another account must never see this one's pages.
 supabase.auth.onAuthStateChange((event) => {

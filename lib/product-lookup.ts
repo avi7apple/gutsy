@@ -21,6 +21,7 @@ import {
   pickEnglishName,
   pickPrimaryIndex,
   scoreOffRecord,
+  standsAlone,
 } from "@/lib/off-record-quality";
 import { findRetailerCatalogEntry } from "@/lib/discover-retailer-catalog";
 import { getGtinLookupVariants } from "@/lib/barcode-normalize";
@@ -1543,16 +1544,17 @@ async function runLookupProduct(barcode: string): Promise<ProductInfo | null> {
   // ── Phase 1: Parallel lookup with aggressive timeout (4s total) ─
   const startTime = Date.now();
 
-  // Wait for both OFF and USDA so USDA can't win the race before OFF returns an image.
-  const phase1: (ProductInfo | null)[] = await Promise.all([
-    withTimeout(lookupOpenFoodFacts(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) =>
-      offFailed(`OFF for ${variants[0]}`, e),
-    ),
-    withTimeout(lookupUsdaFdc(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) =>
-      trackAttempt(`USDA for ${variants[0]}`, e),
-    ),
-  ]).catch(() => [null, null] as (ProductInfo | null)[]);
-  
+  const usda = withTimeout(lookupUsdaFdc(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) =>
+    trackAttempt(`USDA for ${variants[0]}`, e),
+  );
+  const off = await withTimeout(lookupOpenFoodFacts(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) =>
+    offFailed(`OFF for ${variants[0]}`, e),
+  );
+  // A complete Open Food Facts record is the answer. Otherwise wait for USDA to fill in
+  // what's missing. This depends on the record, never on which database answered first,
+  // so every phone gets the same score.
+  const phase1: (ProductInfo | null)[] = off && standsAlone(off) ? [off, null] : [off, await usda];
+
   const phase1Time = Date.now() - startTime;
   console.log(`[lookup] phase1 completed in ${phase1Time}ms:`, phase1.map((r) => r ? `${r.source}:${r.name}` : "null"));
   diag("phase1 done", {
@@ -1718,11 +1720,19 @@ export async function lookupProductImageFromFallbackApis(
   return undefined;
 }
 
+const WARM_AGAIN_AFTER_MS = 30_000;
+let warmedAt = 0;
+
 /**
  * Pre-warm API connections (DNS + TLS handshakes) so the first real
  * scan is as fast as subsequent ones.  Fire-and-forget — errors are ignored.
  */
 export function warmUpConnections(): void {
+  // Called on every tap; a connection opened moments ago is still open.
+  if (Date.now() - warmedAt < WARM_AGAIN_AFTER_MS) return;
+  warmedAt = Date.now();
+  // The recall check: opening this connection takes longer (~0.9 s) than the check itself.
+  fetch("https://api.fda.gov/food/enforcement.json?limit=1", { method: "HEAD" }).catch(() => {});
   // The card's AI description goes through the proxy: boot it before the scan needs it.
   warmUpGroqProxy();
   fetch(

@@ -1,4 +1,5 @@
 /** Pure OFF image URL helpers — safe for Node tests (no Expo / React Native). */
+import { noteUpload } from "@/lib/photo-uploads";
 
 /** OFF CDN host that reliably serves product images on mobile. */
 export function normalizeOffImageUrl(url: string | undefined): string | undefined {
@@ -89,6 +90,13 @@ const area = (i: OffFrontImage) => (i.width && i.height ? i.width * i.height : 0
  * `image_front_url` — never the 200px version when a 400px exists.
  */
 export function pickBestFrontImage(product: Record<string, unknown>): OffFrontImage | undefined {
+  const best = chooseFrontImage(product);
+  // The record says which upload the photo is: remembered, so it can load faster.
+  if (best) noteUpload(best.url, product.images);
+  return best;
+}
+
+function chooseFrontImage(product: Record<string, unknown>): OffFrontImage | undefined {
   const candidates = frontImageCandidates(product);
   if (candidates.length > 0) {
     const sharp = (i: OffFrontImage) => (minSide(i) ?? SHARP_ENOUGH_PX) >= SHARP_ENOUGH_PX;

@@ -3,12 +3,15 @@
  *
  * The product-thumbs Edge Function copies a product's front photo from Open Food Facts
  * the first time anyone sees it; after that every phone gets the copy. Until there is
- * one, the original shows. Photo components (CachedImage, ProductPhoto) do this
- * themselves, so callers just pass the product's photo URL.
+ * one, the same picture loads from Open Food Facts' bucket on Amazon when we know it's
+ * there (lib/photo-uploads.ts), and otherwise from their slow photo server. Photo
+ * components (CachedImage, ProductPhoto) do this themselves, so callers just pass the
+ * product's photo URL.
  */
 import { Image } from "expo-image";
 import { getGtinLookupVariants } from "@/lib/barcode-normalize";
 import { createPhotoCopies, parseOffPhoto, type OffPhoto, type PhotoCopy } from "@/lib/photo-copies";
+import { fastPhotoUrl, onUploadNoted } from "@/lib/photo-uploads";
 import { supabase } from "@/lib/supabase";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useEffect, useReducer } from "react";
@@ -16,8 +19,12 @@ import type { ImageSourcePropType } from "react-native";
 
 const BUCKET = "product-thumbs";
 const READ_TIMEOUT_MS = 2_500;
-/** How long a photo waits to hear about a copy before the original starts loading too. */
-const HEAD_START_MS = 350;
+/**
+ * How long a photo waits before loading from Open Food Facts' slow server. The phone
+ * downloads only a few photos at once, so starting these last lets the fast ones through,
+ * and by then the product's record has often named a fast address for this one too.
+ */
+const HEAD_START_MS = 500;
 /** Copies this phone has seen, remembered between launches. */
 const STORE_KEY = "gutsy:photo-copies:v1";
 const OLD_STORE_KEY = "gutsy:search-thumbs:v1";
@@ -76,8 +83,17 @@ const restored: Promise<void> = AsyncStorage.getItem(STORE_KEY)
   })
   .catch(() => undefined);
 
-/** Originals already on this phone's screen: they stay, instead of loading the same photo twice. */
-const originalsLoaded = new Set<string>();
+/** What's already loaded for a photo we have no copy of yet: it stays, instead of loading the same photo twice. */
+const loaded = new Map<string, string>();
+/** Photos that didn't load from Amazon: use Open Food Facts' own server. */
+const notOnAmazon = new Set<string>();
+/** Photos on their way from Amazon: a copy that turns up meanwhile would only start the load again. */
+const comingFromAmazon = new Set<string>();
+
+/** Where to load a photo from while there's no copy of it. */
+function originalUrl(photo: OffPhoto, given: string): string {
+  return (notOnAmazon.has(photo.source) ? null : fastPhotoUrl(photo.source)) ?? given;
+}
 
 type PhotoToShow = {
   /** Null while we're still finding out where to load it from. */
@@ -98,27 +114,42 @@ export function useProductPhoto(source: ImageSourcePropType): PhotoToShow {
 
   useEffect(() => {
     const wanted = parseOffPhoto(uri);
-    if (!wanted || originalsLoaded.has(wanted.source)) return;
+    if (!wanted || loaded.has(wanted.source)) return;
     const stop = copies.subscribe(wanted, refresh);
+    // The card's full record often names the upload when its search result didn't.
+    const stopNoted = onUploadNoted(wanted.source, refresh);
     void restored.then(() => copies.ensure(wanted));
     const timer = setTimeout(() => setWaited(wanted.source), HEAD_START_MS);
     return () => {
       stop();
+      stopNoted();
       clearTimeout(timer);
     };
   }, [key, uri]);
 
-  if (!photo) return { source, onLoad: () => undefined, onError: () => false };
-  const copy = originalsLoaded.has(photo.source) ? null : copies.get(photo);
-  const original = originalsLoaded.has(photo.source) || copies.isChecked(photo) || waited === photo.source;
+  if (!photo || !uri) return { source, onLoad: () => undefined, onError: () => false };
+  const kept = loaded.get(photo.source);
+  const copy = kept || comingFromAmazon.has(photo.source) ? null : copies.get(photo);
+  const original = originalUrl(photo, uri);
+  const ready = waited === photo.source || (original !== uri && copies.isChecked(photo));
+  const url = kept ?? copy ?? (ready ? original : null);
+  if (url && !kept && !copy && url !== uri) comingFromAmazon.add(photo.source);
   return {
-    source: copy ? { uri: copy } : original ? source : null,
+    // The caller's own object when it's the caller's address: a new one would reload it.
+    source: url === uri ? source : url ? { uri: url } : null,
     onLoad: () => {
-      if (!copy) originalsLoaded.add(photo.source);
+      if (url && !copy) loaded.set(photo.source, url);
     },
     onError: () => {
-      if (!copy) return false;
-      copies.markBroken(photo);
+      if (copy) {
+        copies.markBroken(photo);
+        return true;
+      }
+      if (!url || url === uri) return false;
+      loaded.delete(photo.source);
+      comingFromAmazon.delete(photo.source);
+      notOnAmazon.add(photo.source);
+      refresh();
       return true;
     },
   };
@@ -126,20 +157,22 @@ export function useProductPhoto(source: ImageSourcePropType): PhotoToShow {
 
 const prefetched = new Set<string>();
 
-function prefetchUrl(url: string): void {
+function prefetchUrl(url: string, onLoaded?: () => void): void {
   if (prefetched.has(url)) return;
   prefetched.add(url);
   void Image.prefetch(url, "memory-disk")
     .then((ok) => {
-      if (!ok) prefetched.delete(url);
+      if (ok) onLoaded?.();
+      else prefetched.delete(url);
     })
     .catch(() => prefetched.delete(url));
 }
 
 /**
- * Load a photo before it's needed. Only ever our copy: the original's server is slow
- * and handles one phone's photos one after another, so loading ahead from it would
- * hold up the photos on screen.
+ * Load a photo before it's needed: our copy, or the same picture on Amazon while one is
+ * being made. Never from Open Food Facts' photo server: it's slow and handles one
+ * phone's photos one after another, so loading ahead from it would hold up the photos
+ * on screen.
  */
 export function prefetchProductPhoto(url: string): void {
   const photo: OffPhoto | null = parseOffPhoto(url);
@@ -147,10 +180,14 @@ export function prefetchProductPhoto(url: string): void {
     prefetchUrl(url);
     return;
   }
-  if (originalsLoaded.has(photo.source)) return;
-  void restored
-    .then(() => copies.ensure(photo))
-    .then((copy) => {
-      if (copy) prefetchUrl(copy);
-    });
+  if (loaded.has(photo.source)) return;
+  void (async () => {
+    await restored;
+    await copies.check(photo);
+    const fast = copies.get(photo) || notOnAmazon.has(photo.source) ? null : fastPhotoUrl(photo.source);
+    if (fast) comingFromAmazon.add(photo.source);
+    if (fast) prefetchUrl(fast, () => loaded.set(photo.source, fast));
+    const copy = await copies.ensure(photo);
+    if (copy && !fast) prefetchUrl(copy);
+  })();
 }
