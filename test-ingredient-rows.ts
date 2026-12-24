@@ -2,11 +2,18 @@
  * The ingredient list shows each ingredient once, under a name close to the label.
  * Run with: npm run test:ingredient-rows
  */
+import { lookupAdditiveProfile } from "@/lib/additive-profiles";
+import { hasPotassiumBromate } from "@/lib/bromate";
+import { buildHealthFlags } from "@/lib/health-flags";
 import { isSameIngredient, libraryAnalyzeIngredients, type AnalyzedIngredient } from "@/lib/ingredient-analysis";
 import { isNotAnIngredient } from "@/lib/ingredient-library";
 import { parseProductIngredientList } from "@/lib/ingredient-normalize";
+import { buildAtAGlance } from "@/lib/product-at-a-glance";
+import type { ProductInfo } from "@/lib/product-lookup";
 import { mapAnalysisItemsToProductIngredients, prepareIngredientsForDisplay } from "@/lib/product-ingredients";
 import { buildScanDescription, firstIngredients } from "@/lib/scan-description";
+import { detectAdditives } from "@/lib/scan-result/additive-detection";
+import { computeScores } from "@/lib/scoring-engine";
 import { detectSeedOils } from "@/lib/seed-oils";
 import type { ScanResult } from "@/types/scan";
 
@@ -113,6 +120,44 @@ for (const [label, want] of FIRST) {
 }
 const words = buildScanDescription({ score: 50, flags: [], product: { name: "Frosted Strawberry", ingredients: POP_TARTS } });
 check(/first ingredients are enriched flour, corn syrup/.test(words), `Pop-Tarts text: ${words}`);
+
+// Potassium bromate hides inside the flour's brackets; it must get its own High risk row.
+const BREAD = "Enriched bleached flour (wheat flour, malted barley flour, niacin, reduced iron, potassium bromate, thiamine mononitrate, riboflavin, folic acid), water, yeast, salt, soybean oil";
+const bread = rowsFor(BREAD, "Italian Bread");
+check(bread.filter((r) => r.name === "Potassium Bromate" && r.level === "hi").length === 1, `bromate inside the flour: one High risk row (${bread.map((r) => r.name).join(", ")})`);
+check(/flour/i.test(bread[0].name) && bread.length === 6, `the flour keeps its own row (${bread.length} rows)`);
+check(bread.find((r) => r.name === "Potassium Bromate")?.quantityContext === "Inside the 1st ingredient", "bromate isn't shown as the main ingredient");
+const paielli = rowsFor("Enriched unbleached flour (wheat flour, malt barley flour, niacin, folic acid, potassium bromate), water, yeast, soy oil", "Sliced White Bread").map((r) => r.name);
+check(paielli.length === 5, `flour and soy oil are shown once (${paielli.join(", ")})`);
+const savedBread = rowsFor(BREAD, "Italian Bread", ["Refined Flour", "Water", "Yeast", "Salt", "Soybean Oil"]);
+check(savedBread.filter((r) => r.name === "Potassium Bromate" && r.level === "hi").length === 1, "a scan saved before this also gets the bromate row");
+const bromated = rowsFor("Enriched bromated flour bleached (wheat flour, niacin, folic acid), water, yeast, salt", "Pita");
+check(/bromated/i.test(bromated[0].name) && bromated[0].level === "hi", `bromated flour reads as bromated (${bromated[0].name})`);
+
+const YES = [BREAD, "bromated wheat flour, water", "Flour (wheat flour, POTASSIUM BROMATE), salt", "wheat flour, flour treatment agent (E924)", "water, potassium bromate (dough conditioner)", "Bleached enriched flour, (wheat flour, niacin, potassium bromate, folic acid), water, salt", "water, yeast nutrients (may contain one or more of the following: monocalcium phosphate, potassium bromate), salt"];
+const NO = ["unbromated flour, water", "Unbleached unbromated enriched flour (wheat flour, niacin)", "flour (never bromated), salt", "never bleached or bromated flour", "non-bromated flour", "bromate-free flour", "flour, no potassium bromate", "brominated vegetable oil, water", "enriched flour (wheat flour, niacin), salt"];
+const food = (ingredients: string) =>
+  ({ name: "Italian Bread", brand: "", source: "openfoodfacts", barcode: "1", ingredients, categories: "breads", nutrition: { calories: 260, sugar: 3, sodium: 500, protein: 8, fiber: 2 } }) as unknown as ProductInfo;
+const bromateFlag = (label: string) =>
+  buildHealthFlags({ atAGlance: buildAtAGlance(food(label)), ingredientsText: label }).some((f) => f.name === "Potassium bromate");
+for (const [labels, want] of [[YES, true], [NO, false]] as const) {
+  for (const label of labels) {
+    const got = [
+      hasPotassiumBromate(label),
+      bromateFlag(label),
+      detectAdditives(label).items.filter((a) => a.name === "Potassium bromate").length === 1,
+      rowsFor(label, "Bread").some((r) => /bromat/i.test(r.name) && r.level === "hi"),
+    ];
+    check(got.every((g) => g === want), `bromate ${want ? "found" : "not claimed"} in "${label.slice(0, 60)}" (${got})`);
+  }
+}
+check(detectAdditives("enriched bromated flour (wheat flour, potassium bromate)").count === 1, "bromated flour with bromate counts as one additive");
+for (const name of ["Potassium Bromate", "Bromated Flour"]) check(Boolean(lookupAdditiveProfile(name)), `${name} has its own detail page`);
+const score = (ingredients: string) => computeScores(food(ingredients)).gut_score;
+const [withBromate, without] = [score(BREAD), score(BREAD.replace(" potassium bromate,", ""))];
+check(withBromate < without, `bromate lowers the score (${without} → ${withBromate})`);
+const [bromatedScore, plainScore] = [score("Enriched bromated flour, water, yeast, salt"), score("Enriched flour, water, yeast, salt")];
+check(bromatedScore < plainScore, `bromated flour scores below plain flour (${plainScore} → ${bromatedScore})`);
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll checks passed.");
 process.exit(failures ? 1 : 0);

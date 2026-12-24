@@ -4,6 +4,7 @@
  */
 
 import { lookupAdditiveProfile } from "@/lib/additive-profiles";
+import { hasPotassiumBromate, splitOutBromate } from "@/lib/bromate";
 import { isSameIngredient } from "@/lib/ingredient-analysis";
 import { splitOilBlend } from "@/lib/seed-oils";
 import { stripIngredientMarkup } from "@/lib/ingredient-normalize";
@@ -198,11 +199,16 @@ function resolveLabelIndex(
   name: string,
   fallbackIndex: number,
   rawLabel: string[],
-): { labelIndex: number; rawLine?: string } {
+): { labelIndex: number; rawLine?: string; insideLine?: boolean } {
   // The same ingredient under another name first, so "High Fructose Corn Syrup" isn't
   // placed at the "corn syrup" line just because it contains those words.
-  const same = rawLabel.findIndex((line) => splitOilBlend(String(line)).some((part) => isSameIngredient(name, part)));
-  if (same >= 0) return { labelIndex: same, rawLine: String(rawLabel[same]) };
+  const same = rawLabel.findIndex((line) => splitOilBlend(String(line)).flatMap(splitOutBromate).some((part) => isSameIngredient(name, part)));
+  if (same >= 0) {
+    const rawLine = String(rawLabel[same]);
+    // Printed inside the flour's brackets: the flour's place and percentage aren't its own.
+    const insideLine = hasPotassiumBromate(name) && splitOutBromate(rawLine).length > 1 && !hasPotassiumBromate(rawLine.split(/[([]/)[0]);
+    return insideLine ? { labelIndex: same, insideLine } : { labelIndex: same, rawLine };
+  }
   for (let i = 0; i < rawLabel.length; i++) {
     const line = String(rawLabel[i]);
     if (namesMatchLoose(name, stripIngredientMarkup(line))) {
@@ -221,6 +227,8 @@ export function computeQuantityAwarePresentation(
   options: {
     labelIndex: number;
     rawLabelLine?: string;
+    /** Part of another ingredient ("flour (…, potassium bromate)"), so a small amount. */
+    insideLine?: boolean;
     nutrition?: ScanNutrition;
     role?: string;
   },
@@ -238,12 +246,14 @@ export function computeQuantityAwarePresentation(
   const percent = options.rawLabelLine
     ? parsePercentFromLabel(options.rawLabelLine)
     : undefined;
-  const qtyTier = quantityTierFromPosition(options.labelIndex, percent);
+  const qtyTier = options.insideLine ? "trace" : quantityTierFromPosition(options.labelIndex, percent);
   const nutrition = options.nutrition ?? {};
   const link = detectNutritionLink(name);
   const isAdditive = isAdditiveIngredient(name, options.role);
 
-  const contextParts: string[] = [`Listed ${ordinal(options.labelIndex)}`];
+  const contextParts: string[] = [
+    options.insideLine ? `Inside the ${ordinal(options.labelIndex)} ingredient` : `Listed ${ordinal(options.labelIndex)}`,
+  ];
   if (percent != null) contextParts.push(`${percent}% of product`);
 
   let servingTier: ServingTier | undefined;
@@ -292,10 +302,11 @@ export function enrichProductIngredientsWithQuantityContext(
 
   return ingredients.map((item, fallbackIndex) => {
     const intrinsicLevel = item.intrinsicLevel ?? item.level;
-    const { labelIndex, rawLine } = resolveLabelIndex(item.name, fallbackIndex, raw);
+    const { labelIndex, rawLine, insideLine } = resolveLabelIndex(item.name, fallbackIndex, raw);
     const fields = computeQuantityAwarePresentation(item.name, intrinsicLevel, {
       labelIndex,
       rawLabelLine: rawLine,
+      insideLine,
       nutrition,
       role: item.role,
     });

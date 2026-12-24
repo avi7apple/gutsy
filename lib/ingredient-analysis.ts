@@ -12,6 +12,7 @@ import {
   translateIngredientToken,
 } from "@/lib/ingredient-normalize";
 import { enrichIngredientCopy, getStapleWhatItIs } from "@/lib/ingredient-staple-copy";
+import { splitOutBromate } from "@/lib/bromate";
 import { lookupAdditiveProfile } from "@/lib/additive-profiles";
 import { fallbackKey, getIngredientFallbacks } from "@/lib/ingredient-library/fallback";
 import {
@@ -543,7 +544,7 @@ export function reconcileAnalysisItems(
   productName?: string,
 ): AnalyzedIngredient[] {
   if (items.length === 0) return items;
-  const label = (rawIngredients ?? []).map((s) => String(s)).filter((s) => s.trim() && !isNotAnIngredient(s));
+  const label = (rawIngredients ?? []).map((s) => String(s)).flatMap(splitOutBromate).filter((s) => s.trim() && !isNotAnIngredient(s));
   if (label.length === 0) return oneRowEach(mergeAiWithRuleCorrections(items, items.map((i) => i.displayName), productName));
 
   // Items written from this label already follow the rules: pair each with its label
@@ -565,7 +566,8 @@ export function reconcileAnalysisItems(
       if (!item) return [];
       if (i >= 3) item = { ...item, tier: rule?.tier ?? (i < 8 ? "supporting" : "micro") };
     }
-    const names = [rule?.displayName, lookupIngredient(token)?.name, item.displayName].filter((n): n is string => Boolean(n));
+    // On a tie the item keeps its own name: renamed, the display step would add it a second time.
+    const names = [item.displayName, rule?.displayName, lookupIngredient(token)?.name].filter((n): n is string => Boolean(n));
     const displayName = closestToLabel(token, names);
     const impact = enforceInertOnlyNeutral(item.impact, displayName);
     if (rule && impactRank(rule.impact) < impactRank(impact)) {
@@ -794,7 +796,7 @@ function libraryAnalyze(
   productName?: string,
 ): { result: IngredientAnalysisResult; labels: (string | undefined)[] } {
   // Allergen and facility statements, nutrition-panel OCR text, lone marketing words.
-  const prepared = tokens.filter((t) => !isNotAnIngredient(t));
+  const prepared = tokens.flatMap(splitOutBromate).filter((t) => !isNotAnIngredient(t));
   const ruled = ruleBasedAnalyzeIngredients(prepared, productName);
 
   // Label token for each item, keyed the way ruleBasedAnalyzeIngredients keys items.

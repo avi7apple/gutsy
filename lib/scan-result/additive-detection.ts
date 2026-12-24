@@ -2,6 +2,8 @@
  * Shared chemical additive detection for at-a-glance and ingredient role mapping.
  */
 
+import { hasPotassiumBromate } from "@/lib/bromate";
+
 export type AdditiveCategory =
   | "preservative"
   | "emulsifier"
@@ -172,6 +174,11 @@ function splitIngredientList(raw?: string): string[] {
 function matchPatterns(text: string, seen: Map<string, DetectedAdditive>): void {
   const lower = normalizeForMatch(text);
 
+  // "Bromated flour" and "potassium bromate" are one additive, whichever the label prints.
+  if (hasPotassiumBromate(lower) && !seen.has("potassium bromate")) {
+    seen.set("potassium bromate", { name: "Potassium bromate", category: "other", matchedFrom: text.slice(0, 80) });
+  }
+
   for (const entry of ADDITIVE_PATTERNS) {
     if (entry.name === GENERIC_E_CODE_NAME) continue; // handled per code below
     if (!entry.pattern.test(lower)) continue;
@@ -199,7 +206,7 @@ function matchPatterns(text: string, seen: Map<string, DetectedAdditive>): void 
   // as a generic additive, and benign codes (baking soda etc.) don't count.
   for (const eCodeMatch of lower.matchAll(/\b(?:e|ins)[\s-]?(\d{3,4})([a-z]?)\b/gi)) {
     const digits = eCodeMatch[1];
-    if (BENIGN_ADDITIVE_CODES.has(digits)) continue;
+    if (BENIGN_ADDITIVE_CODES.has(digits) || digits === "924") continue;
     const code = `${digits}${eCodeMatch[2]}`.toLowerCase();
     const named = E_CODE_MAP.find((entry) => entry.pattern.test(`e${code}`) || entry.pattern.test(`e${digits}`));
     const name = named?.name ?? GENERIC_E_CODE_NAME;
@@ -304,6 +311,7 @@ export function categoryLabel(category: AdditiveCategory | string): string {
 
 export function isKnownAdditiveName(name: string): boolean {
   const lower = normalizeForMatch(name);
+  if (hasPotassiumBromate(lower)) return true;
   for (const entry of ADDITIVE_PATTERNS) {
     if (entry.pattern.test(lower)) return true;
   }

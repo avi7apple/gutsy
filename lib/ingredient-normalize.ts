@@ -3,6 +3,7 @@
  * Handles foreign-language terms, OFF section headers, messy formatting, and HTML markup.
  */
 
+import { hasPotassiumBromate } from "@/lib/bromate";
 import {
   EXTENDED_FOREIGN_REPLACEMENTS,
   FOREIGN_INGREDIENT_WORD_RE,
@@ -294,8 +295,11 @@ export function dedupeIngredientList(items: string[]): string[] {
 
 export function parseProductIngredientList(raw?: string): string[] | undefined {
   if (!raw?.trim()) return undefined;
-  const preprocessed = preprocessIngredientLabel(raw);
-  const normalized = normalizeIngredientLabelString(preprocessed || raw);
+  // "Enriched flour, (bromated wheat flour, …)": a stray comma makes the bracket its own
+  // item, which is then dropped. Keep it with the flour so the bromate isn't lost.
+  const label = hasPotassiumBromate(raw) ? raw.replace(/,\s*(?=[([])/g, " ") : raw;
+  const preprocessed = preprocessIngredientLabel(label);
+  const normalized = normalizeIngredientLabelString(preprocessed || label);
   const source = normalized || preprocessed || raw.trim();
   const split = splitIngredientsRespectingParens(source);
   const list = split.length > 0 ? split : [source];

@@ -1496,5 +1496,15 @@
   "note": "matched to sources: EFSA opinion (genotoxicity concern could not be ruled out) and EU ban as a food additive; dropped nanoparticle accumulation in organs and 'several jurisdictions'",
   "by": "claude",
   "at": "2026-12-15T00:00:00.000Z"
+ },
+ "en:e924": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-12-17T00:00:00.000Z"
+ },
+ "gutsy:bromated-flour": {
+  "status": "approved",
+  "by": "claude",
+  "at": "2026-12-17T00:00:00.000Z"
  }
 }

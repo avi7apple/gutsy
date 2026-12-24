@@ -7712,5 +7712,23 @@
   "rank": 1000,
   "failures": [],
   "flags": []
+ },
+ {
+  "id": "en:e924",
+  "name": "Potassium Bromate",
+  "rank": 1001,
+  "failures": [],
+  "flags": [
+   "contains a number"
+  ]
+ },
+ {
+  "id": "gutsy:bromated-flour",
+  "name": "Bromated Flour",
+  "rank": 1002,
+  "failures": [],
+  "flags": [
+   "contains a number"
+  ]
  }
 ]

@@ -3,6 +3,7 @@
  *
  * Concatenation order matters: the matcher does a linear first-match scan, so
  * more specific / higher-signal groups come first. In particular:
+ *   - potassium bromate and bromated flour before every other flour
  *   - multilingual staples before English generics
  *   - processed derivatives (oils, emulsifiers, starches) before whole foods
  *     ("chicken fat" must match oils, not the whole-food "chicken")
@@ -16,6 +17,7 @@
 import { COLOR_ENTRIES } from "@/lib/ingredient-db/colors";
 import { EMULSIFIER_ENTRIES } from "@/lib/ingredient-db/emulsifiers";
 import { FLAVOR_ACID_ENTRIES } from "@/lib/ingredient-db/flavor-acids";
+import { FLOUR_TREATMENT_ENTRIES } from "@/lib/ingredient-db/flour-treatment";
 import { FORTIFICANT_ENTRIES } from "@/lib/ingredient-db/fortificants";
 import { GUM_THICKENER_ENTRIES } from "@/lib/ingredient-db/gums-thickeners";
 import { INERT_ENTRIES } from "@/lib/ingredient-db/inert";
@@ -37,6 +39,7 @@ export type {
 export { isKnownInert } from "@/lib/ingredient-db/inert";
 
 export const INGREDIENT_DB: IngredientDbEntry[] = [
+  ...FLOUR_TREATMENT_ENTRIES,
   ...MULTILINGUAL_ENTRIES,
   ...SWEETENER_ENTRIES,
   ...OIL_FAT_ENTRIES,

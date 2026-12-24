@@ -38,6 +38,24 @@ function profile(
 
 const PROFILES: AdditiveProfile[] = [
   profile({
+    name: "Potassium Bromate",
+    aliases: ["bromated flour", "e924", "e924a"],
+    whatItIs:
+      "Potassium bromate is a white powder that mills and bakeries add to flour. It strengthens dough so bread, rolls, bagels and pizza crust rise higher and bake more evenly.\n\nOn labels it appears as \"potassium bromate\", usually inside the flour's brackets, or as \"bromated flour\".",
+    healthEffects:
+      "The World Health Organization's cancer agency (IARC) lists potassium bromate as Group 2B, possibly cancer-causing to humans. In rats it caused kidney and thyroid tumors. There are no studies of cancer in people, and the animals were given far more than people eat.\n\nMost of it turns into harmless bromide in the oven. Some can stay in the bread when too much is used or the bread is underbaked.",
+    safetyStatus:
+      "The FDA still allows it in flour and bread, within limits, and has it on the list of food chemicals it is reviewing. It is banned in the European Union, the United Kingdom and Canada. California bans it in food from January 1, 2027.",
+    riskLevel: "high",
+    commonIn: "Some sliced bread, rolls, buns, bagels, pita, pizza crust, pastries and bread crumbs.",
+    sensitiveTip: "Choose flour or bread marked \"unbromated\" or \"never bromated\".",
+    sources: [
+      { label: "IARC Monographs, Volume 73", url: "https://inchem.org/documents/iarc/vol73/73-17.html" },
+      { label: "California Food Safety Act (AB 418)", url: "https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202320240AB418" },
+      { label: "FDA: chemicals under review", url: "https://www.fda.gov/food/food-chemical-safety/list-select-chemicals-food-supply-under-fda-review" },
+    ],
+  }),
+  profile({
     name: "BHA",
     whatItIs:
       "Butylated hydroxyanisole (BHA) is a synthetic antioxidant preservative added to fats and oils to slow oxidation and rancidity. It is chemically related to other petroleum-derived preservatives like BHT and is used because it extends shelf life in packaged foods without changing flavor noticeably.\n\nBHA appears on ingredient labels in cereals, snack foods, chewing gum, and products containing animal fats or vegetable oils. It offers no nutritional benefit — its sole purpose is to keep products stable on store shelves for months or years.",

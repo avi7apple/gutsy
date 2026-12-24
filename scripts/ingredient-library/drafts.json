@@ -28885,5 +28885,66 @@
    "status": "Allowed as a food"
   },
   "draftedAt": "2026-11-28T10:24:38.283Z"
+ },
+ "en:e924": {
+  "id": "en:e924",
+  "name": "Potassium Bromate",
+  "aliases": [
+   "potassium bromate",
+   "bromate",
+   "e924",
+   "e924a"
+  ],
+  "why": "The WHO's cancer agency lists it as possibly cancer-causing to humans, because it caused kidney and thyroid tumors in rats.",
+  "whatItIs": "Potassium bromate is a white mineral salt that mills and bakeries add to flour in tiny amounts. It strengthens the dough so it holds more gas, rises higher and bakes more evenly. It is used in some bread, rolls, buns, bagels and pizza crust.",
+  "positives": [
+   "Makes dough stronger and easier to work with",
+   "Mostly turns into bromide during proper baking"
+  ],
+  "concerns": [
+   "Listed as possibly cancer-causing to humans",
+   "Caused kidney and thyroid tumors in rats",
+   "Some can stay in bread that is underbaked"
+  ],
+  "riskContext": "The FDA allows it in flour and bread within limits, while the European Union, the United Kingdom and Canada ban it, and California does too from January 1, 2027.",
+  "regulatoryStatus": {
+   "body": "FDA",
+   "flag": "🇺🇸",
+   "status": "Allowed with use limits"
+  }
+ },
+ "gutsy:bromated-flour": {
+  "id": "gutsy:bromated-flour",
+  "name": "Bromated Flour",
+  "aliases": [
+   "bromated flour",
+   "enriched bromated flour",
+   "bleached bromated flour",
+   "bromated enriched flour",
+   "bromated wheat flour",
+   "enriched bromated wheat flour",
+   "bleached bromated enriched flour",
+   "enriched bleached bromated flour",
+   "bleached enriched bromated flour",
+   "enriched bromated bleached flour",
+   "enriched bromated flour bleached"
+  ],
+  "why": "It is treated with potassium bromate, which the WHO's cancer agency lists as possibly cancer-causing to humans.",
+  "whatItIs": "Bromated flour is refined wheat flour with a small amount of potassium bromate mixed in at the mill. The additive strengthens the dough so bread rises higher and bakes more evenly. Bakeries and pizzerias use it for bread, rolls, bagels and pizza crust.",
+  "positives": [
+   "Makes dough stronger and easier to work with",
+   "Unbromated flour is an easy swap"
+  ],
+  "concerns": [
+   "Made with an additive listed as possibly cancer-causing",
+   "That additive caused kidney and thyroid tumors in rats",
+   "Refined flour can raise blood sugar quickly"
+  ],
+  "riskContext": "The FDA allows it within limits, while the European Union, the United Kingdom and Canada ban the additive, and California does too from January 1, 2027.",
+  "regulatoryStatus": {
+   "body": "FDA",
+   "flag": "🇺🇸",
+   "status": "Allowed with use limits"
+  }
  }
 }

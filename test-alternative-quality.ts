@@ -14,7 +14,7 @@ import {
 } from "@/lib/alternative-display-filter";
 import { failsNutritionDowngradeGuard } from "@/lib/alternative-better-than";
 import { detectProductCategory } from "@/lib/food-categories";
-import { NITRITE_CURING_PATTERNS } from "@/lib/health-flags";
+import { isCeleryCuredMeat, NITRITE_CURING_PATTERNS } from "@/lib/health-flags";
 import { brandFromProductName, type ProductInfo } from "@/lib/product-lookup";
 import { compareForSwap, nutritionPer100g, swapComparisonSummary } from "@/lib/swap-compare";
 import type { AlternativeProduct } from "@/lib/product-alternatives";
@@ -76,6 +76,11 @@ check("thiamin mononitrate (cereal) not meat", !meat("whole grain oats, thiamin 
 check("thiamine nitrate not meat", !meat("enriched flour, thiamine nitrate, riboflavin"));
 check("sodium nitrite flagged", meat("pork, water, salt, sodium nitrite"));
 check("potassium nitrate flagged", meat("beef, potassium nitrate"));
+check("uncured franks with celery powder count as cured", isCeleryCuredMeat("Kosher beef, water, salt, cultured celery powder, cherry powder"));
+check("celery juice powder in turkey counts", isCeleryCuredMeat("Organic turkey breast, water, sea salt, celery juice powder"));
+check("chicken soup with celery powder is not cured meat", !isCeleryCuredMeat("Chicken broth, carrots, celery powder"));
+check("crisps with celery powder are not cured meat", !isCeleryCuredMeat("Potatoes, sunflower oil, beef flavor, celery powder"));
+check("plain turkey is not flagged", !isCeleryCuredMeat("Turkey breast, water, salt, celery"));
 check("bare 'nitrites' flagged", meat("turkey, celery powder, nitrites"));
 
 // One brand can't fill the list: "Hu" and "Hu Kitchen" are one brand.

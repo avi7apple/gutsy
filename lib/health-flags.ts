@@ -3,6 +3,7 @@
  * Ranks and selects the most relevant risks and benefits (max 5 shown).
  */
 
+import { hasPotassiumBromate } from "@/lib/bromate";
 import type { OnboardingProfile } from "@/lib/onboarding-storage";
 import type { RecallStatus } from "@/lib/product-recalls";
 import type { AtAGlance, HealthFlag } from "@/types/product-scan";
@@ -42,6 +43,19 @@ const MAX_FLAGS = 5;
 
 /** Nitrite/nitrate curing agents (processed meat). Exported for tests. */
 export const NITRITE_CURING_PATTERNS: RegExp[] = [/\b(?:sodium|potassium)\s+nitr[ai]tes?\b/, /\bnitrites?\b/];
+
+const MEAT_RE = /\b(?:beef|pork|turkey|chicken|ham|bacon|veal|lamb|bison|meat)\b/;
+const NOT_CURED_RE = /\b(?:broth|stock|soup|breadcrumbs?|bread crumbs?|batter|breading)\b/;
+
+/**
+ * Meat sold as "uncured" is usually cured with celery powder, which brings the same nitrites
+ * (Consumer Reports, 2019). Only when meat comes first: in a soup or snack it's a seasoning.
+ */
+export function isCeleryCuredMeat(ingredients: string): boolean {
+  const text = ingredients.toLowerCase();
+  if (!/\bcelery (?:juice )?powder\b|\bcultured celery\b/.test(text)) return false;
+  return MEAT_RE.test(text.split(/[,;(]/)[0]) && !NOT_CURED_RE.test(text);
+}
 
 function combinedText(input: BuildHealthFlagsInput): string {
   return `${input.ingredientsText} ${input.summaryText ?? ""}`.toLowerCase();
@@ -109,6 +123,8 @@ function buildCandidates(input: BuildHealthFlagsInput): CandidateFlag[] {
   const yellowCount = input.ingredientYellowCount ?? 0;
   const triggerAllergen = matchesUserTrigger(profile, atAGlance.allergens);
 
+  const celeryCured = isCeleryCuredMeat(input.ingredientsText);
+
   const flags: CandidateFlag[] = [];
 
   const add = (flag: Omit<CandidateFlag, "isRelevant"> & { isRelevant: boolean }) => {
@@ -124,6 +140,17 @@ function buildCandidates(input: BuildHealthFlagsInput): CandidateFlag[] {
       recallSummary?.trim() ||
       "This product has an open FDA recall. Do not consume until you verify the specific lot and reason on the official recall notice.",
     isRelevant: recallStatus === "found",
+  });
+
+  add({
+    name: "Potassium bromate",
+    severity: "High",
+    dotColor: "red",
+    // Possibly cancer-causing, so it must not be cut by the five-flag limit.
+    priority: 1,
+    detail:
+      "A flour additive that caused kidney and thyroid tumors in rats. The WHO's cancer agency lists it as possibly cancer-causing to humans. It is banned in the EU, the UK and Canada, and in California from January 1, 2027.",
+    isRelevant: hasPotassiumBromate(input.ingredientsText),
   });
 
   add({
@@ -263,12 +290,15 @@ function buildCandidates(input: BuildHealthFlagsInput): CandidateFlag[] {
     name: "Processed meat / nitrites",
     severity: "Medium",
     dotColor: "amber",
-    priority: 16,
+    // WHO lists processed meat as a cause of cancer, so it must not be cut by the five-flag limit.
+    priority: 1,
     detail:
-      "Nitrite-cured meats can form nitrosamines during digestion — a pattern linked to colon cancer risk when eaten frequently.",
+      celeryCured
+        ? "Cured with celery powder, which brings the same nitrites as regular curing salt, even when the pack says \"uncured\". Eating processed meat often is linked to colon cancer risk."
+        : "Nitrite-cured meats can form nitrosamines during digestion — a pattern linked to colon cancer risk when eaten frequently.",
     // Curing agents only. A bare "nitrate" match fired on vitamin B1
     // (thiamine mononitrate / thiamine nitrate) in cereals and pasta.
-    isRelevant: hasAny(text, NITRITE_CURING_PATTERNS),
+    isRelevant: celeryCured || hasAny(text, NITRITE_CURING_PATTERNS),
   });
 
   add({

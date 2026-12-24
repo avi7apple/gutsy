@@ -15851,6 +15851,38 @@
     "category": "whole_food",
     "why": "Lean complete protein supporting muscle and satiety; preparation (grilled vs fried) drives most of the health difference."
    }
+  },
+  {
+   "id": "en:e924",
+   "name": "Potassium Bromate",
+   "eNumber": "e924",
+   "products": 0,
+   "rank": 1001,
+   "parents": [],
+   "rule": {
+    "displayName": "Potassium Bromate",
+    "impact": "negative",
+    "riskLevel": 4,
+    "tier": "micro",
+    "category": "other",
+    "why": "Flour additive the WHO's cancer agency lists as possibly cancer-causing to humans (IARC Group 2B), because it caused kidney and thyroid tumors in rats."
+   }
+  },
+  {
+   "id": "gutsy:bromated-flour",
+   "name": "Bromated Flour",
+   "eNumber": null,
+   "products": 0,
+   "rank": 1002,
+   "parents": [],
+   "rule": {
+    "displayName": "Bromated Flour",
+    "impact": "negative",
+    "riskLevel": 4,
+    "tier": "main",
+    "category": "other",
+    "why": "Refined flour treated with potassium bromate, which the WHO's cancer agency lists as possibly cancer-causing to humans (IARC Group 2B)."
+   }
   }
  ]
 }
