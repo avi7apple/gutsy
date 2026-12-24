@@ -1994,13 +1994,6 @@
    "archetype": "fried_chips"
   },
   {
-   "barcode": "0850074575528",
-   "name": "Salt Kissed Potato Crisps",
-   "brand": "Snackish",
-   "imageUrl": "https://images.openfoodfacts.org/images/products/085/007/457/5528/front_en.3.400.jpg",
-   "archetype": "fried_chips"
-  },
-  {
    "barcode": "0099482464073",
    "name": "Pea Crisps",
    "brand": "365 Whole Foods Market",
@@ -2026,20 +2019,6 @@
    "name": "Potato Crisps",
    "brand": "Crav'n",
    "imageUrl": "https://images.openfoodfacts.org/images/products/003/680/000/9974/front_en.4.400.jpg",
-   "archetype": "fried_chips"
-  },
-  {
-   "barcode": "0028400744508",
-   "name": "chips",
-   "brand": "Miss Vickie's",
-   "imageUrl": "https://images.openfoodfacts.org/images/products/002/840/074/4508/front_en.16.400.jpg",
-   "archetype": "fried_chips"
-  },
-  {
-   "barcode": "0850019305050",
-   "name": "Pea Protein Crisps",
-   "brand": "Puris Pantry",
-   "imageUrl": "https://images.openfoodfacts.org/images/products/085/001/930/5050/front_en.3.400.jpg",
    "archetype": "fried_chips"
   },
   {

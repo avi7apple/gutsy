@@ -101,6 +101,24 @@ Deno.serve(async (req) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  // Label photos live in Storage (scan-images/<user id>/...), which no database
+  // cascade reaches. Remove them first: once the user is gone, nobody could retry.
+  const bucket = adminClient.storage.from("scan-images");
+  while (true) {
+    const { data: photos, error: listErr } = await bucket.list(user.id, { limit: 1000 });
+    // No photos, or no bucket at all: nothing to remove.
+    if (listErr ? /bucket not found/i.test(listErr.message) : !photos?.length) break;
+    const { data: removed, error: removeErr } = listErr
+      ? { data: null, error: listErr }
+      : await bucket.remove((photos ?? []).map((photo) => `${user.id}/${photo.name}`));
+    if (removeErr || !removed?.length) {
+      return jsonResponse(
+        { error: "Failed to delete photos", details: removeErr?.message },
+        500,
+      );
+    }
+  }
+
   // Explicit deletes first as a belt-and-suspenders for any table that
   // somehow has cascade missing. Errors are non-fatal because the auth
   // delete below cascades anyway.

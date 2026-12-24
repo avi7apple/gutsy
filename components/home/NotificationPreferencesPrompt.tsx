@@ -109,7 +109,7 @@ export function NotificationPreferencesPrompt({
             <Text style={styles.headlineHighlight}>Gutsy</Text>?
           </Text>
           <Text style={styles.subheadline}>
-            You're in control — turn any of these off now, or change them anytime in Settings.
+            You&apos;re in control — turn any of these off now, or change them anytime in Settings.
           </Text>
 
           <ScrollView

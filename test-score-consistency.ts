@@ -141,7 +141,8 @@ async function checkProvisionalRecords() {
     "…and still wins over a later record this session (score never changes mid-session)",
     adoptCanonicalProduct({ ...full, barcode: "0099999999993" }) === provisional,
   );
-  await new Promise((resolve) => setTimeout(resolve, 700));
+  // The cache is saved 3 s after the last change (PERSIST_AFTER_MS).
+  await new Promise((resolve) => setTimeout(resolve, 3_500));
   const saved = JSON.parse(store.get("gutsy:canonical-products:v2") ?? "{}") as Record<string, unknown>;
   check("saved cache keeps the Open Food Facts record", Boolean(saved[key(offRecord.barcode)]));
   check("provisional record is never saved", !saved[key(provisional.barcode)]);
