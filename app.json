@@ -43,7 +43,9 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow Gutsy to access your camera to scan food and barcodes."
+          "cameraPermission": "Allow Gutsy to access your camera to scan food and barcodes.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
         }
       ],
       [

@@ -231,7 +231,7 @@
       <div class="page-label">Legal</div>
       <h1>Privacy Policy</h1>
       <p>This policy explains how Gutsy collects, uses, and protects your information.</p>
-      <span class="last-updated">Last updated: March 7, 2026</span>
+      <span class="last-updated">Last updated: December 25, 2026</span>
     </div>
 
     <div class="intro-card">
@@ -254,18 +254,23 @@
 
       <div class="section-card">
         <h3>3. Information We Collect</h3>
-        <p>Account and profile data: email, name, profile preferences, onboarding answers, and account metadata.</p>
-        <p>Scan data: food/product names, barcode details, analysis results, gut/score fields, and timestamps.</p>
-        <p>Images: product label photos from photo scans may be uploaded and stored securely to support scan results and history.</p>
-        <p>Technical and usage data: app events, diagnostics, and logs needed for reliability and fraud/abuse prevention.</p>
+        <p>Account data: your email, name, country, and account details.</p>
+        <p>Health and diet answers: the goal, bloating, allergy, sensitivity, and diet answers you give in onboarding or change later in your gut profile.</p>
+        <p>Scan and shopping data: food and product names, barcodes, analysis results, scores, saved products, shopping trips, and timestamps.</p>
+        <p>Photos: photos you take of products or groceries are sent for analysis when needed. Product label photos may also be stored with your account to support scan results and history.</p>
+        <p>Usage data: screens you open, features you use, products you scan, searches you type, and purchase steps.</p>
+        <p>Diagnostics: crash reports, errors, performance data, and basic device details such as model, system version, and region.</p>
+        <p>Subscription data: your plan, trial, and purchase status. Apple or Google handles your payment; we never receive your card number.</p>
       </div>
 
       <div class="section-card">
         <h3>4. How We Use Information</h3>
         <p>To provide app functionality (scan analysis, history, profile, and account features).</p>
-        <p>To personalize your experience based on your profile and wellness preferences.</p>
-        <p>To maintain security, troubleshoot issues, and improve product performance.</p>
+        <p>To personalize scores, swaps, and suggestions using your goal, allergy, sensitivity, and diet answers.</p>
+        <p>To understand how the app is used, including how use differs by goal, diet, or allergy, so we can improve it.</p>
+        <p>To maintain security, troubleshoot issues, and fix crashes.</p>
         <p>To communicate essential account or service updates.</p>
+        <p>We do not use your information for advertising or to track you across other companies’ apps and websites.</p>
       </div>
 
       <div class="section-card">
@@ -276,9 +281,14 @@
 
       <div class="section-card">
         <h3>6. How We Share Information</h3>
-        <p>We share data only with service providers/processors needed to run Gutsy, such as cloud hosting/database, AI analysis providers, and product/barcode data providers.</p>
+        <p>We share data only with the service providers needed to run Gutsy:</p>
+        <p>Supabase: stores your account, answers, scans, and any stored photos.</p>
+        <p>PostHog: product analytics. It receives usage data linked to your account ID, along with your goal, bloating, allergy, sensitivity, and diet answers.</p>
+        <p>Sentry: crash reports and diagnostics.</p>
+        <p>AI providers (such as Microsoft Azure OpenAI or Groq): analyze product details and photos. Requests may include your goal, allergy, sensitivity, bloating, and diet answers, but not your name or email.</p>
+        <p>RevenueCat, Apple, and Google: run subscriptions and purchases.</p>
+        <p>Open Food Facts, USDA, and other food databases: receive the barcodes and search words needed to look up a product.</p>
         <p>We do not sell your personal information.</p>
-        <p>If subscriptions/paywalls are enabled, we use RevenueCat and the app stores to operate subscription experiences.</p>
       </div>
 
       <div class="section-card">
@@ -290,8 +300,9 @@
 
       <div class="section-card">
         <h3>8. Your Rights and Choices</h3>
-        <p>In-app controls let you manage and delete scan records.</p>
-        <p>In-app account deletion is available in the app account controls.</p>
+        <p>In-app controls let you change your gut profile answers and manage or delete scan records.</p>
+        <p>You can delete your account in the app. This deletes your account, answers, scans, and stored photos from our database.</p>
+        <p>Analytics, crash, and purchase records held by our providers are not removed automatically. Email <a href="mailto:gutsyai.app@gmail.com" style="color: var(--primary); font-weight: 600;">gutsyai.app@gmail.com</a> to ask us to delete them.</p>
         <p>You may also request access, correction, deletion, portability, or restriction/objection rights by emailing <a href="mailto:gutsyai.app@gmail.com" style="color: var(--primary); font-weight: 600;">gutsyai.app@gmail.com</a>.</p>
         <p>For California users, we do not sell personal information.</p>
       </div>

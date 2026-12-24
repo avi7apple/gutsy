@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const LAST_UPDATED = "March 7, 2026";
+const LAST_UPDATED = "December 25, 2026";
 
 const SECTIONS: { title: string; body: string[] }[] = [
   {
@@ -33,19 +33,24 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "3. Information We Collect",
     body: [
-      "Account and profile data: email, name, profile preferences, onboarding answers, and account metadata.",
-      "Scan data: food/product names, barcode details, analysis results, gut/score fields, and timestamps.",
-      "Images: product label photos from 3-step photo scans may be uploaded and stored securely to support scan results and history.",
-      "Technical and usage data: app events, diagnostics, and logs needed for reliability and fraud/abuse prevention.",
+      "Account data: your email, name, country, and account details.",
+      "Health and diet answers: the goal, bloating, allergy, sensitivity, and diet answers you give in onboarding or change later in your gut profile.",
+      "Scan and shopping data: food and product names, barcodes, analysis results, scores, saved products, shopping trips, and timestamps.",
+      "Photos: photos you take of products or groceries are sent for analysis when needed. Product label photos may also be stored with your account to support scan results and history.",
+      "Usage data: screens you open, features you use, products you scan, searches you type, and purchase steps.",
+      "Diagnostics: crash reports, errors, performance data, and basic device details such as model, system version, and region.",
+      "Subscription data: your plan, trial, and purchase status. Apple or Google handles your payment; we never receive your card number.",
     ],
   },
   {
     title: "4. How We Use Information",
     body: [
       "To provide app functionality (scan analysis, history, profile, and account features).",
-      "To personalize your experience based on your profile and wellness preferences.",
-      "To maintain security, troubleshoot issues, and improve product performance.",
+      "To personalize scores, swaps, and suggestions using your goal, allergy, sensitivity, and diet answers.",
+      "To understand how the app is used, including how use differs by goal, diet, or allergy, so we can improve it.",
+      "To maintain security, troubleshoot issues, and fix crashes.",
       "To communicate essential account or service updates.",
+      "We do not use your information for advertising or to track you across other companies’ apps and websites.",
     ],
   },
   {
@@ -58,9 +63,14 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "6. How We Share Information",
     body: [
-      "We share data only with service providers/processors needed to run Gutsy, such as cloud hosting/database, AI analysis providers, and product/barcode data providers.",
+      "We share data only with the service providers needed to run Gutsy:",
+      "Supabase: stores your account, answers, scans, and any stored photos.",
+      "PostHog: product analytics. It receives usage data linked to your account ID, along with your goal, bloating, allergy, sensitivity, and diet answers.",
+      "Sentry: crash reports and diagnostics.",
+      "AI providers (such as Microsoft Azure OpenAI or Groq): analyze product details and photos. Requests may include your goal, allergy, sensitivity, bloating, and diet answers, but not your name or email.",
+      "RevenueCat, Apple, and Google: run subscriptions and purchases.",
+      "Open Food Facts, USDA, and other food databases: receive the barcodes and search words needed to look up a product.",
       "We do not sell your personal information.",
-      "If subscriptions/paywalls are enabled, we use RevenueCat + the app stores to operate subscription experiences.",
     ],
   },
   {
@@ -74,8 +84,9 @@ const SECTIONS: { title: string; body: string[] }[] = [
   {
     title: "8. Your Rights and Choices",
     body: [
-      "In-app controls let you manage and delete scan records.",
-      "In-app account deletion is available in the app account controls.",
+      "In-app controls let you change your gut profile answers and manage or delete scan records.",
+      "You can delete your account in the app. This deletes your account, answers, scans, and stored photos from our database.",
+      "Analytics, crash, and purchase records held by our providers are not removed automatically. Email gutsyai.app@gmail.com to ask us to delete them.",
       "You may also request access, correction, deletion, portability, or restriction/objection rights by emailing gutsyai.app@gmail.com.",
       "For California users, we do not sell personal information.",
     ],
