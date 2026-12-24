@@ -6,7 +6,7 @@ import {
   scoreCanonicalProduct,
   subscribeCanonicalProducts,
 } from "@/lib/canonical-product";
-import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
+import { getOnboardingProfile, subscribeOnboardingAnswers, type OnboardingProfile } from "@/lib/onboarding-storage";
 import type { ComputedScores } from "@/lib/scoring-engine";
 import { useEffect, useMemo, useRef, useState } from "react";
 
@@ -36,13 +36,17 @@ export function useCanonicalScores(
 
   useEffect(() => {
     let cancelled = false;
-    void getOnboardingProfile()
-      .catch(() => null)
-      .then((p) => {
-        if (!cancelled) setProfile(p);
-      });
+    const read = () =>
+      void getOnboardingProfile()
+        .catch(() => null)
+        .then((p) => {
+          if (!cancelled) setProfile(p);
+        });
+    read();
+    const stop = subscribeOnboardingAnswers(read);
     return () => {
       cancelled = true;
+      stop();
     };
   }, []);
 

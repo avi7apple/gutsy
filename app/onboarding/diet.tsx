@@ -1,8 +1,7 @@
 import OnboardingCTA from "@/components/onboarding/OnboardingCTA";
 import OnboardingQuestionLayout from "@/components/onboarding/OnboardingQuestionLayout";
-import OnboardingRowList, {
-  type OnboardingRowOption,
-} from "@/components/onboarding/OnboardingRowList";
+import OnboardingRowList from "@/components/onboarding/OnboardingRowList";
+import { DIETS } from "@/components/onboarding/question-options";
 import { track } from "@/lib/analytics";
 import { markOnboardingQuestionnaireComplete } from "@/lib/onboarding-progress";
 import {
@@ -11,15 +10,6 @@ import {
 } from "@/lib/onboarding-storage";
 import { useRouter, type Href } from "expo-router";
 import React, { useEffect, useState } from "react";
-
-const DIETS: OnboardingRowOption[] = [
-  { id: "none", label: "No preference", icon: "restaurant-outline" },
-  { id: "vegetarian", label: "Vegetarian", icon: "leaf-outline" },
-  { id: "vegan", label: "Vegan", icon: "flower-outline" },
-  { id: "gluten_free", label: "Gluten-free", icon: "ban-outline" },
-  { id: "dairy_free", label: "Dairy-free", icon: "water-outline" },
-  { id: "keto", label: "Keto / low-carb", icon: "flash-outline" },
-];
 
 export default function DietScreen() {
   const router = useRouter();

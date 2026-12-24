@@ -2,6 +2,7 @@ import { useCartBarSpace } from "@/components/trip/CartBar";
 import { FadeIn, ProfileSkeleton, Shimmer, ShimmerCircle } from "@/components/SkeletonCard";
 import { flushAnalytics, track } from "@/lib/analytics";
 import { AnimatedNumber, SmoothScale } from "@/components/SmoothUpdate";
+import { ALLERGIES, DIETS, SENSITIVITIES } from "@/components/onboarding/question-options";
 import { DeleteAccountSheet } from "@/components/profile/DeleteAccountSheet";
 import { SignOutSheet } from "@/components/profile/SignOutSheet";
 import {
@@ -14,8 +15,9 @@ import {
 import { useAuthUserQuery } from "@/lib/hooks/use-auth-user-query";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { useRestorePurchases } from "@/lib/hooks/use-restore-purchases";
+import { toDraft } from "@/lib/gut-profile-edit";
 import { shouldRetryQuery } from "@/lib/network-errors";
-import { clearOnboardingProfile, getOnboardingProfile } from "@/lib/onboarding-storage";
+import { clearOnboardingProfile, getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
 import { clearOnboardingProgress } from "@/lib/onboarding-progress";
 import {
   clearDeviceSignedInFlag,
@@ -26,9 +28,9 @@ import { supabase } from "@/lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
 import { useQuery } from "@tanstack/react-query";
 import Constants from "expo-constants";
-import { useRouter } from "expo-router";
+import { useFocusEffect, useRouter, type Href } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useState } from "react";
 import {
     Alert,
     Linking,
@@ -118,7 +120,7 @@ export default function ProfileScreen() {
     refetchInterval: 1000 * 60 * 5,
   });
 
-  const [onboardingProfile, setOnboardingProfile] = useState<any>(null);
+  const [onboardingProfile, setOnboardingProfile] = useState<OnboardingProfile | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [signOutVisible, setSignOutVisible] = useState(false);
   const [deleteVisible, setDeleteVisible] = useState(false);
@@ -126,9 +128,12 @@ export default function ProfileScreen() {
   const showInitialSkeleton = isAuthLoading && !userData;
   const { restoring, handleRestore } = useRestorePurchases(router);
 
-  useEffect(() => {
-    getOnboardingProfile().then(setOnboardingProfile);
-  }, []);
+  // On focus: the answers may have just been edited in Your gut profile.
+  useFocusEffect(
+    useCallback(() => {
+      getOnboardingProfile().then(setOnboardingProfile);
+    }, []),
+  );
 
   async function handleRefresh() {
     setIsRefreshing(true);
@@ -233,7 +238,21 @@ export default function ProfileScreen() {
     );
   }
 
-  const hasGutProfile = Boolean(onboardingProfile?.goal || onboardingProfile?.trigger);
+  const answers = onboardingProfile ? toDraft(onboardingProfile) : null;
+  const labelsFor = (options: { id: string; label: string }[], ids: string[] = []) =>
+    options.filter((o) => ids.includes(o.id) && o.id !== "none" && o.id !== "unsure").map((o) => o.label);
+  const watched = (
+    [
+      { label: "ALLERGIES", icon: "warning-outline", values: labelsFor(ALLERGIES, answers?.allergies) },
+      {
+        label: "SENSITIVITIES",
+        icon: "nutrition-outline",
+        values: [...labelsFor(SENSITIVITIES, answers?.sensitivities), ...(answers?.oldTrigger ? [answers.oldTrigger] : [])],
+      },
+      { label: "DIET", icon: "restaurant-outline", values: DIETS.filter((d) => d.id !== "none" && d.label === answers?.diet).map((d) => d.label) },
+    ] as const
+  ).filter((row) => row.values.length > 0);
+  const hasGutProfile = Boolean(answers?.goal || watched.length > 0);
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]} >
@@ -282,10 +301,10 @@ export default function ProfileScreen() {
               <ShimmerCircle size={rs(60)} />
             )}
             <View style={styles.personalInfoText}>
-              {userData?.userName || onboardingProfile?.name ? (
+              {userData?.userName ? (
                 <FadeIn visible={true}>
                   <Text style={styles.userName} numberOfLines={1}>
-                    {userData?.userName || onboardingProfile?.name}
+                    {userData?.userName}
                   </Text>
                 </FadeIn>
               ) : (
@@ -353,42 +372,52 @@ export default function ProfileScreen() {
         <View style={styles.gutProfileCard}>
           <View style={styles.gutProfileHeader}>
             <Text style={styles.sectionTitle}>Your gut profile</Text>
-            <TouchableOpacity onPress={() => router.push("/profile/edit-profile")} activeOpacity={0.7}>
+            <TouchableOpacity
+              onPress={() => router.push("/profile/gut-profile" as Href)}
+              activeOpacity={0.7}
+              hitSlop={12}
+              accessibilityRole="button"
+              accessibilityLabel="Change your gut profile"
+            >
               <Text style={styles.changeLink}>{hasGutProfile ? "Change" : "Set up"}</Text>
             </TouchableOpacity>
           </View>
 
           {hasGutProfile ? (
             <View style={styles.gutProfileBody}>
-              {onboardingProfile?.goal ? (
+              {answers?.goal ? (
                 <View style={styles.gutProfileRow}>
                   <View style={styles.gutProfileIconGoal}>
                     <Ionicons name="locate-outline" size={rp(18)} color="#27500A" />
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={styles.gutProfileLabel}>GOAL</Text>
-                    <Text style={styles.gutProfileValue}>{onboardingProfile.goal}</Text>
+                    <Text style={styles.gutProfileValue}>{answers.goal}</Text>
                   </View>
                 </View>
               ) : null}
-              {onboardingProfile?.trigger ? (
-                <View style={styles.gutProfileRow}>
+              {watched.map(({ label, icon, values }) => (
+                <View key={label} style={styles.gutProfileRow}>
                   <View style={styles.gutProfileIconTrigger}>
-                    <Ionicons name="warning-outline" size={rp(18)} color="#633806" />
+                    <Ionicons name={icon} size={rp(18)} color="#633806" />
                   </View>
                   <View style={{ flex: 1 }}>
-                    <Text style={styles.gutProfileLabel}>FOOD YOU WATCH</Text>
+                    <Text style={styles.gutProfileLabel}>{label}</Text>
                     <View style={styles.chipRow}>
-                      <Text style={styles.chip}>{onboardingProfile.trigger}</Text>
+                      {values.map((value) => (
+                        <Text key={value} style={styles.chip}>
+                          {value}
+                        </Text>
+                      ))}
                     </View>
                   </View>
                 </View>
-              ) : null}
+              ))}
               <Text style={styles.gutProfileHint}>Used to personalize your results. Change it anytime.</Text>
             </View>
           ) : (
             <Text style={styles.gutProfileEmptyText}>
-              Tell us your goal and what bothers your gut so we can personalize your results.
+              Tell us your allergies, diet and what bothers your gut so we can personalize your results.
             </Text>
           )}
         </View>

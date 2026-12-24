@@ -12,6 +12,8 @@
 import { GENERIC_ARCHETYPE_SEEDS } from "@/lib/alternative-seeds";
 import { getBakedSeedProduct } from "@/lib/alternative-seeds/baked";
 import { canonicalBarcodeKey } from "@/lib/barcode-normalize";
+import type { OnboardingProfile } from "@/lib/onboarding-storage";
+import { clearOfWatchList } from "@/lib/profile-fit";
 import type { ProductInfo } from "@/lib/product-lookup";
 
 export type AisleId = "snacks" | "drinks" | "breakfast" | "pantry" | "dairy-free";
@@ -400,6 +402,8 @@ export type ForYouProfile = {
   goal?: string | null;
   /** Onboarding trigger label, e.g. "Dairy products". */
   trigger?: string | null;
+  /** All their answers: allergies, sensitivities and diet are kept out of the picks. */
+  answers?: OnboardingProfile | null;
 };
 
 /** Goal → the facts that serve it, most telling first (shown on the tile in this order). */
@@ -459,6 +463,7 @@ export function chooseForYou(
     const score = scores[product.barcode];
     if (typeof score !== "number" || score < FOR_YOU_MIN_SCORE) continue;
     if (!passesTrigger(product, profile.trigger)) continue;
+    if (!clearOfWatchList(product.record, profile.answers)) continue;
     if (isBloatGoal && !passesTrigger(product, "beans")) continue;
     if (isBloatGoal && !passesTrigger(product, "carbonated")) continue;
     const reasons = shelfReasons(product);

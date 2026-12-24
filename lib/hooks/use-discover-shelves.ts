@@ -19,7 +19,7 @@ import {
 import { getCachedCanonicalProduct, hydrateCanonicalProducts, scoreCanonicalProduct } from "@/lib/canonical-product";
 import { useCanonicalScores } from "@/lib/hooks/use-canonical-scores";
 import { useTriedBarcodes } from "@/lib/hooks/use-discover-personal";
-import { getOnboardingProfile } from "@/lib/onboarding-storage";
+import { getOnboardingProfile, subscribeOnboardingAnswers } from "@/lib/onboarding-storage";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AppState } from "react-native";
@@ -86,13 +86,17 @@ export function useDiscoverShelves() {
 
   useEffect(() => {
     let cancelled = false;
-    void getOnboardingProfile()
-      .catch(() => null)
-      .then((p) => {
-        if (!cancelled) setProfile({ goal: p?.goal ?? null, trigger: p?.trigger ?? null });
-      });
+    const read = () =>
+      void getOnboardingProfile()
+        .catch(() => null)
+        .then((p) => {
+          if (!cancelled) setProfile({ goal: p?.goal ?? null, trigger: p?.trigger ?? null, answers: p });
+        });
+    read();
+    const stop = subscribeOnboardingAnswers(read);
     return () => {
       cancelled = true;
+      stop();
     };
   }, []);
 

@@ -10,6 +10,7 @@ import { resolveAlternativesScanContext } from "@/lib/alternative-display-filter
 import { isDirectSeedForArchetype } from "@/lib/discover-category-seeds";
 import type { OnboardingProfile } from "@/lib/onboarding-storage";
 import type { AlternativeProduct } from "@/lib/product-alternatives";
+import { fitsProfile } from "@/lib/profile-fit";
 import { pickBestAlternativeImage } from "@/lib/product-image-recovery";
 import type { ScanResult } from "@/types/scan";
 
@@ -48,7 +49,7 @@ export function reconcileAlternativesFromCache(
   const out: AlternativeProduct[] = [];
   for (const alt of alts) {
     const canonical = adoptCanonicalProduct(alt.product);
-    if (canonical) out.push(withCanonical(alt, canonical, profile, leafKey));
+    if (canonical && fitsProfile(canonical, profile)) out.push(withCanonical(alt, canonical, profile, leafKey));
   }
   return out;
 }
@@ -78,7 +79,7 @@ export async function reconcileAlternatives(
         if (isDataBackedProduct(fetched)) canonical = fetched;
       }
       if (!canonical) canonical = adoptCanonicalProduct(alt.product, { minimum: "data" });
-      return canonical ? withCanonical(alt, canonical, profile, leafKey) : null;
+      return canonical && fitsProfile(canonical, profile) ? withCanonical(alt, canonical, profile, leafKey) : null;
     }),
   );
   return resolved.filter((a): a is AlternativeProduct => a !== null);

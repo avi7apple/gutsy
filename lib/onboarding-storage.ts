@@ -27,7 +27,11 @@ export type OnboardingProfile = {
   skinConcern: string | null;
   skinType: string | null;
   water: string | null;
-  /** @deprecated superseded by `sensitivities` (multi-select). Kept for old profiles. */
+  /**
+   * @deprecated superseded by `sensitivities` (multi-select). Kept for old profiles.
+   * "" = moved to `sensitivities` or removed in Your gut profile; unlike null, it isn't
+   * filled in again from the account's older copy.
+   */
   trigger: string | null;
   skinFeel: string | null;
   digestion: string | null;
@@ -159,7 +163,7 @@ export async function applyOnboardingProfileToLocal(profile: Partial<OnboardingP
   if (!current.water && profile.water) {
     writes.push(saveOnboardingWater(profile.water));
   }
-  if (!current.trigger && profile.trigger) {
+  if (current.trigger === null && profile.trigger) {
     writes.push(saveOnboardingTrigger(profile.trigger));
   }
   if (!current.skinFeel && profile.skinFeel) {
@@ -194,6 +198,30 @@ export async function applyOnboardingProfileToLocal(profile: Partial<OnboardingP
   }
 
   await Promise.all(writes);
+}
+
+const answerListeners = new Set<() => void>();
+
+/** Called when the answers are edited after onboarding, so open tabs can re-score. */
+export function subscribeOnboardingAnswers(listener: () => void): () => void {
+  answerListeners.add(listener);
+  return () => {
+    answerListeners.delete(listener);
+  };
+}
+
+export type EditableAnswers = Pick<OnboardingProfile, "goal" | "allergies" | "sensitivities" | "diet" | "trigger">;
+
+/** Replace the answers that can be edited in Your gut profile, then tell open screens. */
+export async function saveEditedAnswers(answers: EditableAnswers): Promise<void> {
+  await AsyncStorage.multiSet([
+    ...(answers.goal ? [[KEYS.goal, answers.goal] as [string, string]] : []),
+    [KEYS.allergies, JSON.stringify(answers.allergies)],
+    [KEYS.sensitivities, JSON.stringify(answers.sensitivities)],
+    [KEYS.diet, answers.diet ?? "No preference"],
+    [KEYS.trigger, answers.trigger ?? ""],
+  ]);
+  answerListeners.forEach((listener) => listener());
 }
 
 /** Wipe all locally-stored onboarding answers, e.g. on sign-out so the next

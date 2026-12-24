@@ -293,7 +293,9 @@ export async function rescoreSavedAlternatives(
 ): Promise<AlternativeProduct[]> {
   const rescored = await reconcileAlternatives(saved, profile, result);
   const enriched = await enrichAlternativeProductsWithImages(rescored, result.barcode ?? undefined);
-  return finalizeAlternativesForDisplay(result, enriched);
+  const shown = finalizeAlternativesForDisplay(result, enriched);
+  // None fit any more (they added an allergy or a diet since): look for ones that do.
+  return shown.length > 0 ? shown : loadAlternativesForScanResult(result, profile, { maxCount: 6 });
 }
 
 /** Get a loaded scan's swaps ready too. */

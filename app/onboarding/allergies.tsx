@@ -1,7 +1,6 @@
 import OnboardingCTA from "@/components/onboarding/OnboardingCTA";
-import OnboardingChipGrid, {
-  type OnboardingChipOption,
-} from "@/components/onboarding/OnboardingChipGrid";
+import OnboardingChipGrid from "@/components/onboarding/OnboardingChipGrid";
+import { ALLERGIES, toggleAnswer } from "@/components/onboarding/question-options";
 import OnboardingQuestionLayout from "@/components/onboarding/OnboardingQuestionLayout";
 import { Fonts, ScanResultColors } from "@/constants/theme";
 import { track } from "@/lib/analytics";
@@ -14,19 +13,6 @@ import { useRouter, type Href } from "expo-router";
 import React, { useEffect, useMemo, useState } from "react";
 import { StyleSheet, Text } from "react-native";
 
-const ALLERGIES: OnboardingChipOption[] = [
-  { id: "milk", label: "Milk" },
-  { id: "eggs", label: "Eggs" },
-  { id: "peanuts", label: "Peanuts" },
-  { id: "treenuts", label: "Tree nuts" },
-  { id: "wheat", label: "Wheat" },
-  { id: "soy", label: "Soy" },
-  { id: "fish", label: "Fish" },
-  { id: "shellfish", label: "Shellfish" },
-  { id: "sesame", label: "Sesame" },
-  { id: "none", label: "None" },
-];
-
 export default function AllergiesScreen() {
   const router = useRouter();
   const [picked, setPicked] = useState<string[]>([]);
@@ -37,15 +23,7 @@ export default function AllergiesScreen() {
     getOnboardingProfile().then((p) => setGoalPill(p.goal));
   }, []);
 
-  const toggle = (id: string) => {
-    setPicked((prev) => {
-      if (id === "none") return prev.includes("none") ? [] : ["none"];
-      const withoutNone = prev.filter((p) => p !== "none");
-      return withoutNone.includes(id)
-        ? withoutNone.filter((p) => p !== id)
-        : [...withoutNone, id];
-    });
-  };
+  const toggle = (id: string) => setPicked((prev) => toggleAnswer(prev, id, "none"));
 
   const handleBack = () => {
     if (router.canGoBack()) router.back();

@@ -50,6 +50,7 @@ import {
   resolveCanonicalProduct,
   scoreCanonicalProduct,
 } from "@/lib/canonical-product";
+import { fitsProfile } from "@/lib/profile-fit";
 import { bakedScoringFields } from "@/lib/alternative-seeds/baked";
 import { getCuratedAlternativesForArchetype, isDirectSeedForArchetype } from "@/lib/discover-category-seeds";
 import {
@@ -765,6 +766,7 @@ async function finalizeAlternativeResults(
         altDiag("rescore dropped", { barcode, name: entry.product.name, reason: "no data" });
         return null;
       }
+      if (!fitsProfile(full, profile)) return null;
       const product = {
         ...full,
         imageUrl: pickBestAlternativeImage(entry.product.imageUrl, full.imageUrl),
@@ -1002,6 +1004,7 @@ export function getInstantCuratedAlternatives(
   const betterScored: ScoredCandidate[] = [];
   const bestAvailableScored: ScoredCandidate[] = [];
   for (const product of candidates) {
+    if (!fitsProfile(getCachedCanonicalProduct(product.barcode) ?? product, profile)) continue;
     const arch = detectArchetypeFromProduct(leafKey, product);
     const scores = scoreCandidate(product, profile);
     const entry: ScoredCandidate = {
@@ -1140,13 +1143,19 @@ export async function getAlternatives(
 
     const crossArchetypes = getRelatedArchetypesForLeaf(leafKey, currentArchetype);
     const archetypesToLoad = [currentArchetype, ...crossArchetypes];
-    const merged = await loadCandidatesForArchetypes(
+    const loaded = await loadCandidatesForArchetypes(
       leafKey,
       detectedCategory,
       archetypesToLoad,
       excludeBarcode,
       funnel,
     );
+    // Never suggest their allergen or something off their diet. A search hit without
+    // ingredients is kept for now and checked once its full record is in.
+    const merged = loaded.filter((candidate) => {
+      const record = getCachedCanonicalProduct(candidate.barcode) ?? candidate;
+      return !record.ingredients?.trim() || fitsProfile(record, profile);
+    });
     funnel.mergedCount = merged.length;
     altDiag("candidates loaded", { archetypes: archetypesToLoad, count: merged.length });
 

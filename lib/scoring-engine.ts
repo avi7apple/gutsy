@@ -1971,14 +1971,21 @@ const ALLERGEN_INGREDIENT_PATTERNS: Record<string, RegExp[]> = {
   milk: [
     /\b(?:whey|casein|caseinates?|lactose|cheese|ghee|buttermilk|milkfat)\b|(?<!\b(?:cocoa|cacao|shea|peanut|almond|cashew|hazelnut|pecan|walnut|pistachio|macadamia|nut|seed|sunflower|sesame|pumpkin|soy|soya|oat|rice|hemp|pea|coconut|apple|mango|kokum|illipe)[ -])\b(?:milk|cream|butter)\b(?! of tartar| thistle)/,
   ],
-  eggs: [/\begg/],
-  peanuts: [/\bpeanut/],
-  treenuts: [/\b(almond|cashew|walnut|pecan|pistachio|hazelnut|macadamia|tree nut)/],
-  wheat: [/\bwheat/],
-  soy: [/\bsoy/],
-  fish: [/\b(fish|anchovy|cod|salmon|tuna)\b/],
-  shellfish: [/\b(shrimp|crab|lobster|shellfish|prawn)\b/],
-  sesame: [/\bsesame/],
+  eggs: [/\begg(?!plant|less)|\balbumen\b|\bovalbumin\b/],
+  peanuts: [/\bpeanut|\bgroundnut/],
+  treenuts: [
+    /\b(almond|cashew|walnut|pecan|pistachio|hazelnut|filbert|macadamia|brazil nut|pine nut|tree nut|praline|marzipan)/,
+  ],
+  wheat: [/\bwheat|\b(?:semolina|durum|spelt|farro|seitan|couscous|bulgur)\b/],
+  soy: [/\bsoy|\b(?:tofu|edamame|tamari|miso)\b/],
+  fish: [
+    /\b(fish|anchov(?:y|ies)|cod|salmon|tuna|sardines?|mackerel|herring|tilapia|pollock|haddock|halibut|trout|catfish|swordfish)\b/,
+  ],
+  // "Oyster mushrooms" and "crab apples" aren't shellfish.
+  shellfish: [
+    /\b(shellfish|shrimps?|prawns?|crabs?(?! apple)|lobsters?|crayfish|crawfish|krill|clams?|mussels?|oysters?(?! mushroom)|scallops?|squid|calamari)\b/,
+  ],
+  sesame: [/\bsesame|\btahini\b/],
 };
 
 // ═══════════════════════════════════════════════════════════════════════════

@@ -248,6 +248,23 @@ export async function syncOnboardingToAccount(): Promise<void> {
 }
 
 /**
+ * After an edit in Your gut profile: copy the answers to the account. Marked pending
+ * first, so an edit made offline is sent on a later start instead of being lost.
+ * Returns false when it hasn't reached the account yet.
+ */
+export async function syncEditedAnswersToAccount(): Promise<boolean> {
+  try {
+    await AsyncStorage.setItem(ONBOARDING_SYNC_PENDING_KEY, "1");
+    // Don't hold the Save button on a bad connection; the sync carries on by itself.
+    await Promise.race([syncOnboardingToAccount(), new Promise((resolve) => setTimeout(resolve, 8_000))]);
+    return (await AsyncStorage.getItem(ONBOARDING_SYNC_PENDING_KEY)) === null;
+  } catch (e) {
+    console.warn("[auth] Edited answers not synced yet:", e);
+    return false;
+  }
+}
+
+/**
  * Best-effort retry of a previously-failed syncOnboardingToAccount() call.
  * Safe to call on every cold start for an authenticated user — it's a no-op
  * unless a prior sync attempt actually failed and left the pending flag set.

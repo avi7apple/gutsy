@@ -1,46 +1,12 @@
 import OnboardingCTA from "@/components/onboarding/OnboardingCTA";
 import OnboardingQuestionLayout from "@/components/onboarding/OnboardingQuestionLayout";
-import OnboardingRowList, {
-  type OnboardingRowOption,
-} from "@/components/onboarding/OnboardingRowList";
+import OnboardingRowList from "@/components/onboarding/OnboardingRowList";
+import { GOALS } from "@/components/onboarding/question-options";
 import { track } from "@/lib/analytics";
 import { asksBloating, BLOATING_NOT_ASKED } from "@/lib/onboarding-quiz";
 import { saveOnboardingBloating, saveOnboardingGoal } from "@/lib/onboarding-storage";
 import { useRouter, type Href } from "expo-router";
 import React, { useState } from "react";
-
-const GOALS: OnboardingRowOption[] = [
-  {
-    id: "bloat",
-    label: "Less bloating",
-    sublabel: "Gums, sweeteners and other common culprits",
-    icon: "water-outline",
-  },
-  {
-    id: "digestion",
-    label: "Better digestion",
-    sublabel: "Fiber and how processed your food is",
-    icon: "leaf-outline",
-  },
-  {
-    id: "energy",
-    label: "Steadier energy",
-    sublabel: "Added sugar and refined carbs",
-    icon: "flash-outline",
-  },
-  {
-    id: "skin",
-    label: "Clearer skin",
-    sublabel: "Dairy, sugar and seed oils",
-    icon: "sparkles-outline",
-  },
-  {
-    id: "clean",
-    label: "Fewer additives",
-    sublabel: "Dyes, preservatives and emulsifiers",
-    icon: "flask-outline",
-  },
-];
 
 export default function GoalScreen() {
   const router = useRouter();

@@ -285,6 +285,7 @@ function RootLayout() {
                 />
                 <Stack.Screen name="onboarding" />
                 <Stack.Screen name="profile/edit-profile" />
+                <Stack.Screen name="profile/gut-profile" />
                 <Stack.Screen name="profile/notifications" />
                 <Stack.Screen name="profile/privacy" />
                 <Stack.Screen name="profile/terms-of-use" />
