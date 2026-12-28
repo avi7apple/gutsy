@@ -1,11 +1,8 @@
 import { BorderRadius, Colors, Fonts, Shadows } from "@/constants/theme";
+import { FinishingSignIn } from "@/components/FinishingSignIn";
 import { identify, track } from "@/lib/analytics";
-import {
-  finalizePostAuth,
-  getRedirectUri,
-  signInWithProvider,
-  syncOnboardingToAccount,
-} from "@/lib/auth";
+import { getRedirectUri, signInWithProvider } from "@/lib/auth";
+import { useFinishSignIn } from "@/lib/hooks/use-finish-sign-in";
 import { getPendingPurchase } from "@/lib/pending-purchase-storage";
 import { notificationService } from "@/lib/notification-service";
 import {
@@ -14,8 +11,8 @@ import {
 } from "@/lib/paywall-funnel-storage";
 import { supabase } from "@/lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter, Link } from "expo-router";
-import { useCallback, useEffect, useState } from "react";
+import { Link, Stack } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Dimensions,
@@ -38,7 +35,9 @@ const s = (v: number) => Math.round(v * SCALE);
 const f = (v: number) => Math.round(v * SCALE);
 
 export default function CreateAccountScreen() {
-  const router = useRouter();
+  const { finishing, needsRetry, finish } = useFinishSignIn();
+  // Set in the same tick as the tap; `loading` only updates on the next render.
+  const signingIn = useRef(false);
   const [loading, setLoading] = useState<"apple" | "google" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [bootstrapping, setBootstrapping] = useState(true);
@@ -70,9 +69,6 @@ export default function CreateAccountScreen() {
           return;
         }
 
-        // The user is authenticated at this point — don't let a sync hiccup
-        // strand them signed-in-but-stuck on this screen. Best-effort sync,
-        // then always finish routing.
         const {
           data: { user: newUser },
         } = await supabase.auth.getUser();
@@ -80,22 +76,14 @@ export default function CreateAccountScreen() {
           identify(newUser.id);
           track("create_account_succeeded", { method: "oauth" });
         }
-        try {
-          await syncOnboardingToAccount();
-        } catch (syncError) {
-          console.warn(
-            "Failed to sync onboarding after OAuth sign-in:",
-            syncError,
-          );
-        }
-        await finalizePostAuth(router);
+        await finish();
       } catch (e) {
         setError(e instanceof Error ? e.message : "Sign in failed");
       } finally {
         setLoading(null);
       }
     },
-    [router],
+    [finish],
   );
 
   useEffect(() => {
@@ -137,16 +125,7 @@ export default function CreateAccountScreen() {
         } = await supabase.auth.getUser();
         if (cancelled) return;
         if (user) {
-          // Don't let a sync hiccup skip finalizePostAuth — the user is
-          // already authenticated, so failing to route them any further
-          // than "stuck on the sign-in screen" would be worse than a
-          // best-effort sync.
-          try {
-            await syncOnboardingToAccount();
-          } catch (syncError) {
-            console.warn("create-account bootstrap sync failed:", syncError);
-          }
-          await finalizePostAuth(router);
+          await finish();
           return;
         }
       } catch (err) {
@@ -158,7 +137,7 @@ export default function CreateAccountScreen() {
     return () => {
       cancelled = true;
     };
-  }, [router]);
+  }, [finish]);
 
   useEffect(() => {
     Linking.getInitialURL().then((url) => {
@@ -171,7 +150,8 @@ export default function CreateAccountScreen() {
   }, [handleOAuthRedirect]);
 
   const handleSignIn = async (provider: "apple" | "google") => {
-    if (loading) return; // guard against a double-tap firing this twice before re-render
+    if (signingIn.current) return;
+    signingIn.current = true;
     setError(null);
     setLoading(provider);
     track("create_account_attempted", { provider });
@@ -190,21 +170,28 @@ export default function CreateAccountScreen() {
         identify(user.id);
         track("create_account_succeeded", { provider });
       }
-      // The account now exists — don't report "Sign in failed" over a sync
-      // hiccup that has nothing to do with whether sign-in worked. Same
-      // pattern as handleOAuthRedirect: best-effort sync, always finalize.
-      try {
-        await syncOnboardingToAccount();
-      } catch (syncError) {
-        console.warn("Failed to sync onboarding after sign-in:", syncError);
-      }
-      setLoading(null);
-      await finalizePostAuth(router);
+      // The account exists now. The buttons stay hidden until the next screen opens.
+      await finish();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sign in failed");
       setLoading(null);
+    } finally {
+      signingIn.current = false;
     }
   };
+
+  if (finishing) {
+    return (
+      <>
+        <Stack.Screen options={{ gestureEnabled: false }} />
+        <FinishingSignIn
+          title={welcomeBack ? "Signing you in" : "Setting up your account"}
+          needsRetry={needsRetry}
+          onRetry={() => void finish()}
+        />
+      </>
+    );
+  }
 
   if (bootstrapping) {
     return <View style={styles.container} />;
@@ -212,6 +199,7 @@ export default function CreateAccountScreen() {
 
   return (
     <SafeAreaView style={styles.container}>
+      <Stack.Screen options={{ gestureEnabled: !loading }} />
       <View style={styles.content}>
         <View style={styles.topSection}>
           <View style={styles.titleContainer}>
@@ -253,13 +241,17 @@ export default function CreateAccountScreen() {
         <View style={styles.bottomSection}>
           <View style={styles.buttons}>
             <TouchableOpacity
-              style={[styles.providerBtn, styles.appleBtn]}
+              style={[
+                styles.providerBtn,
+                styles.appleBtn,
+                loading === "google" && styles.providerBtnOff,
+              ]}
               onPress={() => handleSignIn("apple")}
               disabled={!!loading}
               activeOpacity={0.8}
             >
               {loading === "apple" ? (
-                <ActivityIndicator size="small" color={Colors.primary} />
+                <ActivityIndicator size="small" color="#FFF" />
               ) : (
                 <>
                   <Ionicons name="logo-apple" size={s(24)} color="#FFF" />
@@ -271,7 +263,11 @@ export default function CreateAccountScreen() {
             </TouchableOpacity>
 
             <TouchableOpacity
-              style={[styles.providerBtn, styles.googleBtn]}
+              style={[
+                styles.providerBtn,
+                styles.googleBtn,
+                loading === "apple" && styles.providerBtnOff,
+              ]}
               onPress={() => handleSignIn("google")}
               disabled={!!loading}
               activeOpacity={0.8}
@@ -289,7 +285,10 @@ export default function CreateAccountScreen() {
             </TouchableOpacity>
           </View>
 
-          <View style={styles.footerContainer}>
+          <View
+            style={styles.footerContainer}
+            pointerEvents={loading ? "none" : "auto"}
+          >
             <Text style={styles.footer}>By continuing, you agree to our </Text>
             <Link href="/profile/terms-of-use" asChild>
               <TouchableOpacity>
@@ -397,6 +396,9 @@ const styles = StyleSheet.create({
     borderRadius: BorderRadius.lg,
     gap: s(12),
     ...Shadows.md,
+  },
+  providerBtnOff: {
+    opacity: 0.4,
   },
   appleBtn: {
     backgroundColor: "#000000",

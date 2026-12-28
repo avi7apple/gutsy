@@ -1,3 +1,4 @@
+import { FinishingSignIn } from "@/components/FinishingSignIn";
 import OnboardingButton from "@/components/onboarding/OnboardingButton";
 import { identify, track } from "@/lib/analytics";
 import {
@@ -13,11 +14,8 @@ import {
   Shadows,
   Spacing,
 } from "@/constants/theme";
-import {
-  finalizePostAuth,
-  signInWithProvider,
-  syncOnboardingToAccount,
-} from "@/lib/auth";
+import { signInWithProvider, syncOnboardingToAccount } from "@/lib/auth";
+import { useFinishSignIn } from "@/lib/hooks/use-finish-sign-in";
 import {
   hasAnyQuestionnaireProgress,
   hydrateOnboardingFromCloud,
@@ -36,7 +34,7 @@ import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { Asset } from "expo-asset";
 import { useRouter, type Href } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   SafeAreaView,
@@ -63,6 +61,9 @@ const NEW_ACCOUNT_SHEET_HEIGHT = rs(360);
 export default function WelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { finishing, needsRetry, finish, reset } = useFinishSignIn();
+  // Set in the same tick as the tap; `loading` only updates on the next render.
+  const signingIn = useRef(false);
   const [showSignInSheet, setShowSignInSheet] = useState(false);
   const [sheetClosing, setSheetClosing] = useState(false);
   const [loading, setLoading] = useState<"apple" | "google" | null>(null);
@@ -197,7 +198,14 @@ export default function WelcomeScreen() {
     });
   };
 
+  const finishSignIn = async () => {
+    // The next step can be this same screen, so uncover it once the move is done.
+    if (await finish()) setTimeout(reset, 1000);
+  };
+
   const handleSignInWithProvider = async (provider: "apple" | "google") => {
+    if (signingIn.current) return;
+    signingIn.current = true;
     setError(null);
     setLoading(provider);
     track("onboarding_sign_in_attempted", { provider });
@@ -253,20 +261,23 @@ export default function WelcomeScreen() {
         }
       }
 
-      await syncOnboardingToAccount();
-
-      setLoading(null);
-
       if (shouldFinalize) {
+        // Covers this screen until the next one opens; it also copies the answers.
+        const finished = finishSignIn();
+        setLoading(null);
         setShowSignInSheet(false);
-        await finalizePostAuth(router);
+        await finished;
       } else {
+        await syncOnboardingToAccount();
+        setLoading(null);
         setShowSignInSheet(false);
         setShowNewAccountSheet(true);
       }
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sign in failed");
       setLoading(null);
+    } finally {
+      signingIn.current = false;
     }
   };
 
@@ -428,6 +439,14 @@ export default function WelcomeScreen() {
           </View>
         </Animated.View>
       </Modal>
+
+      {finishing ? (
+        <FinishingSignIn
+          title="Signing you in"
+          needsRetry={needsRetry}
+          onRetry={() => void finishSignIn()}
+        />
+      ) : null}
     </View>
   );
 }

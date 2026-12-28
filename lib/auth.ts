@@ -288,7 +288,7 @@ export async function retryPendingOnboardingSyncIfNeeded(): Promise<void> {
  * 3. Onboarding already completed in Supabase → /paywall (returning user, just needs to subscribe).
  * 4. No onboarding data yet → push into the onboarding funnel so they hit the paywall there.
  */
-export async function finalizePostAuth(router: Router): Promise<void> {
+export async function finalizePostAuth(router: Pick<Router, "replace">): Promise<void> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -307,11 +307,21 @@ export async function finalizePostAuth(router: Router): Promise<void> {
   await markDeviceHasSignedIn();
 
   try {
-    await hydrateOnboardingFromCloud(user.id);
-    await syncOnboardingToAccount();
+    // Best-effort: a failed copy of the answers is retried on a later start, and
+    // must not skip the purchase check below.
+    try {
+      await hydrateOnboardingFromCloud(user.id);
+      await syncOnboardingToAccount();
+    } catch (err) {
+      console.warn("Post-auth onboarding sync failed:", err);
+    }
 
     try {
-      await linkRevenueCatSubscriptionForUser(user.id, { allowDemotion: false });
+      // Linked means paid, so skip the second full check: Home runs it anyway.
+      if (await linkRevenueCatSubscriptionForUser(user.id, { allowDemotion: false })) {
+        router.replace("/(tabs)" as any);
+        return;
+      }
     } catch (err) {
       console.warn("Post-auth RevenueCat sync failed:", err);
     }
