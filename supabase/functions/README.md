@@ -48,6 +48,21 @@ supabase functions deploy delete-account
 
 The Profile screen invokes it via `supabase.functions.invoke("delete-account", { method: "POST" })`, which automatically attaches the user's JWT in the `Authorization` header. The function resolves the caller from that JWT (never trusts a `user_id` in the body), then deletes the row. FK `on delete cascade` constraints on `user_profiles` and `meal_scans` clean up everything else.
 
+### Removing Gutsy from the person's Apple Account
+
+Apple asks apps with Sign in with Apple to revoke the person's token on deletion ([TN3194](https://developer.apple.com/documentation/technotes/tn3194-handling-account-deletions-and-revoking-tokens-for-sign-in-with-apple)). For accounts that use Apple, the app shows Apple's sheet and sends the one-time code as `{ "apple_authorization_code": "…" }`; after the account is deleted, `apple-revoke.ts` swaps it for a token and revokes that. The reply's `apple` field is `revoked`, `not_revoked` or `not_apple`. Apple never blocks a deletion: on `not_revoked` the app shows how to remove Gutsy by hand.
+
+Secrets (from a Sign in with Apple key made at developer.apple.com → Certificates, Identifiers & Profiles → Keys). Never put the `.p8` file in this repo:
+
+```bash
+npx supabase secrets set APPLE_TEAM_ID=<10 characters, Membership details> APPLE_KEY_ID=<10 characters, on the key's page>
+npx supabase secrets set APPLE_PRIVATE_KEY="$(cat ~/Downloads/AuthKey_<key id>.p8)"
+```
+
+This is separate from the Apple provider's OAuth secret in Supabase Auth, which stays empty (native sign-in only).
+
+Tests: `npm run test:account-deletion`.
+
 ## sync-subscription
 
 **Security-critical — closes a paywall bypass.** Until this function existed, the app wrote `subscription_status`/`subscription_tier`/trial fields on `user_profiles` directly from the client (anon key + the user's own session). RLS there only checks row ownership, not which columns are touched, so any signed-in user could call the Supabase REST API themselves and set `subscription_status: 'active'` with no involvement from RevenueCat/Apple/Google billing — a complete paywall bypass requiring only a valid login, no jailbreak or exploit. See `supabase/migrations/20260922000000_lock_subscription_columns.sql` for the full writeup and `supabase/functions/sync-subscription/index.ts` for the function's design comments.

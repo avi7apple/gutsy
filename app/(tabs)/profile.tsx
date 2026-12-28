@@ -1,5 +1,6 @@
 import { useCartBarSpace } from "@/components/trip/CartBar";
 import { FadeIn, ProfileSkeleton, Shimmer, ShimmerCircle } from "@/components/SkeletonCard";
+import { deleteAccount, showRemoveFromAppleSteps, usesAppleSignIn } from "@/lib/account-deletion";
 import { flushAnalytics, track } from "@/lib/analytics";
 import { AnimatedNumber, SmoothScale } from "@/components/SmoothUpdate";
 import { ALLERGIES, DIETS, SENSITIVITIES } from "@/components/onboarding/question-options";
@@ -113,27 +114,8 @@ export default function ProfileScreen() {
   async function confirmDeleteAccount() {
     try {
       setDeleting(true);
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) {
-        throw new Error("No user found");
-      }
-
-      // Hand off to the `delete-account` Edge Function so it
-      // can use the service-role key to actually delete the
-      // auth.users row (the anon key cannot). FK cascades
-      // wipe user_profiles + meal_scans + everything else.
-      const { data, error: fnError } = await supabase.functions.invoke(
-        "delete-account",
-        { method: "POST" },
-      );
-
-      if (fnError || (data && (data as any).error)) {
-        const message =
-          fnError?.message ??
-          (data as any)?.error ??
-          "Unknown error";
-        throw new Error(message);
-      }
+      const result = await deleteAccount();
+      if (result === "kept") return;
 
       track("account_deleted");
       await flushAnalytics();
@@ -147,6 +129,7 @@ export default function ProfileScreen() {
 
       setDeleteVisible(false);
       router.replace("/onboarding/welcome");
+      if (result === "deleted_apple_linked") showRemoveFromAppleSteps();
     } catch (error) {
       console.error("Error deleting account:", error);
       Alert.alert(
@@ -477,6 +460,7 @@ export default function ProfileScreen() {
       <DeleteAccountSheet
         visible={deleteVisible}
         deleting={deleting}
+        usesApple={usesAppleSignIn(user)}
         onCancel={() => setDeleteVisible(false)}
         onConfirm={confirmDeleteAccount}
       />

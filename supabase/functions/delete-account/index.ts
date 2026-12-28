@@ -27,8 +27,16 @@
 //      (Already auto-set in the function runtime on Supabase-hosted projects,
 //       but verify in Dashboard → Edge Functions → Secrets.)
 //   2. supabase functions deploy delete-account
+//
+// Sign in with Apple:
+//   For accounts that use Apple, the app sends `{ apple_authorization_code }` and we
+//   also remove Gutsy from the person's Apple Account (see apple-revoke.ts). Needs the
+//   secrets APPLE_TEAM_ID, APPLE_KEY_ID and APPLE_PRIVATE_KEY (the .p8 file's contents).
+//   Without them, or if Apple fails, the account is still deleted and the reply says
+//   `apple: "not_revoked"` so the app can explain how to do it by hand.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { revokeAppleAccess } from "./apple-revoke.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -93,6 +101,11 @@ Deno.serve(async (req) => {
     );
   }
 
+  // Older app versions send no body.
+  const body = await req.json().catch(() => null);
+  const appleCode =
+    typeof body?.apple_authorization_code === "string" ? body.apple_authorization_code : null;
+
   // 2. Use the service-role client to perform the actual destructive op.
   //    The on-delete-cascade FK constraints on `user_profiles` and
   //    `meal_scans` (and any other table referencing `auth.users`) wipe
@@ -136,5 +149,14 @@ Deno.serve(async (req) => {
     );
   }
 
-  return jsonResponse({ ok: true, deleted_user_id: user.id });
+  // 3. Last, so a failed deletion leaves the Apple sign-in untouched and Apple being
+  //    down can't stop a deletion.
+  const apple = await revokeAppleAccess(user, appleCode, {
+    teamId: Deno.env.get("APPLE_TEAM_ID") ?? "",
+    keyId: Deno.env.get("APPLE_KEY_ID") ?? "",
+    privateKey: Deno.env.get("APPLE_PRIVATE_KEY") ?? "",
+    clientId: "com.gutsyai.app",
+  });
+
+  return jsonResponse({ ok: true, deleted_user_id: user.id, apple });
 });

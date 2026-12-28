@@ -22,6 +22,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 interface Props {
   visible: boolean;
   deleting: boolean;
+  /** Apple's own sign-in sheet comes up next; without a word about it, it looks like a mistake. */
+  usesApple: boolean;
   onCancel: () => void;
   onConfirm: () => void;
 }
@@ -57,7 +59,7 @@ function useKeyboardOpen(active: boolean) {
   return open;
 }
 
-export function DeleteAccountSheet({ visible, deleting, onCancel, onConfirm }: Props) {
+export function DeleteAccountSheet({ visible, deleting, usesApple, onCancel, onConfirm }: Props) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const [typed, setTyped] = useState("");
@@ -150,6 +152,12 @@ export function DeleteAccountSheet({ visible, deleting, onCancel, onConfirm }: P
                   {ready ? <Ionicons name="checkmark-circle" size={rs(22)} color="#B42318" /> : null}
                 </View>
               </View>
+
+              {usesApple ? (
+                <Text style={styles.summary}>
+                  Next, Apple will ask you to sign in one last time. That removes Gutsy from your Apple Account.
+                </Text>
+              ) : null}
 
               <View style={styles.actions}>
                 <Pressable
