@@ -12,8 +12,8 @@ import { usePaidAccess } from "@/lib/hooks/use-paid-access";
 import { useRecentScans } from "@/lib/hooks/use-recent-scans-query";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { Ionicons } from "@expo/vector-icons";
-import { listHauls, syncHauls } from "@/lib/haul/haul-store";
 import type { Haul } from "@/lib/haul/types";
+import { useHauls } from "@/lib/haul/use-hauls";
 import { buildCartReceipt, pickSwapCandidates } from "@/lib/home-cart";
 import { useRecallStories } from "@/lib/hooks/use-recall-stories";
 import { warmDiscoverScores } from "@/lib/hooks/use-discover-shelves";
@@ -56,6 +56,10 @@ function getTimeGreeting(): string {
   return "Good evening";
 }
 
+const NO_HAULS: Haul[] = [];
+/** With no signal, let go of the pull-to-refresh spinner anyway. */
+const REFRESH_MAX_MS = 8000;
+
 export default function HomeScreen() {
   const cartBarSpace = useCartBarSpace();
   const router = useRouter();
@@ -76,18 +80,8 @@ export default function HomeScreen() {
     refetch: refetchRecallStories,
   } = useRecallStories(user?.id);
   const activeTrip = useActiveTrip();
-  const [hauls, setHauls] = React.useState<Haul[]>([]);
-  const [isHaulsLoading, setIsHaulsLoading] = React.useState(true);
-  const reloadHauls = useCallback((force = false) => {
-    void listHauls().then((result) => {
-      setHauls(result);
-      setIsHaulsLoading(false);
-    });
-    // Hauls saved on another phone (or before a reinstall) come from the account.
-    void syncHauls({ force }).then((changed) => {
-      if (changed) void listHauls().then(setHauls);
-    });
-  }, []);
+  const { hauls: savedHauls, refresh: refreshHauls } = useHauls();
+  const hauls = savedHauls ?? NO_HAULS;
   const receipt = useMemo(() => buildCartReceipt(hauls), [hauls]);
   const swapCandidates = useMemo(() => pickSwapCandidates(hauls), [hauls]);
   const { data: swapSuggestions, isLoading: isSwapsLoading } = useSwapSuggestions(swapCandidates);
@@ -119,7 +113,7 @@ export default function HomeScreen() {
   // The user's own things (name, cart, recent scans) come in together. Recalls and
   // swaps depend on outside services that can take many seconds, so they keep their
   // own placeholders instead of holding the whole page back.
-  const isHomeReady = !isAuthLoading && !showRecentSkeleton && !isHaulsLoading;
+  const isHomeReady = !isAuthLoading && !showRecentSkeleton && savedHauls !== null;
 
   // Once the screen has shown real content, later refreshes (pull-to-refresh,
   // refocus) use the sections' own empty/loaded states and the pull spinner
@@ -140,27 +134,19 @@ export default function HomeScreen() {
   useFocusEffect(
     useCallback(() => {
       refetchRecentScans();
-      reloadHauls();
       void refreshPaidAccess();
-    }, [refetchRecentScans, reloadHauls, refreshPaidAccess]),
+    }, [refetchRecentScans, refreshPaidAccess]),
   );
-
-  useEffect(() => {
-    if (
-      isRefreshing &&
-      !isRecentScansLoading
-    ) {
-      setIsRefreshing(false);
-    }
-  }, [isRefreshing, isRecentScansLoading]);
 
   const handleRefresh = useCallback(() => {
     setIsRefreshing(true);
-    refetchRecentScans();
     void refetchRecallStories();
-    reloadHauls(true);
     void refreshPaidAccess();
-  }, [refetchRecentScans, refetchRecallStories, reloadHauls, refreshPaidAccess]);
+    // The spinner stays until the person's own things are in, so it never stops on old ones.
+    const loaded = Promise.allSettled([refetchRecentScans(), refreshHauls()]);
+    const longEnough = new Promise((resolve) => setTimeout(resolve, REFRESH_MAX_MS));
+    void Promise.race([loaded, longEnough]).then(() => setIsRefreshing(false));
+  }, [refetchRecentScans, refetchRecallStories, refreshHauls, refreshPaidAccess]);
 
   const headerOpacity = useSharedValue(0);
   const headerTranslateY = useSharedValue(16);

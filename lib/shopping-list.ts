@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { resolveAuthenticatedUser } from "@/lib/auth-session";
 import { canonicalBarcodeKey } from "@/lib/barcode-normalize";
+import { getLocalUserId } from "@/lib/local-user";
 
 // Products the user wants to buy next time ("Add to list" on Discover). Kept
 // on-device per user, like the open trip; History → Shopping shows it.
@@ -20,12 +20,7 @@ const listeners = new Set<Listener>();
 let cache: { key: string; items: ShoppingListItem[] } | null = null;
 
 async function storageKey(): Promise<string> {
-  try {
-    const { user } = await resolveAuthenticatedUser();
-    return `${KEY_PREFIX}${user?.id ?? "anon"}`;
-  } catch {
-    return `${KEY_PREFIX}anon`;
-  }
+  return `${KEY_PREFIX}${(await getLocalUserId()) ?? "anon"}`;
 }
 
 function sameProduct(a: string, b: string): boolean {

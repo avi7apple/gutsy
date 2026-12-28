@@ -1,8 +1,8 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { resolveAuthenticatedUser } from "@/lib/auth-session";
 import { MAX_HAULS, mergeHauls, type HaulTombstone } from "@/lib/haul/haul-merge";
 import { fetchRemoteHauls, markRemoteHaulsDeleted, uploadHauls } from "@/lib/haul/haul-remote";
 import type { Haul } from "@/lib/haul/types";
+import { getLocalUserId } from "@/lib/local-user";
 
 const KEY_PREFIX = "gutsy:hauls:v1:";
 const TOMBSTONE_PREFIX = "gutsy:hauls:deleted:v1:";
@@ -15,13 +15,18 @@ const SYNC_MIN_INTERVAL_MS = 30_000;
 // away, and syncHauls() merges the account's copies back in (lib/haul/haul-merge.ts).
 // The trip in progress is not synced (lib/trip/trip-store.ts).
 
-async function currentUserId(): Promise<string | null> {
-  try {
-    const { user } = await resolveAuthenticatedUser();
-    return user?.id ?? null;
-  } catch {
-    return null;
-  }
+const listeners = new Set<() => void>();
+
+/** Called after this phone's list changes: a save, a deletion, or a sync that brought something in. */
+export function subscribeToHauls(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function announce(): void {
+  listeners.forEach((l) => l());
 }
 
 async function readJson<T>(key: string): Promise<T[]> {
@@ -45,12 +50,12 @@ function serial<T>(task: () => Promise<T>): Promise<T> {
 
 /** Newest first. */
 export async function listHauls(): Promise<Haul[]> {
-  const userId = await currentUserId();
+  const userId = await getLocalUserId();
   return readJson<Haul>(`${KEY_PREFIX}${userId ?? "anon"}`);
 }
 
 export async function saveHaul(haul: Haul): Promise<void> {
-  const userId = await currentUserId();
+  const userId = await getLocalUserId();
   const saved: Haul = { ...haul, updatedAt: new Date().toISOString() };
   await serial(async () => {
     const key = `${KEY_PREFIX}${userId ?? "anon"}`;
@@ -58,12 +63,13 @@ export async function saveHaul(haul: Haul): Promise<void> {
     const next = [saved, ...existing.filter((h) => h.id !== saved.id)].slice(0, MAX_HAULS);
     await AsyncStorage.setItem(key, JSON.stringify(next));
   });
+  announce();
   // If this fails (offline), the next sync uploads it: it's newer here than on the account.
   if (userId) void uploadHauls(userId, [saved]);
 }
 
 export async function deleteHaul(id: string): Promise<void> {
-  const userId = await currentUserId();
+  const userId = await getLocalUserId();
   const tombstone: HaulTombstone = { id, deletedAt: new Date().toISOString() };
   await serial(async () => {
     const key = `${KEY_PREFIX}${userId ?? "anon"}`;
@@ -75,6 +81,7 @@ export async function deleteHaul(id: string): Promise<void> {
     const tombs = await readJson<HaulTombstone>(tombKey);
     await AsyncStorage.setItem(tombKey, JSON.stringify([...tombs.filter((t) => t.id !== id), tombstone]));
   });
+  announce();
   if (userId) void pushDeletions(userId, [tombstone]);
 }
 
@@ -107,7 +114,7 @@ export function syncHauls(options?: { force?: boolean }): Promise<boolean> {
 
 async function runSync(force: boolean): Promise<boolean> {
   try {
-    const userId = await currentUserId();
+    const userId = await getLocalUserId();
     if (!userId) return false;
     if (!force && lastSync?.userId === userId && Date.now() - lastSync.at < SYNC_MIN_INTERVAL_MS) return false;
 
@@ -130,6 +137,7 @@ async function runSync(force: boolean): Promise<boolean> {
       return merged;
     });
 
+    if (result.changed) announce();
     if (result.upload.length > 0) void uploadHauls(userId, result.upload);
     if (result.deletions.length > 0) void pushDeletions(userId, result.deletions);
     return result.changed;

@@ -1,6 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { track } from "@/lib/analytics";
-import { resolveAuthenticatedUser } from "@/lib/auth-session";
+import { getLocalUserId } from "@/lib/local-user";
 import {
   applyDecision,
   applySwap,
@@ -21,12 +21,7 @@ const listeners = new Set<Listener>();
 let cache: { key: string; trip: Trip | null } | null = null;
 
 async function storageKey(): Promise<string> {
-  try {
-    const { user } = await resolveAuthenticatedUser();
-    return `${KEY_PREFIX}${user?.id ?? "anon"}`;
-  } catch {
-    return `${KEY_PREFIX}anon`;
-  }
+  return `${KEY_PREFIX}${(await getLocalUserId()) ?? "anon"}`;
 }
 
 async function write(trip: Trip | null): Promise<void> {

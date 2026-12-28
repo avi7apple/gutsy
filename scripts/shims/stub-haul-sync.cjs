@@ -4,6 +4,7 @@
 const Module = require("module");
 const path = require("path");
 
+globalThis.__DEV__ = false; // lib/analytics.ts reads it
 globalThis.__remoteHauls = new Map(); // `${userId}:${id}` -> row
 globalThis.__testUserId = "user-1";
 globalThis.__remoteOnline = true;
@@ -41,6 +42,7 @@ const remote = {
 
 const auth = {
   async resolveAuthenticatedUser() {
+    if (globalThis.__authHangs) await new Promise(() => {});
     const id = globalThis.__testUserId;
     return { user: id ? { id } : null, error: null };
   },
@@ -49,6 +51,7 @@ const auth = {
 const STUBS = {
   [path.join("lib", "haul", "haul-remote.ts")]: remote,
   [path.join("lib", "auth-session.ts")]: auth,
+  [path.join("lib", "local-user.ts")]: { getLocalUserId: async () => globalThis.__testUserId },
 };
 const originalResolve = Module._resolveFilename;
 Module._resolveFilename = function stubHaulSync(request, parent, isMain, options) {

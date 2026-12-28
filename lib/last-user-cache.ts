@@ -35,6 +35,12 @@ export function getPrimedLastUserId(): string | null {
   return primedUserId;
 }
 
+/** The same id for callers that can wait for the first read from storage. */
+export async function readLastUserId(): Promise<string | null> {
+  await primeLastUserId();
+  return primedUserId;
+}
+
 export async function writeLastUserId(userId: string): Promise<void> {
   if (!userId || primedUserId === userId) return;
   primedUserId = userId;

@@ -7,13 +7,16 @@
 import assert from "node:assert/strict";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { mergeHauls, type RemoteHaulRow } from "@/lib/haul/haul-merge";
-import { deleteHaul, listHauls, saveHaul, syncHauls } from "@/lib/haul/haul-store";
+import { deleteHaul, listHauls, saveHaul, subscribeToHauls, syncHauls } from "@/lib/haul/haul-store";
 import type { Haul } from "@/lib/haul/types";
+import { finishTrip } from "@/lib/trip/finish-trip";
+import { getActiveTrip, recordTripDecision, startTrip } from "@/lib/trip/trip-store";
 
 const g = globalThis as unknown as {
   __remoteHauls: Map<string, RemoteHaulRow>;
   __testUserId: string | null;
   __remoteOnline: boolean;
+  __authHangs: boolean;
 };
 
 let failed = 0;
@@ -172,6 +175,43 @@ async function main() {
     assert.equal(await syncHauls({ force: true }), false);
     assert.equal(g.__remoteHauls.size, 0);
     g.__testUserId = "user-1";
+  });
+
+  await check("finishing a trip never waits for the server", async () => {
+    await newPhone();
+    g.__authHangs = true;
+    g.__remoteOnline = false;
+    await startTrip("home");
+    await recordTripDecision({ name: "Oats", brand: null, barcode: "1", score: 80 }, "got");
+    const slow = new Promise<"slow">((r) => setTimeout(() => r("slow"), 500));
+    const finished = await Promise.race([finishTrip(), slow]);
+    assert.ok(finished && finished !== "slow", "still waiting after half a second");
+    assert.equal(ids(await listHauls()), finished.id);
+    assert.equal(await getActiveTrip(), null);
+    g.__authHangs = false;
+    g.__remoteOnline = true;
+  });
+
+  await check("screens hear about saves, deletions and synced hauls, and nothing else", async () => {
+    await newPhone();
+    g.__remoteHauls.clear();
+    const seen: string[] = [];
+    const stop = subscribeToHauls(() => void listHauls().then((list) => seen.push(ids(list))));
+    await saveHaul(haul("s1", "2026-12-04T08:00:00Z"));
+    await settle();
+    await syncHauls({ force: true });
+    await settle();
+    assert.deepEqual(seen, ["s1"]);
+    await AsyncStorage.clear();
+    await syncHauls({ force: true });
+    await settle();
+    await deleteHaul("s1");
+    await settle();
+    assert.deepEqual(seen, ["s1", "s1", ""]);
+    stop();
+    await saveHaul(haul("s2", "2026-12-04T09:00:00Z"));
+    await settle();
+    assert.equal(seen.length, 3);
   });
 
   console.log(failed ? `\n${failed} failed.` : "\nAll checks passed.");

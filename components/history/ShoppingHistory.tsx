@@ -3,14 +3,13 @@ import { ShoppingListCard } from "@/components/history/ShoppingListCard";
 import { FadeIn, ShoppingHistorySkeleton } from "@/components/SkeletonCard";
 import { Colors, Fonts, ScanResultColors } from "@/constants/theme";
 import { itemCountLabel, trendVsPrevious } from "@/lib/haul/haul-stats";
-import { listHauls, syncHauls } from "@/lib/haul/haul-store";
-import type { Haul } from "@/lib/haul/types";
+import { useHauls } from "@/lib/haul/use-hauls";
 import { getScoreRiskBadgeStyles } from "@/lib/scan-result/risk-colors";
 import { startTrip } from "@/lib/trip/trip-store";
 import { useActiveTrip } from "@/lib/trip/use-active-trip";
 import { Ionicons } from "@expo/vector-icons";
-import { useFocusEffect, useRouter } from "expo-router";
-import React, { useCallback, useState } from "react";
+import { useRouter } from "expo-router";
+import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { rp } from "@/lib/hooks/use-responsive";
 
@@ -29,7 +28,7 @@ function formatDate(iso: string): string {
  */
 export function ShoppingHistory({ header }: { header: React.ReactNode }) {
   const router = useRouter();
-  const [hauls, setHauls] = useState<Haul[] | null>(null);
+  const { hauls } = useHauls();
   const trip = useActiveTrip();
   const cartBarSpace = useCartBarSpace();
 
@@ -39,21 +38,6 @@ export function ShoppingHistory({ header }: { header: React.ReactNode }) {
     await startTrip("history");
     goScan();
   };
-
-  useFocusEffect(
-    useCallback(() => {
-      let cancelled = false;
-      void listHauls().then((list) => {
-        if (!cancelled) setHauls(list);
-      });
-      void syncHauls().then((changed) => {
-        if (changed && !cancelled) void listHauls().then((list) => !cancelled && setHauls(list));
-      });
-      return () => {
-        cancelled = true;
-      };
-    }, []),
-  );
 
   const showInitialLoading = trip === undefined || hauls === null;
 

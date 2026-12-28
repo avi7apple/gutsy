@@ -128,6 +128,7 @@ export function CartSheet() {
   // What to show on the way out, once finishing or cancelling has cleared the trip.
   const [lastTrip, setLastTrip] = useState<Trip | null>(null);
   const [finishing, setFinishing] = useState(false);
+  const [receiptAfterHome, setReceiptAfterHome] = useState<string | null>(null);
   const offset = useSharedValue(windowHeight);
 
   if (trip && trip !== lastTrip) setLastTrip(trip);
@@ -154,6 +155,17 @@ export function CartSheet() {
       if (openedOn.current !== pathname) closeCartSheet();
     }
   }, [wanted, pathname]);
+
+  // A page pushed over the tabs freezes them. Pushed in the same moment as the switch to
+  // Home, it froze the scanner before it could let go of the camera and the white status bar.
+  useEffect(() => {
+    if (!receiptAfterHome || pathname === "/scan") return;
+    const timer = setTimeout(() => {
+      setReceiptAfterHome(null);
+      router.push({ pathname: "/haul", params: { id: receiptAfterHome } });
+    }, 50);
+    return () => clearTimeout(timer);
+  }, [receiptAfterHome, pathname, router]);
 
   // The trip can end elsewhere (signing out): don't reopen with the next one.
   useEffect(() => {
@@ -204,9 +216,13 @@ export function CartSheet() {
       const haul = await finishTrip();
       if (!haul) return;
       closeCartSheet();
-      // Closing the receipt shouldn't land back in the camera.
-      if (onScanner) router.navigate("/(tabs)");
-      router.push({ pathname: "/haul", params: { id: haul.id } });
+      if (onScanner) {
+        // Closing the receipt shouldn't land back in the camera: Home first, then the receipt (below).
+        setReceiptAfterHome(haul.id);
+        router.navigate("/(tabs)");
+      } else {
+        router.push({ pathname: "/haul", params: { id: haul.id } });
+      }
     } catch (error) {
       console.warn("[trip] finish failed:", error);
       Alert.alert("Couldn't finish the trip", "Please try again.");
