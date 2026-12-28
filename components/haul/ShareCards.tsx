@@ -173,7 +173,7 @@ function ChallengePill({ score, dark }: { score: number | null; dark?: boolean }
       <Text style={[styles.pillText, { color: dark ? "#FFFFFF" : DEEP }]}>
         {score !== null ? `Can you beat my ${score}?` : "Shop with me on Gutsy"}
       </Text>
-      <Text style={[styles.pillUrl, { color: dark ? LIME : DEEP }]}>gutsy.app</Text>
+      <Text style={[styles.pillUrl, { color: dark ? LIME : DEEP }]}>gutsyai.co</Text>
     </View>
   );
 }
@@ -294,7 +294,7 @@ export function SwapShareCard({ model, onImageLoad }: { model: ShareModel; onIma
       </View>
       <View style={[styles.pill, { backgroundColor: DEEP, marginTop: 10, alignSelf: "center" }]}>
         <Text style={[styles.pillText, { color: "#FFFFFF" }]}>Find your swap</Text>
-        <Text style={[styles.pillUrl, { color: LIME }]}>gutsy.app</Text>
+        <Text style={[styles.pillUrl, { color: LIME }]}>gutsyai.co</Text>
       </View>
     </View>
   );

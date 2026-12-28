@@ -90,7 +90,7 @@ export function HaulCard({ haul, trend }: HaulCardProps) {
         {worst ? <ItemRow label="WORTH A SECOND LOOK" name={displayName(worst)} score={worst.score as number} /> : null}
       </View>
 
-      <Text style={styles.watermark}>gutsy.app</Text>
+      <Text style={styles.watermark}>gutsyai.co</Text>
     </View>
   );
 }

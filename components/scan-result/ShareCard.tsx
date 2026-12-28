@@ -38,7 +38,7 @@ export function ShareCard({ insight }: ShareCardProps) {
         ))}
         <Text style={styles.glanceLine}>• Real food ratio: {insight.atAGlance.realFoodRatio}%</Text>
       </View>
-      <Text style={styles.watermark}>gutsy.app</Text>
+      <Text style={styles.watermark}>gutsyai.co</Text>
     </View>
   );
 }
