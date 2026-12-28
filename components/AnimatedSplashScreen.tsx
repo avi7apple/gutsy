@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { Image, StyleSheet, useColorScheme } from "react-native";
+import { Image, StyleSheet } from "react-native";
 import Animated, {
   Easing,
   runOnJS,
@@ -16,10 +16,9 @@ interface Props {
   onFinish: () => void;
 }
 
-/** Same size and backgrounds as the expo-splash-screen config in app.json. */
+/** Same size and background as the expo-splash-screen config in app.json; no dark version, since the app is light-only. */
 const LOGO_SIZE = 160;
-const LIGHT_BACKGROUND = "#F8F9F6";
-const DARK_BACKGROUND = "#1C2E20";
+const BACKGROUND = "#FAF8F3";
 
 /** Never hold the app behind the splash longer than this, even if the first route stalls. */
 const MAX_HOLD_MS = 2500;
@@ -32,7 +31,6 @@ const SHOW_FALLBACK_MS = 600;
  * startup work runs while the logo is on screen rather than after it.
  */
 export function AnimatedSplashScreen({ ready, onShown, onFinish }: Props) {
-  const isDark = useColorScheme() === "dark";
   const opacity = useSharedValue(1);
   const scale = useSharedValue(1);
   const exiting = useRef(false);
@@ -78,11 +76,7 @@ export function AnimatedSplashScreen({ ready, onShown, onFinish }: Props) {
   return (
     <Animated.View
       pointerEvents="none"
-      style={[
-        styles.container,
-        { backgroundColor: isDark ? DARK_BACKGROUND : LIGHT_BACKGROUND },
-        containerStyle,
-      ]}
+      style={[styles.container, containerStyle]}
     >
       <Animated.View style={logoStyle}>
         <Image
@@ -107,6 +101,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     zIndex: 1000,
+    backgroundColor: BACKGROUND,
   },
   logo: {
     width: LOGO_SIZE,

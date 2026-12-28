@@ -62,13 +62,7 @@
           "image": "./assets/images/logo1.png",
           "imageWidth": 160,
           "resizeMode": "contain",
-          "backgroundColor": "#F8F9F6",
-          "dark": {
-            "image": "./assets/images/logo1.png",
-            "imageWidth": 160,
-            "resizeMode": "contain",
-            "backgroundColor": "#1C2E20"
-          }
+          "backgroundColor": "#FAF8F3"
         }
       ],
       [
