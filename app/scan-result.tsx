@@ -4,7 +4,7 @@ import { Colors, Fonts } from "@/constants/theme";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { usePremiumAccessGuard } from "@/lib/hooks/use-premium-access-guard";
 import { analyzeScan, ProductNotFoundError } from "@/lib/analyze-scan";
-import { isOpenFoodFactsRateLimited } from "@/lib/product-lookup";
+import { IngredientsUnavailableError, isOpenFoodFactsRateLimited } from "@/lib/product-lookup";
 import { loadAlternativesForScanResult } from "@/lib/alternatives-loader";
 import { parseDiscoverScanRouteParams } from "@/lib/curated-product-resolve";
 import { prefetchBarcodeScan } from "@/lib/discover-scan-prefetch";
@@ -394,8 +394,13 @@ export default function ScanResultScreen() {
       }
     } catch (err) {
       if (err instanceof ProductNotFoundError) console.warn("Scan result: product not found", params.barcode);
+      else if (err instanceof IngredientsUnavailableError) console.warn("Scan result:", err.message);
       else console.error("Error loading scan result:", err);
-      if (isNetworkRequestFailure(err)) {
+      if (err instanceof IngredientsUnavailableError && !err.offline) {
+        setLoadError(
+          "We couldn't load this product's ingredients, so we can't score it yet. The product database is slow right now. Try again in a moment.",
+        );
+      } else if (isNetworkRequestFailure(err)) {
         setLoadError("We couldn't load this scan. Check your connection and try again.");
       } else if (err instanceof ProductNotFoundError && params.barcode) {
         // Never a silent dead end: say what happened and offer a retry.

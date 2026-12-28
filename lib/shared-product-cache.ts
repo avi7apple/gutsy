@@ -11,15 +11,20 @@
  * the app just names barcodes worth caching.
  */
 import { OFF_BARCODE_FIELDS } from "@/lib/off-image-utils";
+import { isNetworkRequestFailure } from "@/lib/network-errors";
 import { offProductToInfo, type ProductInfo } from "@/lib/product-lookup";
 import { supabase } from "@/lib/supabase";
 
 const READ_TIMEOUT_MS = 1_500;
 const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
-// When the table or function isn't reachable (not deployed, offline), stop asking for a while.
+// When the table or function isn't there (not deployed, failing), stop asking for a while.
+// A dropped connection doesn't count: this cache matters most right after one.
 const OFF_DURATION_MS = 10 * 60_000;
 const FILL_CHUNK = 10;
 const CODE_RE = /^\d{8,14}$/;
+
+const connectionDropped = (error: unknown) =>
+  isNetworkRequestFailure(error) || (error as { name?: string } | null)?.name === "FunctionsFetchError";
 
 let readsOffUntil = 0;
 let fillsOffUntil = 0;
@@ -42,22 +47,22 @@ export async function readSharedProducts(barcodes: string[]): Promise<Map<string
     const res = await Promise.race([query, timeout]);
     if (!res) return found;
     if (res.error) {
-      readsOffUntil = Date.now() + OFF_DURATION_MS;
+      if (!connectionDropped(res.error)) readsOffUntil = Date.now() + OFF_DURATION_MS;
       return found;
     }
     for (const row of (res.data ?? []) as { code: string; product: unknown }[]) {
       const info = offProductToInfo(row.product, row.code);
       if (info) found.set(row.code, info);
     }
-  } catch {
-    readsOffUntil = Date.now() + OFF_DURATION_MS;
+  } catch (error) {
+    if (!connectionDropped(error)) readsOffUntil = Date.now() + OFF_DURATION_MS;
   }
   return found;
 }
 
 /**
  * One product, fetched by our server right now and read back. For when the phone
- * can't reach Open Food Facts itself (rate-limited): the server has its own allowance.
+ * can't reach Open Food Facts itself (rate-limited, slow, failing): the server has its own allowance.
  * Null when the server can't get it either. Never throws.
  */
 export async function fetchSharedProductNow(barcode: string, timeoutMs = 8_000): Promise<ProductInfo | null> {
@@ -67,7 +72,7 @@ export async function fetchSharedProductNow(barcode: string, timeoutMs = 8_000):
     const res = await Promise.race([call, new Promise<null>((r) => setTimeout(() => r(null), timeoutMs))]);
     if (!res) return null;
     if (res.error) {
-      fillsOffUntil = Date.now() + OFF_DURATION_MS;
+      if (!connectionDropped(res.error)) fillsOffUntil = Date.now() + OFF_DURATION_MS;
       return null;
     }
     fillRequested.add(barcode);

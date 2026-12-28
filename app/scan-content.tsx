@@ -25,8 +25,7 @@ import { hasEnoughPackageText } from "@/lib/photo-text";
 import { PackageLockBrackets } from "@/components/scan/PackageLockBrackets";
 import { HAS_ON_DEVICE_CAMERA, ScanCamera, type PackageBox, type ScanCameraHandle } from "@/components/scan/ScanCamera";
 import { isOnDeviceTextReadingAvailable, readPackageText } from "@/modules/gutsy-vision";
-import { nameMatchScore, warmUpConnections } from "@/lib/product-lookup";
-import type { ProductInfo } from "@/lib/product-lookup";
+import { IngredientsUnavailableError, nameMatchScore, warmUpConnections, type ProductInfo } from "@/lib/product-lookup";
 import { getPendingScanResult, setPendingScanResult } from "@/lib/scan-result-store";
 import { supabase } from "@/lib/supabase";
 import type { InstantProductFrame, PhotoWizardStep, ScanResult } from "@/types/scan";
@@ -68,7 +67,7 @@ import { useActiveTrip } from "@/lib/trip/use-active-trip";
 type ScanMode = "barcode" | "photo";
 type ScanState = "idle" | "detecting" | "analyzing" | "processing" | "complete" | "error";
 type ErrorType =
-  "camera_permission" | "product_not_found" | "network_error" | "analysis_error" | "barcode_damaged" | "multiple_items";
+  "camera_permission" | "product_not_found" | "ingredients_unavailable" | "network_error" | "analysis_error" | "barcode_damaged" | "multiple_items";
 
 interface ScanScreenContentProps {
   variant: "app" | "onboarding";
@@ -1177,6 +1176,20 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
         triggerHapticFeedback("error");
       } else if (error instanceof ProductNotFoundError) {
         showBarcodeNotFoundPrompt();
+      } else if (error instanceof IngredientsUnavailableError && !error.offline) {
+        // Never a score from a record without its ingredients: say so, and offer another go.
+        track("scan_failed", { method, reason: "ingredients_unavailable", from: variant });
+        setErrorType("ingredients_unavailable");
+        setScanState("error");
+        triggerHapticFeedback("error");
+        Alert.alert(
+          "Couldn't Load Ingredients",
+          `We couldn't load the ingredients for ${error.product?.name ?? "this product"}, so we can't score it yet. The product database is slow right now.`,
+          [
+            { text: "Cancel", style: "cancel", onPress: () => resetScanState() },
+            { text: "Try Again", onPress: () => void runBarcodeAnalysisRef.current(barcodeData, source) },
+          ],
+        );
       } else if (isNetworkRequestFailure(error)) {
         track("scan_failed", { method, reason: "network_error", from: variant });
         setErrorType("network_error");
@@ -2243,7 +2256,9 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
                 ? "Network issue detected. Retry when connected."
                 : errorType === "product_not_found"
                   ? "Product not found in our database."
-                  : "Scan failed. Please retake once."}
+                  : errorType === "ingredients_unavailable"
+                    ? "Couldn't load the ingredients. Please try again."
+                    : "Scan failed. Please retake once."}
             </Text>
           ) : null}
 

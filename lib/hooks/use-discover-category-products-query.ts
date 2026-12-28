@@ -72,7 +72,7 @@ export function useDiscoverCategoryProductsQuery(
       const results = await Promise.all(
         instantProducts.map(async (p) => {
           const product = await lookupProduct(p.barcode).catch(() => null);
-          if (!product) return null;
+          if (!product || product.ingredientsUnavailable) return null;
           // Same (normalized product, profile) inputs as the scan result page
           // so the card score always matches what opening the product shows.
           const gut = Math.round(

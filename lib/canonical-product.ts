@@ -16,15 +16,20 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { getBakedSeedProduct } from "@/lib/alternative-seeds/baked";
 import { canonicalBarcodeKey } from "@/lib/barcode-normalize";
 import {
+  applyCuratedDisplay,
   getCuratedIdentityForBarcode,
   lookupProductForCuratedIdentity,
 } from "@/lib/curated-product-resolve";
 import { normalizeProductForScoring } from "@/lib/ingredient-normalize";
 import type { OnboardingProfile } from "@/lib/onboarding-storage";
+import { isNetworkRequestFailure } from "@/lib/network-errors";
 import {
+  askOpenFoodFacts,
   brandFromProductName,
+  IngredientsUnavailableError,
   isOpenFoodFactsRateLimited,
   lookupProduct,
+  type OffAnswer,
   type ProductInfo,
 } from "@/lib/product-lookup";
 import { markProductTiming } from "@/lib/product-timing";
@@ -55,6 +60,11 @@ const FAILURE_BACKOFF_MS = 2 * 60 * 1000;
 // How long the shared cache gets to answer before the phone starts its own lookup too.
 const SHARED_HEAD_START_MS = 300;
 const SHARED_HEAD_START = Symbol("shared-head-start");
+// Open Food Facts gets 6 s in the normal lookup. Past that, go for the full record another way too.
+const FULL_RECORD_AFTER_MS = 6_500;
+const FULL_RECORD_TIMEOUT_MS = 8_000;
+// A failure that came back at once needs a moment before asking again is worth anything.
+const ASK_AGAIN_AFTER_MS = 700;
 
 const memory = new Map<string, Entry>();
 const inFlight = new Map<string, Promise<ProductInfo | null>>();
@@ -67,7 +77,7 @@ let persistTimer: ReturnType<typeof setTimeout> | null = null;
 
 /** True when a record carries enough real data for a score worth showing. */
 export function isDataBackedProduct(product: ProductInfo | null | undefined): product is ProductInfo {
-  if (!product) return false;
+  if (!product || product.ingredientsUnavailable) return false;
   if (product.ingredients?.trim()) return true;
   const n = product.nutrition ?? {};
   return [n.calories, n.protein_g, n.carbs_g, n.fat_g, n.sugar_g].some(
@@ -210,9 +220,10 @@ export function adoptCanonicalProduct(
   options?: {
     /**
      * "complete" (default): label nutrition AND ingredients — as good as a full
-     * lookup, so the scan page loses nothing. "data": any real data; used to
-     * commit the record a card is about to be shown from when no better
-     * record could be fetched, so the page shows that same score.
+     * lookup, so the scan page loses nothing. "data": ingredients at least; used
+     * to commit the record a card is about to be shown from when no better record
+     * could be fetched, so the page shows that same score. Without ingredients the
+     * card gets no score: a guess here would stick to the product's page as well.
      */
     minimum?: "complete" | "data";
   },
@@ -221,12 +232,11 @@ export function adoptCanonicalProduct(
   if (!barcode) return null;
   const existing = getCachedCanonicalProduct(barcode);
   if (existing) return existing;
-  const ok =
-    options?.minimum === "data"
-      ? isDataBackedProduct(product)
-      : hasCompleteNutrition(product) && Boolean(product.ingredients?.trim());
-  if (!ok) return null;
-  remember(barcode, product);
+  if (!product.ingredients?.trim()) return null;
+  const complete = hasCompleteNutrition(product);
+  if (!complete && options?.minimum !== "data") return null;
+  // An incomplete record stands in for one that didn't load: for this session only.
+  remember(barcode, complete ? product : { ...product, provisional: true });
   return getCachedCanonicalProduct(barcode) ?? product;
 }
 
@@ -276,9 +286,75 @@ function promoteWaiting(key: string): void {
 }
 
 /**
+ * Go for the Open Food Facts record again, on two ways at once: from this phone, and
+ * through our server, which has its own connection and allowance. The first real answer wins.
+ */
+async function askAgainForFullRecord(barcode: string): Promise<OffAnswer> {
+  const viaPhone = new Promise<void>((resolve) => setTimeout(resolve, ASK_AGAIN_AFTER_MS)).then(() =>
+    askOpenFoodFacts(barcode, FULL_RECORD_TIMEOUT_MS),
+  );
+  // The server not having it could mean either thing, so only a record counts as an answer.
+  const viaServer = (sharedCache()?.fetchSharedProductNow(barcode) ?? Promise.resolve(null))
+    .catch(() => null)
+    .then((found): OffAnswer => ({ product: found && { ...found, barcode }, unavailable: !found }));
+  return new Promise((resolve) => {
+    const answers = [viaPhone, viaServer].map((asked) =>
+      asked.then((answer) => {
+        if (!answer.unavailable) resolve(answer);
+      }),
+    );
+    void Promise.all(answers).then(() => resolve({ product: null, unavailable: true }));
+  });
+}
+
+/**
+ * Run a lookup, and when it couldn't load the product's ingredients, get the full record
+ * another way instead of settling for one without them. A lookup that answers normally
+ * is returned untouched, with no extra request.
+ * Throws IngredientsUnavailableError when the ingredients can't be had right now, so no
+ * caller can score the product by accident. Null means it's in no database.
+ */
+async function lookupWithIngredients(
+  barcode: string,
+  lookup: () => Promise<ProductInfo | null>,
+): Promise<ProductInfo | null> {
+  let again: Promise<OffAnswer> | null = null;
+  const askAgain = () => (again ??= askAgainForFullRecord(barcode));
+
+  // The lookup can go on for a while trying lesser databases: don't wait for that to end.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const whileSlow = new Promise<ProductInfo>((resolve) => {
+    timer = setTimeout(() => {
+      void askAgain().then(({ product }) => {
+        if (product?.ingredients?.trim()) resolve(product);
+      });
+    }, FULL_RECORD_AFTER_MS);
+  });
+
+  let found: ProductInfo | null = null;
+  let failure: unknown = null;
+  try {
+    found = await Promise.race([lookup(), whileSlow]);
+  } catch (error) {
+    failure = error;
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!failure && !found?.ingredientsUnavailable) return found;
+
+  const { product, unavailable } = await askAgain();
+  if (product) return product;
+  // It did answer, and doesn't have the product: what the other databases gave is all there is.
+  if (!unavailable && found) return { ...found, provisional: undefined, ingredientsUnavailable: undefined };
+  if (!unavailable && failure instanceof IngredientsUnavailableError) return null;
+  throw new IngredientsUnavailableError(barcode, { product: found, offline: isNetworkRequestFailure(failure) });
+}
+
+/**
  * Resolve a barcode to its canonical record — the same resolution the scan
  * result page uses (curated identity when known, plain barcode lookup
  * otherwise). Data-backed results are cached and reused by every surface.
+ * Throws when the ingredients couldn't be loaded (see lookupWithIngredients).
  */
 export async function resolveCanonicalProduct(
   barcode: string,
@@ -323,7 +399,8 @@ export async function resolveCanonicalProduct(
     if (filled) return filled;
     const resolvedIdentity = identity ?? getCuratedIdentityForBarcode(trimmed);
     if (resolvedIdentity) {
-      const product = await lookupProductForCuratedIdentity(resolvedIdentity);
+      const looked = await lookupWithIngredients(trimmed, () => lookupProductForCuratedIdentity(resolvedIdentity));
+      const product = looked && applyCuratedDisplay(resolvedIdentity, looked);
       if (isDataBackedProduct(product)) {
         remember(trimmed, product);
         markProductTiming(trimmed, "record", "from curated lookup");
@@ -350,7 +427,9 @@ export async function resolveCanonicalProduct(
       markProductTiming(trimmed, "record", "from shared cache");
       return getCachedCanonicalProduct(trimmed) ?? early;
     }
-    const ownLookup = lookupProduct(trimmed);
+    const ownLookup = lookupWithIngredients(trimmed, () => lookupProduct(trimmed));
+    // Whether it failed only matters once the shared cache has had its say.
+    ownLookup.catch(() => undefined);
     if (early === SHARED_HEAD_START) {
       const shared = await sharedRead;
       if (isDataBackedProduct(shared)) {
@@ -365,21 +444,11 @@ export async function resolveCanonicalProduct(
       markProductTiming(trimmed, "record", `from lookup (${product.source})`);
       return getCachedCanonicalProduct(trimmed) ?? product;
     }
-    // 2. Open Food Facts is rate-limiting this phone: our server fetches it instead.
-    // A rate limit is temporary, so the barcode isn't marked as failed.
-    if (cache && isOpenFoodFactsRateLimited()) {
-      const viaServer = await cache.fetchSharedProductNow(trimmed).catch(() => null);
-      if (isDataBackedProduct(viaServer)) {
-        remember(trimmed, { ...viaServer, barcode: trimmed });
-        markProductTiming(trimmed, "record", "from server fetch");
-        return getCachedCanonicalProduct(trimmed) ?? viaServer;
-      }
-      return product;
-    }
     markFailed(key);
     return product;
   }).catch((error) => {
-    markFailed(key);
+    // A rate limit passes in seconds: cards may ask again right after.
+    if (!isOpenFoodFactsRateLimited()) markFailed(key);
     throw error;
   }).finally(() => {
     inFlight.delete(key);

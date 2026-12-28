@@ -78,10 +78,13 @@ check(
 __resetCanonicalProductsForTests();
 const nutritionOnly: ProductInfo = { ...full, barcode: "111", ingredients: undefined };
 check("nutrition-only record not adopted as 'complete'", adoptCanonicalProduct(nutritionOnly) === null);
-check("…but is committed with minimum 'data' (so the page shows the card's score)", adoptCanonicalProduct(nutritionOnly, { minimum: "data" }) === nutritionOnly);
+check("…nor with minimum 'data': its page would be stuck with a score that ignores the ingredients", adoptCanonicalProduct(nutritionOnly, { minimum: "data" }) === null);
+const listOnly: ProductInfo = { ...full, barcode: "111", nutrition: {} };
+const committed = adoptCanonicalProduct(listOnly, { minimum: "data" });
+check("a record with ingredients but no nutrition is committed with 'data' (so the page shows the card's score), for this session only", committed?.ingredients === full.ingredients && committed?.provisional === true);
 check("empty record is never committed, even with minimum 'data'", adoptCanonicalProduct({ ...sparse, barcode: "222" }, { minimum: "data" }) === null);
 const later: ProductInfo = { ...full, barcode: "111" };
-check("a fuller record arriving later does not replace the committed one", adoptCanonicalProduct(later) === nutritionOnly);
+check("a fuller record arriving later does not replace the committed one", adoptCanonicalProduct(later) === committed);
 
 // Baked seed records (option 1)
 __resetCanonicalProductsForTests();

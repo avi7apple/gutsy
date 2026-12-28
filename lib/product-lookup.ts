@@ -192,6 +192,30 @@ export interface ProductInfo {
    * worth remembering: a later lookup may well find the Open Food Facts record.
    */
   provisional?: boolean;
+  /**
+   * No ingredients here because the request for them failed, not because the product
+   * has no list. Good for a name and photo; never score or remember it.
+   */
+  ingredientsUnavailable?: boolean;
+}
+
+/** The product's ingredients couldn't be loaded right now, so it can't be scored. Worth trying again. */
+export class IngredientsUnavailableError extends Error {
+  /** What is known about the product anyway: name, brand, maybe a photo. */
+  readonly product?: ProductInfo;
+  /** Nothing could be reached at all: more likely the phone's connection than a busy database. */
+  readonly offline: boolean;
+
+  constructor(barcode: string, options?: { product?: ProductInfo | null; offline?: boolean }) {
+    super(
+      options?.offline
+        ? `Network request failed while loading ingredients for barcode ${barcode}`
+        : `Ingredients for barcode ${barcode} couldn't be loaded`,
+    );
+    this.name = "IngredientsUnavailableError";
+    this.product = options?.product ?? undefined;
+    this.offline = options?.offline ?? false;
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -396,6 +420,9 @@ export function offProductToInfo(p: any, displayBarcode: string): ProductInfo | 
   };
 }
 
+/** Open Food Facts was reached but didn't answer the question (server error, garbled reply). */
+class OffNoAnswerError extends Error {}
+
 async function fetchOpenFoodFactsByCode(
   code: string,
   displayBarcode: string,
@@ -436,19 +463,16 @@ async function fetchOpenFoodFactsByCode(
       markRateLimited("openfoodfacts");
       return null;
     }
-    if (!res.ok) {
-      console.warn("[OFF] HTTP", res.status, "for", code);
+    // 404 is Open Food Facts' "no such product". Any other error, or an answer that
+    // isn't JSON, says nothing about the product: it must not pass for "not found".
+    if (res.status === 404) {
+      console.warn("[OFF] product not found for", code);
       return null;
     }
+    if (!res.ok) throw new OffNoAnswerError(`Open Food Facts answered HTTP ${res.status}`);
 
-    const json: any = await res.json().catch((e: any) => {
-      console.warn("[OFF] JSON parse error:", e?.message);
-      return null;
-    });
-    if (!json) {
-      console.warn("[OFF] no JSON response for", code);
-      return null;
-    }
+    const json: any = await res.json().catch(() => null);
+    if (!json) throw new OffNoAnswerError("Open Food Facts sent an unreadable answer");
 
     if (json.status === 0) {
       console.warn("[OFF] product not found for", code);
@@ -479,7 +503,7 @@ async function fetchOpenFoodFactsByCode(
     // A real connectivity/timeout failure is not the same signal as "OFF has
     // no record of this barcode" — rethrow so the caller can tell them apart
     // instead of quietly treating a network outage as a confirmed miss.
-    if (isNetworkRequestFailure(e)) throw e;
+    if (e instanceof OffNoAnswerError || isNetworkRequestFailure(e)) throw e;
     return null;
   }
 }
@@ -1151,6 +1175,8 @@ function getUsdaApiKey(): string {
     return "";
   }
 }
+class UsdaNoAnswerError extends Error {}
+
 async function lookupUsdaFdc(barcode: string): Promise<ProductInfo | null> {
   const usdaKey = getUsdaApiKey();
   const usdaStart = Date.now();
@@ -1170,6 +1196,7 @@ async function lookupUsdaFdc(barcode: string): Promise<ProductInfo | null> {
       { headers: { "User-Agent": "Gutsy/1.0" } },
     );
     if (res.status === 429) { markRateLimited("usda"); return null; }
+    if (res.status >= 500) throw new UsdaNoAnswerError(`USDA answered HTTP ${res.status}`);
     if (!res.ok) return null;
 
     const data = await res.json();
@@ -1230,7 +1257,7 @@ async function lookupUsdaFdc(barcode: string): Promise<ProductInfo | null> {
     return null;
   } catch (e) {
     diag("USDA error", { barcode, ms: Date.now() - usdaStart, err: String(e) });
-    if (isNetworkRequestFailure(e)) throw e;
+    if (e instanceof UsdaNoAnswerError || isNetworkRequestFailure(e)) throw e;
     return null;
   }
 }
@@ -1476,6 +1503,10 @@ const lookupsInFlight = new Map<string, Promise<ProductInfo | null>>();
  *
  * Results are cached in-memory (30 min TTL, 200 entries) so re-scanning the same
  * product is instant and we hit OFF less often, reducing 429 rate limits.
+ *
+ * Null means the databases answered and don't have it. When Open Food Facts didn't
+ * answer, a record without ingredients comes back marked `ingredientsUnavailable`, and
+ * finding nothing at all throws.
  */
 export function lookupProduct(barcode: string): Promise<ProductInfo | null> {
   const key = getBarcodeVariants(String(barcode ?? "").trim())[0];
@@ -1530,10 +1561,29 @@ async function runLookupProduct(barcode: string): Promise<ProductInfo | null> {
     offUnavailable = true;
     return trackAttempt(label, e);
   };
+  // USDA can hold an ingredient list Open Food Facts lacks.
+  let usdaUnavailable = false;
+  const usdaFailed = (label: string, e: unknown): null => {
+    usdaUnavailable = true;
+    return trackAttempt(label, e);
+  };
+  // Some other database did answer, so the phone itself is online.
+  let reachedAny = false;
+  const reached = <T,>(answer: T): T => {
+    reachedAny = true;
+    return answer;
+  };
   const finish = (product: ProductInfo): ProductInfo => {
     product.barcode = canonicalBarcode;
     prefetchProductImage(product.imageUrl);
+    const hasIngredients = Boolean(product.ingredients?.trim());
     if (offUnavailable && product.source !== "openfoodfacts") {
+      product.provisional = true;
+      if (!hasIngredients) product.ingredientsUnavailable = true;
+      return product;
+    }
+    // Open Food Facts has no list for it, but USDA might have: right for now, ask again later.
+    if (!hasIngredients && (usdaUnavailable || isRateLimited("usda"))) {
       product.provisional = true;
       return product;
     }
@@ -1545,7 +1595,7 @@ async function runLookupProduct(barcode: string): Promise<ProductInfo | null> {
   const startTime = Date.now();
 
   const usda = withTimeout(lookupUsdaFdc(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) =>
-    trackAttempt(`USDA for ${variants[0]}`, e),
+    usdaFailed(`USDA for ${variants[0]}`, e),
   );
   const off = await withTimeout(lookupOpenFoodFacts(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) =>
     offFailed(`OFF for ${variants[0]}`, e),
@@ -1583,14 +1633,14 @@ async function runLookupProduct(barcode: string): Promise<ProductInfo | null> {
     );
     phase2Tasks.push(
       withTimeout(lookupUsdaFdc(variants[v]), LOOKUP_TIMEOUT_MS).catch((e) =>
-        trackAttempt(`USDA for variant ${variants[v]}`, e),
+        usdaFailed(`USDA for variant ${variants[v]}`, e),
       )
     );
   }
 
   // Try fallback sources with primary variant only (conserve rate limits)
   phase2Tasks.push(
-    withTimeout(lookupUpcItemDb(variants[0]), LOOKUP_TIMEOUT_MS).catch((e) =>
+    withTimeout(lookupUpcItemDb(variants[0]), LOOKUP_TIMEOUT_MS).then(reached).catch((e) =>
       trackAttempt("UPCItemDB", e),
     )
   );
@@ -1623,6 +1673,14 @@ async function runLookupProduct(barcode: string): Promise<ProductInfo | null> {
   const totalTime = Date.now() - startTime;
   console.warn(`[lookup] product not found for barcode: ${canonicalBarcode} (total time: ${totalTime}ms)`);
 
+  // Only a name from our own catalog. Its ingredients are missing for good only if the
+  // databases answered that they don't have the product.
+  const fromCatalog = (product: ProductInfo): ProductInfo => {
+    if (offUnavailable) return { ...product, provisional: true, ingredientsUnavailable: true };
+    setCache(canonicalBarcode, product);
+    return product;
+  };
+
   const catalogEntry = findRetailerCatalogEntry(trimmed);
   if (catalogEntry && catalogEntry.name.toLowerCase() !== "store brand product") {
     const catalogProduct: ProductInfo = {
@@ -1633,8 +1691,7 @@ async function runLookupProduct(barcode: string): Promise<ProductInfo | null> {
       nutrition: {},
       source: "openfoodfacts",
     };
-    setCache(canonicalBarcode, catalogProduct);
-    return catalogProduct;
+    return fromCatalog(catalogProduct);
   }
 
   const categoryCurated = getDiscoverCategoryCuratedByBarcode(trimmed);
@@ -1648,9 +1705,12 @@ async function runLookupProduct(barcode: string): Promise<ProductInfo | null> {
       nutrition: {},
       source: "openfoodfacts",
     };
-    setCache(canonicalBarcode, categoryProduct);
-    return categoryProduct;
+    return fromCatalog(categoryProduct);
   }
+
+  // Open Food Facts didn't answer but another database did: the phone is online, and the
+  // product may well exist. Saying "not found" would be a guess.
+  if (offUnavailable && reachedAny) throw new IngredientsUnavailableError(canonicalBarcode);
 
   // If every single source we tried failed due to a network/timeout error
   // (as opposed to at least one of them cleanly responding "not found"),
@@ -1663,8 +1723,34 @@ async function runLookupProduct(barcode: string): Promise<ProductInfo | null> {
       `Network request failed while looking up barcode ${canonicalBarcode} — all ${lookupAttempts} sources were unreachable`,
     );
   }
+  if (offUnavailable) throw new IngredientsUnavailableError(canonicalBarcode);
 
   return null;
+}
+
+/** What Open Food Facts said about a barcode; `unavailable` when it didn't answer. */
+export type OffAnswer = { product: ProductInfo | null; unavailable: boolean };
+
+/** Ask only Open Food Facts, and tell "it has no such product" apart from "it didn't answer". */
+export async function askOpenFoodFacts(barcode: string, timeoutMs = LOOKUP_TIMEOUT_MS): Promise<OffAnswer> {
+  const deadline = Date.now() + timeoutMs;
+  const noAnswer = Symbol("no answer");
+  let unavailable = false;
+
+  for (const code of getGtinLookupVariants(barcode)) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0 || isRateLimited("openfoodfacts")) return { product: null, unavailable: true };
+
+    const hit = await Promise.race([
+      fetchOpenFoodFactsByCode(code, barcode).catch(() => noAnswer),
+      new Promise<typeof noAnswer>((resolve) => setTimeout(() => resolve(noAnswer), remaining)),
+    ]);
+    if (typeof hit === "symbol") unavailable = true;
+    else if (hit) return { product: hit, unavailable: false };
+  }
+
+  // A 429 comes back as null, not as an error.
+  return { product: null, unavailable: unavailable || isRateLimited("openfoodfacts") };
 }
 
 /** Fast OFF-only lookup for Discover category scoring (skips USDA / fallback APIs). */
@@ -1672,25 +1758,7 @@ export async function lookupOffProductByBarcode(
   barcode: string,
   timeoutMs = LOOKUP_TIMEOUT_MS,
 ): Promise<ProductInfo | null> {
-  const deadline = Date.now() + timeoutMs;
-  const variants = getGtinLookupVariants(barcode);
-
-  for (const code of variants) {
-    const remaining = deadline - Date.now();
-    if (remaining <= 0 || isRateLimited("openfoodfacts")) break;
-
-    try {
-      const hit = await Promise.race([
-        fetchOpenFoodFactsByCode(code, barcode),
-        new Promise<null>((resolve) => setTimeout(() => resolve(null), remaining)),
-      ]);
-      if (hit) return hit;
-    } catch {
-      continue;
-    }
-  }
-
-  return null;
+  return (await askOpenFoodFacts(barcode, timeoutMs)).product;
 }
 
 /** Image-only lookup via UPCItemDB and Barcode Lookup (skips OFF / USDA). */

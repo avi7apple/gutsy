@@ -4,6 +4,7 @@
  * BARCODE FLOW:
  *   1. Look up product in databases (Open Food Facts → UPC ItemDB)
  *   2. If not found → throw "Product not found" (no LLM guessing)
+ *      If its ingredients couldn't be loaded → throw IngredientsUnavailableError (no score)
  *   3. Compute scores deterministically from nutrition/ingredients
  *   4. Send verified product + scores to LLM for explanation text only
  *   5. Return ScanResult with real data + LLM explanations
@@ -31,7 +32,12 @@ import { resolveMenuItemImageUri } from "@/lib/menu-item-assets";
 import { getChainById } from "@/lib/discover-content";
 import type { OnboardingProfile } from "@/lib/onboarding-storage";
 import { getCuratedIdentityForBarcode, resolveDiscoverScanDisplay } from "@/lib/curated-product-resolve";
-import { nameMatchScore, searchProductByName, type ProductInfo } from "@/lib/product-lookup";
+import {
+  IngredientsUnavailableError,
+  nameMatchScore,
+  searchProductByName,
+  type ProductInfo,
+} from "@/lib/product-lookup";
 import { mapAnalysisItemsToProductIngredients, mergeProductIngredients } from "@/lib/product-ingredients";
 import { buildProductInsight } from "@/lib/product-insight-generation";
 import { buildChipExplanations } from "@/lib/chip-explanations";
@@ -1399,6 +1405,8 @@ export async function analyzeScan(
 
       if (
         e instanceof ProductNotFoundError ||
+        // The lookup already asked twice; the user decides when to try again.
+        e instanceof IngredientsUnavailableError ||
         e instanceof ChainMenuItemNotFoundError ||
         e instanceof InstantScanNeedsLabelError
       )

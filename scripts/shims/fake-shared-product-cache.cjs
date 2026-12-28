@@ -13,8 +13,12 @@ const fake = {
     for (const b of barcodes) if (s.records[b]) found.set(b, s.records[b]);
     return found;
   },
-  async fetchSharedProductNow() {
-    return null;
+  // One product fetched by the server right now: from `serverRecords`, after `serverDelayMs`.
+  async fetchSharedProductNow(barcode) {
+    const s = state();
+    (s.serverFetches ??= []).push([barcode]);
+    if (s.serverDelayMs) await new Promise((r) => setTimeout(r, s.serverDelayMs));
+    return s.serverRecords?.[barcode] ?? null;
   },
   // The server fetching products for us: answers from `serverRecords` when the test sets it.
   async fetchSharedProductsNow(barcodes) {

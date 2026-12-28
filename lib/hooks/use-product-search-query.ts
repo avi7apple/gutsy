@@ -5,7 +5,7 @@ import { shouldRetryQuery } from "@/lib/network-errors";
 import { normalizeOffImageUrl } from "@/lib/off-image";
 import { getStoredSearch, storeSearch } from "@/lib/search-cache-storage";
 import { suggestSpelling } from "@/lib/spelling";
-import { searchOFFByTerm, searchOFFFullText, type ProductInfo } from "@/lib/product-lookup";
+import { IngredientsUnavailableError, searchOFFByTerm, searchOFFFullText, type ProductInfo } from "@/lib/product-lookup";
 import { useInfiniteQuery, useQuery, type InfiniteData } from "@tanstack/react-query";
 import { useEffect, useMemo } from "react";
 
@@ -323,7 +323,11 @@ export async function fetchLivePage(
 }
 
 async function fetchBarcodeProduct(barcode: string): Promise<SearchResult | null> {
-  const product = await resolveCanonicalProduct(barcode);
+  // Ingredients didn't load: still list the product by name, just without a score.
+  const product = await resolveCanonicalProduct(barcode).catch((error) => {
+    if (error instanceof IngredientsUnavailableError && error.product) return error.product;
+    throw error;
+  });
   if (!product) return null;
   return { barcode, product: { ...product, imageUrl: searchDisplayUrl(product.imageUrl) }, fromTypoSearch: false };
 }

@@ -10,7 +10,7 @@ import { findRetailerCatalogEntry } from "@/lib/discover-retailer-catalog";
 import { buildOffImageUrlGuess } from "@/lib/off-image";
 import { pickBestAlternativeImage } from "@/lib/product-image-recovery";
 import {
-  lookupOffProductByBarcode,
+  askOpenFoodFacts,
   lookupProduct,
   searchProductByName,
   type ProductInfo,
@@ -190,7 +190,7 @@ export function resolveDiscoverScanDisplay(
   return mergeCuratedDisplay(resolveCuratedDiscoverDisplay(barcode), route);
 }
 
-function applyCuratedDisplay(
+export function applyCuratedDisplay(
   identity: CuratedProductIdentity,
   resolved: ProductInfo,
 ): ProductInfo {
@@ -228,18 +228,24 @@ export function getCuratedIdentityForBarcode(
 export async function lookupProductForCuratedIdentity(
   identity: CuratedProductIdentity,
 ): Promise<ProductInfo | null> {
-  const barcodeHit = await lookupOffProductByBarcode(identity.barcode, 6_000);
+  const { product: barcodeHit, unavailable } = await askOpenFoodFacts(identity.barcode, 6_000);
   if (barcodeHit && curatedProductMatches(barcodeHit, identity)) {
     return applyCuratedDisplay(identity, barcodeHit);
   }
 
   const searchHit = await searchProductByName(identity.name, identity.brand);
+  // Found by name because the barcode's own record didn't load: a stand-in, not the answer.
+  const fromSearch = (hit: ProductInfo): ProductInfo =>
+    applyCuratedDisplay(identity, {
+      ...hit,
+      ...(unavailable ? { provisional: true, ingredientsUnavailable: !hit.ingredients?.trim() } : {}),
+    });
   if (searchHit && curatedProductMatches(searchHit, identity)) {
-    return applyCuratedDisplay(identity, searchHit);
+    return fromSearch(searchHit);
   }
 
   if (searchHit && brandMatches(identity.brand, searchHit.brand) && hasUsableNutrition(searchHit)) {
-    return applyCuratedDisplay(identity, searchHit);
+    return fromSearch(searchHit);
   }
 
   if (barcodeHit && hasUsableNutrition(barcodeHit) && brandMatches(identity.brand, barcodeHit.brand)) {
@@ -248,10 +254,12 @@ export async function lookupProductForCuratedIdentity(
 
   const fallback = await lookupProduct(identity.barcode);
   if (fallback) {
+    const ingredients = fallback.ingredients ?? searchHit?.ingredients;
     return applyCuratedDisplay(identity, {
       ...fallback,
       nutrition: hasUsableNutrition(fallback) ? fallback.nutrition : searchHit?.nutrition ?? fallback.nutrition,
-      ingredients: fallback.ingredients ?? searchHit?.ingredients,
+      ingredients,
+      ingredientsUnavailable: fallback.ingredientsUnavailable && !ingredients?.trim(),
       categories: fallback.categories ?? searchHit?.categories,
     });
   }
