@@ -58,7 +58,6 @@ export default function EditProfileScreen() {
       setSaving(true);
       await updateProfileName(trimmedName);
       await queryClient.invalidateQueries({ queryKey: ["authUser"] });
-      await queryClient.invalidateQueries({ queryKey: ["userData"] });
       Alert.alert("Saved", "Your name has been updated.", [
         { text: "OK", onPress: () => router.back() },
       ]);

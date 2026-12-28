@@ -49,16 +49,16 @@ function parseSessionFromUrl(url: string): { access_token: string; refresh_token
 
 /**
  * Persist the user's full name to Supabase auth metadata and user_profiles.
- * Called after native Apple sign-in when Apple returns fullName (first auth only).
+ * Returns false when it didn't reach the account.
  */
-export async function persistUserFullName(fullName: string): Promise<void> {
+async function persistUserFullName(fullName: string): Promise<boolean> {
   const trimmed = fullName.trim();
-  if (!trimmed) return;
+  if (!trimmed) return true;
 
   const {
     data: { user },
   } = await supabase.auth.getUser();
-  if (!user) return;
+  if (!user) return false;
 
   const { error: authError } = await supabase.auth.updateUser({
     data: {
@@ -70,7 +70,7 @@ export async function persistUserFullName(fullName: string): Promise<void> {
     console.warn("persistUserFullName auth update failed:", authError.message);
   }
 
-  await supabase.from("user_profiles").upsert(
+  const { error: profileError } = await supabase.from("user_profiles").upsert(
     {
       id: user.id,
       email: user.email ?? undefined,
@@ -79,6 +79,40 @@ export async function persistUserFullName(fullName: string): Promise<void> {
     },
     { onConflict: "id" },
   );
+  if (profileError) {
+    console.warn("persistUserFullName profile update failed:", profileError.message);
+  }
+  return !authError && !profileError;
+}
+
+const PENDING_APPLE_NAME_KEY = "gutsy:pending_apple_name";
+
+/**
+ * Apple shares the name only the first time someone approves the app, so it is
+ * kept on the phone until it has reached the account. Without this, a sign-in
+ * that fails right after Apple's sheet loses the name for good.
+ */
+async function savePendingAppleName(): Promise<void> {
+  try {
+    const raw = await AsyncStorage.getItem(PENDING_APPLE_NAME_KEY);
+    if (!raw) return;
+    const pending = JSON.parse(raw) as { appleUser: string; fullName: string };
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    const apple = user?.identities?.find((identity) => identity.provider === "apple");
+    // Someone else's name (a shared phone) stays put until that person signs in.
+    if (!apple || (apple.identity_data?.sub ?? apple.id) !== pending.appleUser) return;
+
+    // A name that's already on the account may have been typed in; keep it.
+    const hasName = Boolean(resolveDisplayFullName(user));
+    if (hasName || (await persistUserFullName(pending.fullName))) {
+      await AsyncStorage.removeItem(PENDING_APPLE_NAME_KEY);
+    }
+  } catch (e) {
+    console.warn("[auth] Saving the Apple name failed; it is retried on the next start:", e);
+  }
 }
 
 /**
@@ -102,16 +136,22 @@ export async function signInWithAppleNative(): Promise<{ error: Error | null }> 
       return { error: new Error("No identity token from Apple") };
     }
 
+    // Before the server is asked: it may refuse, and Apple won't send the name again.
+    const fullName = formatAppleCredentialName(credential.fullName);
+    if (fullName) {
+      await AsyncStorage.setItem(
+        PENDING_APPLE_NAME_KEY,
+        JSON.stringify({ appleUser: credential.user, fullName }),
+      ).catch(() => {});
+    }
+
     const { error: signInError } = await supabase.auth.signInWithIdToken({
       provider: "apple",
       token: credential.identityToken,
     });
     if (signInError) return { error: signInError };
 
-    const fullName = formatAppleCredentialName(credential.fullName);
-    if (fullName) {
-      await persistUserFullName(fullName);
-    }
+    await savePendingAppleName();
 
     return { error: null };
   } catch (error) {
@@ -270,6 +310,7 @@ export async function syncEditedAnswersToAccount(): Promise<boolean> {
  * unless a prior sync attempt actually failed and left the pending flag set.
  */
 export async function retryPendingOnboardingSyncIfNeeded(): Promise<void> {
+  await savePendingAppleName();
   try {
     const pending = await AsyncStorage.getItem(ONBOARDING_SYNC_PENDING_KEY);
     if (pending !== "1") return;

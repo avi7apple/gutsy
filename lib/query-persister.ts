@@ -16,7 +16,6 @@ interface PersistedCache {
  */
 const PERSISTABLE_KEYS = [
   "userProfile",
-  "userData",
   "gutScore",
   "weekData",
   "userStats",

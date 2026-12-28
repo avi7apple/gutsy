@@ -69,25 +69,6 @@ async function fetchProfile(userId: string) {
   return data || null;
 }
 
-async function fetchUserData(
-  user: ReturnType<typeof useAuthUserQuery>["user"],
-  profile: ReturnType<typeof useAuthUserQuery>["profile"]
-) {
-  if (!user) {
-    return {
-      email: null,
-      userName: null,
-      memberSince: null,
-    };
-  }
-
-  return {
-    email: user.email ?? null,
-    userName: profile.firstName || null,
-    memberSince: profile.memberSince,
-  };
-}
-
 export default function ProfileScreen() {
   const cartBarSpace = useCartBarSpace();
   const router = useRouter();
@@ -108,24 +89,12 @@ export default function ProfileScreen() {
     refetchInterval: 1000 * 60 * 5,
   });
 
-  const { data: userData } = useQuery({
-    queryKey: ["userData", user?.id ?? "anon"],
-    queryFn: () => fetchUserData(user, authProfile),
-    staleTime: 1000 * 60 * 10,
-    gcTime: 1000 * 60 * 60,
-    retry: shouldRetryQuery,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: true,
-    refetchInterval: 1000 * 60 * 5,
-  });
-
   const [onboardingProfile, setOnboardingProfile] = useState<OnboardingProfile | null>(null);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [signOutVisible, setSignOutVisible] = useState(false);
   const [deleteVisible, setDeleteVisible] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const showInitialSkeleton = isAuthLoading && !userData;
+  const showInitialSkeleton = isAuthLoading && !user;
   const { restoring, handleRestore } = useRestorePurchases(router);
 
   // On focus: the answers may have just been edited in Your gut profile.
@@ -289,31 +258,47 @@ export default function ProfileScreen() {
         {/* You card: avatar/name/stats */}
         <View style={styles.youCard}>
           <View style={styles.personalInfoContainer}>
-            {userData?.email ? (
+            {user ? (
               <FadeIn visible={true}>
                 <View style={styles.avatarContainer}>
-                  <Text style={styles.avatarText}>
-                    {userData.email.charAt(0).toUpperCase()}
-                  </Text>
+                  {authProfile.firstName ? (
+                    <Text style={styles.avatarText}>{authProfile.firstName.charAt(0).toUpperCase()}</Text>
+                  ) : (
+                    <Ionicons name="person" size={rp(26)} color="#FFFFFF" />
+                  )}
                 </View>
               </FadeIn>
             ) : (
               <ShimmerCircle size={rs(60)} />
             )}
             <View style={styles.personalInfoText}>
-              {userData?.userName ? (
+              {authProfile.firstName ? (
                 <FadeIn visible={true}>
                   <Text style={styles.userName} numberOfLines={1}>
-                    {userData?.userName}
+                    {authProfile.firstName}
                   </Text>
+                </FadeIn>
+              ) : user ? (
+                // Apple and Google don't always share a name.
+                <FadeIn visible={true}>
+                  <TouchableOpacity
+                    onPress={() => router.push("/profile/edit-profile")}
+                    activeOpacity={0.7}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                  >
+                    <Text style={[styles.userName, { color: Colors.primary }]} numberOfLines={1}>
+                      Add your name
+                    </Text>
+                  </TouchableOpacity>
                 </FadeIn>
               ) : (
                 <Shimmer width={rs(150)} height={rs(21)} style={{ marginBottom: rs(6) }} />
               )}
-              {userData?.memberSince ? (
+              {authProfile.memberSince ? (
                 <FadeIn visible={true}>
                   <Text style={styles.membershipInfo}>
-                    Member since {userData?.memberSince}
+                    Member since {authProfile.memberSince}
                   </Text>
                 </FadeIn>
               ) : (

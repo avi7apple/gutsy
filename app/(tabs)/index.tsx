@@ -11,6 +11,7 @@ import { useAuthUserQuery } from "@/lib/hooks/use-auth-user-query";
 import { usePaidAccess } from "@/lib/hooks/use-paid-access";
 import { useRecentScans } from "@/lib/hooks/use-recent-scans-query";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
+import { Ionicons } from "@expo/vector-icons";
 import { listHauls, syncHauls } from "@/lib/haul/haul-store";
 import type { Haul } from "@/lib/haul/types";
 import { buildCartReceipt, pickSwapCandidates } from "@/lib/home-cart";
@@ -47,11 +48,12 @@ const CARD_BG = "#FFFFFF";
 const CARD_BORDER = "rgba(0,0,0,0.06)";
 const SECTION_PADDING_H = rs(24);
 
+/** No comma: the caller adds one when a name follows. */
 function getTimeGreeting(): string {
   const h = new Date().getHours();
-  if (h < 12) return "Good morning,";
-  if (h < 17) return "Good afternoon,";
-  return "Good evening,";
+  if (h < 12) return "Good morning";
+  if (h < 17) return "Good afternoon";
+  return "Good evening";
 }
 
 export default function HomeScreen() {
@@ -216,14 +218,16 @@ export default function HomeScreen() {
       >
         <Animated.View style={[styles.headerRow, headerAnimatedStyle]}>
           <View style={styles.headerLeft}>
-            <Text style={styles.greeting}>{getTimeGreeting()}</Text>
+            {sectionLoading || firstName ? (
+              <Text style={styles.greeting}>{getTimeGreeting()},</Text>
+            ) : null}
             {sectionLoading ? (
               <Shimmer width={rs(120)} height={rf(28)} borderRadius={rs(8)} style={styles.nameShimmer} />
-            ) : firstName ? (
+            ) : (
               <FadeIn visible={true}>
-                <Text style={styles.nameTitle}>{firstName}</Text>
+                <Text style={styles.nameTitle}>{firstName || getTimeGreeting()}</Text>
               </FadeIn>
-            ) : null}
+            )}
           </View>
           <TouchableOpacity
             style={styles.avatarButton}
@@ -237,9 +241,11 @@ export default function HomeScreen() {
               <Image source={{ uri: avatarUrl }} style={styles.avatarImage} />
             ) : (
               <View style={styles.avatarFallback}>
-                <Text style={styles.avatarInitial}>
-                  {firstName ? firstName.charAt(0).toUpperCase() : "?"}
-                </Text>
+                {firstName ? (
+                  <Text style={styles.avatarInitial}>{firstName.charAt(0).toUpperCase()}</Text>
+                ) : (
+                  <Ionicons name="person" size={rp(20)} color="#FFFFFF" />
+                )}
               </View>
             )}
           </TouchableOpacity>
