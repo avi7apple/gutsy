@@ -276,8 +276,12 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
   const pendingAlternativesRef = useRef<AlternativeProduct[] | null>(null);
   const pendingAlternativesLoadingRef = useRef(false);
   const persistInFlightRef = useRef(false);
-  const activePersistRef = useRef<Promise<string | null> | null>(null);
-  const pendingPersistRef = useRef<{ result: ScanResult; alternatives?: AlternativeProduct[] } | null>(null);
+  /** The save under way, and the scan run it belongs to. `pending` is saved over it when it's done. */
+  const activePersistRef = useRef<{
+    runToken: number;
+    done: Promise<string | null>;
+    pending: { result: ScanResult; alternatives: AlternativeProduct[] } | null;
+  } | null>(null);
   // Instant photo mode.
   const instantIdleFramesRef = useRef(0);
   /** Last package we searched for and couldn't find, so the loop doesn't search it every frame. */
@@ -712,25 +716,34 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
       alternatives?: AlternativeProduct[],
       options?: { forceCoreColumns?: boolean },
     ): Promise<string | null> => {
-      if (activePersistRef.current) {
-        if (alternatives !== undefined) {
-          pendingPersistRef.current = { result, alternatives };
-        }
-        return activePersistRef.current;
+      // Shopping moves on before a scan is saved: another product's save must never
+      // stand in for this one's, or leave its row for this one to overwrite.
+      const runToken = scanRunTokenRef.current;
+      const isCurrent = () => scanRunTokenRef.current === runToken;
+      const active = activePersistRef.current;
+      if (active?.runToken === runToken) {
+        if (alternatives !== undefined) active.pending = { result, alternatives };
+        return active.done;
       }
 
-      const run = (async (): Promise<string | null> => {
+      const existingScanId = savedScanIdRef.current;
+      const save: NonNullable<typeof activePersistRef.current> = { runToken, done: Promise.resolve(null), pending: null };
+      activePersistRef.current = save;
+      save.done = (async (): Promise<string | null> => {
+        let scanId = existingScanId;
         persistInFlightRef.current = true;
         try {
           const outcome = await persistMealScan({
             result,
             alternatives,
-            existingScanId: savedScanIdRef.current,
+            existingScanId,
             queryClient,
             forceCoreColumns: options?.forceCoreColumns,
           });
 
           if (outcome.ok && outcome.scanId) {
+            scanId = outcome.scanId;
+            if (!isCurrent()) return scanId;
             savedScanIdRef.current = outcome.scanId;
             if (isMountedRef.current) {
               setSavedScanId(outcome.scanId);
@@ -745,27 +758,20 @@ export function ScanScreenContent({ variant, previousTab, barcode, hookIngredien
               ? "Scan save failed (database update pending). Tap to retry."
               : (outcome.error ?? "Scan couldn't be saved");
           // No account exists yet during onboarding, so there's nothing to save to and nothing to report.
-          if (isMountedRef.current && variant !== "onboarding") setPersistError(message);
-          return savedScanIdRef.current;
+          if (isMountedRef.current && isCurrent() && variant !== "onboarding") setPersistError(message);
+          return scanId;
         } finally {
-          persistInFlightRef.current = false;
-          if (isMountedRef.current) setPersistRetrying(false);
-          const pending = pendingPersistRef.current;
-          pendingPersistRef.current = null;
-          if (pending) {
-            void persistScanResult(pending.result, pending.alternatives);
+          if (activePersistRef.current === save) {
+            activePersistRef.current = null;
+            persistInFlightRef.current = false;
           }
+          if (isMountedRef.current && isCurrent()) setPersistRetrying(false);
+          const { pending } = save;
+          if (pending && isCurrent()) void persistScanResult(pending.result, pending.alternatives);
+          else if (pending) void persistMealScan({ ...pending, existingScanId: scanId, queryClient });
         }
       })();
-
-      activePersistRef.current = run;
-      try {
-        return await run;
-      } finally {
-        if (activePersistRef.current === run) {
-          activePersistRef.current = null;
-        }
-      }
+      return save.done;
     },
     [queryClient, variant],
   );
