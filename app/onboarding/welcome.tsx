@@ -14,26 +14,20 @@ import {
   Shadows,
   Spacing,
 } from "@/constants/theme";
-import { signInWithProvider, syncOnboardingToAccount } from "@/lib/auth";
+import { signInWithProvider } from "@/lib/auth";
 import { useFinishSignIn } from "@/lib/hooks/use-finish-sign-in";
 import {
-  hasAnyQuestionnaireProgress,
-  hydrateOnboardingFromCloud,
+  loadAccountAnswers,
   startNewOnboardingRun,
-  userHasCompletedQuestionnaire,
 } from "@/lib/onboarding-progress";
-import { getOnboardingProfile } from "@/lib/onboarding-storage";
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 import { consumePendingScanDeeplink } from "@/lib/pending-deeplink";
-import {
-  evaluateSubscriptionAccess,
-  linkRevenueCatSubscriptionForUser,
-} from "@/lib/subscription-access";
+import { linkRevenueCatSubscriptionForUser } from "@/lib/subscription-access";
 import { supabase } from "@/lib/supabase";
 import { Ionicons } from "@expo/vector-icons";
 import * as Haptics from "expo-haptics";
 import { Asset } from "expo-asset";
-import { useRouter, type Href } from "expo-router";
+import { useLocalSearchParams, useRouter, type Href } from "expo-router";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -56,10 +50,12 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const SHEET_HEIGHT = rs(220);
-const NEW_ACCOUNT_SHEET_HEIGHT = rs(360);
+const NEW_ACCOUNT_SHEET_HEIGHT = rs(440);
 
 export default function WelcomeScreen() {
   const router = useRouter();
+  // Set when a sign-in on another screen found no Gutsy account.
+  const { noAccount } = useLocalSearchParams<{ noAccount?: string }>();
   const insets = useSafeAreaInsets();
   const { finishing, needsRetry, finish, reset } = useFinishSignIn();
   // Set in the same tick as the tap; `loading` only updates on the next render.
@@ -70,6 +66,8 @@ export default function WelcomeScreen() {
   const [error, setError] = useState<string | null>(null);
   const [showNewAccountSheet, setShowNewAccountSheet] = useState(false);
   const [newAccountSheetClosing, setNewAccountSheetClosing] = useState(false);
+  /** The Google address with no account; null for Apple, whose addresses are often made up. */
+  const [triedEmail, setTriedEmail] = useState<string | null>(null);
 
   const sheetTranslateY = useSharedValue(SHEET_HEIGHT);
   const newAccountTranslateY = useSharedValue(NEW_ACCOUNT_SHEET_HEIGHT);
@@ -150,6 +148,20 @@ export default function WelcomeScreen() {
     transform: [{ translateY: ctaTranslateY.value }],
   }));
 
+  const showNoAccountFound = async () => {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    const user = session?.user;
+    setTriedEmail(user?.app_metadata?.provider === "google" ? (user.email ?? null) : null);
+    track("sign_in_no_account_found", { provider: user?.app_metadata?.provider ?? null });
+    setShowNewAccountSheet(true);
+  };
+
+  useEffect(() => {
+    if (noAccount) void showNoAccountFound();
+  }, [noAccount]);
+
   const handleGetStarted = () => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     track("onboarding_get_started_clicked");
@@ -193,8 +205,22 @@ export default function WelcomeScreen() {
   };
 
   const handleStartOnboarding = () => {
+    // They chose this account, so a subscription on this phone can now move to it.
+    void (async () => {
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+      if (session) await linkRevenueCatSubscriptionForUser(session.user.id, { allowDemotion: false });
+    })().catch((err) => console.warn("RevenueCat link for the new account failed:", err));
+    void startNewOnboardingRun();
     closeNewAccountSheet(() => {
       router.push("/onboarding/problem-hook" as Href);
+    });
+  };
+
+  const handleTryAnotherSignIn = () => {
+    closeNewAccountSheet(() => {
+      void supabase.auth.signOut({ scope: "local" }).finally(() => setShowSignInSheet(true));
     });
   };
 
@@ -221,58 +247,26 @@ export default function WelcomeScreen() {
       const {
         data: { user },
       } = await supabase.auth.getUser();
-      let shouldFinalize = false;
+      if (!user) throw new Error("Sign in failed. Please try again.");
 
-      if (user) {
-        // Merge this device's anonymous pre-signup events onto the real user.
-        identify(user.id);
-        track("onboarding_sign_in_succeeded", { provider });
-        await hydrateOnboardingFromCloud(user.id);
+      // Merge this device's anonymous pre-signup events onto the real user.
+      identify(user.id);
+      track("onboarding_sign_in_succeeded", { provider });
 
-        try {
-          await linkRevenueCatSubscriptionForUser(user.id, {
-            allowDemotion: false,
-          });
-        } catch (linkErr) {
-          console.warn("RevenueCat link on sign-in failed:", linkErr);
-        }
-
-        try {
-          const access = await evaluateSubscriptionAccess(user.id, {
-            allowDemotion: false,
-          });
-          if (access.hasPaidAccess) {
-            shouldFinalize = true;
-          }
-        } catch (accessErr) {
-          console.warn("Subscription check on sign-in failed:", accessErr);
-        }
-
-        if (!shouldFinalize) {
-          const hasCompleted = await userHasCompletedQuestionnaire(user.id);
-          if (hasCompleted) {
-            shouldFinalize = true;
-          } else {
-            const profile = await getOnboardingProfile();
-            if (hasAnyQuestionnaireProgress(profile)) {
-              shouldFinalize = true;
-            }
-          }
-        }
-      }
-
-      if (shouldFinalize) {
-        // Covers this screen until the next one opens; it also copies the answers.
-        const finished = finishSignIn();
+      // The wrong button makes a new, empty account. Say so before anything else: opening
+      // the app would bounce back here, and linking would take their subscription along.
+      if (!(await loadAccountAnswers(user.id)).inAccount) {
         setLoading(null);
         setShowSignInSheet(false);
-        await finished;
-      } else {
-        await syncOnboardingToAccount();
-        setLoading(null);
-        setShowSignInSheet(false);
-        setShowNewAccountSheet(true);
+        await showNoAccountFound();
+        return;
       }
+
+      // Covers this screen until the next one opens.
+      const finished = finishSignIn();
+      setLoading(null);
+      setShowSignInSheet(false);
+      await finished;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sign in failed");
       setLoading(null);
@@ -421,21 +415,29 @@ export default function WelcomeScreen() {
           <View style={styles.newAccountSheetContent}>
             <View style={styles.sheetHandle} />
             <View style={styles.newAccountIconWrap}>
-              <Ionicons name="sparkles" size={rp(28)} color={Colors.primary} />
+              <Ionicons name="person-outline" size={rp(28)} color={Colors.primary} />
             </View>
-            <Text style={styles.newAccountHeading}>Welcome to Gutsy!</Text>
+            <Text style={styles.newAccountHeading}>No account found</Text>
             <Text style={styles.newAccountBody}>
-              Looks like you don&apos;t have an account yet. Let&apos;s set you
-              up with personalized health insights — it only takes a couple of
-              minutes.
+              {triedEmail
+                ? `There's no Gutsy account for ${triedEmail} yet. If you signed up with Apple or another Google account, use that instead.`
+                : "There's no Gutsy account for this Apple sign-in yet. If you signed up with Google, use that instead."}
             </Text>
             <TouchableOpacity
               style={styles.newAccountPrimaryBtn}
-              onPress={handleStartOnboarding}
+              onPress={handleTryAnotherSignIn}
               activeOpacity={0.85}
+              accessibilityRole="button"
             >
-              <Text style={styles.newAccountPrimaryBtnText}>Get Started</Text>
+              <Text style={styles.newAccountPrimaryBtnText}>Try another sign-in</Text>
             </TouchableOpacity>
+            <OnboardingButton
+              title="Set up a new account"
+              onPress={handleStartOnboarding}
+              variant="text"
+              style={styles.newAccountSecondaryBtn}
+              textStyle={styles.signInText}
+            />
           </View>
         </Animated.View>
       </Modal>
@@ -624,6 +626,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
     ...Shadows.md,
+  },
+  newAccountSecondaryBtn: {
+    alignSelf: "center",
+    marginTop: rs(Spacing.md),
   },
   newAccountPrimaryBtnText: {
     fontFamily: Fonts.pageTitle,

@@ -4,7 +4,7 @@ import OnboardingRowList from "@/components/onboarding/OnboardingRowList";
 import { ALLERGIES, DIETS, GOALS, SENSITIVITIES, toggleAnswer } from "@/components/onboarding/question-options";
 import { Shimmer } from "@/components/SkeletonCard";
 import { BorderRadius, Colors, Fonts, OnboardingButtonBar, Spacing } from "@/constants/theme";
-import { syncEditedAnswersToAccount } from "@/lib/auth";
+import { syncAnswersToAccount } from "@/lib/auth";
 import { fromDraft, sameDraft, toDraft, type GutProfileDraft } from "@/lib/gut-profile-edit";
 import { rf, rp, rs } from "@/lib/hooks/use-responsive";
 import { getOnboardingProfile, saveEditedAnswers } from "@/lib/onboarding-storage";
@@ -66,7 +66,7 @@ export default function GutProfileScreen() {
     for (const key of ["swap-suggestions", "onboardingProfileForScoring", "liveCategoryScores", "gutScore"]) {
       void queryClient.invalidateQueries({ queryKey: [key] });
     }
-    const synced = await syncEditedAnswersToAccount();
+    const synced = await syncAnswersToAccount();
     setSaving(false);
     if (synced) {
       router.back();

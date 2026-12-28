@@ -1,3 +1,4 @@
+import { syncAnswersToAccount } from "@/lib/auth";
 import { evaluateSubscriptionAccess } from "@/lib/subscription-access";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "expo-router";
@@ -28,6 +29,9 @@ export function usePaywallFunnelAccessGuard(): boolean {
           allowDemotion: false,
         });
         if (access.hasPaidAccess) {
+          // Skipping the paywall also skips its copy of the answers to the account;
+          // without them the next phone can't tell onboarding was finished.
+          await syncAnswersToAccount();
           router.replace("/(tabs)");
           return;
         }

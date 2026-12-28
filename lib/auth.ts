@@ -7,8 +7,10 @@ import { Platform } from "react-native";
 import { applyOnboardingProfileToLocal, getOnboardingProfile, mergeOnboardingProfiles } from "@/lib/onboarding-storage";
 import { notificationService } from "@/lib/notification-service";
 import {
-  hydrateOnboardingFromCloud,
+  hasAnyQuestionnaireProgress,
+  loadAccountAnswers,
   resolveOnboardingResumeRoute,
+  resolvePaidRoute,
   resolvePostQuestionnaireFunnelRoute,
   userHasCompletedQuestionnaire,
 } from "@/lib/onboarding-progress";
@@ -17,6 +19,7 @@ import {
   hasDeviceSignedInBefore,
   markDeviceHasSignedIn,
 } from "@/lib/paywall-funnel-storage";
+import { getPendingPurchase } from "@/lib/pending-purchase-storage";
 import { evaluateSubscriptionAccess, linkRevenueCatSubscriptionForUser } from "@/lib/subscription-access";
 import { supabase } from "@/lib/supabase";
 import { formatAppleCredentialName, resolveDisplayFullName } from "@/lib/user-display-name";
@@ -288,11 +291,11 @@ export async function syncOnboardingToAccount(): Promise<void> {
 }
 
 /**
- * After an edit in Your gut profile: copy the answers to the account. Marked pending
- * first, so an edit made offline is sent on a later start instead of being lost.
+ * After an edit in Your gut profile, or a paid customer's onboarding: copy the answers
+ * to the account. Marked pending first, so an edit made offline is sent on a later start instead of being lost.
  * Returns false when it hasn't reached the account yet.
  */
-export async function syncEditedAnswersToAccount(): Promise<boolean> {
+export async function syncAnswersToAccount(): Promise<boolean> {
   try {
     await AsyncStorage.setItem(ONBOARDING_SYNC_PENDING_KEY, "1");
     // Don't hold the Save button on a bad connection; the sync carries on by itself.
@@ -325,9 +328,11 @@ export async function retryPendingOnboardingSyncIfNeeded(): Promise<void> {
  *
  * Priority:
  * 1. No auth user → paywall (defensive, shouldn't happen).
- * 2. Paid access (Supabase and/or RevenueCat) → /(tabs).
- * 3. Onboarding already completed in Supabase → /paywall (returning user, just needs to subscribe).
- * 4. No onboarding data yet → push into the onboarding funnel so they hit the paywall there.
+ * 2. No answers and no purchase waiting → Welcome, which says no account was found.
+ *    Checked before the subscription: linking would move it here from their real account.
+ * 3. Paid access (Supabase and/or RevenueCat) → /(tabs), or the first unanswered question.
+ * 4. Onboarding already completed in Supabase → /paywall (returning user, just needs to subscribe).
+ * 5. Onboarding unfinished → push into the onboarding funnel so they hit the paywall there.
  */
 export async function finalizePostAuth(router: Pick<Router, "replace">): Promise<void> {
   const {
@@ -336,6 +341,13 @@ export async function finalizePostAuth(router: Pick<Router, "replace">): Promise
 
   if (!user) {
     router.replace("/paywall" as any);
+    return;
+  }
+
+  // Throws when the account can't be read; the screen then offers "Try again".
+  const { answers } = await loadAccountAnswers(user.id);
+  if (!hasAnyQuestionnaireProgress(answers) && !(await getPendingPurchase())) {
+    router.replace("/onboarding/welcome?noAccount=1" as any);
     return;
   }
 
@@ -351,7 +363,6 @@ export async function finalizePostAuth(router: Pick<Router, "replace">): Promise
     // Best-effort: a failed copy of the answers is retried on a later start, and
     // must not skip the purchase check below.
     try {
-      await hydrateOnboardingFromCloud(user.id);
       await syncOnboardingToAccount();
     } catch (err) {
       console.warn("Post-auth onboarding sync failed:", err);
@@ -360,7 +371,7 @@ export async function finalizePostAuth(router: Pick<Router, "replace">): Promise
     try {
       // Linked means paid, so skip the second full check: Home runs it anyway.
       if (await linkRevenueCatSubscriptionForUser(user.id, { allowDemotion: false })) {
-        router.replace("/(tabs)" as any);
+        router.replace((await resolvePaidRoute(answers)) as any);
         return;
       }
     } catch (err) {
@@ -371,7 +382,7 @@ export async function finalizePostAuth(router: Pick<Router, "replace">): Promise
       allowDemotion: false,
     });
     if (access.hasPaidAccess) {
-      router.replace("/(tabs)" as any);
+      router.replace((await resolvePaidRoute(answers)) as any);
       return;
     }
   } catch (err) {

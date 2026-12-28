@@ -86,15 +86,16 @@ export default function Index() {
           return;
         }
 
-        // Not yet paid per Supabase — block on RC so a fresh/anonymous purchase
-        // is picked up before we decide routing.
-        try {
-          await linkRevenueCatSubscriptionForUser(user.id, { allowDemotion: false });
-        } catch (error) {
-          console.warn("Startup RevenueCat link failed:", error);
-        }
-
         if (hasOnboarding) {
+          // Not yet paid per Supabase — block on RC so a fresh/anonymous purchase
+          // is picked up before we decide routing. Not without answers: this may be an
+          // empty account from the wrong sign-in, and linking moves the subscription to it.
+          try {
+            await linkRevenueCatSubscriptionForUser(user.id, { allowDemotion: false });
+          } catch (error) {
+            console.warn("Startup RevenueCat link failed:", error);
+          }
+
           try {
             const access = await evaluateSubscriptionAccess(user.id, {
               allowDemotion: false,

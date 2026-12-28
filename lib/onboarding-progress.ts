@@ -124,6 +124,36 @@ export async function hydrateOnboardingFromCloud(userId: string): Promise<Onboar
   return getOnboardingProfile();
 }
 
+/**
+ * At sign-in: the account's answers plus any on this phone, copied to the phone.
+ * Throws when the account can't be read. "No answers" must never be a guess: it is
+ * how an account made by accident (the wrong sign-in button) is told from a customer's.
+ * `inAccount` is about the account alone: answers left on this phone don't make one real.
+ */
+export async function loadAccountAnswers(
+  userId: string,
+): Promise<{ answers: OnboardingProfile; inAccount: boolean }> {
+  const { data, error } = await supabase.from("user_profiles").select("onboarding").eq("id", userId).maybeSingle();
+  if (error) {
+    console.warn("[onboarding] Reading the account's answers failed:", error.message);
+    throw new Error("We couldn't load your account. Check your connection and try again.");
+  }
+  const cloud = data?.onboarding as Partial<OnboardingProfile> | null | undefined;
+  if (cloud) await applyOnboardingProfileToLocal(cloud);
+  return { answers: await getOnboardingProfile(), inAccount: hasAnyQuestionnaireProgress(cloud) };
+}
+
+/**
+ * Where a paying customer goes after signing in: the app, or the first question they
+ * never answered. Home sends anyone with missing answers away, so check them first.
+ */
+export async function resolvePaidRoute(profile: OnboardingProfile): Promise<string> {
+  const firstUnanswered = resolveQuestionnaireRoute(profile);
+  if (firstUnanswered) return firstUnanswered;
+  await markOnboardingQuestionnaireComplete();
+  return "/(tabs)";
+}
+
 async function getMergedOnboardingProfile(userId?: string): Promise<OnboardingProfile> {
   const local = await getOnboardingProfile();
   if (!userId) return local;
@@ -155,7 +185,13 @@ export async function resolveOnboardingResumeRoute(userId?: string): Promise<str
   const firstUnanswered = resolveQuestionnaireRoute(profile);
   const lastRoute = await getOnboardingLastRoute();
 
-  if (lastRoute && PRE_GOAL_ROUTES.includes(lastRoute as (typeof PRE_GOAL_ROUTES)[number])) {
+  // Signing in happens on Welcome, so for an account with answers it isn't where they stopped.
+  const signedInWithAnswers = Boolean(userId) && hasAnyQuestionnaireProgress(profile);
+  if (
+    lastRoute &&
+    !signedInWithAnswers &&
+    PRE_GOAL_ROUTES.includes(lastRoute as (typeof PRE_GOAL_ROUTES)[number])
+  ) {
     return lastRoute;
   }
 
