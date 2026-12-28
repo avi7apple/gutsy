@@ -147,6 +147,8 @@ export function DetailHero({
 }) {
   return (
     <View style={[styles.hero, { backgroundColor: tone.tint, paddingTop: topInset + rp(6) }]}>
+      {/* Pulling the page down stretches past the hero; keep its colour up there. */}
+      <View pointerEvents="none" style={[styles.heroOverscroll, { backgroundColor: tone.tint }]} />
       <View style={styles.navRow}>
         <Pressable onPress={onBack} style={styles.backBtn} accessibilityRole="button" accessibilityLabel="Back" hitSlop={rp(6)}>
           <Ionicons name="chevron-back" size={rp(20)} color={DetailColors.ink} />
@@ -418,6 +420,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: rp(20),
     paddingBottom: rp(52),
     gap: rp(18),
+  },
+  heroOverscroll: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: "100%",
+    height: rp(1000),
   },
   navRow: {
     flexDirection: "row",
