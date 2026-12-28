@@ -1487,6 +1487,16 @@ function mergeAnswers(results: (ProductInfo | null)[]): ProductInfo | null {
   };
 }
 
+/**
+ * An Open Food Facts record that arrived after the lookup had settled for another
+ * database's: put together the way the lookup would have if it had come in time.
+ */
+export function withLateOffRecord(off: ProductInfo, settledFor: ProductInfo | null): ProductInfo {
+  if (standsAlone(off) || settledFor?.source !== "usda") return off;
+  const merged = mergeAnswers([off, settledFor]) ?? off;
+  return { ...merged, provisional: undefined, ingredientsUnavailable: undefined };
+}
+
 // Lookups running now, by canonical barcode: a second caller (the tap-time prefetch and
 // the product page, say) joins the first instead of sending the same requests again.
 const lookupsInFlight = new Map<string, Promise<ProductInfo | null>>();

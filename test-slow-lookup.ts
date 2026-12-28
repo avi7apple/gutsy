@@ -125,6 +125,11 @@ async function main() {
   let next = 0;
   const newCode = () => `0099999970${String(++next).padStart(3, "0")}`;
 
+  const coolWhip = (code: string): ProductInfo => ({
+    name: "Original Cool Whip", brand: "Cool Whip", barcode: code, ingredients: LABEL, categories: "Whipped creams", serving_size_display: "9 g",
+    nutrition: { calories: 277.8, protein_g: 0, carbs_g: 33.3, fat_g: 16.7, sugar_g: 22.2, sodium_mg: 0, saturated_fat_g: 11.1 }, source: "openfoodfacts",
+  });
+
   type Outcome = { shown: number[]; final: ScanResult | null; error: Error | null; ms: number };
   async function scan(barcode: string): Promise<Outcome> {
     const start = Date.now();
@@ -181,10 +186,7 @@ async function main() {
   {
     off = () => "hang";
     const code = newCode();
-    shared.serverRecords[code] = {
-      name: "Original Cool Whip", brand: "Cool Whip", barcode: code, ingredients: LABEL, categories: "Whipped creams", serving_size_display: "9 g",
-      nutrition: { calories: 277.8, protein_g: 0, carbs_g: 33.3, fat_g: 16.7, sugar_g: 22.2, sodium_mg: 0, saturated_fat_g: 11.1 }, source: "openfoodfacts",
-    };
+    shared.serverRecords[code] = coolWhip(code);
     const o = await scan(code);
     check(`phone can't reach it, server can: full score (${seen(o)})`, o.final?.gut_score === FULL_SCORE && o.ms < 9_000);
   }
@@ -200,15 +202,41 @@ async function main() {
     check("  …nothing is remembered", canonical.getCachedCanonicalProduct(code) === null);
   }
 
-  // 5. A fallback that has the ingredients can still be shown (for this session, as before).
+  // 5. A fallback that has the ingredients scores a little differently from the main record:
+  // ask for the main one again first, and use the fallback only when that fails too.
   await reset();
   {
-    off = () => "hang";
+    off = (read) => (read <= 2 ? "hang" : "ok");
     usda = "full";
     const code = newCode();
     const o = await scan(code);
-    check(`fallback with a full ingredient list is still scored (${seen(o)})`, (o.final?.ingredients?.length ?? 0) > 5);
-    check("  …as provisional", canonical.getCachedCanonicalProduct(code)?.provisional === true);
+    check(`fallback has ingredients, main record comes on asking again: its score only (${seen(o)})`, o.shown.length > 0 && o.shown.every((s) => s === FULL_SCORE));
+    check("  …and it's kept for good", canonical.getCachedCanonicalProduct(code)?.provisional === undefined && canonical.getCachedCanonicalProduct(code)?.source === "openfoodfacts");
+  }
+  await reset();
+  {
+    off = () => "503";
+    usda = "full";
+    const code = newCode();
+    shared.serverRecords[code] = coolWhip(code);
+    const o = await scan(code);
+    check(`  …same when only our server can get it (${seen(o)})`, o.shown.length > 0 && o.shown.every((s) => s === FULL_SCORE));
+  }
+  await reset();
+  {
+    off = (read) => (read <= 1 ? "503" : "no-ingredients");
+    usda = "full";
+    const o = await scan(newCode());
+    check(`  …a main record without a list doesn't lose the fallback's (${seen(o)})`, (o.final?.ingredients?.length ?? 0) > 5);
+  }
+  for (const kind of ["hang", "503"] as const) {
+    await reset();
+    off = () => kind;
+    usda = "full";
+    const code = newCode();
+    const o = await scan(code);
+    check(`Open Food Facts ${kind} throughout: the fallback's ingredients are scored (${seen(o)})`, (o.final?.ingredients?.length ?? 0) > 5 && o.ms < 18_000);
+    check("  …for this session only", canonical.getCachedCanonicalProduct(code)?.provisional === true);
   }
 
   // 6. Products that really have no ingredient list, or aren't in Open Food Facts: as before.

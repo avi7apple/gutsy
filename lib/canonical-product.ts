@@ -31,7 +31,9 @@ import {
   lookupProduct,
   type OffAnswer,
   type ProductInfo,
+  withLateOffRecord,
 } from "@/lib/product-lookup";
+import { standsAlone } from "@/lib/off-record-quality";
 import { markProductTiming } from "@/lib/product-timing";
 import { computeScoresWithBreakdown, type ComputedScoresWithBreakdown } from "@/lib/scoring-engine";
 
@@ -308,13 +310,24 @@ async function askAgainForFullRecord(barcode: string): Promise<OffAnswer> {
 }
 
 /**
- * Run a lookup, and when it couldn't load the product's ingredients, get the full record
- * another way instead of settling for one without them. A lookup that answers normally
- * is returned untouched, with no extra request.
+ * True when a record only stands in for the Open Food Facts one, which didn't load. Not
+ * for a product Open Food Facts did answer about and has no ingredient list for.
+ */
+function isStandIn(product: ProductInfo | null): boolean {
+  if (!product?.provisional) return false;
+  return Boolean(product.ingredientsUnavailable || product.ingredients?.trim());
+}
+
+/**
+ * Run a lookup, and when Open Food Facts didn't answer it, ask again before settling for
+ * another database's record: that one scores a little differently (or, without
+ * ingredients, very wrongly). A lookup that answers normally is returned untouched, with
+ * no extra request. If asking again fails too, a stand-in with ingredients is used for
+ * this session.
  * Throws IngredientsUnavailableError when the ingredients can't be had right now, so no
  * caller can score the product by accident. Null means it's in no database.
  */
-async function lookupWithIngredients(
+async function lookupFullRecord(
   barcode: string,
   lookup: () => Promise<ProductInfo | null>,
 ): Promise<ProductInfo | null> {
@@ -326,7 +339,8 @@ async function lookupWithIngredients(
   const whileSlow = new Promise<ProductInfo>((resolve) => {
     timer = setTimeout(() => {
       void askAgain().then(({ product }) => {
-        if (product?.ingredients?.trim()) resolve(product);
+        // One with gaps waits for the lookup, which may have what fills them.
+        if (product && standsAlone(product)) resolve(product);
       });
     }, FULL_RECORD_AFTER_MS);
   });
@@ -340,13 +354,14 @@ async function lookupWithIngredients(
   } finally {
     clearTimeout(timer);
   }
-  if (!failure && !found?.ingredientsUnavailable) return found;
+  if (!failure && !isStandIn(found)) return found;
 
   const { product, unavailable } = await askAgain();
-  if (product) return product;
+  if (product) return withLateOffRecord(product, found);
   // It did answer, and doesn't have the product: what the other databases gave is all there is.
   if (!unavailable && found) return { ...found, provisional: undefined, ingredientsUnavailable: undefined };
   if (!unavailable && failure instanceof IngredientsUnavailableError) return null;
+  if (found && !found.ingredientsUnavailable) return found;
   throw new IngredientsUnavailableError(barcode, { product: found, offline: isNetworkRequestFailure(failure) });
 }
 
@@ -354,7 +369,7 @@ async function lookupWithIngredients(
  * Resolve a barcode to its canonical record — the same resolution the scan
  * result page uses (curated identity when known, plain barcode lookup
  * otherwise). Data-backed results are cached and reused by every surface.
- * Throws when the ingredients couldn't be loaded (see lookupWithIngredients).
+ * Throws when the ingredients couldn't be loaded (see lookupFullRecord).
  */
 export async function resolveCanonicalProduct(
   barcode: string,
@@ -399,7 +414,7 @@ export async function resolveCanonicalProduct(
     if (filled) return filled;
     const resolvedIdentity = identity ?? getCuratedIdentityForBarcode(trimmed);
     if (resolvedIdentity) {
-      const looked = await lookupWithIngredients(trimmed, () => lookupProductForCuratedIdentity(resolvedIdentity));
+      const looked = await lookupFullRecord(trimmed, () => lookupProductForCuratedIdentity(resolvedIdentity));
       const product = looked && applyCuratedDisplay(resolvedIdentity, looked);
       if (isDataBackedProduct(product)) {
         remember(trimmed, product);
@@ -427,7 +442,7 @@ export async function resolveCanonicalProduct(
       markProductTiming(trimmed, "record", "from shared cache");
       return getCachedCanonicalProduct(trimmed) ?? early;
     }
-    const ownLookup = lookupWithIngredients(trimmed, () => lookupProduct(trimmed));
+    const ownLookup = lookupFullRecord(trimmed, () => lookupProduct(trimmed));
     // Whether it failed only matters once the shared cache has had its say.
     ownLookup.catch(() => undefined);
     if (early === SHARED_HEAD_START) {
