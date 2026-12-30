@@ -1,3 +1,4 @@
+import "@/lib/keep-animated-values";
 import { AnimatedSplashScreen } from "@/components/AnimatedSplashScreen";
 import { initAnalytics } from "@/lib/analytics";
 import { useFunnelAnalytics } from "@/lib/hooks/use-funnel-analytics";
