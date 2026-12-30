@@ -571,7 +571,8 @@ export function ScanHistory({
           </View>
 
           {/* Scans List */}
-          {error ? (
+          {/* Offline, the scans already on the phone stay up. */}
+          {error && scans.length === 0 ? (
             <View style={styles.emptyState}>
               <Ionicons name="warning-outline" size={rp(64)} color={Colors.error} />
               <Text style={styles.emptyStateText}>Error loading scans</Text>

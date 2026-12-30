@@ -18,5 +18,7 @@ export function isRecoverableAuthNetworkError(error: unknown): boolean {
   if (!error) return false;
   if (isInvalidRefreshTokenError(error)) return false;
   if (error instanceof Error && error.message === "getUser timeout") return true;
+  // auth-js's own name for "no answer, or the server is down": the sign-in itself is fine.
+  if ((error as { name?: string }).name === "AuthRetryableFetchError") return true;
   return isNetworkRequestFailure(error);
 }

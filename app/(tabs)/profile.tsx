@@ -63,9 +63,8 @@ async function fetchProfile(userId: string) {
     .eq("id", userId)
     .single();
 
-  if (error && error.code !== "PGRST116") {
-    console.warn("Profile fetch error:", error);
-  }
+  // Not "no profile": throwing keeps the numbers from the last time it loaded.
+  if (error && error.code !== "PGRST116") throw error;
 
   return data || null;
 }
@@ -76,7 +75,7 @@ export default function ProfileScreen() {
   const insets = useSafeAreaInsets();
   const { user, profile: authProfile, isLoading: isAuthLoading } = useAuthUserQuery();
 
-  const { data: profile, refetch: refetchProfile, isFetched: isProfileFetched } = useQuery({
+  const { data: profile, refetch: refetchProfile, isSuccess: isProfileLoaded } = useQuery({
     queryKey: ["userProfile", user?.id ?? "anon"],
     queryFn: () => fetchProfile(user!.id),
     enabled: Boolean(user?.id),
@@ -299,7 +298,7 @@ export default function ProfileScreen() {
 
           <View style={styles.statsDivider} />
 
-          {profile || isProfileFetched ? (
+          {profile || isProfileLoaded ? (
             <FadeIn visible={true}>
               <View style={styles.statsGrid}>
                 <View style={styles.statItem}>

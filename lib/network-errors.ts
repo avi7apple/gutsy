@@ -24,9 +24,18 @@ function extractErrorText(error: unknown): string {
 
 export function isNetworkRequestFailure(error: unknown): boolean {
   const message = extractErrorText(error);
-  return /network request failed|failed to fetch|network\s?error|the network connection was lost|timed out|timeout|request timeout|aborted|econnrefused|enotfound|eai_again|offline/i.test(
+  return /network request failed|fetch failed|failed to fetch|network\s?error|the network connection was lost|timed out|timeout|request timeout|aborted|econnrefused|enotfound|eai_again|offline/i.test(
     message,
   );
+}
+
+/** Give up waiting after `ms`, as a network failure. A weak signal can leave a request hanging for a minute. */
+export function withTimeLimit<T>(promise: PromiseLike<T>, ms: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout>;
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error("Request timed out")), ms);
+  });
+  return Promise.race([promise, limit]).finally(() => clearTimeout(timer));
 }
 
 /**

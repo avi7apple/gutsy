@@ -13,6 +13,8 @@ import {
   getPendingPurchase,
   type PendingPurchaseContext,
 } from "@/lib/pending-purchase-storage";
+import { withTimeLimit } from "@/lib/network-errors";
+import { wasRecentlyPaid } from "@/lib/paid-access-cache";
 import { supabase } from "@/lib/supabase";
 import type { CustomerInfo } from "react-native-purchases";
 
@@ -31,6 +33,8 @@ export type SubscriptionAccessResult = {
   profile: SubscriptionProfile | null;
   hasPaidAccess: boolean;
   paidViaRevenueCat: boolean;
+  /** The server couldn't be reached; access is what this phone last knew. */
+  offline?: boolean;
 };
 
 export type PurchaseContext = PendingPurchaseContext;
@@ -112,12 +116,37 @@ export async function ensureUserProfileRow(userId: string): Promise<void> {
   }
 }
 
+const PROFILE_WAIT_MS = 8000;
+
+/** The profile for deciding what to open; throws instead of hanging on a weak signal. */
+export function getSubscriptionProfileInTime(userId: string): Promise<SubscriptionProfile | null> {
+  return withTimeLimit(getSubscriptionProfile(userId), PROFILE_WAIT_MS);
+}
+
+/**
+ * For when the server can't be reached: has this person paid, as far as the phone knows?
+ * RevenueCat keeps the subscription and its end date on the device, so this still lapses.
+ */
+export async function isKnownPaidOffline(userId: string): Promise<boolean> {
+  if (await wasRecentlyPaid(userId)) return true;
+  if (!isRevenueCatSupported()) return false;
+  const info = await withTimeLimit(getRevenueCatCustomerInfo(), PROFILE_WAIT_MS).catch(() => null);
+  return getActiveRevenueCatEntitlement(info) !== null;
+}
+
+/** Throws when the server can't be reached and the phone doesn't know of a subscription. */
 export async function evaluateSubscriptionAccess(
   userId: string,
   options?: SubscriptionSyncOptions,
 ): Promise<SubscriptionAccessResult> {
   const syncOptions = resolveSyncOptions(options);
-  const profile = await getSubscriptionProfile(userId);
+  let profile: SubscriptionProfile | null;
+  try {
+    profile = await getSubscriptionProfileInTime(userId);
+  } catch (error) {
+    if (!(await isKnownPaidOffline(userId))) throw error;
+    return { profile: null, hasPaidAccess: true, paidViaRevenueCat: false, offline: true };
+  }
   const paidViaSupabase = hasPaidAccess(profile);
 
   let paidViaRevenueCat = false;

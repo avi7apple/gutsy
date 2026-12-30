@@ -46,7 +46,8 @@ export function usePaidAccess() {
       const access = await evaluateSubscriptionAccess(user.id);
       const verified = access.hasPaidAccess || hasPaidAccess(access.profile);
       setHasAccess(verified);
-      await writePaidAccessCache(user.id, verified);
+      // Offline this is the cached answer itself: saving it again would keep it from expiring.
+      if (!access.offline) await writePaidAccessCache(user.id, verified);
     } catch {
       // Transient failure (offline, timeout): keep the last-known value.
       // Never lock a paying user because a network call failed.

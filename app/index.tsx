@@ -15,7 +15,9 @@ import { parseScanDeeplink, savePendingScanDeeplink } from "@/lib/pending-deepli
 import {
   evaluateSubscriptionAccess,
   getSubscriptionProfile,
+  getSubscriptionProfileInTime,
   hasPaidAccess,
+  isKnownPaidOffline,
   linkRevenueCatSubscriptionForUser,
 } from "@/lib/subscription-access";
 import { Redirect } from "expo-router";
@@ -68,9 +70,19 @@ export default function Index() {
 
         // Independent reads — run together so cold start waits on one round trip, not two.
         const [cachedProfile, hasOnboarding] = await Promise.all([
-          getSubscriptionProfile(user.id),
+          getSubscriptionProfileInTime(user.id).catch((error) => {
+            console.warn("Subscription check couldn't reach the server:", error);
+            return "unreachable" as const;
+          }),
           userHasCompletedOnboarding(user.id),
         ]);
+
+        // No connection: they are still signed in, so go by what this phone knows.
+        if (cachedProfile === "unreachable") {
+          if (!hasOnboarding) setRedirectTo(await resolveOnboardingResumeRoute(user.id));
+          else setRedirectTo((await isKnownPaidOffline(user.id)) ? "/(tabs)" : "/paywall");
+          return;
+        }
         const alreadyPaid = hasPaidAccess(cachedProfile);
 
         // Fast path: paying users who finished onboarding go straight to the app.

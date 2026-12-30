@@ -54,6 +54,14 @@ export function getPrimedPaidAccess(): boolean | null {
   return primed?.hasPaidAccess ?? null;
 }
 
+/** Did the last check, at most a day ago, say this person has paid? */
+export async function wasRecentlyPaid(userId: string): Promise<boolean> {
+  await primeInitialPaidAccess();
+  return Boolean(
+    primed?.hasPaidAccess && primed.userId === userId && Date.now() - primed.checkedAt <= MAX_AGE_MS,
+  );
+}
+
 export async function writePaidAccessCache(userId: string, hasPaidAccess: boolean): Promise<void> {
   const entry: CachedPaidAccess = { userId, hasPaidAccess, checkedAt: Date.now() };
   primed = entry;

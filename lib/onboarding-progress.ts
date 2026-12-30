@@ -238,6 +238,11 @@ export function isInPreQuestionnaireOnboarding(profile: Partial<OnboardingProfil
  * True once the 5-question profile block is done and the user reached building-profile.
  */
 export async function userHasCompletedQuestionnaire(userId?: string): Promise<boolean> {
+  // Known on this phone already: the account can only add answers, so don't wait for it.
+  if ((await isOnboardingQuestionnaireComplete()) && !isInPreQuestionnaireOnboarding(await getOnboardingProfile())) {
+    return true;
+  }
+
   const profile = await getMergedOnboardingProfile(userId);
 
   // Scan-first users without a goal are never past the questionnaire — ignore

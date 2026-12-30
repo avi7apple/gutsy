@@ -25,10 +25,11 @@ const PERSISTABLE_KEYS = [
 
 const MAX_AGE_MS = 1000 * 60 * 30;
 /**
- * Scan lists, stored per account: shown at once on launch while the current list loads
- * behind them, so opening the app after a few hours doesn't start from an empty page.
+ * Scan lists and the profile, stored per account: shown at once on launch while the current
+ * ones load behind them, so opening the app after a few hours, or without a connection,
+ * doesn't start from an empty page.
  */
-const LONG_LIVED_KEYS = ["recentScans", "allScans"];
+const LONG_LIVED_KEYS = ["recentScans", "allScans", "userProfile"];
 const LONG_MAX_AGE_MS = 1000 * 60 * 60 * 24 * 7;
 
 function shouldPersist(queryKey: readonly unknown[]): boolean {
