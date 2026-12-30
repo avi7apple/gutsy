@@ -9,6 +9,7 @@ import { notificationService } from "@/lib/notification-service";
 import {
   hasAnyQuestionnaireProgress,
   loadAccountAnswers,
+  NO_ACCOUNT_ROUTE,
   resolveOnboardingResumeRoute,
   resolvePaidRoute,
   resolvePostQuestionnaireFunnelRoute,
@@ -347,7 +348,7 @@ export async function finalizePostAuth(router: Pick<Router, "replace">): Promise
   // Throws when the account can't be read; the screen then offers "Try again".
   const { answers } = await loadAccountAnswers(user.id);
   if (!hasAnyQuestionnaireProgress(answers) && !(await getPendingPurchase())) {
-    router.replace("/onboarding/welcome?noAccount=1" as any);
+    router.replace(NO_ACCOUNT_ROUTE as any);
     return;
   }
 

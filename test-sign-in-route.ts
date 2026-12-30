@@ -5,6 +5,7 @@
  * Run: npm run test:sign-in-route
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -116,6 +117,25 @@ const NO_ACCOUNT = "/onboarding/welcome?noAccount=1";
   assert.equal(left.inAccount, false);
   assert.equal(left.answers.goal, ALL.goal);
   console.log("PASS  answers left on the phone don't count as an account");
+
+  // Reopening the app while signed in to an account.
+  async function reopen(name: string, cloud: typeof state.cloud, lastRoute: string, expected: string) {
+    await AsyncStorage.clear();
+    await progress.saveOnboardingLastRoute(lastRoute);
+    state.cloud = cloud;
+    const got = await progress.resolveOnboardingResumeRoute(user.id);
+    if (got !== expected) failed++;
+    console.log(`${got === expected ? "PASS" : "FAIL"}  reopen: ${name} → ${got}`);
+  }
+  await reopen("empty account, last on Welcome", {}, "/onboarding/welcome", NO_ACCOUNT);
+  await reopen("offline: never claims there's no account", "error", "/onboarding/welcome", "/onboarding/welcome");
+  await reopen("chose to set up a new account", {}, "/onboarding/problem-hook", "/onboarding/problem-hook");
+  await reopen("answers in the account", ALL, "/onboarding/welcome", "/onboarding/building-profile");
+
+  // A Modal here gets stuck, invisible, over the buttons when Google's window closes.
+  const welcome = readFileSync("app/onboarding/welcome.tsx", "utf8");
+  assert.doesNotMatch(welcome, /<Modal\b/, "Welcome must draw its sheets in the screen, not in a Modal");
+  console.log("PASS  Welcome doesn't use a Modal");
 
   console.log(failed ? `\n${failed} failed` : "\nAll checks passed.");
   process.exit(failed ? 1 : 0);

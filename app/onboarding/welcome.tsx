@@ -39,7 +39,6 @@ import {
   TouchableWithoutFeedback,
   View,
 } from "react-native";
-import { Modal } from "@/components/FramedModal";
 import Animated, {
   Easing,
   runOnJS,
@@ -189,6 +188,12 @@ export default function WelcomeScreen() {
     );
   };
 
+  /** At once, with no slide: something else is taking its place. */
+  const hideSignInSheet = () => {
+    setShowSignInSheet(false);
+    sheetTranslateY.value = SHEET_HEIGHT;
+  };
+
   const closeNewAccountSheet = (onClosed?: () => void) => {
     setNewAccountSheetClosing(true);
     newAccountTranslateY.value = withTiming(
@@ -257,7 +262,7 @@ export default function WelcomeScreen() {
       // the app would bounce back here, and linking would take their subscription along.
       if (!(await loadAccountAnswers(user.id)).inAccount) {
         setLoading(null);
-        setShowSignInSheet(false);
+        hideSignInSheet();
         await showNoAccountFound();
         return;
       }
@@ -265,7 +270,7 @@ export default function WelcomeScreen() {
       // Covers this screen until the next one opens.
       const finished = finishSignIn();
       setLoading(null);
-      setShowSignInSheet(false);
+      hideSignInSheet();
       await finished;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Sign in failed");
@@ -299,148 +304,145 @@ export default function WelcomeScreen() {
         </Animated.View>
       </SafeAreaView>
 
-      <Modal
-        visible={showSignInSheet || sheetClosing}
-        transparent
-        animationType="none"
-        onRequestClose={closeSignInSheet}
-      >
-        <TouchableWithoutFeedback onPress={closeSignInSheet}>
-          <View style={styles.sheetOverlay}>
-            <TouchableWithoutFeedback>
-              <Animated.View
-                style={[
-                  styles.sheetContainer,
-                  { paddingBottom: Math.max(insets.bottom, Spacing.lg) },
-                  sheetAnimatedStyle,
-                ]}
-              >
-                <TouchableOpacity
-                  onPress={closeSignInSheet}
-                  style={styles.sheetHandleTouchArea}
-                  activeOpacity={1}
-                  disabled={!!loading}
+      {/* Both sheets are drawn in this screen, never in a Modal. Google's sign-in window is
+          still sliding away when they swap, and iOS then drops the change, leaving an
+          invisible Modal over the screen that swallows every tap. */}
+      {showSignInSheet || sheetClosing ? (
+        <View style={styles.sheetLayer} accessibilityViewIsModal>
+          <TouchableWithoutFeedback onPress={closeSignInSheet} accessible={false}>
+            <View style={styles.sheetOverlay}>
+              <TouchableWithoutFeedback accessible={false}>
+                <Animated.View
+                  style={[
+                    styles.sheetContainer,
+                    { paddingBottom: Math.max(insets.bottom, Spacing.lg) },
+                    sheetAnimatedStyle,
+                  ]}
                 >
-                  <View style={styles.sheetHandle} />
-                </TouchableOpacity>
-                <View style={styles.sheetBody}>
-                  {error ? (
-                    <View style={styles.sheetError}>
-                      <Ionicons
-                        name="alert-circle"
-                        size={rp(18)}
-                        color={Colors.error}
-                      />
-                      <Text style={styles.sheetErrorText}>{error}</Text>
-                    </View>
-                  ) : null}
-                  <View style={styles.sheetButtons}>
-                    <TouchableOpacity
-                      style={[styles.providerBtn, styles.appleBtn]}
-                      onPress={() => handleSignInWithProvider("apple")}
-                      disabled={!!loading}
-                      activeOpacity={0.8}
-                    >
-                      {loading === "apple" ? (
-                        <ActivityIndicator
-                          size="small"
-                          color={Colors.primary}
+                  <TouchableOpacity
+                    onPress={closeSignInSheet}
+                    style={styles.sheetHandleTouchArea}
+                    activeOpacity={1}
+                    disabled={!!loading}
+                  >
+                    <View style={styles.sheetHandle} />
+                  </TouchableOpacity>
+                  <View style={styles.sheetBody}>
+                    {error ? (
+                      <View style={styles.sheetError}>
+                        <Ionicons
+                          name="alert-circle"
+                          size={rp(18)}
+                          color={Colors.error}
                         />
-                      ) : (
-                        <>
-                          <Ionicons name="logo-apple" size={rp(24)} color="#FFF" />
-                          <Text
-                            style={[
-                              styles.providerBtnText,
-                              styles.appleBtnText,
-                            ]}
-                          >
-                            Sign in with Apple
-                          </Text>
-                        </>
-                      )}
-                    </TouchableOpacity>
-                    <TouchableOpacity
-                      style={[styles.providerBtn, styles.googleBtn]}
-                      onPress={() => handleSignInWithProvider("google")}
-                      disabled={!!loading}
-                      activeOpacity={0.8}
-                    >
-                      {loading === "google" ? (
-                        <ActivityIndicator
-                          size="small"
-                          color={Colors.primary}
-                        />
-                      ) : (
-                        <>
-                          <Ionicons
-                            name="logo-google"
-                            size={rp(24)}
-                            color="#374151"
+                        <Text style={styles.sheetErrorText}>{error}</Text>
+                      </View>
+                    ) : null}
+                    <View style={styles.sheetButtons}>
+                      <TouchableOpacity
+                        style={[styles.providerBtn, styles.appleBtn]}
+                        onPress={() => handleSignInWithProvider("apple")}
+                        disabled={!!loading}
+                        activeOpacity={0.8}
+                      >
+                        {loading === "apple" ? (
+                          <ActivityIndicator
+                            size="small"
+                            color={Colors.primary}
                           />
-                          <Text
-                            style={[
-                              styles.providerBtnText,
-                              styles.googleBtnText,
-                            ]}
-                          >
-                            Sign in with Google
-                          </Text>
-                        </>
-                      )}
-                    </TouchableOpacity>
+                        ) : (
+                          <>
+                            <Ionicons name="logo-apple" size={rp(24)} color="#FFF" />
+                            <Text
+                              style={[
+                                styles.providerBtnText,
+                                styles.appleBtnText,
+                              ]}
+                            >
+                              Sign in with Apple
+                            </Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                      <TouchableOpacity
+                        style={[styles.providerBtn, styles.googleBtn]}
+                        onPress={() => handleSignInWithProvider("google")}
+                        disabled={!!loading}
+                        activeOpacity={0.8}
+                      >
+                        {loading === "google" ? (
+                          <ActivityIndicator
+                            size="small"
+                            color={Colors.primary}
+                          />
+                        ) : (
+                          <>
+                            <Ionicons
+                              name="logo-google"
+                              size={rp(24)}
+                              color="#374151"
+                            />
+                            <Text
+                              style={[
+                                styles.providerBtnText,
+                                styles.googleBtnText,
+                              ]}
+                            >
+                              Sign in with Google
+                            </Text>
+                          </>
+                        )}
+                      </TouchableOpacity>
+                    </View>
                   </View>
-                </View>
-              </Animated.View>
-            </TouchableWithoutFeedback>
-          </View>
-        </TouchableWithoutFeedback>
-      </Modal>
-
-      <Modal
-        visible={showNewAccountSheet || newAccountSheetClosing}
-        transparent
-        animationType="none"
-        onRequestClose={() => closeNewAccountSheet()}
-      >
-        <View style={styles.sheetBackdrop} />
-        <Animated.View
-          style={[
-            styles.newAccountSheetContainer,
-            { paddingBottom: Math.max(insets.bottom, Spacing.lg) },
-            newAccountSheetAnimatedStyle,
-          ]}
-          pointerEvents="box-none"
-        >
-          <View style={styles.newAccountSheetContent}>
-            <View style={styles.sheetHandle} />
-            <View style={styles.newAccountIconWrap}>
-              <Ionicons name="person-outline" size={rp(28)} color={Colors.primary} />
+                </Animated.View>
+              </TouchableWithoutFeedback>
             </View>
-            <Text style={styles.newAccountHeading}>No account found</Text>
-            <Text style={styles.newAccountBody}>
-              {triedEmail
-                ? `There's no Gutsy account for ${triedEmail} yet. If you signed up with Apple or another Google account, use that instead.`
-                : "There's no Gutsy account for this Apple sign-in yet. If you signed up with Google, use that instead."}
-            </Text>
-            <TouchableOpacity
-              style={styles.newAccountPrimaryBtn}
-              onPress={handleTryAnotherSignIn}
-              activeOpacity={0.85}
-              accessibilityRole="button"
-            >
-              <Text style={styles.newAccountPrimaryBtnText}>Try another sign-in</Text>
-            </TouchableOpacity>
-            <OnboardingButton
-              title="Set up a new account"
-              onPress={handleStartOnboarding}
-              variant="text"
-              style={styles.newAccountSecondaryBtn}
-              textStyle={styles.signInText}
-            />
-          </View>
-        </Animated.View>
-      </Modal>
+          </TouchableWithoutFeedback>
+        </View>
+      ) : null}
+
+      {showNewAccountSheet || newAccountSheetClosing ? (
+        <View style={styles.sheetLayer} accessibilityViewIsModal>
+          <View style={styles.sheetBackdrop} />
+          <Animated.View
+            style={[
+              styles.newAccountSheetContainer,
+              { paddingBottom: Math.max(insets.bottom, Spacing.lg) },
+              newAccountSheetAnimatedStyle,
+            ]}
+            pointerEvents="box-none"
+          >
+            <View style={styles.newAccountSheetContent}>
+              <View style={styles.sheetHandle} />
+              <View style={styles.newAccountIconWrap}>
+                <Ionicons name="person-outline" size={rp(28)} color={Colors.primary} />
+              </View>
+              <Text style={styles.newAccountHeading}>No account found</Text>
+              <Text style={styles.newAccountBody}>
+                {triedEmail
+                  ? `There's no Gutsy account for ${triedEmail} yet. If you signed up with Apple or another Google account, use that instead.`
+                  : "There's no Gutsy account for this Apple sign-in yet. If you signed up with Google, use that instead."}
+              </Text>
+              <TouchableOpacity
+                style={styles.newAccountPrimaryBtn}
+                onPress={handleTryAnotherSignIn}
+                activeOpacity={0.85}
+                accessibilityRole="button"
+              >
+                <Text style={styles.newAccountPrimaryBtnText}>Try another sign-in</Text>
+              </TouchableOpacity>
+              <OnboardingButton
+                title="Set up a new account"
+                onPress={handleStartOnboarding}
+                variant="text"
+                style={styles.newAccountSecondaryBtn}
+                textStyle={styles.signInText}
+              />
+            </View>
+          </Animated.View>
+        </View>
+      ) : null}
 
       {finishing ? (
         <FinishingSignIn
@@ -494,6 +496,13 @@ const styles = StyleSheet.create({
     color: "#6B7A6D",
     fontSize: rf(14),
     fontWeight: "500",
+  },
+  sheetLayer: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
   sheetOverlay: {
     flex: 1,

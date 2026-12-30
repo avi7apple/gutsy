@@ -20,6 +20,9 @@ import { supabase } from "@/lib/supabase";
 const LAST_ROUTE_KEY = "onboarding_last_route";
 const QUESTIONNAIRE_COMPLETE_KEY = "onboarding_questionnaire_complete";
 
+/** Welcome, with the "No account found" message open. */
+export const NO_ACCOUNT_ROUTE = "/onboarding/welcome?noAccount=1";
+
 const PRE_GOAL_ROUTES = [
   "/onboarding/welcome",
   "/onboarding/problem-hook",
@@ -177,6 +180,20 @@ function resolveQuestionnaireRoute(profile: OnboardingProfile): string | null {
  * first unanswered question).
  */
 export async function resolveOnboardingResumeRoute(userId?: string): Promise<string> {
+  const route = await resolveResumeScreen(userId);
+  if (!userId || route !== "/onboarding/welcome") return route;
+
+  // Signed in, yet back at the start: an empty account, usually from the wrong sign-in
+  // button. Say so instead of showing a Welcome that looks signed out. Only when the
+  // account was really read: offline, a customer's account looks empty too.
+  try {
+    return (await loadAccountAnswers(userId)).inAccount ? route : NO_ACCOUNT_ROUTE;
+  } catch {
+    return route;
+  }
+}
+
+async function resolveResumeScreen(userId?: string): Promise<string> {
   if (userId) {
     await hydrateOnboardingFromCloud(userId);
   }
