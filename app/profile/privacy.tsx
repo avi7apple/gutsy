@@ -13,7 +13,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-const LAST_UPDATED = "December 25, 2026";
+const LAST_UPDATED = "December 31, 2026";
 
 const SECTIONS: { title: string; body: string[] }[] = [
   {
@@ -38,6 +38,8 @@ const SECTIONS: { title: string; body: string[] }[] = [
       "Scan and shopping data: food and product names, barcodes, analysis results, scores, saved products, shopping trips, and timestamps.",
       "Photos: photos you take of products or groceries are sent for analysis when needed. Product label photos may also be stored with your account to support scan results and history.",
       "Usage data: screens you open, features you use, products you scan, searches you type, and purchase steps.",
+      "Approximate location: a rough location, such as your city or region, estimated from your internet address. We do not use GPS or your precise location.",
+      "Feedback: messages you send us in the app, along with the product they are about.",
       "Diagnostics: crash reports, errors, performance data, and basic device details such as model, system version, and region.",
       "Subscription data: your plan, trial, and purchase status. Apple or Google handles your payment; we never receive your card number.",
     ],
@@ -48,6 +50,7 @@ const SECTIONS: { title: string; body: string[] }[] = [
       "To provide app functionality (scan analysis, history, profile, and account features).",
       "To personalize scores, swaps, and suggestions using your goal, allergy, sensitivity, and diet answers.",
       "To understand how the app is used, including how use differs by goal, diet, or allergy, so we can improve it.",
+      "To read your feedback and correct product details or scores.",
       "To maintain security, troubleshoot issues, and fix crashes.",
       "To communicate essential account or service updates.",
       "We do not use your information for advertising or to track you across other companies’ apps and websites.",
@@ -64,8 +67,8 @@ const SECTIONS: { title: string; body: string[] }[] = [
     title: "6. How We Share Information",
     body: [
       "We share data only with the service providers needed to run Gutsy:",
-      "Supabase: stores your account, answers, scans, and any stored photos.",
-      "PostHog: product analytics. It receives usage data linked to your account ID, along with your goal, bloating, allergy, sensitivity, and diet answers.",
+      "Supabase: stores your account, answers, scans, feedback, and any stored photos.",
+      "PostHog: product analytics. It receives usage data and approximate location linked to your account ID, along with your goal, bloating, allergy, sensitivity, and diet answers.",
       "Sentry: crash reports and diagnostics.",
       "AI providers (such as Microsoft Azure OpenAI or Groq): analyze product details and photos. Requests may include your goal, allergy, sensitivity, bloating, and diet answers, but not your name or email.",
       "RevenueCat, Apple, and Google: run subscriptions and purchases.",
