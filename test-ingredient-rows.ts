@@ -2,19 +2,28 @@
  * The ingredient list shows each ingredient once, under a name close to the label.
  * Run with: npm run test:ingredient-rows
  */
+import { readFileSync } from "node:fs";
 import { lookupAdditiveProfile } from "@/lib/additive-profiles";
 import { hasPotassiumBromate } from "@/lib/bromate";
 import { buildHealthFlags } from "@/lib/health-flags";
 import { isSameIngredient, libraryAnalyzeIngredients, type AnalyzedIngredient } from "@/lib/ingredient-analysis";
 import { isNotAnIngredient } from "@/lib/ingredient-library";
 import { parseProductIngredientList } from "@/lib/ingredient-normalize";
+import { OFF_BARCODE_FIELDS, OFF_PACKAGING_FIELDS } from "@/lib/off-image-utils";
 import { buildAtAGlance } from "@/lib/product-at-a-glance";
-import type { ProductInfo } from "@/lib/product-lookup";
-import { mapAnalysisItemsToProductIngredients, prepareIngredientsForDisplay } from "@/lib/product-ingredients";
+import { offProductToInfo, type ProductInfo } from "@/lib/product-lookup";
+import { describePackaging, isPackedInPlastic } from "@/lib/packaging";
+import {
+  countProductAdditives,
+  isAdditiveRow,
+  mapAnalysisItemsToProductIngredients,
+  prepareIngredientsForDisplay,
+} from "@/lib/product-ingredients";
 import { buildScanDescription, firstIngredients } from "@/lib/scan-description";
 import { detectAdditives } from "@/lib/scan-result/additive-detection";
 import { computeScores } from "@/lib/scoring-engine";
 import { detectSeedOils } from "@/lib/seed-oils";
+import { markPackagingAsked, PACKAGING_FIELDS, packagingWasAsked } from "@/supabase/functions/off-product-cache/packaging";
 import type { ScanResult } from "@/types/scan";
 
 let failures = 0;
@@ -23,15 +32,16 @@ function check(ok: boolean, msg: string) {
   if (!ok) failures++;
 }
 
-function rowsFor(label: string, name: string, saved?: string[]) {
+function displayFor(label: string, name: string, saved?: string[]) {
   const list = parseProductIngredientList(label) ?? [];
   const analysis = libraryAnalyzeIngredients(list, name);
   const items: AnalyzedIngredient[] = saved
     ? saved.map((displayName) => ({ displayName, impact: "moderate", whyMatters: "Saved by an older version." }))
     : analysis.items;
   const result = { product_name: name, ingredients: list, analysis: { ingredientAnalysis: { ...analysis, items } } };
-  return prepareIngredientsForDisplay(mapAnalysisItemsToProductIngredients(items, name), result as unknown as ScanResult).ingredients;
+  return prepareIngredientsForDisplay(mapAnalysisItemsToProductIngredients(items, name), result as unknown as ScanResult);
 }
+const rowsFor = (label: string, name: string, saved?: string[]) => displayFor(label, name, saved).ingredients;
 const repeats = (names: string[]) => names.filter((n, i) => names.some((m, j) => j < i && isSameIngredient(m, n)));
 
 const POP_TARTS =
@@ -158,6 +168,74 @@ const [withBromate, without] = [score(BREAD), score(BREAD.replace(" potassium br
 check(withBromate < without, `bromate lowers the score (${without} → ${withBromate})`);
 const [bromatedScore, plainScore] = [score("Enriched bromated flour, water, yeast, salt"), score("Enriched flour, water, yeast, salt")];
 check(bromatedScore < plainScore, `bromated flour scores below plain flour (${plainScore} → ${bromatedScore})`);
+
+// The "Additive" tags and the header's additive count must agree.
+const CHOLULA = "tomato, onion, jalapeño pepper, distilled vinegar, water, tomato paste, salt, dehydrated garlic, arbol pepper, cumin, dehydrated cilantro, spices, natural flavor";
+const NATURE_VALLEY = "Whole Grain Oats, Sugar, Canola Oil, Rice Flour, Honey, Salt, Brown Sugar Syrup, Baking Soda, Soy Lecithin, Natural Flavor. CONTAINS SOY; MAY CONTAIN PEANUT, ALMOND AND PECAN INGREDIENTS";
+const ADDITIVES: [string, string, string[], number][] = [
+  ["Cholula salsa", CHOLULA, ["Natural Flavors"], 1],
+  ["Nature Valley bars", NATURE_VALLEY, ["Soy Lecithin", "Natural Flavors"], 2],
+  ["real additives the score's list doesn't name", "water, sugar, cream, milk, eggs, cocoa, salt, titanium dioxide, stevia leaf extract, silicon dioxide, vitamin A, gelatin", ["Titanium Dioxide", "Stevia", "Silicon Dioxide"], 3],
+  ["an additive near the top of the label", "water, maltodextrin, salt", ["Maltodextrin"], 1],
+  ["a line that is mostly digits", "sugar, corn syrup, yellow 5 & 6, red 40", ["Red 40 (Allura Red)", "Yellow 5/6"], 2],
+];
+for (const [what, label, tags, count] of ADDITIVES) {
+  const { ingredients, additivesCount } = displayFor(label, "Food");
+  const tagged = ingredients.filter(isAdditiveRow).map((x) => x.name);
+  check(tagged.join() === tags.join() && additivesCount === count, `${what}: ${additivesCount} additives, tagged ${tagged.join(", ")}`);
+  check(countProductAdditives({ name: "Food", ingredients: label }) === count, `${what}: the swap comparison counts the same`);
+}
+const chips = displayFor("oats, honey, chocolate chips (sugar, cocoa butter, soy lecithin), salt", "Granola");
+check(
+  chips.additivesCount === 1 && chips.ingredients.filter((x) => x.additivesInside?.join() === "Lecithin").length === 1,
+  "an additive inside the chocolate chips is counted and named on their row",
+);
+const listed = displayFor("water, preservatives (potassium sorbate, sodium propionate), salt", "Dip");
+check(listed.additivesCount === 2, `"preservatives (A, B)" is two additives (${listed.additivesCount})`);
+const oldRoles = prepareIngredientsForDisplay(
+  [{ ...chips.ingredients[0], name: "Arbol Pepper", role: "Additive" }, { ...chips.ingredients[0], name: "Natural Flavors", role: "Flavoring" }],
+  { product_name: "Salsa", ingredients: parseProductIngredientList(CHOLULA), analysis: {} } as unknown as ScanResult,
+);
+check(
+  oldRoles.additivesCount === 1 && oldRoles.ingredients.filter(isAdditiveRow).map((x) => x.name).join() === "Natural Flavors",
+  "a scan saved with the wrong tags comes out right",
+);
+
+// Packaging is only what the record says; a guess once put "plastic" on glass jars.
+const PACKED: [string, Record<string, unknown>, string, boolean][] = [
+  ["marinara in a glass jar", { packaging_tags: ["en:glass-jar", "en:glass-jar"], packaging_materials_tags: [] }, "Glass", false],
+  ["bars in plastic wrappers and a box", { packaging_tags: ["en:wrapper", "en:card-box", "en:mixed-plastic-packet"], packaging_materials_tags: ["en:plastic"] }, "Plastic, Paper or cardboard", true],
+  ["a bottle listed by its plastic code", { packaging_materials_tags: ["en:pet-1-polyethylene-terephthalate"] }, "Plastic", true],
+  ["a glass jar with a plastic lid", { packaging_tags: ["en:glass-jar", "en:plastic-lid"] }, "Glass, Plastic", false],
+  ["a plastic-free pouch", { packaging_tags: ["en:plastic-free"] }, "Not listed", false],
+  ["a drink with no packaging listed", { categories: "Beverages, Sodas" }, "Not listed", false],
+  ["a snack with empty packaging lists", { packaging_tags: [], packaging_materials_tags: [] }, "Not listed", false],
+];
+for (const [what, fields, want, plastic] of PACKED) {
+  const info = offProductToInfo({ product_name: "Food", ingredients_text: "tomatoes, salt", ...fields }, "0099482455705")!;
+  const atAGlance = buildAtAGlance(info);
+  const flagged = buildHealthFlags({ atAGlance, ingredientsText: info.ingredients ?? "" }).some((f) => f.name === "Microplastic risk");
+  check(atAGlance.packaging === want && flagged === plastic, `${what}: ${atAGlance.packaging}, plastic flag ${flagged ? "on" : "off"}`);
+  check(
+    JSON.stringify(computeScores(info)) === JSON.stringify(computeScores({ ...info, packagingTags: undefined })),
+    `${what}: packaging doesn't change the score`,
+  );
+}
+// The shared server cache stores packaging without changing the list installed apps match rows by.
+const serverCode = readFileSync("supabase/functions/off-product-cache/index.ts", "utf8");
+check(serverCode.includes(`"${OFF_BARCODE_FIELDS}"`), "the server's field list is the app's");
+check(OFF_BARCODE_FIELDS.endsWith("images,completeness,unique_scans_n,countries_tags") && !OFF_BARCODE_FIELDS.includes("packaging"), "the cache key is still the one installed apps use");
+check(PACKAGING_FIELDS === OFF_PACKAGING_FIELDS, "phone and server ask for the same packaging fields");
+const storedBefore = { product_name: "Marinara", ingredients_text: "tomatoes, salt" };
+const storedNow = markPackagingAsked(storedBefore);
+check(!packagingWasAsked(storedBefore) && packagingWasAsked(storedNow), "a product stored without packaging is fetched once more, not every time");
+check(buildAtAGlance(offProductToInfo(storedNow, "0099482455705")!).packaging === "Not listed", "a stored product with no packaging says so");
+check(
+  buildAtAGlance(offProductToInfo(markPackagingAsked({ ...storedBefore, packaging_tags: ["en:glass-jar"] }), "0099482455705")!).packaging === "Glass",
+  "a stored product keeps its packaging",
+);
+
+check(describePackaging(undefined) === "Not listed" && !isPackedInPlastic("Not listed"), "no packaging data is never plastic");
 
 console.log(failures ? `\n${failures} check(s) failed.` : "\nAll checks passed.");
 process.exit(failures ? 1 : 0);

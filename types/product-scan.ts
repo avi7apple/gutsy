@@ -15,6 +15,7 @@ export interface AtAGlanceAdditive {
 }
 
 export interface AtAGlance {
+  /** Shown to people: matches the rows tagged "Additive". The score has its own, shorter list. */
   additivesCount: number;
   additives: AtAGlanceAdditive[];
   topFlags: string[];
@@ -22,7 +23,10 @@ export interface AtAGlance {
   processingLevel: string;
   sugarAliasCount: number;
   allergens: string[];
+  /** What the product record lists ("Glass"), or "Not listed". */
   packaging: string;
+  /** The record's own tags. Missing on scans saved when packaging was still a guess, so those stay unlisted. */
+  packagingTags?: string[];
   realFoodRatio: number;
   /** Ingredient lines classified as recognizable whole-food (per real-food heuristic). */
   naturalIngredients?: string[];
@@ -41,6 +45,8 @@ export type QuantityTier = "major" | "moderate" | "trace";
 export interface ProductIngredient {
   name: string;
   role: string;
+  /** Additives printed only inside this ingredient's brackets, so they have no row of their own. */
+  additivesInside?: string[];
   level: IngredientLevel;
   badge: string;
   /** 0-based position on the ingredients label. */

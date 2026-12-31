@@ -123,15 +123,6 @@ export function novaLevelToLabel(level: NovaLevel): string {
   }
 }
 
-export function inferPackaging(categories?: string, name?: string): string {
-  const text = `${categories ?? ""} ${name ?? ""}`.toLowerCase();
-  if (/beverage|drink|soda|water/.test(text)) return "Plastic bottle";
-  if (/canned|can\b/.test(text)) return "Metal can";
-  if (/glass|jar/.test(text)) return "Glass jar";
-  if (/box|carton/.test(text)) return "Paper/cardboard";
-  return "Plastic pouch or wrapper";
-}
-
 export function computeHealthSignals(
   product: ProductInfo,
   ingredientList?: string[],

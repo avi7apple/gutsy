@@ -5,6 +5,7 @@
  * per-100 g nutrition so both products are measured the same way.
  */
 import { buildAtAGlance } from "@/lib/product-at-a-glance";
+import { countProductAdditives } from "@/lib/product-ingredients";
 import type { ProductInfo } from "@/lib/product-lookup";
 
 export type SwapFactWinner = "alternative" | "scanned";
@@ -96,11 +97,13 @@ export function compareForSwap(scanned: ProductInfo, alternative: ProductInfo): 
     push({ key: "seedOils", label: "Seed oils", scanned: a.seedOils ?? "None", alternative: b.seedOils ?? "None", weight: 3 }, !b.seedOils);
   }
 
-  if (a.additivesCount !== b.additivesCount) {
-    const diff = Math.abs(a.additivesCount - b.additivesCount);
+  const additivesA = countProductAdditives(scanned);
+  const additivesB = countProductAdditives(alternative);
+  if (additivesA !== additivesB) {
+    const diff = Math.abs(additivesA - additivesB);
     push(
-      { key: "additives", label: "Additives", scanned: String(a.additivesCount), alternative: String(b.additivesCount), weight: Math.min(3, 1 + diff / 2) },
-      b.additivesCount < a.additivesCount,
+      { key: "additives", label: "Additives", scanned: String(additivesA), alternative: String(additivesB), weight: Math.min(3, 1 + diff / 2) },
+      additivesB < additivesA,
     );
   }
 

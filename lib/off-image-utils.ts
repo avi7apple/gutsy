@@ -140,6 +140,13 @@ export const OFF_PRODUCT_IMAGE_FIELDS =
  */
 export const OFF_BARCODE_FIELDS = `${OFF_PRODUCT_IMAGE_FIELDS},images,completeness,unique_scans_n,countries_tags`;
 
+/**
+ * Packaging, asked for on barcode lookups by the phone and by the shared server cache
+ * (supabase/functions/off-product-cache/packaging.ts). Not part of OFF_BARCODE_FIELDS:
+ * that list is the cache's key, and changing it cuts off installed copies of the app.
+ */
+export const OFF_PACKAGING_FIELDS = "packaging_tags,packaging_materials_tags";
+
 /** Heuristic OFF URLs without a revision segment (e.g. front_en.200.jpg) almost always 404. */
 export function isHeuristicOffImageUrl(url: string | undefined): boolean {
   if (!url) return false;

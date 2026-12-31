@@ -12,8 +12,7 @@ import { prefetchMenuItemImage } from "@/lib/prefetch-discover-assets";
 import { getOnboardingProfile, type OnboardingProfile } from "@/lib/onboarding-storage";
 import { persistMealScan, resolveAuthUserForPersist } from "@/lib/persist-meal-scan";
 import { checkAndTriggerScanAchievements } from "@/lib/notification-integration";
-import { checkAndTriggerReview } from "@/lib/review-prompt";
-import { ReviewPromptModal } from "@/components/ReviewPromptModal";
+import { requestReviewOnce } from "@/lib/review-prompt";
 import type { AlternativeProduct } from "@/lib/product-alternatives";
 import { getPreparedSwaps, openProductPage, peekPreparedProduct } from "@/lib/preload/prepared-products";
 import { loadSavedScan, peekSavedScan, peekSavedScanSwaps, rescoreSavedAlternatives } from "@/lib/saved-scan";
@@ -41,7 +40,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 async function checkAchievementsAfterScan(
   userId: string,
   gutScore: number | null | undefined,
-  onShowReview: () => void,
+  /** False once the person has left the result: the review prompt would interrupt something else. */
+  stillHere: () => boolean,
 ) {
   await new Promise<void>((r) => setTimeout(r, 1500));
   const { data } = await supabase
@@ -56,11 +56,7 @@ async function checkAchievementsAfterScan(
     gutScore ?? undefined,
   );
   // Reuse the already-fetched (post-delay) profile so total_scans is fresh.
-  void checkAndTriggerReview(
-    data.total_scans ?? 0,
-    gutScore ?? undefined,
-    onShowReview,
-  );
+  if (stillHere()) void requestReviewOnce(data.total_scans ?? 0);
 }
 
 export default function ScanResultScreen() {
@@ -124,7 +120,6 @@ export default function ScanResultScreen() {
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [alternativesLoading, setAlternativesLoading] = useState(false);
-  const [reviewPromptVisible, setReviewPromptVisible] = useState(false);
   const alternativesRequestIdRef = useRef(0);
   const savedScanIdRef = useRef<string | null>(null);
   const [savedScanId, setSavedScanId] = useState<string | null>(null);
@@ -163,9 +158,7 @@ export default function ScanResultScreen() {
           void checkAchievementsAfterScan(
             user.id,
             scanResult.gut_score,
-            () => {
-              if (isMountedRef.current) setReviewPromptVisible(true);
-            },
+            () => isMountedRef.current,
           );
         });
       }
@@ -527,10 +520,6 @@ export default function ScanResultScreen() {
           }}
         />
       ) : null}
-      <ReviewPromptModal
-        visible={reviewPromptVisible}
-        onClose={() => setReviewPromptVisible(false)}
-      />
     </FadeIn>
   );
 }

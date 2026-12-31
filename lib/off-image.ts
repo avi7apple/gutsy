@@ -5,6 +5,7 @@ export {
   isHeuristicOffImageUrl,
   normalizeOffImageUrl,
   OFF_BARCODE_FIELDS,
+  OFF_PACKAGING_FIELDS,
   OFF_PRODUCT_IMAGE_FIELDS,
   pickBestFrontImage,
   pickOffImageUrl,

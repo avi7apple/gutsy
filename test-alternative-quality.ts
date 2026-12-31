@@ -3,6 +3,7 @@
  * Cases are taken from real scans in the simulator (Oct 2026).
  * Run: npx tsx test-alternative-quality.ts
  */
+import "./scripts/shims/mock-native.cjs";
 import {
   brandFamilyKey,
   capAlternativesPerBrand,

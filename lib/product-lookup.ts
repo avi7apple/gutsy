@@ -24,9 +24,11 @@ import {
   standsAlone,
 } from "@/lib/off-record-quality";
 import { findRetailerCatalogEntry } from "@/lib/discover-retailer-catalog";
+import { offPackagingTags } from "@/lib/packaging";
 import { getGtinLookupVariants } from "@/lib/barcode-normalize";
 import {
   OFF_BARCODE_FIELDS,
+  OFF_PACKAGING_FIELDS,
   pickBestFrontImage,
   prefetchProductImage,
 } from "@/lib/off-image";
@@ -180,6 +182,8 @@ export interface ProductInfo {
   serving_g?: number;
   /** Open Food Facts countries it's sold in ("en:united-states"…), when known. */
   countries?: string[];
+  /** What Open Food Facts says it is packed in ("en:glass-jar"…), when the record says. */
+  packagingTags?: string[];
   /** Package size as printed ("51 g", "6 x 40 g"), when known. */
   quantity?: string;
   /** How many different people scanned it on Open Food Facts (search hits only). */
@@ -334,6 +338,7 @@ function enrichProduct(primary: ProductInfo, secondary?: ProductInfo | null): Pr
     categories: primary.categories || secondary.categories,
     serving_size_display: primary.serving_size_display ?? secondary.serving_size_display,
     servings_per_container: primary.servings_per_container ?? secondary.servings_per_container,
+    packagingTags: primary.packagingTags ?? secondary.packagingTags,
     nutrition: mergeNutrition(primary.nutrition ?? {}, secondary.nutrition ?? {}),
   };
 }
@@ -416,6 +421,7 @@ export function offProductToInfo(p: any, displayBarcode: string): ProductInfo | 
       const list = Array.isArray(p.countries_tags) ? p.countries_tags : Array.isArray(p.countries) ? p.countries : null;
       return list && list.length > 0 ? list.map(String) : undefined;
     })(),
+    packagingTags: offPackagingTags(p as Record<string, unknown>),
     source: "openfoodfacts",
   };
 }
@@ -437,7 +443,7 @@ async function fetchOpenFoodFactsByCode(
     return null;
   }
 
-  const url = `https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${OFF_BARCODE_FIELDS}`;
+  const url = `https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${OFF_BARCODE_FIELDS},${OFF_PACKAGING_FIELDS}`;
   const doFetch = async (): Promise<Response> =>
     fetchWithTimeout(url, {
       headers: {

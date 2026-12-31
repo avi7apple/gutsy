@@ -2,63 +2,36 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const REVIEW_PROMPTED_KEY = "gutsy_review_prompted_v1";
 
-export async function hasBeenPromptedForReview(): Promise<boolean> {
-  try {
-    const val = await AsyncStorage.getItem(REVIEW_PROMPTED_KEY);
-    return val === "true";
-  } catch {
-    return false;
-  }
-}
+/** Scans before we ask: enough to have an opinion of the app. */
+export const REVIEW_MIN_SCANS = 5;
 
-export async function markReviewPrompted(): Promise<void> {
-  try {
-    await AsyncStorage.setItem(REVIEW_PROMPTED_KEY, "true");
-  } catch {
-    // non-fatal
-  }
-}
-
-export function shouldShowReview(totalScans: number, gutScore?: number): boolean {
-  return totalScans >= 5 || (gutScore !== undefined && gutScore >= 70);
-}
+type StoreReviewModule = Pick<typeof import("expo-store-review"), "isAvailableAsync" | "requestReview">;
 
 /**
- * After a scan saves, call this to gate and trigger the review pre-prompt.
- * Fires onShow after a 2.5s delay at an emotional peak moment.
- * Only ever shows once per device install (guarded by AsyncStorage flag).
+ * Asks for an App Store rating with Apple's own prompt, once per install.
+ *
+ * App Review Guideline 5.6.1 disallows custom review prompts, so there must be no
+ * question of ours in front of it ("Are you enjoying Gutsy?") and nothing that sends
+ * only happy users to it. The product's score doesn't matter for the same reason.
+ *
+ * Apple decides whether the prompt really appears, and never shows it in TestFlight;
+ * there we don't use up the one ask.
  */
-/**
- * After a scan saves, call this to gate and trigger the review pre-prompt.
- * Call AFTER any existing delays (e.g. the 1.5s streak-settle wait) so the
- * modal appears promptly rather than stacking delays.
- * Only ever shows once per device install (guarded by AsyncStorage flag).
- */
-export async function checkAndTriggerReview(
+export async function requestReviewOnce(
   totalScans: number,
-  gutScore: number | undefined,
-  onShow: () => void,
-): Promise<void> {
+  loadStoreReview: () => Promise<StoreReviewModule> = () => import("expo-store-review"),
+): Promise<boolean> {
+  if (totalScans < REVIEW_MIN_SCANS) return false;
   try {
-    console.log("[review] Checking review prompt", { totalScans, gutScore });
-    if (!shouldShowReview(totalScans, gutScore)) {
-      console.log("[review] shouldShowReview returned false");
-      return;
-    }
-    const prompted = await hasBeenPromptedForReview();
-    console.log("[review] hasBeenPromptedForReview:", prompted);
-    if (prompted) return;
-    console.log("[review] Triggering modal");
-    onShow();
+    if ((await AsyncStorage.getItem(REVIEW_PROMPTED_KEY)) === "true") return false;
+    const StoreReview = await loadStoreReview();
+    if (!(await StoreReview.isAvailableAsync())) return false;
+    // Saved first: if this fails we would rather not ask than ask again and again.
+    await AsyncStorage.setItem(REVIEW_PROMPTED_KEY, "true");
+    await StoreReview.requestReview();
+    return true;
   } catch (e) {
-    console.error("[review] Error in checkAndTriggerReview:", e);
-  }
-}
-
-export async function resetReviewPromptFlag(): Promise<void> {
-  try {
-    await AsyncStorage.removeItem(REVIEW_PROMPTED_KEY);
-  } catch {
-    // ignore
+    console.warn("[review] Could not ask for a review:", e);
+    return false;
   }
 }

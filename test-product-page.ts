@@ -2,6 +2,7 @@
  * The product page opens as soon as the score is known, with the description and the
  * recall row filling in as they arrive. Text that has been shown must never be swapped
  * for other text, and nothing may claim "no recall" before the FDA has answered.
+ * Also here: the plastic flag, the swap card's wording and the App Store review prompt.
  * No network: fetch and the shared cache are fakes.
  * Run: npm run test:product-page
  */
@@ -116,6 +117,53 @@ async function main() {
     check("but it doesn't count as finished", !prepared.isProductPrepared(product.barcode));
     await building;
     check("until everything is in", prepared.isProductPrepared(product.barcode) && !prepared.peekPreparedProduct(product.barcode)!.result.analysis_pending);
+  }
+
+  // The plastic flag comes from the record, survives saving, and older saved guesses don't count.
+  {
+    const { getProductInsightFromScan } = await import("@/lib/scan-result/map-legacy-scan");
+    const { analyzeScan } = await import("@/lib/analyze-scan");
+    const pageFor = async (n: number, packagingTags?: string[]) => {
+      // Plain food: the card shows five flags, and this one ranks last among the risks.
+      const product = { ...record(n), ingredients: "tomatoes, olive oil, basil, natural flavor", nutrition: { calories: 60, sugar_g: 3, fiber_g: 2 }, packagingTags };
+      shared.records[product.barcode] = product;
+      const result = await analyzeScan({ scan_type: "barcode", barcode: product.barcode }, null);
+      return JSON.parse(JSON.stringify(result)) as ScanResult;
+    };
+    const flagged = (r: ScanResult) => getProductInsightFromScan(r).healthFlags.some((f) => f.name === "Microplastic risk");
+    const [plastic, glass, unlisted] = [await pageFor(4, ["en:plastic-bag"]), await pageFor(5, ["en:glass-jar"]), await pageFor(6)];
+    check("plastic flag: on when the record says plastic", flagged(plastic));
+    check("plastic flag: off for glass, and when nothing is listed", !flagged(glass) && !flagged(unlisted));
+    insightOf(unlisted).atAGlance.packaging = "Plastic pouch or wrapper";
+    check("plastic flag: off for a saved scan whose packaging was guessed", !flagged(unlisted));
+    const page = getProductInsightFromScan(plastic);
+    check("header count = rows tagged Additive", page.atAGlance.additivesCount === 1 && page.ingredients.filter((i) => i.role === "Additive").length === 1);
+  }
+
+  // The swap card claims "better" only when it is.
+  {
+    const { swapCardCopy } = await import("@/lib/scan-result/swap-card-copy");
+    const all = (points: number) => Object.values(swapCardCopy(points)).join(" ");
+    check("swap card: a real gain says why it's better", swapCardCopy(12).action === "See why it's better");
+    check("swap card: a tie never says better", !/better|why/i.test(all(0)) && !/better|why/i.test(all(-3)));
+  }
+
+  // Apple's own review prompt, once per install, with no question of ours before it.
+  {
+    const { requestReviewOnce, REVIEW_MIN_SCANS } = await import("@/lib/review-prompt");
+    let asked = 0;
+    const store = (available: boolean) => async () => ({
+      isAvailableAsync: async () => available,
+      requestReview: async () => void asked++,
+    });
+    await requestReviewOnce(REVIEW_MIN_SCANS - 1, store(true));
+    check("review: not before the fifth scan", asked === 0);
+    await requestReviewOnce(REVIEW_MIN_SCANS, store(false));
+    check("review: nothing where Apple won't show it (TestFlight)", asked === 0);
+    await requestReviewOnce(REVIEW_MIN_SCANS, store(true));
+    check("review: Apple's prompt is asked for directly", asked === 1);
+    await requestReviewOnce(REVIEW_MIN_SCANS + 20, store(true));
+    check("review: only once per install", asked === 1);
   }
 
   console.log(failures === 0 ? "\nAll product page checks passed." : `\n${failures} check(s) failed.`);

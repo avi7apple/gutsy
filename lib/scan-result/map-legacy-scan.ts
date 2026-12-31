@@ -80,6 +80,7 @@ export function getProductInsightFromScan(
     imageUrl: chainMenuImage.productImageUrl,
     ingredients: result.ingredients?.join(", "),
     nutrition: result.nutrition ?? {},
+    packagingTags: result.analysis.productInsight?.atAGlance?.packagingTags,
     source: "openfoodfacts",
   };
 
@@ -87,7 +88,7 @@ export function getProductInsightFromScan(
 
   if (result.analysis.productInsight) {
     const pi = result.analysis.productInsight;
-    const { ingredients, totalAnalyzed } = prepareIngredientsForDisplay(pi.ingredients, result);
+    const { ingredients, totalAnalyzed, additivesCount } = prepareIngredientsForDisplay(pi.ingredients, result);
     const mergedAtAGlance = { ...pi.atAGlance, ...atAGlance };
     const merged: ProductInsight = {
       ...pi,
@@ -95,7 +96,7 @@ export function getProductInsightFromScan(
       healthGrade: gutsyScoreToHealthGrade(gutsyScore),
       ingredients,
       ingredientsAnalyzedCount: totalAnalyzed,
-      atAGlance: mergedAtAGlance,
+      atAGlance: { ...mergedAtAGlance, additivesCount },
       productImageUrl: chainMenuImage.productImageUrl ?? pi.productImageUrl,
       productImageSource: chainMenuImage.productImageSource ?? pi.productImageSource,
       productImageContentFit:
@@ -117,7 +118,7 @@ export function getProductInsightFromScan(
     return merged;
   }
 
-  const { ingredients, totalAnalyzed } = prepareIngredientsForDisplay(undefined, result);
+  const { ingredients, totalAnalyzed, additivesCount } = prepareIngredientsForDisplay(undefined, result);
   const healthFlags = deriveHealthFlags(result, atAGlance, "unknown", undefined, profile);
 
   return {
@@ -132,7 +133,7 @@ export function getProductInsightFromScan(
     gutReaction: result.analysis.summary || "This product has mixed effects on your overall health profile.",
     healthSummary: result.analysis.summary || "This product has mixed effects on your overall health profile.",
     recallStatus: "unknown",
-    atAGlance,
+    atAGlance: { ...atAGlance, additivesCount },
     ingredients,
     ingredientsAnalyzedCount: totalAnalyzed,
     healthFlags,

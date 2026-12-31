@@ -126,7 +126,7 @@ const E_CODE_MAP: Array<{ pattern: RegExp; name: string; category: AdditiveCateg
  * calcium carbonate, ascorbic acid, CO2…). Labels that spell these out by name
  * aren't counted as additives, so their bare codes aren't either.
  */
-const BENIGN_ADDITIVE_CODES = new Set(["170", "290", "300", "301", "304", "306", "307", "500", "501", "503", "504", "941", "948"]);
+export const BENIGN_ADDITIVE_CODES = new Set(["170", "290", "300", "301", "304", "306", "307", "500", "501", "503", "504", "941", "948"]);
 
 /** Additive class names that Indian/EU labels follow with bare INS numbers. */
 const ADDITIVE_CLASS_PREFIX =

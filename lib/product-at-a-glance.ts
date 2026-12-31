@@ -1,7 +1,5 @@
-import {
-  computeHealthSignals,
-  inferPackaging,
-} from "@/lib/health-signals";
+import { computeHealthSignals } from "@/lib/health-signals";
+import { describePackaging } from "@/lib/packaging";
 import type { ProductInfo } from "@/lib/product-lookup";
 import { detectSeedOils } from "@/lib/seed-oils";
 import { categoryLabel } from "@/lib/scan-result/additive-detection";
@@ -9,7 +7,6 @@ import type { AtAGlance } from "@/types/product-scan";
 
 export function buildAtAGlance(product: ProductInfo, ingredientList?: string[]): AtAGlance {
   const signals = computeHealthSignals(product, ingredientList);
-  const packaging = inferPackaging(product.categories, product.name);
 
   return {
     additivesCount: signals.additiveResult.count,
@@ -22,7 +19,8 @@ export function buildAtAGlance(product: ProductInfo, ingredientList?: string[]):
     processingLevel: signals.processingLevelLabel,
     sugarAliasCount: signals.sugarAliasCount,
     allergens: signals.allergens,
-    packaging,
+    packaging: describePackaging(product.packagingTags),
+    packagingTags: product.packagingTags,
     realFoodRatio: signals.realFoodRatio,
     naturalIngredients: signals.naturalIngredients,
     processedIngredients: signals.processedIngredients,

@@ -23,12 +23,14 @@
 // SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are auto-injected on hosted projects.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { markPackagingAsked, PACKAGING_FIELDS, packagingWasAsked } from "./packaging.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") ?? "";
 const SUPABASE_SERVICE_ROLE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
 
 // Must equal OFF_BARCODE_FIELDS in lib/off-image-utils.ts — the app ignores rows
-// fetched with any other list, and this function re-fetches them.
+// fetched with any other list, and this function re-fetches them. Changing it cuts off
+// installed copies of the app; packaging.ts shows how to add a field without that.
 const OFF_FIELDS =
   "code,lang,product_name,product_name_en,product_name_imported,generic_name,generic_name_en,brands,categories,ingredients_text,ingredients_text_en,serving_size,servings_per_container,nutriments,selected_images,image_front_small_url,image_front_thumb_url,image_front_url,image_url,images,completeness,unique_scans_n,countries_tags";
 
@@ -58,7 +60,7 @@ async function fetchOff(code: string): Promise<Fetched> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), OFF_TIMEOUT_MS);
   try {
-    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${OFF_FIELDS}`, {
+    const res = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${OFF_FIELDS},${PACKAGING_FIELDS}`, {
       headers: { "User-Agent": "Gutsy/1.0 (https://github.com/gutsy-app)", Accept: "application/json" },
       signal: controller.signal,
     });
@@ -69,7 +71,7 @@ async function fetchOff(code: string): Promise<Fetched> {
     const json = await res.json().catch(() => null);
     if (!json) return null;
     const product = json.status === 0 || !json.product || Object.keys(json.product).length === 0 ? null : json.product;
-    return { code, product };
+    return { code, product: product && markPackagingAsked(product) };
   } catch {
     return null;
   } finally {
@@ -105,6 +107,7 @@ Deno.serve(async (req) => {
     (existing ?? [])
       .filter((row) => {
         if (row.fields !== OFF_FIELDS) return false;
+        if (row.product && !packagingWasAsked(row.product)) return false;
         const age = now - new Date(row.fetched_at).getTime();
         return age < (row.product ? FOUND_TTL_MS : MISSING_TTL_MS);
       })

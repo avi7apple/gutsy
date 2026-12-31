@@ -12,6 +12,7 @@ import { isHeuristicOffImageUrl, normalizeOffImageUrl } from "@/lib/off-image";
 import { getCuratedSeedImageUrl, pickBestAlternativeImage, resolveProductImageUrl } from "@/lib/product-image-recovery";
 import type { ProductInfo } from "@/lib/product-lookup";
 import { getScoreTier } from "@/lib/scan-result/risk-colors";
+import { swapCardCopy } from "@/lib/scan-result/swap-card-copy";
 import { compareForSwap, type SwapComparison } from "@/lib/swap-compare";
 import type { ProductAlternative } from "@/types/product-scan";
 import * as Haptics from "expo-haptics";
@@ -229,6 +230,7 @@ export function BestSwapCard({
 
   const gain = Math.round(best.gutsyScore - currentScore);
   const better = gain > 0;
+  const copy = swapCardCopy(gain);
   const altShort = best.brandName || best.productName;
   const isSwapped = !!swap && !!best.barcode && swap.swappedBarcode === best.barcode;
 
@@ -241,8 +243,8 @@ export function BestSwapCard({
     <View style={[cardStyles.card, styles.card]}>
       <View style={styles.header}>
         <View style={styles.headerText}>
-          <Text style={styles.title}>{better ? "Better swap" : "Closest match"}</Text>
-          <Text style={styles.subtitle}>{better ? "Easier on your gut, same kind of product" : "About the same score"}</Text>
+          <Text style={styles.title}>{copy.title}</Text>
+          <Text style={styles.subtitle}>{copy.subtitle}</Text>
         </View>
         {better ? (
           <View style={styles.gainPill}>
@@ -289,7 +291,7 @@ export function BestSwapCard({
           {alternativesLocked ? (
             <Pressable style={styles.primary} onPress={onLockedAlternativePress} accessibilityRole="button">
               <DesignIcon name="lock" color="#FFFFFF" size={rp(16)} strokeWidth={2.2} />
-              <Text style={styles.primaryText}>Upgrade to see why</Text>
+              <Text style={styles.primaryText}>{copy.lockedAction}</Text>
             </Pressable>
           ) : swap ? (
             <Pressable
@@ -305,7 +307,7 @@ export function BestSwapCard({
             </Pressable>
           ) : (
             <Pressable style={styles.primary} onPress={() => onSelectAlternative(best)} accessibilityRole="button">
-              <Text style={styles.primaryText}>See why it&apos;s better</Text>
+              <Text style={styles.primaryText}>{copy.action}</Text>
               <DesignIcon name="chevron" color="#FFFFFF" size={rp(16)} strokeWidth={2.4} />
             </Pressable>
           )}

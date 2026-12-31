@@ -14,18 +14,22 @@ import {
 import {
   isInsideLabelLine,
   isSameIngredient,
+  libraryAnalyzeIngredients,
   reconcileAnalysisItems,
   ruleBasedAnalyzeIngredients,
   type AnalyzedIngredient,
   type IngredientImpact,
 } from "@/lib/ingredient-analysis";
-import { matchIngredientDbEntry } from "@/lib/ingredient-db";
-import { stripIngredientMarkup } from "@/lib/ingredient-normalize";
-import { isKnownAdditiveName } from "@/lib/scan-result/additive-detection";
+import { parseProductIngredientList, stripIngredientMarkup } from "@/lib/ingredient-normalize";
+import { detectAdditives } from "@/lib/scan-result/additive-detection";
+import { isAdditiveClassName, isAdditiveName } from "@/lib/scan-result/additive-names";
 import { getIngredientLevelStyles } from "@/lib/scan-result/risk-colors";
 import { uniquePhrases } from "@/lib/ingredient-detail-content";
 import { labelAmounts } from "@/lib/scan-description";
-import { enrichProductIngredientsWithQuantityContext } from "@/lib/ingredient-quantity-context";
+import {
+  computeQuantityAwarePresentation,
+  enrichProductIngredientsWithQuantityContext,
+} from "@/lib/ingredient-quantity-context";
 import type { IngredientLevel, ProductIngredient } from "@/types/product-scan";
 import type { ScanNutrition, ScanResult } from "@/types/scan";
 
@@ -56,27 +60,85 @@ function pickMoreSevereLevel(a: IngredientLevel, b: IngredientLevel): Ingredient
   return LEVEL_SEVERITY[a] <= LEVEL_SEVERITY[b] ? a : b;
 }
 
-const ADDITIVE_ROLE_RE = /\badditive\b/i;
+/** The role that gives a row its "Additive" tag. Only withAdditiveRole hands it out. */
+const ADDITIVE_ROLE = "Additive";
+const ADDITIVE_LIKE_ROLE =
+  /additive|preservative|emulsifier|stabili[sz]er|thickener|colou?r|acidity|sweetener|flavou?r|antioxidant|anti-?caking|gelling/i;
+
+export function isAdditiveRow(item: Pick<ProductIngredient, "role">): boolean {
+  return item.role === ADDITIVE_ROLE;
+}
 
 /**
- * Whole foods and food proteins (egg, dried egg, milk, nuts, fruit) are
- * ingredients, not additives, even when they sit in the "2% or less" part of
- * the label or an AI pass called them one.
+ * The name decides, not the role that came with it: scans saved by older versions
+ * called peppers, herbs and vinegar additives, and AI-written roles vary.
  */
-export function isWholeFoodIngredient(name: string): boolean {
-  const clean = stripIngredientMarkup(name);
-  if (isKnownAdditiveName(clean) || lookupAdditiveProfile(clean)) return false;
-  const entry = matchIngredientDbEntry(clean.toLowerCase());
-  return entry?.category === "whole_food" || entry?.category === "protein";
+function withAdditiveRole(name: string, role: string): string {
+  if (isAdditiveName(name)) return ADDITIVE_ROLE;
+  return ADDITIVE_LIKE_ROLE.test(role) ? "Ingredient" : role;
 }
 
 function sanitizeProductIngredient(item: ProductIngredient): ProductIngredient {
   const name = stripIngredientMarkup(item.name);
   const whatItIs = item.whatItIs ? stripIngredientMarkup(item.whatItIs) : item.whatItIs;
-  const role =
-    item.role && ADDITIVE_ROLE_RE.test(item.role) && isWholeFoodIngredient(name) ? "Ingredient" : item.role;
+  const role = withAdditiveRole(name, item.role ?? "");
   if (name === item.name && whatItIs === item.whatItIs && role === item.role) return item;
   return { ...item, name, whatItIs, role };
+}
+
+/** A row for a detected additive, with the text of its own profile. */
+function detectedAdditiveRow(name: string, line: string, labelIndex: number): ProductIngredient {
+  const whyMatters = lookupAdditiveProfile(name)?.healthEffects.split(/(?<=[.!?])\s/)[0] ?? "";
+  const [row] = mapAnalysisItemsToProductIngredients([{ displayName: name, impact: "moderate", whyMatters, tier: "micro" }]);
+  const insideLine = !detectAdditives(line.split(/[([]/)[0]).items.some((item) => item.name === name);
+  return {
+    ...row,
+    role: ADDITIVE_ROLE,
+    ...computeQuantityAwarePresentation(name, row.level, { labelIndex, insideLine, role: ADDITIVE_ROLE }),
+  };
+}
+
+/**
+ * Makes the rows and the header count agree. Every additive found on the label is one of:
+ *  - a row tagged "Additive";
+ *  - named on the row it is printed inside ("chocolate chips (sugar, soy lecithin)");
+ *  - given a row here, when its line has none ("Yellow 5 & 6" reads as mostly digits).
+ */
+function reconcileAdditives(
+  rows: ProductIngredient[],
+  label: string[],
+): { ingredients: ProductIngredient[]; additivesCount: number } {
+  const tagged = rows.filter(isAdditiveRow);
+  const shown = new Set(tagged.map((row) => row.name.toLowerCase()));
+  for (const row of tagged) {
+    if (isAdditiveClassName(row.name)) continue;
+    const named = detectAdditives(row.name).items;
+    // A row named differently from the label ("cellulose gum") stands for its label line.
+    const line = row.labelIndex != null ? (label[row.labelIndex] ?? "").split(/[([]/)[0] : "";
+    for (const item of named.length > 0 ? named : detectAdditives(line).items.slice(0, 1)) shown.add(item.name.toLowerCase());
+  }
+
+  const inside = new Map<ProductIngredient, string[]>();
+  const added: ProductIngredient[] = [];
+  label.forEach((line, index) => {
+    const names = detectAdditives(line).items.map((item) => item.name).filter((name) => !shown.has(name.toLowerCase()));
+    if (names.length === 0) return;
+    names.forEach((name) => shown.add(name.toLowerCase()));
+    const home = rows.find((row) => row.labelIndex === index);
+    if (home) inside.set(home, names);
+    else {
+      const unseen = names.filter((name) => !tagged.some((row) => isSameIngredient(row.name, name)));
+      added.push(...unseen.map((name) => detectedAdditiveRow(name, line, index)));
+    }
+  });
+
+  // "Preservatives (potassium sorbate, …)" is as many additives as it lists.
+  const ownCount = tagged.filter((row) => !(isAdditiveClassName(row.name) && inside.has(row))).length;
+  const insideCount = [...inside.values()].reduce((sum, names) => sum + names.length, 0);
+  return {
+    ingredients: [...rows.map((row) => (inside.has(row) ? { ...row, additivesInside: inside.get(row) } : row)), ...added],
+    additivesCount: ownCount + insideCount + added.length,
+  };
 }
 
 function ingredientKey(name: string): string {
@@ -154,7 +216,7 @@ function enrichWithInsightCopy(
     riskContext: match.riskContext?.trim() || analysisItem.riskContext,
     regulatoryStatus:
       match.regulatoryStatus?.length ? match.regulatoryStatus : analysisItem.regulatoryStatus,
-    role: match.role || analysisItem.role,
+    role: withAdditiveRole(analysisItem.name, match.role || analysisItem.role),
     level: analysisItem.level,
     badge: analysisItem.badge,
   };
@@ -214,7 +276,7 @@ function servingNutritionFor(result: ScanResult): ScanNutrition | undefined {
 export function prepareIngredientsForDisplay(
   productInsightIngredients: ProductIngredient[] | undefined,
   result: ScanResult,
-): { ingredients: ProductIngredient[]; totalAnalyzed: number } {
+): { ingredients: ProductIngredient[]; totalAnalyzed: number; additivesCount: number } {
   const fromInsight = (productInsightIngredients ?? []).map(sanitizeProductIngredient);
   const fromAnalysis = mapIngredientsFromAnalysis(result).map(sanitizeProductIngredient);
   const totalAnalyzed = countAnalyzedIngredients(result);
@@ -227,10 +289,12 @@ export function prepareIngredientsForDisplay(
     rawLabel,
     servingNutritionFor(result),
   );
+  const { ingredients, additivesCount } = reconcileAdditives(enriched, rawLabel ?? []);
 
   return {
-    ingredients: enriched,
-    totalAnalyzed: Math.max(totalAnalyzed, enriched.length),
+    ingredients,
+    totalAnalyzed: Math.max(totalAnalyzed, ingredients.length),
+    additivesCount,
   };
 }
 
@@ -313,16 +377,7 @@ export function mapAnalysisItemsToProductIngredients(
       ? pickMoreSevereLevel(levelFromImpact, additiveRiskToLevel(additive.riskLevel))
       : levelFromImpact;
     const styles = getIngredientLevelStyles(level);
-    const isAdditive =
-      isKnownAdditiveName(displayName) ||
-      Boolean(additive) ||
-      (item.tier === "micro" && !isWholeFoodIngredient(displayName));
-    const role =
-      item.tier === "main"
-        ? "Primary ingredient"
-        : isAdditive
-          ? "Additive"
-          : "Supporting";
+    const role = withAdditiveRole(displayName, item.tier === "main" ? "Primary ingredient" : "Supporting");
 
     const whyMatters = item.whyMatters.trim();
     const whatItIs = buildWhatItIsFromItem(item, additive);
@@ -392,4 +447,16 @@ export function resolveProductIngredients(
   result: ScanResult,
 ): ProductIngredient[] {
   return prepareIngredientsForDisplay(productInsightIngredients, result).ingredients;
+}
+
+/** The additive count a product's own page shows, for facts that compare it with another product. */
+export function countProductAdditives(product: { name: string; ingredients?: string }): number {
+  const label = parseProductIngredientList(product.ingredients) ?? [];
+  if (label.length === 0) return 0;
+  const result = {
+    product_name: product.name,
+    ingredients: label,
+    analysis: { ingredientAnalysis: libraryAnalyzeIngredients(label, product.name) },
+  } as unknown as ScanResult;
+  return prepareIngredientsForDisplay(undefined, result).additivesCount;
 }

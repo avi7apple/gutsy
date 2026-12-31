@@ -1,4 +1,5 @@
 import { Fonts, ScanResultColors } from "@/constants/theme";
+import { isAdditiveRow } from "@/lib/product-ingredients";
 import type { ProductIngredient } from "@/types/product-scan";
 import React, { useMemo, useState } from "react";
 import { LayoutAnimation, Pressable, StyleSheet, Text, View } from "react-native";
@@ -8,7 +9,6 @@ import type { IngredientProductContext, IngredientRouteParams } from "./Ingredie
 import { rp, rf, rs } from "@/lib/hooks/use-responsive";
 
 const SECONDARY = "#5F6E62";
-const ADDITIVE_ROLE = /additive|preservative|emulsifier|stabili[sz]er|thickener|colou?r|acidity|sweetener|flavou?r|antioxidant|anti-?caking|gelling/i;
 
 type Tag = { label: string; bg: string; text: string; dot: string };
 
@@ -23,10 +23,18 @@ const TAGS = {
 /** Good / Neutral / Watch / Additive (or High risk), in the design's four plain words. */
 export function tagFor(ing: ProductIngredient): Tag {
   if (ing.level === "hi") return TAGS.high;
-  if (ADDITIVE_ROLE.test(`${ing.role} ${ing.badge}`)) return TAGS.additive;
+  if (isAdditiveRow(ing)) return TAGS.additive;
   if (ing.level === "ben") return TAGS.good;
   if (ing.level === "med" || ing.level === "lo") return TAGS.watch;
   return TAGS.neutral;
+}
+
+/** The small line under the name. An additive tagged "High risk" says here that it is one. */
+function noteFor(ing: ProductIngredient): string {
+  const parts = [ing.quantityContext?.trim() || ing.role];
+  if (isAdditiveRow(ing) && ing.level === "hi" && parts[0] !== ing.role) parts.unshift("Additive");
+  if (ing.additivesInside?.length) parts.push(`Additives inside: ${ing.additivesInside.join(", ")}`);
+  return parts.join(" · ");
 }
 
 /** How many seed oils the at-a-glance text names (it is null, "None" or a list). */
@@ -114,7 +122,7 @@ export function IngredientsDropdown({
                       <Text style={styles.name} numberOfLines={2}>{ing.name}</Text>
                     </View>
                     <Text style={styles.note} numberOfLines={open ? undefined : 2}>
-                      {ing.quantityContext?.trim() || ing.role}
+                      {noteFor(ing)}
                     </Text>
                   </View>
                   <View style={[styles.pill, { backgroundColor: tag.bg }]}>

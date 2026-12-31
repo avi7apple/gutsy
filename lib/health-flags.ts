@@ -5,6 +5,7 @@
 
 import { hasPotassiumBromate } from "@/lib/bromate";
 import type { OnboardingProfile } from "@/lib/onboarding-storage";
+import { isPackedInPlastic } from "@/lib/packaging";
 import type { RecallStatus } from "@/lib/product-recalls";
 import type { AtAGlance, HealthFlag } from "@/types/product-scan";
 
@@ -389,7 +390,7 @@ function buildCandidates(input: BuildHealthFlagsInput): CandidateFlag[] {
     priority: 27,
     detail:
       "Plastic packaging may leach microplastics into fatty or acidic foods, especially with heat — an emerging environmental health concern.",
-    isRelevant: atAGlance.packaging.toLowerCase().includes("plastic"),
+    isRelevant: isPackedInPlastic(atAGlance.packaging),
   });
 
   // —— Benefits (green) ——
